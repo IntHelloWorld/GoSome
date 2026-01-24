@@ -16,7 +16,7 @@ module.exports = merge(base, {
       },
       {
         context: ['!**/*.js', '!**/*.css', '!**/*.json'],
-        target: 'http://web:3000',
+        target: 'http://web:5000',
       },
     ],
   },
