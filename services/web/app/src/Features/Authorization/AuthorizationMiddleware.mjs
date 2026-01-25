@@ -231,6 +231,36 @@ async function ensureUserIsMessageAuthor(req, res, next) {
   return HttpErrorHandler.forbidden(req, res)
 }
 
+async function ensureUserIsCommentAuthor(req, res, next) {
+  const projectId = _getProjectId(req)
+  const threadId = _getThreadId(req)
+  const messageId = _getMessageId(req)
+  const userId = _getUserId(req)
+
+  if (!userId) {
+    logger.debug({ projectId, threadId, messageId }, 'denying access: no logged in user')
+    return HttpErrorHandler.forbidden(req, res)
+  }
+
+  const message = await ChatApiHandler.promises.getThreadMessage(
+    projectId,
+    threadId,
+    messageId
+  )
+  if (message.user_id === userId) {
+    logger.debug(
+      { userId, projectId, threadId, messageId },
+      'allowing user to modify their own comment'
+    )
+    return next()
+  }
+  logger.debug(
+    { userId, projectId, threadId, messageId, commentAuthor: message.user_id },
+    'denying user access to modify comment: not the author'
+  )
+  return HttpErrorHandler.forbidden(req, res)
+}
+
 async function ensureUserIsSiteAdmin(req, res, next) {
   const userId = _getUserId(req)
   if (await AuthorizationManager.promises.isUserSiteAdmin(userId)) {
@@ -321,5 +351,6 @@ export default {
   ensureUserCanAdminProject: expressify(ensureUserCanAdminProject),
   ensureUserIsSiteAdmin: expressify(ensureUserIsSiteAdmin),
   ensureUserIsMessageAuthor: expressify(ensureUserIsMessageAuthor),
+  ensureUserIsCommentAuthor: expressify(ensureUserIsCommentAuthor),
   restricted,
 }
