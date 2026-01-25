@@ -174,3 +174,8 @@ services:
       - "127.0.0.1:80:3808"
     volumes:
       - ${PROJ_PATH}/develop/webpack.config.dev-env.js:/overleaf/services/web/webpack.config.dev-env.js
+
+networks:
+  default:
+    name: wordflow-net
+    external: true
