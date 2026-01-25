@@ -52,7 +52,7 @@ FROM deps-prod AS deps
 ENV CYPRESS_INSTALL_BINARY=0
 
 COPY tsconfig.backend.json /overleaf/
-RUN cd /overleaf && npm install
+RUN cd /overleaf && npm config set registry https://registry.npmmirror.com && npm install
 
 
 # the dev is suitable for running tests

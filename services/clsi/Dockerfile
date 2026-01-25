@@ -27,7 +27,7 @@ COPY libraries/stream-utils/package.json /overleaf/libraries/stream-utils/packag
 COPY services/clsi/package.json /overleaf/services/clsi/package.json
 COPY patches/ /overleaf/patches/
 
-RUN cd /overleaf && npm ci --quiet
+RUN cd /overleaf && npm config set registry https://registry.npmmirror.com && npm ci --quiet
 COPY libraries/fetch-utils/ /overleaf/libraries/fetch-utils/
 COPY libraries/logger/ /overleaf/libraries/logger/
 COPY libraries/metrics/ /overleaf/libraries/metrics/
