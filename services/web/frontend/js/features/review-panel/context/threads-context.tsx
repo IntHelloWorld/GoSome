@@ -191,8 +191,9 @@ export const ThreadsProvider: FC<React.PropsWithChildren> = ({ children }) => {
               [threadId]: {
                 ...thread,
                 resolved: true,
-                resolved_by_user: user, // TODO
+                resolved_by_user: user,
                 resolved_at: new Date().toISOString(),
+                resolved_by_user_id: user.id,
               },
             }
           }

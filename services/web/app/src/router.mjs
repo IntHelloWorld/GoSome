@@ -556,6 +556,12 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
     AuthorizationMiddleware.ensureUserCanReadProject,
     DocumentUpdaterController.getDoc
   )
+  webRouter.get(
+    '/project/:Project_id/ranges',
+    AuthenticationController.requireLogin(),
+    AuthorizationMiddleware.ensureUserCanReadProject,
+    DocumentUpdaterController.getProjectRanges
+  )
   webRouter.post(
     '/project/:Project_id/settings',
     AuthorizationMiddleware.ensureUserCanWriteProjectSettings,

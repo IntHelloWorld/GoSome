@@ -5,5 +5,5 @@
 .env
 docker-compose.override.yml
 
-CLAUDE.md
-claude-resources
+AGENTS.md
+agents

@@ -165,10 +165,14 @@ async function resolveThread(req, res) {
 
   await ChatApiHandler.promises.resolveThread(projectId, threadId, userId)
 
-  EditorRealTimeController.emitToRoom(projectId, 'resolve-thread', threadId, {
-    resolved_by_user_id: userId,
-    resolved_at: new Date().toISOString(),
-  })
+  const user = await UserInfoManager.promises.getPersonalInfo(userId)
+  const formattedUser = UserInfoController.formatPersonalInfo(user)
+  EditorRealTimeController.emitToRoom(
+    projectId,
+    'resolve-thread',
+    threadId,
+    formattedUser
+  )
   res.sendStatus(204)
 }
 

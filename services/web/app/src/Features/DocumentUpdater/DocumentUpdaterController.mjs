@@ -42,6 +42,19 @@ async function getDoc(req, res) {
   }
 }
 
+async function getProjectRanges(req, res) {
+  const projectId = req.params.Project_id
+
+  try {
+    const docs = await DocumentUpdaterHandler.promises.getProjectRanges(projectId)
+    res.json(docs)
+  } catch (error) {
+    logger.err({ error, projectId }, 'error getting project ranges')
+    res.sendStatus(500)
+  }
+}
+
 export default {
   getDoc: expressify(getDoc),
+  getProjectRanges: expressify(getProjectRanges),
 }
