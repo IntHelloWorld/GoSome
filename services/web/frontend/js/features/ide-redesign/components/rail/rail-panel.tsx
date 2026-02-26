@@ -9,11 +9,11 @@ import { RailElement } from '../../utils/rail-types'
 import { shouldIncludeElement } from '../../utils/rail-utils'
 
 export default function RailPanel({
-  isReviewPanelOpen,
+  isPanelOpen,
   isHistoryView,
   railTabs,
 }: {
-  isReviewPanelOpen: boolean
+  isPanelOpen: boolean
   isHistoryView: boolean
   railTabs: RailElement[]
 }) {
@@ -35,7 +35,7 @@ export default function RailPanel({
   return (
     <Panel
       id={`ide-redesign-sidebar-panel-${isHistoryView ? 'file-tree' : selectedTab}`}
-      className={classNames({ hidden: isReviewPanelOpen })}
+      className={classNames({ hidden: isPanelOpen })}
       order={1}
       defaultSize={selectedTab === 'workbench' ? 20 : 15}
       minSize={5}

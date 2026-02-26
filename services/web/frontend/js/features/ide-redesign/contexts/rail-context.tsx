@@ -21,6 +21,7 @@ export type RailTabKey =
   | 'file-tree'
   | 'integrations'
   | 'review-panel'
+  | 'schema-panel'
   | 'chat'
   | 'full-project-search'
   | 'workbench'

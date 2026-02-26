@@ -53,6 +53,7 @@ export default ProjectEditorHandler = {
       trackChanges: false,
       trackChangesVisible: ProjectEditorHandler.trackChangesAvailable,
       symbolPalette: false,
+      schemaPanelVisible: true,
     })
 
     if (result.features.trackChanges) {

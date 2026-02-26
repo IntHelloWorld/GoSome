@@ -106,6 +106,14 @@ export const RailLayout = () => {
         disabled: view !== 'editor',
       },
       {
+        key: 'schema-panel',
+        icon: 'summarize',
+        title: t('schema_panel'),
+        component: null,
+        hide: !features.schemaPanelVisible,
+        disabled: view !== 'editor',
+      },
+      {
         key: 'chat',
         icon: 'forum',
         component: <ChatPane />,
@@ -120,6 +128,7 @@ export const RailLayout = () => {
     [
       t,
       features.trackChangesVisible,
+      features.schemaPanelVisible,
       view,
       isRestrictedTokenMember,
       isOverleaf,
@@ -214,6 +223,11 @@ export const RailLayout = () => {
   const isReviewPanelOpen =
     selectedTab === 'review-panel' && isOpen && !isHistoryView
 
+  const isSchemaPanelOpen =
+    selectedTab === 'schema-panel' && isOpen && !isHistoryView
+
+  const isAnyPanelOpen = isReviewPanelOpen || isSchemaPanelOpen
+
   const { tabsInRail, tabsInOverflow, tabWrapperRef } =
     useRailOverflow(railTabs)
 
@@ -287,11 +301,11 @@ export const RailLayout = () => {
           <Component key={key} ref={ref} />
         ))}
       <RailPanel
-        isReviewPanelOpen={isReviewPanelOpen}
+        isPanelOpen={isAnyPanelOpen}
         isHistoryView={isHistoryView}
         railTabs={railTabs}
       />
-      <RailResizeHandle isReviewPanelOpen={isReviewPanelOpen} />
+      <RailResizeHandle isPanelOpen={isAnyPanelOpen} />
       <RailModals />
     </TabContainer>
   )

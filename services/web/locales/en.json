@@ -1994,6 +1994,8 @@
   "reverse_x_sort_order": "Reverse __x__ sort order",
   "revert_pending_plan_change": "Revert scheduled plan change",
   "review": "Review",
+  "schema_panel": "Schema",
+  "more_summaries": "More summaries",
   "review_panel": "Review panel",
   "reviewer": "Reviewer",
   "reviewer_dropbox_sync_message": "As a reviewer you can sync the current project version to Dropbox, but changes made in Dropbox will <0>not</0> sync back to Overleaf.",

@@ -11,6 +11,8 @@ import importOverleafModules from '../../../../macros/import-overleaf-module.mac
 import { FigureModal } from './figure-modal/figure-modal'
 import { ReviewPanelProviders } from '@/features/review-panel/context/review-panel-providers'
 import { ReviewPanelRoot } from '@/features/review-panel/components/review-panel-root'
+import { SchemaPanelProviders } from '@/features/schema-panel/context/schema-panel-providers'
+import { SchemaPanelRoot } from '@/features/schema-panel/components/schema-panel-root'
 import ReviewTooltipMenu from '@/features/review-panel/components/review-tooltip-menu'
 import {
   CodeMirrorStateContext,
@@ -83,25 +85,28 @@ function CodeMirrorEditorComponents() {
 
   return (
     <ReviewPanelProviders>
-      <CodemirrorOutline />
-      <CodeMirrorView />
-      <FigureModal />
-      <CodeMirrorSearch />
-      <CodeMirrorToolbar />
-      <CodeMirrorCommandTooltip />
-
-      <MathPreviewTooltip />
-      <EditorContextMenu />
-      {features.trackChangesVisible && <ReviewTooltipMenu />}
-      {features.trackChangesVisible && <ReviewPanelRoot />}
-
-      {sourceEditorComponents.map(
-        ({ import: { default: Component }, path }) => (
-          <Component key={path} />
-        )
-      )}
-
-      {VisualEditor && <VisualEditor />}
+      <SchemaPanelProviders>
+        <CodemirrorOutline />
+        <CodeMirrorView />
+        <FigureModal />
+        <CodeMirrorSearch />
+        <CodeMirrorToolbar />
+        <CodeMirrorCommandTooltip />
+        
+        <MathPreviewTooltip />
+        <EditorContextMenu />
+        {features.trackChangesVisible && <ReviewTooltipMenu />}
+        {features.trackChangesVisible && <ReviewPanelRoot />}
+        {features.schemaPanelVisible && <SchemaPanelRoot />}
+        
+        {sourceEditorComponents.map(
+          ({ import: { default: Component }, path }) => (
+            <Component key={path} />
+          )
+        )}
+        
+        {VisualEditor && <VisualEditor />}
+      </SchemaPanelProviders>
     </ReviewPanelProviders>
   )
 }

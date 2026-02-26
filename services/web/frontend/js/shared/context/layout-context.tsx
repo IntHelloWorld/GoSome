@@ -32,6 +32,7 @@ export type LayoutContextOwnStates = {
   view: IdeView | null
   chatIsOpen: boolean
   reviewPanelOpen: boolean
+  schemaPanelOpen: boolean
   miniReviewPanelVisible: boolean
   leftMenuShown: boolean
   loadingStyleSheet: boolean
@@ -50,6 +51,9 @@ export type LayoutContextValue = LayoutContextOwnStates & {
   setChatIsOpen: Dispatch<SetStateAction<LayoutContextValue['chatIsOpen']>>
   setReviewPanelOpen: Dispatch<
     SetStateAction<LayoutContextValue['reviewPanelOpen']>
+  >
+  setSchemaPanelOpen: Dispatch<
+    SetStateAction<LayoutContextValue['schemaPanelOpen']>
   >
   setMiniReviewPanelVisible: Dispatch<
     SetStateAction<LayoutContextValue['miniReviewPanelVisible']>
@@ -82,6 +86,8 @@ function setLayoutInLocalStorage(pdfLayout: IdeLayout) {
 }
 
 const reviewPanelStorageKey = `ui.reviewPanelOpen.${getMeta('ol-project_id')}`
+
+const schemaPanelStorageKey = `ui.schemaPanelOpen.${getMeta('ol-project_id')}`
 
 export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
   // what to show in the "flat" view (editor or pdf)
@@ -143,7 +149,13 @@ export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
     reviewPanelStorageKey,
     false
   )
-
+  
+  // whether the schema pane is open
+  const [schemaPanelOpen, setSchemaPanelOpen] = usePersistedState<boolean>(
+    schemaPanelStorageKey,
+    false
+  )
+  
   // whether the review pane is collapsed
   const [miniReviewPanelVisible, setMiniReviewPanelVisible] =
     useState<boolean>(false)
@@ -339,6 +351,7 @@ export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
       projectSearchIsOpen,
       setProjectSearchIsOpen,
       reviewPanelOpen,
+      schemaPanelOpen,
       miniReviewPanelVisible,
       loadingStyleSheet,
       setChatIsOpen,
@@ -346,6 +359,7 @@ export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
       setOpenFile,
       setPdfLayout,
       setReviewPanelOpen,
+      setSchemaPanelOpen,
       setMiniReviewPanelVisible,
       setLoadingStyleSheet,
       setView,
@@ -368,6 +382,7 @@ export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
       projectSearchIsOpen,
       setProjectSearchIsOpen,
       reviewPanelOpen,
+      schemaPanelOpen,
       miniReviewPanelVisible,
       loadingStyleSheet,
       setChatIsOpen,
@@ -375,6 +390,7 @@ export const LayoutProvider: FC<React.PropsWithChildren> = ({ children }) => {
       setOpenFile,
       setPdfLayout,
       setReviewPanelOpen,
+      setSchemaPanelOpen,
       setMiniReviewPanelVisible,
       setLoadingStyleSheet,
       setView,

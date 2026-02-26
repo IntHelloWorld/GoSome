@@ -29,6 +29,8 @@ import { useTranslation } from 'react-i18next'
 import { ToggleSearchButton } from '@/features/source-editor/components/toolbar/toggle-search-button'
 import ReviewPanelHeader from '@/features/review-panel/components/review-panel-header'
 import useReviewPanelLayout from '@/features/review-panel/hooks/use-review-panel-layout'
+import SchemaPanelHeader from '@/features/schema-panel/components/schema-panel-header'
+import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import Breadcrumbs from '@/features/ide-redesign/components/breadcrumbs'
 import classNames from 'classnames'
@@ -75,6 +77,7 @@ const Toolbar = memo(function Toolbar() {
 
   const newEditor = useIsNewEditorEnabled()
   const { showHeader: showReviewPanelHeader } = useReviewPanelLayout()
+  const { showHeader: showSchemaPanelHeader } = useSchemaPanelLayout()
 
   const {
     open: overflowOpen,
@@ -163,10 +166,11 @@ const Toolbar = memo(function Toolbar() {
   return (
     <>
       {newEditor && showReviewPanelHeader && <ReviewPanelHeader />}
+      {newEditor && showSchemaPanelHeader && <SchemaPanelHeader />}
       <div
         id="ol-cm-toolbar-wrapper"
         className={classNames('ol-cm-toolbar-wrapper', {
-          'ol-cm-toolbar-wrapper-indented': newEditor && showReviewPanelHeader,
+          'ol-cm-toolbar-wrapper-indented': newEditor && (showReviewPanelHeader || showSchemaPanelHeader),
         })}
       >
         <div

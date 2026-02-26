@@ -56,6 +56,7 @@ import { reviewTooltip } from './review-tooltip'
 import { tooltipsReposition } from './tooltips-reposition'
 import { selectionListener } from '@/features/source-editor/extensions/selection-listener'
 import { contextMenu } from './context-menu'
+import { schemaPanelHighlights } from '@/features/schema-panel/extensions/schema-panel-highlights'
 
 const moduleExtensions: Array<(options: Record<string, any>) => Extension> =
   importOverleafModules('sourceEditorExtensions').map(
@@ -162,6 +163,7 @@ export const createExtensions = (options: Record<string, any>): Extension[] => [
   breadcrumbPanel(),
   verticalOverflow(),
   highlightActiveLine(options.visual.visual),
+  schemaPanelHighlights(),
   // The built-in extension that highlights the active line in the gutter.
   highlightActiveLineGutter(),
   inlineBackground(options.visual.visual),

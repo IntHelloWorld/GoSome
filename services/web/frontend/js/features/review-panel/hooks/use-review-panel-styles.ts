@@ -1,5 +1,6 @@
 import { CSSProperties, useCallback, useEffect, useState } from 'react'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
+import useEventListener from '@/shared/hooks/use-event-listener'
 
 export const useReviewPanelStyles = () => {
   const view = useCodeMirrorViewContext()
@@ -19,7 +20,7 @@ export const useReviewPanelStyles = () => {
   }, [])
 
   const updateContentDomVariables = useCallback((element: HTMLDivElement) => {
-    const { height } = element.getBoundingClientRect()
+    const height = element.scrollHeight
 
     setStyles(value => ({
       ...value,
@@ -27,8 +28,22 @@ export const useReviewPanelStyles = () => {
     }))
   }, [])
 
+  const updateAllStyles = useCallback(() => {
+    if (view?.scrollDOM) {
+      updateScrollDomVariables(view.scrollDOM)
+    }
+    if (view?.contentDOM) {
+      updateContentDomVariables(view.contentDOM)
+    }
+  }, [view, updateScrollDomVariables, updateContentDomVariables])
+
+  useEventListener('editor:geometry-change', updateAllStyles)
+
   useEffect(() => {
     if ('ResizeObserver' in window) {
+      updateScrollDomVariables(view.scrollDOM)
+      updateContentDomVariables(view.contentDOM)
+
       const scrollDomObserver = new window.ResizeObserver(entries =>
         updateScrollDomVariables(entries[0]?.target as HTMLDivElement)
       )

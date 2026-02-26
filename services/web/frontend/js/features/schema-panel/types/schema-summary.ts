@@ -1,0 +1,33 @@
+export interface SchemaSummary {
+  id: string
+  docId: string
+  paragraphId: string
+  from: number
+  to: number
+  summary: string
+  sectionTitle?: string
+  sectionLevel?: number
+  createdAt: Date
+  updatedAt: Date
+  status: 'pending' | 'generating' | 'completed' | 'error'
+  language: string
+}
+
+export type SchemaSummaries = Record<string, SchemaSummary>
+
+export type ParagraphType = 'paragraph' | 'environment'
+
+export interface ExtractedParagraph {
+  id: string
+  from: number
+  to: number
+  text: string
+  type: ParagraphType
+  sectionTitle?: string
+  sectionLevel?: number
+
+  environmentType?: string
+  imagePaths?: string[]
+  caption?: string
+  label?: string
+}

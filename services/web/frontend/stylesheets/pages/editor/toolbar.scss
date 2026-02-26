@@ -41,6 +41,10 @@
     .review-panel-header {
       align-self: flex-start;
     }
+
+    .schema-panel-header {
+      align-self: flex-start;
+    }
   }
 
   .ol-cm-toolbar-wrapper {
@@ -49,7 +53,7 @@
   }
 
   .ol-cm-toolbar-wrapper-indented {
-    width: calc(100% - var(--review-panel-width));
+    width: calc(100% - var(--schema-panel-width));
   }
 }
 

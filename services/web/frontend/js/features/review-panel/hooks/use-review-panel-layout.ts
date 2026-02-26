@@ -30,6 +30,10 @@ export default function useReviewPanelLayout(): {
     ? selectedRailTab === 'review-panel' && railIsOpen
     : reviewPanelOpenOldEditor
 
+  const isSchemaPanelOpen = newEditor
+    ? selectedRailTab === 'schema-panel' && railIsOpen
+    : false
+
   const openReviewPanel = useCallback(() => {
     if (newEditor) {
       openRailTab('review-panel')
@@ -47,8 +51,8 @@ export default function useReviewPanelLayout(): {
   }, [newEditor, setReviewPanelOpen, setRailIsOpen])
 
   const hasCommentOrChange = hasActiveRange(ranges, threads)
-  const showPanel = reviewPanelOpen || !!hasCommentOrChange
-  const mini = !reviewPanelOpen
+  const showPanel = reviewPanelOpen || (!!hasCommentOrChange && !isSchemaPanelOpen)
+  const mini = !reviewPanelOpen && !isSchemaPanelOpen
   const showHeader = showPanel && !mini
 
   return { showPanel, showHeader, mini, openReviewPanel, closeReviewPanel }

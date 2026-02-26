@@ -54,6 +54,7 @@ export default /** @type {const} */ ([
   'settings',
   'shuffle',
   'smart_toy',
+  'summarize',
   'space_dashboard',
   'star',
   'strikethrough_s',

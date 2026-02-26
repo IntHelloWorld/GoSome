@@ -5,16 +5,16 @@ import { useRailContext } from '../../contexts/rail-context'
 import { useTranslation } from 'react-i18next'
 
 export default function RailResizeHandle({
-  isReviewPanelOpen,
+  isPanelOpen,
 }: {
-  isReviewPanelOpen: boolean
+  isPanelOpen: boolean
 }) {
   const { isOpen, setIsOpen, togglePane, setResizing } = useRailContext()
   const { t } = useTranslation()
 
   return (
     <HorizontalResizeHandle
-      className={classNames({ hidden: isReviewPanelOpen })}
+      className={classNames({ hidden: isPanelOpen })}
       resizable
       hitAreaMargins={{ coarse: 0, fine: 0 }}
       onDoubleClick={togglePane}
