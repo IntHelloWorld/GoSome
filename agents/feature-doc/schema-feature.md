@@ -2,15 +2,77 @@
 
 ## Overview
 
-The Schema Panel is a left-side panel displaying LLM-generated summaries for each paragraph of a LaTeX document, helping users quickly understand and navigate long academic documents.
+The Schema Panel is a left-side panel displaying AI-generated summaries for each paragraph of a LaTeX document, helping users quickly understand and navigate long academic documents.
 
 **Key Features:**
 - Paragraph extraction using blank lines and section headers as delimiters
 - Section title tracking (without numbering) for context
 - Visual correspondence: Bezier curves with range highlight bars connecting entries to paragraphs
+- **Bidirectional sync system** with 6 status states
+- **AI-powered summary and document generation**
+- **Auto-expiry detection** when document content changes
 - Summary folding (200 character threshold)
 - Two views: Current File and Overview
 - Integrated with new editor's rail system
+
+---
+
+## Bidirectional Sync System
+
+### Status States
+
+The sync system tracks 6 states for each summary entry:
+
+| Status | Icon | Color | Meaning |
+|--------|------|-------|---------|
+| `empty` | Hollow circle | Gray | No summary yet |
+| `unsynced` | Solid circle | Orange | Summary out of sync with document |
+| `synced` | Checkmark | Green | Summary is up to date |
+| `edited` | Pencil | Blue | User has manually edited |
+| `generating` | Spinner | - | AI is generating |
+| `error` | Exclamation | Red | Save/AI failed |
+
+### Status Transitions
+
+```
+Initial: empty (shows "No Summary")
+
+On user edit → edited → auto-save
+On AI generate start → generating
+On AI generate success → synced
+On AI generate failure → error (retryable)
+On document change → unsynced (if paragraph modified)
+```
+
+### AI Generation
+
+**Two directions:**
+1. **Document → Summary**: Generate concise summary from paragraph text
+2. **Summary → Document**: Generate paragraph content from summary
+
+**Configuration** (in `settings.defaults.js`):
+```javascript
+ai: {
+  enabled: process.env.AI_ENABLED === 'true',
+  model: process.env.AI_MODEL || 'gpt-4o-mini',
+  baseUrl: process.env.AI_BASE_URL || 'https://api.openai.com/v1',
+  apiKey: process.env.AI_API_KEY,
+}
+```
+
+**API Endpoints:**
+- `PUT /project/:projectId/docs/:docId/summaries/:paragraphId` - Save summary
+- `GET /project/:projectId/docs/:docId/summaries` - Get all summaries
+- `POST /project/:projectId/docs/:docId/summaries/:paragraphId/generate` - AI generate summary
+- `POST /project/:projectId/docs/:docId/summaries/:paragraphId/generate-doc` - AI generate document
+
+### Error Handling
+
+- **Auto-retry**: 3 attempts with exponential backoff (1s, 2s, 4s)
+- **Manual retry**: Click error icon to retry
+- **Graceful degradation**: Local edits preserved on failure
+
+---
 
 ## Architecture
 
@@ -22,10 +84,12 @@ SchemaPanelRoot
         └── SchemaPanelConnectorProvider
               └── SchemaPanelContainer (portal to scrollDOM)
                     ├── SchemaPanel
-                    │    ├── SchemaPanelHeader
+                    │    ├── SchemaPanelHeader (includes batch generate button)
                     │    ├── SchemaPanelCurrentFile
                     │    │    └── SchemaPanelEntry[]
                     │    │         └── SchemaPanelSummary
+                    │    │              ├── SchemaPanelStatusIcon (NEW)
+                    │    │              └── SchemaPanelAiButtons (NEW)
                     │    ├── SchemaPanelOverview
                     │    └── SchemaPanelTabs
                     └── SchemaPanelConnectorStrip
@@ -34,7 +98,7 @@ SchemaPanelRoot
 
 ### Context Structure
 
-- **SchemaSummariesContext**: Summary data and actions
+- **SchemaSummariesContext**: Summary data, actions, and sync status management
 - **SchemaPanelViewContext**: Current view state ('cur_file' | 'overview')
 - **SchemaPanelHoverContext**: Hovered paragraph ID
 - **SchemaPanelConnectorContext**: Entry data for connector lines
@@ -50,29 +114,51 @@ features/schema-panel/
 │   ├── schema-panel-connector-layer.tsx
 │   ├── schema-panel-current-file.tsx
 │   ├── schema-panel-entry.tsx
-│   ├── schema-panel-summary.tsx
+│   ├── schema-panel-summary.tsx          # Updated: status icon, AI buttons, empty state
 │   ├── schema-panel-overview.tsx
-│   ├── schema-panel-header.tsx
+│   ├── schema-panel-header.tsx           # Updated: batch generate button
 │   ├── schema-panel-tabs.tsx
 │   ├── schema-panel-empty-state.tsx
+│   ├── schema-panel-status-icon.tsx      # NEW: 6-state icon component
+│   ├── schema-panel-ai-buttons.tsx       # NEW: AI action buttons
 │   └── schema-language-selector.tsx
 ├── context/
-│   ├── schema-summaries-context.tsx
+│   ├── schema-summaries-context.tsx      # Updated: sync status, retry logic
 │   ├── schema-panel-view-context.tsx
 │   ├── schema-panel-hover-context.tsx
 │   ├── schema-panel-connector-context.tsx
 │   └── schema-panel-providers.tsx
 ├── extensions/
-│   └── schema-panel-highlights.ts
+│   ├── schema-panel-highlights.ts
+│   └── schema-panel-change-listener.ts   # NEW: document change detection
 ├── hooks/
 │   ├── use-paragraph-extraction.ts
 │   ├── use-schema-panel-layout.ts
 │   ├── use-schema-language.ts
-│   └── use-schema-panel-styles.ts
+│   ├── use-schema-panel-styles.ts
+│   ├── use-sync-status.ts                # NEW: sync status computation
+│   └── use-ai-config.ts                  # NEW: AI configuration
 └── utils/
     ├── paragraph-icon.ts
     └── paragraph-numbering.ts
 ```
+
+### Backend Structure
+
+```
+modules/schema-panel/app/src/
+├── SchemaPanelRouter.mjs           # Updated: AI generation routes
+├── SchemaPanelController.mjs       # Updated: AI controller methods
+└── AiSummaryService.mjs            # NEW: AI service using Vercel AI SDK
+
+app/src/
+├── Features/SchemaPanel/
+│   └── SchemaSummaryHandler.mjs    # Updated: projectId parameter
+└── models/
+    └── SchemaSummary.mjs           # Updated: syncStatus, paragraphHash fields
+```
+
+---
 
 ## Core Features
 
@@ -81,58 +167,29 @@ features/schema-panel/
 **File:** `hooks/use-paragraph-extraction.ts`
 
 **Process:**
-1. **Section extraction**: Uses Lezer syntax tree to extract section nodes (Section, SubSection, Chapter, etc.), extracting titles from `\section{Title}` commands with proper brace matching for nested commands like `\section{\textbf{Title}}`
-2. **Environment detection**: Identifies content environments (figure, table, equation, etc.) using syntax tree, filters out nested environments (e.g., tabular inside table)
-3. **Paragraph segmentation**: Uses line-based approach with blank line detection for non-environment paragraphs
-4. **Section matching**: Each paragraph is matched to the most recent preceding section for context display
+1. **Section extraction**: Uses Lezer syntax tree to extract section nodes
+2. **Environment detection**: Identifies content environments (figure, table, equation, etc.)
+3. **Paragraph segmentation**: Uses line-based approach with blank line detection
+4. **Section matching**: Each paragraph matched to most recent preceding section
 
 **Paragraph Types:**
-- Regular paragraphs: Extracted via blank line delimiters, assigned section title
-- Environment paragraphs (figure/table/etc.): Extracted via syntax tree, caption takes priority over section title
-
-**SectionInfo Interface:**
-```typescript
-interface SectionInfo {
-  title?: string      // Section title text (without numbering)
-  level: number       // Hierarchy level for matching
-  from: number        // Start position
-  to: number          // End position
-}
-```
+- Regular paragraphs: Extracted via blank line delimiters
+- Environment paragraphs: Extracted via syntax tree, caption takes priority
 
 ### Entry Header Display
 
-**File:** `components/schema-panel-summary.tsx`
-
-**Header Layout:** `[Type Icon] [Section Title/Caption (75%)] [Number] [Status ✓]`
+**Header Layout:** `[Status Icon] [Type Icon] [Section Title (75%)] [Number]`
 
 **Type Icons:**
 - 📄 Regular paragraph
 - 🖼️ Figure environment
 - 📊 Table environment
 - 🔢 Algorithm environment
-- 📋 Other environments
 
 **Numbering (by type, independent counters):**
-- Regular paragraphs: P1, P2, P3...
+- Regular: P1, P2, P3...
 - Figures: F1, F2, F3...
 - Tables: T1, T2, T3...
-- Algorithms: A1, A2, A3...
-- Other environments: E1, E2, E3...
-
-**Title Priority:**
-1. Environment caption (if available)
-2. Section title (if available)
-3. Empty (no title displayed)
-
-**Example:**
-```
-📄 Introduction                           P1 ✓
-📄 Related Work                           P2 ✓
-📄 Deep Learning Methods                  P3 ✓
-🖼️ System Architecture Overview           F1 ✓
-📊 Comparison with state-of-the-art       T1 ✓
-```
 
 ### Visual Correspondence
 
@@ -147,19 +204,6 @@ Entry ───╮
                  ●━━━━━●
 ```
 
-**SVG Structure:**
-```svg
-<svg width="22">
-  <!-- Range highlight bar: covers paragraph top to bottom -->
-  <rect x="19" y="paragraphTop" width="2" height="rangeHeight" 
-        fill="#999" opacity="0.6" rx="1"/>
-  
-  <!-- Bezier curve: entry middle → paragraph center -->
-  <path d="M 0 entryMiddleY C 11 entryMiddleY, 11 paragraphMiddle, 20 paragraphMiddle"
-        stroke="#999" stroke-width="1" fill="none" opacity="0.6"/>
-</svg>
-```
-
 **Style Parameters:**
 
 | State   | Curve Width | Bar Width | Color   | Opacity |
@@ -167,93 +211,93 @@ Entry ───╮
 | Default | 1px         | 2px       | #999    | 0.6     |
 | Hover   | 2px         | 3px       | #098842 | 1.0     |
 
-**Hover State Management:**
-- `handleEntryHover` clears all entries' hover states before setting the new one
-- Ensures only one entry is highlighted at a time
+### Document Change Detection
 
-**Entry Registration Timing:**
-- `SchemaPanelEntry` registers itself via `registerEntry` and sets `entryRef` in its useEffect
-- This pattern ensures entries exist before connector layer tries to access them (React child useEffects run before parent)
+**File:** `extensions/schema-panel-change-listener.ts`
 
-**Initial Layout Fix:**
-- Uses `requestAnimationFrame` with 5 frames to ensure curves connect correctly on initial render
-- Catches layout shifts during initial mount
+- Listens to CodeMirror `update` events
+- Compares changed ranges with summary `from`/`to` ranges
+- Uses 300ms debounce to avoid excessive updates
+- Marks affected summaries as `unsynced`
 
-### CSS Styling
+### Empty State UI
 
-**File:** `stylesheets/pages/editor/schema-panel.scss`
+When no summary exists:
+- Shows "No Summary" placeholder with icon
+- "Generate" button to trigger AI generation
+- Consistent styling with panel design
 
-```scss
-.schema-panel-connector-strip {
-  position: sticky;
-  top: 0;
-  width: 22px;
-  order: -1;
-  overflow: visible;
-  pointer-events: none;
-}
+---
 
-.schema-panel-entry-connector-svg {
-  display: block;
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 22px;
-  overflow: visible;
-  pointer-events: none;
-}
+## Data Models
 
-.schema-panel-summary {
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-02);
-  }
-  
-  &__section-title {
-    flex: 1 1 75%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  
-  &__number {
-    flex-shrink: 0;
-    background-color: var(--schema-panel-button-hover-bg-color);
-    padding: var(--spacing-01) var(--spacing-02);
-    border-radius: var(--border-radius-base);
-  }
-}
+### SchemaSummary (TypeScript)
 
-.ol-schema-paragraph-highlight {
-  background-color: var(--schema-panel-highlight-bg);
-  border-left: 3px solid var(--schema-panel-highlight-color);
-  opacity: 0.2;
+```typescript
+interface SchemaSummary {
+  id: string
+  docId: string
+  projectId: string              // Required for MongoDB
+  paragraphId: string
+  from: number
+  to: number
+  summary: string
+  sectionTitle?: string
+  sectionLevel?: number
+  createdAt: Date
+  updatedAt: Date
+  status: 'pending' | 'generating' | 'completed' | 'error'
+  syncStatus?: 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+  paragraphHash?: string         // For change detection
+  lastSyncAt?: Date
+  language: string
 }
 ```
+
+---
 
 ## Layout Integration
 
 ### Portal Rendering
 
-`SchemaPanelContainer` portals both `SchemaPanel` and `SchemaPanelConnectorStrip` to `view.scrollDOM` in a single `ReactDOM.createPortal()` call. Both use `order: -1` to appear before `.cm-content`.
+`SchemaPanelContainer` portals both `SchemaPanel` and `SchemaPanelConnectorStrip` to `view.scrollDOM`. Both use `order: -1` to appear before `.cm-content`.
 
 ### Rail System
 
 Schema panel tab in rail controls visibility. When open, sidebar panel hides via `isAnyPanelOpen` prop.
 
-## Feature Flag
+---
+
+## Feature Flags
 
 ```typescript
 interface Features {
   schemaPanelVisible?: boolean;
 }
+
+// AI Configuration (settings)
+interface AiConfig {
+  enabled: boolean;
+  model: string;
+  baseUrl: string;
+  apiKey: string | null;
+}
 ```
+
+---
 
 ## Critical Integration Points
 
 1. **CSS Import**: Import `schema-panel.scss` in `stylesheets/pages/all.scss`
-2. **CodeMirror Extension**: Register `schemaPanelHighlights()` in `features/source-editor/extensions/index.ts`
+2. **CodeMirror Extension**: Register `schemaPanelHighlights()` and `schemaPanelChangeListener()` in `features/source-editor/extensions/index.ts`
 3. **Entry Registration**: Entry components self-register to ensure proper timing
 4. **Summary Key Matching**: Use `${docId}-${paragraphId}` format for summary lookup
+5. **projectId Required**: All summary operations must include `projectId` for MongoDB validation
+
+---
+
+## Testing
+
+- **Backend Unit Tests**: `test/unit/src/Features/SchemaPanel/`
+- **Frontend Component Tests**: `test/frontend/features/schema-panel/`
+- **E2E Tests**: `test/acceptance/src/SchemaPanelE2ETests.mjs`
