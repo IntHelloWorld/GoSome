@@ -293,14 +293,13 @@ $highlight-color: #098842;
       cursor: text;
       outline: none;
       transition: background-color 0.2s ease, box-shadow 0.2s ease;
+      color: var(--schema-panel-color);
 
       &:hover {
-        background-color: var(--bg-light-secondary);
         box-shadow: inset 0 0 0 1px var(--schema-panel-border-color);
       }
 
       &:focus {
-        background-color: var(--bg-light-primary);
         box-shadow: inset 0 0 0 2px var(--schema-panel-highlight-color);
       }
     }
