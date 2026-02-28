@@ -50,7 +50,7 @@ export const SchemaSummariesProvider: React.FC<{
       )
       const summariesMap: SchemaSummaries = {}
       for (const summary of response.summaries) {
-        summariesMap[summary.id] = summary
+        summariesMap[summary.paragraphId] = summary
       }
       setState(prev => ({
         ...prev,
@@ -73,7 +73,7 @@ export const SchemaSummariesProvider: React.FC<{
   }, [getSummariesForDoc])
 
   const generateSummary = useCallback(async (paragraphId: string, text: string, language: string) => {
-    const summaryId = `${docId}-${paragraphId}`
+    const summaryId = paragraphId
     
     // Optimistically add the summary in 'generating' state
     setState(prev => ({
@@ -250,7 +250,7 @@ export const SchemaSummariesProvider: React.FC<{
     from: number
     to: number
   }) => {
-    const summaryId = `${docId}-${params.paragraphId}`
+    const summaryId = params.paragraphId
 
     try {
       const response = await putJSON<{ summary: SchemaSummary }>(
