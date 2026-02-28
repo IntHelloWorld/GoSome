@@ -33,17 +33,31 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   const hasSummary = summary && summary.status === 'completed'
 
-  const isEditable = paragraph.type === 'paragraph' && hasSummary
-
+  // Text entries are always editable, environment entries are read-only
+  const isEditable = paragraph.type === 'paragraph'
   const handleBlur = useCallback(() => {
-    if (!contentRef.current || !summary || !isEditable) return
+    if (!contentRef.current || !isEditable) return
     
-    const newContent = contentRef.current.innerText
-    if (newContent !== summary.summary) {
+    const newContent = contentRef.current.innerText.trim()
+    const currentContent = summary?.summary || paragraph.text
+    
+    if (newContent && newContent !== currentContent) {
       setHasBeenEdited(true)
-      actions.updateSummary(summary.id, newContent)
+      if (summary) {
+        actions.updateSummary(summary.id, newContent)
+      } else {
+        // Create a new summary for this paragraph
+        actions.createSummary({
+          paragraphId: paragraph.id,
+          summary: newContent,
+          sectionTitle: paragraph.sectionTitle,
+          sectionLevel: paragraph.sectionLevel,
+          from: paragraph.from,
+          to: paragraph.to,
+        })
+      }
     }
-  }, [summary, isEditable, actions])
+  }, [summary, isEditable, actions, paragraph])
 
   const renderHeader = () => (
     <>
@@ -63,7 +77,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   )
 
   if (!summary) {
-    const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD
+    const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD && !isEditable
     const displaySummary = isExpanded || !shouldFold ? paragraph.text : paragraph.text.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
     
     const handleToggleClick = () => {
@@ -77,7 +91,15 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <div className="schema-panel-summary__header">
           {renderHeader()}
         </div>
-        <div className="schema-panel-summary__content">
+        <div 
+          className={classnames('schema-panel-summary__content', {
+            'schema-panel-summary__content--editable': isEditable,
+          })}
+          ref={contentRef}
+          contentEditable={isEditable}
+          onBlur={isEditable ? handleBlur : undefined}
+          suppressContentEditableWarning
+        >
           {displaySummary}
         </div>
         {shouldFold && (

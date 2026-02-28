@@ -23,6 +23,7 @@ interface SchemaSummariesActions {
   regenerateSummary: (summaryId: string) => Promise<void>
   deleteSummary: (summaryId: string) => Promise<void>
   updateSummary: (summaryId: string, summary: string, sectionTitle?: string, sectionLevel?: number, from?: number, to?: number) => Promise<void>
+  createSummary: (params: { paragraphId: string; summary: string; sectionTitle?: string; sectionLevel?: number; from: number; to: number }) => Promise<void>
   setLanguage: (language: string) => void
 }
 
@@ -241,11 +242,53 @@ export const SchemaSummariesProvider: React.FC<{
     // Language is stored per summary, not globally
   }, [])
 
+  const createSummary = useCallback(async (params: {
+    paragraphId: string
+    summary: string
+    sectionTitle?: string
+    sectionLevel?: number
+    from: number
+    to: number
+  }) => {
+    const summaryId = `${docId}-${params.paragraphId}`
+
+    try {
+      const response = await putJSON<{ summary: SchemaSummary }>(
+        `/project/${projectId}/docs/${docId}/summaries/${params.paragraphId}`,
+        {
+          body: {
+            summary: params.summary,
+            sectionTitle: params.sectionTitle,
+            sectionLevel: params.sectionLevel,
+            language: 'en',
+            from: params.from,
+            to: params.to,
+            status: 'completed',
+          }
+        }
+      )
+      // Update local state with the response
+      setState(prev => ({
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [summaryId]: response.summary,
+        },
+        error: null
+      }))
+    } catch (error) {
+      setState(prev => ({
+        ...prev,
+        error: error as FetchError
+      }))
+    }
+  }, [projectId, docId])
   const actions = {
     generateSummary,
     regenerateSummary,
     deleteSummary,
     updateSummary,
+    createSummary,
     setLanguage,
   }
 
