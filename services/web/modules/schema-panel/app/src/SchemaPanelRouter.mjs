@@ -10,21 +10,21 @@ export default {
     // Get all summaries for a document
     webRouter.get(
       '/project/:projectId/docs/:docId/summaries',
-      AuthorizationMiddleware.ensureProjectAccess,
+      AuthorizationMiddleware.ensureUserCanReadProject,
       SchemaPanelController.getSummaries
     )
 
     // Update a summary for a paragraph
     webRouter.put(
       '/project/:projectId/docs/:docId/summaries/:paragraphId',
-      AuthorizationMiddleware.ensureProjectAccess,
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.updateSummary
     )
 
     // Delete a summary for a paragraph
     webRouter.delete(
       '/project/:projectId/docs/:docId/summaries/:paragraphId',
-      AuthorizationMiddleware.ensureProjectAccess,
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.deleteSummary
     )
   },

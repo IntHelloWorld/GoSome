@@ -1061,11 +1061,6 @@ module.exports = {
     'server-ce-scripts',
     'user-activate',
   ],
-    'history-v1',
-    'launchpad',
-    'server-ce-scripts',
-    'user-activate',
-  ],
   viewIncludes: {},
 
   csp: {
