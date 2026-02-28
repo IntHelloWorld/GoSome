@@ -34,7 +34,7 @@ export const SchemaPanel: React.FC<SchemaPanelProps> = ({
   return (
     <div className={containerClassName} style={styles} data-testid="schema-panel">
       <div className="schema-panel-inner">
-        {!newEditor && !mini && <SchemaPanelHeader />}
+        {!newEditor && !mini && <SchemaPanelHeader view={view} />}
 
         {activeView === 'cur_file' && (
           <div id="schema-panel-current-file" role="tabpanel">

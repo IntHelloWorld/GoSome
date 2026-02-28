@@ -1,21 +1,87 @@
-import React, { memo } from 'react'
+import React, { memo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelHeading } from '@/shared/components/panel-heading'
-import useSchemaPanelLayout from '../hooks/use-schema-panel-layout'
+import { EditorView } from '@codemirror/view'
+import { useParagraphExtraction } from '../hooks/use-paragraph-extraction'
+import { useSchemaSummaries } from '../context/schema-summaries-context'
+import { useAiConfig } from '../hooks/use-ai-config'
 import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
+import OLButton from '@/shared/components/ol/ol-button'
+import useSchemaPanelLayout from '../hooks/use-schema-panel-layout'
 
-const SchemaPanelHeader: React.FC = () => {
+interface SchemaPanelHeaderProps {
+  view: EditorView
+}
+
+const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
   const { closeSchemaPanel } = useSchemaPanelLayout()
   const { t } = useTranslation()
   const newEditor = useIsNewEditorEnabled()
+  const { enabled: aiEnabled } = useAiConfig()
+  const paragraphs = useParagraphExtraction(view.state)
+  const { state, actions } = useSchemaSummaries()
+  const [isGeneratingAll, setIsGeneratingAll] = useState(false)
+  const [generatedCount, setGeneratedCount] = useState(0)
+
+  const handleGenerateAllSummaries = useCallback(async () => {
+    // Filter paragraphs that need summaries (not already generated or generating)
+    const paragraphsToGenerate = paragraphs.filter(paragraph => {
+      const summary = state.summaries[paragraph.id]
+      return !summary || summary.status === 'error'
+    })
+
+    if (paragraphsToGenerate.length === 0) {
+      return
+    }
+
+    setIsGeneratingAll(true)
+    setGeneratedCount(0)
+
+    try {
+      for (let i = 0; i < paragraphsToGenerate.length; i++) {
+        const paragraph = paragraphsToGenerate[i]
+        await actions.generateSummary(paragraph.id, paragraph.text, 'en')
+        setGeneratedCount(i + 1)
+      }
+    } catch (error) {
+      // Continue generating remaining summaries even if one fails
+      console.error('Error generating summary:', error)
+    } finally {
+      setIsGeneratingAll(false)
+      setGeneratedCount(0)
+    }
+  }, [paragraphs, state.summaries, actions])
+
+  // Count how many paragraphs need summaries
+  const paragraphsNeedingSummaries = paragraphs.filter(paragraph => {
+    const summary = state.summaries[paragraph.id]
+    return !summary || summary.status === 'error'
+  }).length
+
+  // Don't show button if AI is not enabled or no paragraphs need summaries
+  const showGenerateAllButton = aiEnabled && paragraphsNeedingSummaries > 0 && !newEditor
 
   return (
     <div className="schema-panel-header">
       {newEditor ? (
         <RailPanelHeader title={t('schema_panel')} />
       ) : (
-        <PanelHeading title={t('schema_panel')} handleClose={closeSchemaPanel} />
+        <PanelHeading title={t('schema_panel')} handleClose={closeSchemaPanel}>
+          {showGenerateAllButton && (
+            <OLButton
+              variant="primary"
+              size="sm"
+              onClick={handleGenerateAllSummaries}
+              isLoading={isGeneratingAll}
+              disabled={isGeneratingAll}
+            >
+              {isGeneratingAll
+                ? `Generating... (${generatedCount}/${paragraphsNeedingSummaries})`
+                : 'Generate All Summaries'}
+            </OLButton>
+          )}
+        </PanelHeading>
       )}
     </div>
   )

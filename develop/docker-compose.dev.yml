@@ -116,6 +116,10 @@ services:
     command: ["node", "--watch", "app.mjs", "--watch-locales"]
     environment:
       - NODE_OPTIONS=--inspect=0.0.0.0:9229
+      - AI_ENABLED=true
+      - AI_MODEL=gpt-4o-mini
+      # AI_BASE_URL=https://api.openai.com/v1
+      # AI_API_KEY=your-key-here
     ports:
       - "127.0.0.1:9229:9229"
     volumes:

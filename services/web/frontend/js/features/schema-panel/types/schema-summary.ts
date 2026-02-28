@@ -1,3 +1,5 @@
+export type SyncStatus = 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+
 export interface SchemaSummary {
   id: string
   docId: string
@@ -11,6 +13,9 @@ export interface SchemaSummary {
   updatedAt: Date
   status: 'pending' | 'generating' | 'completed' | 'error'
   language: string
+  syncStatus: 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+  paragraphHash?: string
+  lastSyncAt?: Date
 }
 
 export type SchemaSummaries = Record<string, SchemaSummary>

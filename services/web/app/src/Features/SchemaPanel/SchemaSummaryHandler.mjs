@@ -9,12 +9,13 @@ async function getSummariesForDoc(docId) {
   return SchemaSummary.find({ docId })
 }
 
-async function upsertSummary(docId, paragraphId, data) {
+async function upsertSummary(projectId, docId, paragraphId, data) {
   return SchemaSummary.findOneAndUpdate(
     { docId, paragraphId },
     {
       $set: {
         ...data,
+        projectId,
         docId,
         paragraphId,
       },

@@ -736,6 +736,17 @@ module.exports = {
   max_json_request_size:
     parseInt(process.env.MAX_JSON_REQUEST_SIZE) || 12 * 1024 * 1024, // 12 MB
 
+  // AI Configuration
+  // ----------------
+  ai: {
+    enabled: process.env.AI_ENABLED === 'true',
+    model: process.env.AI_MODEL || 'gpt-4o-mini',
+    baseUrl: process.env.AI_BASE_URL || 'https://api.openai.com/v1',
+    apiKey: process.env.AI_API_KEY,
+  },
+
+  // Internal configs
+
   // Internal configs
   // ----------------
   path: {

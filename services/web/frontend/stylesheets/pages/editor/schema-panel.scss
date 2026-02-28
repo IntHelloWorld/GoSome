@@ -376,6 +376,66 @@ $highlight-color: #098842;
     align-items: center;
   }
 
+  &__empty-state {
+    padding: var(--spacing-04) var(--spacing-03);
+    border-radius: var(--border-radius-base);
+    background-color: var(--schema-panel-button-hover-bg-color);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-02);
+    text-align: center;
+    animation: schema-panel-fade-in 0.3s ease-out;
+    transition: opacity 0.2s ease;
+  }
+
+  &__empty-state-icon {
+    font-size: 24px;
+    margin-bottom: var(--spacing-01);
+    opacity: 0.6;
+  }
+
+  &__empty-state-title {
+    font-size: var(--font-size-02);
+    font-weight: 600;
+    color: var(--schema-panel-color);
+    margin-bottom: var(--spacing-01);
+  }
+
+  &__empty-state-hint {
+    font-size: var(--font-size-00);
+    color: var(--schema-panel-color-secondary);
+    margin-bottom: var(--spacing-02);
+  }
+
+  &__empty-state-generate {
+    width: 100%;
+    padding: var(--spacing-02) var(--spacing-03);
+    background-color: var(--schema-panel-highlight-color);
+    color: white;
+    border: none;
+    border-radius: var(--border-radius-base);
+    cursor: pointer;
+    font-size: var(--font-size-01);
+    font-weight: 500;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+
+    &:hover {
+      background-color: #077a3b;
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: translateY(0);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+  }
+
   &__pending-content {
     display: flex;
     align-items: center;
@@ -568,5 +628,150 @@ $highlight-color: #098842;
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+
+.schema-panel-status-icon {
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+
+
+/* Loading & Animation Styles */
+
+/* Fade-in animation for content transitions */
+@keyframes schema-panel-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Pulse animation for loading states */
+@keyframes schema-panel-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Shimmer animation for skeleton loading */
+@keyframes schema-panel-shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+/* Smooth fade-in transition for content */
+.schema-panel-summary {
+  animation: schema-panel-fade-in 0.3s ease-out;
+}
+
+/* Loading skeleton styles */
+.schema-panel-summary__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-02);
+  padding: var(--spacing-03);
+  animation: schema-panel-fade-in 0.3s ease-out;
+  
+  &__line {
+    height: 12px;
+    background: linear-gradient(
+      90deg,
+      var(--schema-panel-button-hover-bg-color) 0%,
+      var(--schema-panel-color-secondary) 50%,
+      var(--schema-panel-button-hover-bg-color) 100%
+    );
+    background-size: 200% 100%;
+    animation: schema-panel-shimmer 1.5s infinite;
+    border-radius: var(--border-radius-base);
+    
+    &:nth-child(1) {
+      width: 100%;
+    }
+    
+    &:nth-child(2) {
+      width: 90%;
+    }
+    
+    &:nth-child(3) {
+      width: 95%;
+    }
+    
+    &:nth-child(4) {
+      width: 80%;
+    }
+  }
+}
+
+/* Enhanced spinner for generating state */
+.schema-panel-summary__spinner {
+  transition: opacity 0.3s ease;
+}
+
+/* Pulsing effect for generating status text */
+.schema-panel-summary--generating .schema-panel-summary__status {
+  animation: schema-panel-pulse 1.5s ease-in-out infinite;
+}
+
+/* Smooth transitions for status icon changes */
+.schema-panel-status-icon {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  
+  svg {
+    transition: opacity 0.2s ease;
+  }
+  
+  &--spinning {
+    animation: spin 0.8s linear infinite;
+  }
+}
+
+/* Enhanced hover/focus states for buttons */
+.schema-panel-summary__toggle,
+.schema-panel-summary__generate-btn {
+  transition: 
+    background-color 0.2s ease,
+    transform 0.1s ease,
+    color 0.2s ease,
+    text-decoration 0.2s ease;
+}
+
+/* Content fade transition */
+.schema-panel-summary__content {
+  transition: opacity 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  
+  &--editable {
+    transition: 
+      background-color 0.2s ease,
+      box-shadow 0.2s ease,
+      outline 0.2s ease;
+  }
+}
+
+/* Entry hover transition enhancement */
+.schema-panel-entry {
+  transition: 
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* Pulse animation for pending state */
+.schema-panel-summary--pending {
+  .schema-panel-summary__pending-icon {
+    animation: schema-panel-pulse 1.5s ease-in-out infinite;
   }
 }
