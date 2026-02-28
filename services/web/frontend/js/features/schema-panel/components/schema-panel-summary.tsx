@@ -4,6 +4,9 @@ import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
 import { calculateParagraphNumbering, formatParagraphNumber } from '../utils/paragraph-numbering'
 import { useSchemaSummaries } from '../context/schema-summaries-context'
+import { useSyncStatus } from '../hooks/use-sync-status'
+import SchemaPanelStatusIcon from './schema-panel-status-icon'
+import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
 
 const SUMMARY_FOLD_THRESHOLD = 200
 
@@ -12,6 +15,7 @@ interface SchemaPanelSummaryProps {
   summary?: SchemaSummary
   allParagraphs?: ExtractedParagraph[]
   onGenerate: () => void
+  isLoading?: boolean
 }
 
 export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
@@ -19,11 +23,14 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   summary,
   allParagraphs,
   onGenerate,
+  isLoading = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false)
   const [hasBeenEdited, setHasBeenEdited] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const { actions } = useSchemaSummaries()
+  
+  const { status: syncStatus } = useSyncStatus(paragraph, summary)
 
   const paragraphIcon = getParagraphIcon(paragraph)
   
@@ -59,6 +66,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [summary, isEditable, actions, paragraph])
 
+  const handleStatusIconClick = useCallback(() => {
+    if (syncStatus === 'error') {
+      actions.retry(paragraph.id)
+    }
+  }, [syncStatus, actions, paragraph.id])
+
   const renderHeader = () => (
     <>
       <span className="schema-panel-summary__type-icon">{paragraphIcon}</span>
@@ -73,15 +86,88 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       {hasSummary && (
         <span className="schema-panel-summary__status-indicator">✓</span>
       )}
+      <SchemaPanelStatusIcon 
+        status={syncStatus}
+        size={14}
+        className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
+        onClick={handleStatusIconClick}
+      />
     </>
   )
 
+
+  // Loading state - show skeleton
+  if (isLoading) {
+    return (
+      <div className="schema-panel-summary">
+        <div className="schema-panel-summary__header">
+          {renderHeader()}
+        </div>
+        <div className="schema-panel-summary__skeleton">
+          <div className="schema-panel-summary__skeleton__line" />
+          <div className="schema-panel-summary__skeleton__line" />
+          <div className="schema-panel-summary__skeleton__line" />
+          <div className="schema-panel-summary__skeleton__line" />
+        </div>
+        {paragraph.type === 'paragraph' && (
+          <SchemaPanelAiButtons
+            paragraphId={paragraph.id}
+            paragraphText={paragraph.text}
+            summary={undefined}
+            sectionTitle={paragraph.sectionTitle}
+            disabled={true}
+          />
+        )}
+      </div>
+    )
+  }
+
+  // Empty state for entries without summaries (paragraph type only)
   if (!summary) {
+    // Environment entries don't show empty state - they show the raw text
+    if (paragraph.type === 'environment') {
+      const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD
+      const displaySummary = isExpanded || !shouldFold ? paragraph.text : paragraph.text.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
+      
+      const handleToggleClick = () => {
+        setIsExpanded(!isExpanded)
+      }
+      
+      return (
+        <div className={classnames('schema-panel-summary', {
+          'schema-panel-summary--environment': paragraph.type === 'environment',
+        })}>
+          <div className="schema-panel-summary__header">
+            {renderHeader()}
+          </div>
+          <div 
+            className="schema-panel-summary__content"
+            ref={contentRef}
+          >
+            {displaySummary}
+          </div>
+          {shouldFold && (
+            <button 
+              className="schema-panel-summary__toggle"
+              onClick={handleToggleClick}
+            >
+              {isExpanded ? 'Show less' : 'Show more'}
+            </button>
+          )}
+        </div>
+      )
+    }
+    
+    // Paragraph entries without summary show empty state
     const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD && !isEditable
     const displaySummary = isExpanded || !shouldFold ? paragraph.text : paragraph.text.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
     
     const handleToggleClick = () => {
       setIsExpanded(!isExpanded)
+    }
+    
+    const handleGenerateClick = () => {
+      onGenerate()
     }
     
     return (
@@ -91,16 +177,19 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <div className="schema-panel-summary__header">
           {renderHeader()}
         </div>
-        <div 
-          className={classnames('schema-panel-summary__content', {
-            'schema-panel-summary__content--editable': isEditable,
-          })}
-          ref={contentRef}
-          contentEditable={isEditable}
-          onBlur={isEditable ? handleBlur : undefined}
-          suppressContentEditableWarning
-        >
-          {displaySummary}
+        <div className="schema-panel-summary__empty-state">
+          <div className="schema-panel-summary__empty-state-icon">
+            <span>📝</span>
+          </div>
+          <div className="schema-panel-summary__empty-state-title">No Summary</div>
+          <div className="schema-panel-summary__empty-state-hint">Click to generate a summary</div>
+          <button 
+            className="schema-panel-summary__empty-state-generate"
+            onClick={handleGenerateClick}
+            disabled={!isEditable}
+          >
+            Generate
+          </button>
         </div>
         {shouldFold && (
           <button 
@@ -156,6 +245,15 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       >
         {displaySummary}
       </div>
+      {paragraph.type === 'paragraph' && (
+        <SchemaPanelAiButtons
+          paragraphId={paragraph.id}
+          paragraphText={paragraph.text}
+          summary={summary.summary}
+          sectionTitle={paragraph.sectionTitle}
+          disabled={!isEditable}
+        />
+      )}
       {shouldFold && (
         <button 
           className="schema-panel-summary__toggle"

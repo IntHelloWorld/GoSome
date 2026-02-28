@@ -27,5 +27,19 @@ export default {
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.deleteSummary
     )
+
+    // Generate summary for a paragraph
+    webRouter.post(
+      '/project/:projectId/docs/:docId/summaries/:paragraphId/generate',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      SchemaPanelController.generateSummary
+    )
+
+    // Generate document from summary
+    webRouter.post(
+      '/project/:projectId/docs/:docId/summaries/:paragraphId/generate-doc',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      SchemaPanelController.generateDocument
+    )
   },
 }

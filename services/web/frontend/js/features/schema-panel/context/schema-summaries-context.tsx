@@ -1,8 +1,30 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import { SchemaSummary } from '../types/schema-summary'
+import { SchemaSummary, SyncStatus } from '../types/schema-summary'
 import { putJSON, getJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
+
+// Retry helper with exponential backoff
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries = 3,
+  initialDelay = 1000
+): Promise<T> {
+  let lastError: Error
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await fn()
+    } catch (error) {
+      lastError = error as Error
+      if (i < maxRetries - 1) {
+        const delay = initialDelay * Math.pow(2, i)
+        console.error(`Request failed, retrying in ${delay}ms... (attempt ${i + 1}/${maxRetries})`, error)
+        await new Promise(resolve => setTimeout(resolve, delay))
+      }
+    }
+  }
+  throw lastError!
+}
 
 export type SchemaSummaries = Record<string, SchemaSummary>
 
@@ -25,6 +47,9 @@ interface SchemaSummariesActions {
   updateSummary: (summaryId: string, summary: string, sectionTitle?: string, sectionLevel?: number, from?: number, to?: number) => Promise<void>
   createSummary: (params: { paragraphId: string; summary: string; sectionTitle?: string; sectionLevel?: number; from: number; to: number }) => Promise<void>
   setLanguage: (language: string) => void
+  generateDocument: (paragraphId: string, summary: string) => Promise<void>
+  updateSyncStatus: (paragraphId: string, status: SyncStatus) => void
+  retry: (paragraphId: string) => Promise<void>
 }
 
 export const useSchemaSummaries = () => {
@@ -45,9 +70,9 @@ export const SchemaSummariesProvider: React.FC<{
   const getSummariesForDoc = useCallback(async () => {
     setState(prev => ({ ...prev, loading: true, error: null }))
     try {
-      const response = await getJSON<{ summaries: SchemaSummary[] }>(
+      const response = await withRetry(() => getJSON<{ summaries: SchemaSummary[] }>(
         `/project/${projectId}/docs/${docId}/summaries`
-      )
+      ))
       const summariesMap: SchemaSummaries = {}
       for (const summary of response.summaries) {
         summariesMap[summary.paragraphId] = summary
@@ -59,6 +84,7 @@ export const SchemaSummariesProvider: React.FC<{
         error: null
       }))
     } catch (error) {
+      console.error('Failed to get summaries after retries:', error)
       setState(prev => ({
         ...prev,
         loading: false,
@@ -89,6 +115,7 @@ export const SchemaSummariesProvider: React.FC<{
           createdAt: new Date(),
           updatedAt: new Date(),
           status: 'generating',
+          syncStatus: 'generating' as SyncStatus,
           language,
         }
       }
@@ -96,7 +123,7 @@ export const SchemaSummariesProvider: React.FC<{
 
     try {
       // Call the API to generate summary
-      await putJSON<{ summary: SchemaSummary }>(
+      await withRetry(() => putJSON<{ summary: SchemaSummary }>(
         `/project/${projectId}/docs/${docId}/summaries/${paragraphId}`,
         {
           body: {
@@ -108,16 +135,18 @@ export const SchemaSummariesProvider: React.FC<{
             to: 0
           }
         }
-      )
+      ))
       // Refresh summaries after generation
       await getSummariesForDoc()
     } catch (error) {
+      console.error('Failed to generate summary after retries:', error)
       setState(prev => ({
         summaries: {
           ...prev.summaries,
           [summaryId]: {
             ...prev.summaries[summaryId]!,
             status: 'error',
+            syncStatus: 'error' as SyncStatus,
             updatedAt: new Date(),
           }
         },
@@ -136,13 +165,14 @@ export const SchemaSummariesProvider: React.FC<{
         [summaryId]: {
           ...prev.summaries[summaryId]!,
           status: 'generating' as const,
+          syncStatus: 'generating' as SyncStatus,
         }
       }
     }))
 
     try {
       // Call the API to regenerate summary (same endpoint as generate)
-      await putJSON<{ summary: SchemaSummary }>(
+      await withRetry(() => putJSON<{ summary: SchemaSummary }>(
         `/project/${projectId}/docs/${docId}/summaries/${summary.paragraphId}`,
         {
           body: {
@@ -154,16 +184,18 @@ export const SchemaSummariesProvider: React.FC<{
             to: summary.to
           }
         }
-      )
+      ))
       // Refresh summaries after regeneration
       await getSummariesForDoc()
     } catch (error) {
+      console.error('Failed to regenerate summary after retries:', error)
       setState(prev => ({
         summaries: {
           ...prev.summaries,
           [summaryId]: {
             ...prev.summaries[summaryId]!,
             status: 'error' as const,
+            syncStatus: 'error' as SyncStatus,
             updatedAt: new Date(),
           }
         },
@@ -193,7 +225,7 @@ export const SchemaSummariesProvider: React.FC<{
     if (!existingSummary) return
 
     try {
-      const response = await putJSON<{ summary: SchemaSummary }>(
+      const response = await withRetry(() => putJSON<{ summary: SchemaSummary }>(
         `/project/${projectId}/docs/${docId}/summaries/${existingSummary.paragraphId}`,
         {
           body: {
@@ -205,7 +237,7 @@ export const SchemaSummariesProvider: React.FC<{
             to: to ?? existingSummary.to
           }
         }
-      )
+      ))
       // Update local state with the response
       setState(prev => ({
         summaries: {
@@ -219,17 +251,20 @@ export const SchemaSummariesProvider: React.FC<{
             to: to ?? existingSummary.to,
             updatedAt: new Date(),
             status: 'completed' as const,
+            syncStatus: 'edited' as SyncStatus,
           }
         },
         error: null
       }))
     } catch (error) {
+      console.error('Failed to update summary after retries:', error)
       setState(prev => ({
         summaries: {
           ...prev.summaries,
           [summaryId]: {
             ...prev.summaries[summaryId]!,
             status: 'error' as const,
+            syncStatus: 'error' as SyncStatus,
             updatedAt: new Date(),
           }
         },
@@ -253,7 +288,7 @@ export const SchemaSummariesProvider: React.FC<{
     const summaryId = params.paragraphId
 
     try {
-      const response = await putJSON<{ summary: SchemaSummary }>(
+      const response = await withRetry(() => putJSON<{ summary: SchemaSummary }>(
         `/project/${projectId}/docs/${docId}/summaries/${params.paragraphId}`,
         {
           body: {
@@ -266,7 +301,7 @@ export const SchemaSummariesProvider: React.FC<{
             status: 'completed',
           }
         }
-      )
+      ))
       // Update local state with the response
       setState(prev => ({
         ...prev,
@@ -277,12 +312,113 @@ export const SchemaSummariesProvider: React.FC<{
         error: null
       }))
     } catch (error) {
+      console.error('Failed to create summary after retries:', error)
       setState(prev => ({
         ...prev,
         error: error as FetchError
       }))
     }
   }, [projectId, docId])
+
+  // Generate document from summary (inserts summary into the document)
+  const generateDocument = useCallback(async (paragraphId: string, summary: string) => {
+    const existingSummary = state.summaries[paragraphId]
+    if (!existingSummary) return
+
+    // Set status to generating before API call
+    setState(prev => ({
+      summaries: {
+        ...prev.summaries,
+        [paragraphId]: {
+          ...prev.summaries[paragraphId]!,
+          status: 'generating' as const,
+          syncStatus: 'generating' as SyncStatus,
+        }
+      }
+    }))
+
+    try {
+      await withRetry(() => putJSON<{ summary: SchemaSummary }>(
+        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/document`,
+        {
+          body: {
+            summary,
+          }
+        }
+      ))
+      // Update sync status to 'synced' on success
+      setState(prev => ({
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...prev.summaries[paragraphId]!,
+            status: 'completed' as const,
+            syncStatus: 'synced' as SyncStatus,
+            updatedAt: new Date(),
+          }
+        },
+        error: null
+      }))
+    } catch (error) {
+      console.error('Failed to generate document after retries:', error)
+      setState(prev => ({
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...prev.summaries[paragraphId]!,
+            status: 'error' as const,
+            syncStatus: 'error' as SyncStatus,
+            updatedAt: new Date(),
+          }
+        },
+        error: error as FetchError
+      }))
+    }
+  }, [projectId, docId, state.summaries])
+
+  // Update sync status (used for document change detection)
+  const updateSyncStatus = useCallback((paragraphId: string, status: SyncStatus) => {
+    setState(prev => {
+      const existingSummary = prev.summaries[paragraphId]
+      if (!existingSummary) return prev
+
+      return {
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...existingSummary,
+            syncStatus: status,
+            updatedAt: new Date(),
+          }
+        }
+      }
+    })
+  }, [])
+
+  // Retry action for error recovery
+  const retry = useCallback(async (paragraphId: string) => {
+    const summary = state.summaries[paragraphId]
+    if (!summary) return
+
+    // Clear error state and retry the last operation
+    if (summary.syncStatus === 'error') {
+      // Clear the error state first
+      setState(prev => ({
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...prev.summaries[paragraphId]!,
+            status: 'generating' as const,
+            syncStatus: 'generating' as SyncStatus,
+            updatedAt: new Date(),
+          }
+        }
+      }))
+      // Retry generation with the existing summary content
+      await generateSummary(paragraphId, summary.summary, summary.language)
+    }
+  }, [state.summaries, generateSummary])
+
   const actions = {
     generateSummary,
     regenerateSummary,
@@ -290,6 +426,9 @@ export const SchemaSummariesProvider: React.FC<{
     updateSummary,
     createSummary,
     setLanguage,
+    generateDocument,
+    updateSyncStatus,
+    retry,
   }
 
   return (
