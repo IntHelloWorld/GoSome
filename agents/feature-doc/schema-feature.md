@@ -6,6 +6,7 @@ The Schema Panel is a left-side panel displaying LLM-generated summaries for eac
 
 **Key Features:**
 - Paragraph extraction using blank lines and section headers as delimiters
+- Section title tracking (without numbering) for context
 - Visual correspondence: Bezier curves with range highlight bars connecting entries to paragraphs
 - Summary folding (200 character threshold)
 - Two views: Current File and Overview
@@ -63,11 +64,14 @@ features/schema-panel/
 │   └── schema-panel-providers.tsx
 ├── extensions/
 │   └── schema-panel-highlights.ts
-└── hooks/
-    ├── use-paragraph-extraction.ts
-    ├── use-schema-panel-layout.ts
-    ├── use-schema-language.ts
-    └── use-schema-panel-styles.ts
+├── hooks/
+│   ├── use-paragraph-extraction.ts
+│   ├── use-schema-panel-layout.ts
+│   ├── use-schema-language.ts
+│   └── use-schema-panel-styles.ts
+└── utils/
+    ├── paragraph-icon.ts
+    └── paragraph-numbering.ts
 ```
 
 ## Core Features
@@ -76,7 +80,59 @@ features/schema-panel/
 
 **File:** `hooks/use-paragraph-extraction.ts`
 
-Identifies paragraph boundaries via blank lines and section commands, extracts text between boundaries, generates unique IDs (`para-0`, `para-1`, etc.).
+**Process:**
+1. **Section extraction**: Uses Lezer syntax tree to extract section nodes (Section, SubSection, Chapter, etc.), extracting titles from `\section{Title}` commands with proper brace matching for nested commands like `\section{\textbf{Title}}`
+2. **Environment detection**: Identifies content environments (figure, table, equation, etc.) using syntax tree, filters out nested environments (e.g., tabular inside table)
+3. **Paragraph segmentation**: Uses line-based approach with blank line detection for non-environment paragraphs
+4. **Section matching**: Each paragraph is matched to the most recent preceding section for context display
+
+**Paragraph Types:**
+- Regular paragraphs: Extracted via blank line delimiters, assigned section title
+- Environment paragraphs (figure/table/etc.): Extracted via syntax tree, caption takes priority over section title
+
+**SectionInfo Interface:**
+```typescript
+interface SectionInfo {
+  title?: string      // Section title text (without numbering)
+  level: number       // Hierarchy level for matching
+  from: number        // Start position
+  to: number          // End position
+}
+```
+
+### Entry Header Display
+
+**File:** `components/schema-panel-summary.tsx`
+
+**Header Layout:** `[Type Icon] [Section Title/Caption (75%)] [Number] [Status ✓]`
+
+**Type Icons:**
+- 📄 Regular paragraph
+- 🖼️ Figure environment
+- 📊 Table environment
+- 🔢 Algorithm environment
+- 📋 Other environments
+
+**Numbering (by type, independent counters):**
+- Regular paragraphs: P1, P2, P3...
+- Figures: F1, F2, F3...
+- Tables: T1, T2, T3...
+- Algorithms: A1, A2, A3...
+- Other environments: E1, E2, E3...
+
+**Title Priority:**
+1. Environment caption (if available)
+2. Section title (if available)
+3. Empty (no title displayed)
+
+**Example:**
+```
+📄 Introduction                           P1 ✓
+📄 Related Work                           P2 ✓
+📄 Deep Learning Methods                  P3 ✓
+🖼️ System Architecture Overview           F1 ✓
+📊 Comparison with state-of-the-art       T1 ✓
+```
 
 ### Visual Correspondence
 
@@ -147,6 +203,29 @@ Entry ───╮
   pointer-events: none;
 }
 
+.schema-panel-summary {
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-02);
+  }
+  
+  &__section-title {
+    flex: 1 1 75%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  &__number {
+    flex-shrink: 0;
+    background-color: var(--schema-panel-button-hover-bg-color);
+    padding: var(--spacing-01) var(--spacing-02);
+    border-radius: var(--border-radius-base);
+  }
+}
+
 .ol-schema-paragraph-highlight {
   background-color: var(--schema-panel-highlight-bg);
   border-left: 3px solid var(--schema-panel-highlight-color);
@@ -177,31 +256,4 @@ interface Features {
 1. **CSS Import**: Import `schema-panel.scss` in `stylesheets/pages/all.scss`
 2. **CodeMirror Extension**: Register `schemaPanelHighlights()` in `features/source-editor/extensions/index.ts`
 3. **Entry Registration**: Entry components self-register to ensure proper timing
-
-## Common Pitfalls
-
-### Entry Ref Not Set
-
-**Symptom:** `positionedEntries` always empty, connector lines not rendered
-
-**Root Cause:** Parent's `registerEntry` runs after child's `updateEntry`, so entry doesn't exist when ref is set
-
-**Fix:** Entry component calls `registerEntry` before `updateEntry` in its useEffect:
-```typescript
-useEffect(() => {
-  registerEntry(paragraph.id, paragraph.from, paragraph.to)
-  updateEntry(paragraph.id, { entryRef })
-}, [paragraph.id, paragraph.from, paragraph.to])
-```
-
-### Hover State Stuck
-
-**Symptom:** Multiple entries stay highlighted after hovering
-
-**Fix:** Clear all hover states before setting new one in `handleEntryHover`
-
-### Initial Curve Misalignment
-
-**Symptom:** Curve doesn't connect to entry on first render, requires scroll to fix
-
-**Fix:** Use `requestAnimationFrame` loop for first 5 frames to catch layout shifts
+4. **Summary Key Matching**: Use `${docId}-${paragraphId}` format for summary lookup

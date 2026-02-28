@@ -9,6 +9,7 @@ import { SchemaPanelEmptyState } from './schema-panel-empty-state'
 import type { ExtractedParagraph } from '../types/schema-summary'
 import { positionSchemaItems } from '../utils/position-items'
 import useEventListener from '@/shared/hooks/use-event-listener'
+import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 
 interface SchemaPanelCurrentFileProps {
   view: EditorView
@@ -23,6 +24,8 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   const { setHoveredParagraphId } = useSchemaPanelHover()
   const { registerEntry, unregisterEntry, updateEntry } = useSchemaPanelConnector()
   const registeredIdsRef = useRef<Set<string>>(new Set())
+  const { currentDocumentId } = useEditorOpenDocContext()
+  const docId = currentDocumentId || 'default'
 
   // Register entries on mount or when paragraphs change (but preserve existing entries)
   useEffect(() => {
@@ -124,7 +127,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
       className="schema-panel-current-file"
     >
       {paragraphs.map((paragraph, index) => {
-        const summary = summaryState.summaries[`${view.state.doc.toString().slice(0, 20)}-${paragraph.id}`]
+        const summary = summaryState.summaries[`${docId}-${paragraph.id}`]
         return (
           <SchemaPanelEntry
             key={paragraph.id}
@@ -133,6 +136,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
             view={view}
             containerRef={containerRef}
             index={index}
+            allParagraphs={paragraphs}
             onPositioned={handleEntryPositioned}
             onHover={handleEntryHover}
             onGenerateSummary={handleGenerateSummary}

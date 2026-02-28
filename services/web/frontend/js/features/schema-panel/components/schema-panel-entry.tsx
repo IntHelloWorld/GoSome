@@ -11,6 +11,7 @@ interface SchemaPanelEntryProps {
   view: EditorView
   containerRef: React.RefObject<HTMLDivElement | null>
   index: number
+  allParagraphs: ExtractedParagraph[]
   onPositioned: (paragraphId: string) => void
   onHover: (paragraphId: string | null) => void
   onGenerateSummary: (paragraph: ExtractedParagraph) => void
@@ -22,6 +23,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   view,
   containerRef,
   index,
+  allParagraphs,
   onPositioned,
   onHover,
   onGenerateSummary,
@@ -128,6 +130,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
         <SchemaPanelSummary
           paragraph={paragraph}
           summary={summary}
+          allParagraphs={allParagraphs}
           onGenerate={handleGenerateClick}
         />
       </div>
