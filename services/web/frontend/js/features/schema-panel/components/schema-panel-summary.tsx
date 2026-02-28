@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useState, useCallback, useRef } from 'react'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
 import { calculateParagraphNumbering, formatParagraphNumber } from '../utils/paragraph-numbering'
+import { useSchemaSummaries } from '../context/schema-summaries-context'
 
 const SUMMARY_FOLD_THRESHOLD = 200
 
@@ -20,6 +21,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   onGenerate,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false)
+  const [hasBeenEdited, setHasBeenEdited] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const { actions } = useSchemaSummaries()
 
   const paragraphIcon = getParagraphIcon(paragraph)
   
@@ -28,6 +32,18 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   const paragraphNumber = numbering ? formatParagraphNumber(numbering) : ''
 
   const hasSummary = summary && summary.status === 'completed'
+
+  const isEditable = paragraph.type === 'paragraph' && hasSummary
+
+  const handleBlur = useCallback(() => {
+    if (!contentRef.current || !summary || !isEditable) return
+    
+    const newContent = contentRef.current.innerText
+    if (newContent !== summary.summary) {
+      setHasBeenEdited(true)
+      actions.updateSummary(summary.id, newContent)
+    }
+  }, [summary, isEditable, actions])
 
   const renderHeader = () => (
     <>
@@ -108,7 +124,14 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       <div className="schema-panel-summary__header">
         {renderHeader()}
       </div>
-      <div className="schema-panel-summary__content">
+      <div 
+        className={classnames('schema-panel-summary__content', {
+          'schema-panel-summary__content--editable': isEditable,
+        })}
+        ref={contentRef}
+        contentEditable={isEditable}
+        onBlur={isEditable ? handleBlur : undefined}
+      >
         {displaySummary}
       </div>
       {shouldFold && (

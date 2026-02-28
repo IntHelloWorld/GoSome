@@ -1,88 +1,53 @@
 import { expressify } from '@overleaf/promise-utils'
-import { Summary } from '../../models/Summary.mjs'
+import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
 
-/**
- * Get all summaries for a document
- */
-async function getSummaries(req, res) {
-  const { projectId, docId } = req.params
-
+async function getSummaries(req, res, next) {
   try {
-    const summaries = await Summary.find({
-      project_id: projectId,
-      doc_id: docId
-    }).exec()
-
+    const { docId } = req.params
+    const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(docId)
     res.json({ summaries })
   } catch (error) {
-    res.status(500).json({
-      message: 'Error fetching summaries',
-      error: error.message
-    })
+    next(error)
   }
 }
 
-/**
- * Update or create a summary for a paragraph
- */
-async function updateSummary(req, res) {
-  const { projectId, docId, paragraphId } = req.params
-  const { content } = req.body
-
+async function updateSummary(req, res, next) {
   try {
-    const summary = await Summary.findOneAndUpdate(
+    const { docId, paragraphId } = req.params
+    const { summary, sectionTitle, sectionLevel, language, from, to } = req.body
+    
+    const result = await SchemaSummaryHandler.promises.upsertSummary(
+      docId,
+      paragraphId,
       {
-        project_id: projectId,
-        doc_id: docId,
-        paragraph_id: paragraphId
-      },
-      {
-        project_id: projectId,
-        doc_id: docId,
-        paragraph_id: paragraphId,
-        content
-      },
-      {
-        upsert: true,
-        new: true
+        summary: summary || '',
+        sectionTitle,
+        sectionLevel,
+        language: language || 'en',
+        from: from || 0,
+        to: to || 0,
+        status: 'completed',
       }
-    ).exec()
-
-    res.json({ summary })
+    )
+    
+    res.json({ summary: result })
   } catch (error) {
-    res.status(500).json({
-      message: 'Error updating summary',
-      error: error.message
-    })
+    next(error)
   }
 }
 
-/**
- * Delete a summary for a paragraph
- */
-async function deleteSummary(req, res) {
-  const { projectId, docId, paragraphId } = req.params
-
+async function deleteSummary(req, res, next) {
   try {
-    await Summary.deleteOne({
-      project_id: projectId,
-      doc_id: docId,
-      paragraph_id: paragraphId
-    }).exec()
-
-    res.json({ message: 'Summary deleted successfully' })
+    const { docId, paragraphId } = req.params
+    await SchemaSummaryHandler.promises.deleteSummary(docId, paragraphId)
+    res.json({ success: true })
   } catch (error) {
-    res.status(500).json({
-      message: 'Error deleting summary',
-      error: error.message
-    })
+    next(error)
   }
 }
 
-const SchemaPanelController = {
+export default {
   getSummaries: expressify(getSummaries),
   updateSummary: expressify(updateSummary),
-  deleteSummary: expressify(deleteSummary)
+  deleteSummary: expressify(deleteSummary),
 }
-
-export default SchemaPanelController

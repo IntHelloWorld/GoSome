@@ -1,0 +1,26 @@
+import mongoose from '../infrastructure/Mongoose.mjs'
+const { Schema } = mongoose
+
+const SchemaSummarySchema = new Schema(
+  {
+    docId: { type: Schema.Types.ObjectId, ref: 'Doc', required: true, index: true },
+    paragraphId: { type: String, required: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    from: { type: Number, required: true },
+    to: { type: Number, required: true },
+    summary: { type: String, default: '' },
+    sectionTitle: { type: String },
+    sectionLevel: { type: Number },
+    status: {
+      type: String,
+      enum: ['pending', 'generating', 'completed', 'error'],
+      default: 'pending',
+    },
+    language: { type: String, default: 'en' },
+  },
+  { timestamps: true }
+)
+
+SchemaSummarySchema.index({ docId: 1, paragraphId: 1 }, { unique: true })
+
+export const SchemaSummary = mongoose.model('SchemaSummary', SchemaSummarySchema)

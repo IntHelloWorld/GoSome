@@ -7,22 +7,25 @@ export default {
   apply(webRouter) {
     logger.debug({}, 'Init schema-panel router')
 
+    // Get all summaries for a document
     webRouter.get(
       '/project/:projectId/docs/:docId/summaries',
       AuthorizationMiddleware.ensureProjectAccess,
       SchemaPanelController.getSummaries
     )
 
+    // Update a summary for a paragraph
     webRouter.put(
       '/project/:projectId/docs/:docId/summaries/:paragraphId',
       AuthorizationMiddleware.ensureProjectAccess,
       SchemaPanelController.updateSummary
     )
 
+    // Delete a summary for a paragraph
     webRouter.delete(
       '/project/:projectId/docs/:docId/summaries/:paragraphId',
       AuthorizationMiddleware.ensureProjectAccess,
       SchemaPanelController.deleteSummary
     )
-  }
+  },
 }

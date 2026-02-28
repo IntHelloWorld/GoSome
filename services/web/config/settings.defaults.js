@@ -1057,6 +1057,12 @@ module.exports = {
   moduleImportSequence: [
     'history-v1',
     'launchpad',
+    'schema-panel',
+    'server-ce-scripts',
+    'user-activate',
+  ],
+    'history-v1',
+    'launchpad',
     'server-ce-scripts',
     'user-activate',
   ],
