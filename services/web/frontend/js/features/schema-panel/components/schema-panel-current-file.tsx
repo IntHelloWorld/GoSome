@@ -127,7 +127,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
       className="schema-panel-current-file"
     >
       {paragraphs.map((paragraph, index) => {
-        const summary = summaryState.summaries[`paragraph.id`]
+        const summary = summaryState.summaries[paragraph.id]
         return (
           <SchemaPanelEntry
             key={paragraph.id}

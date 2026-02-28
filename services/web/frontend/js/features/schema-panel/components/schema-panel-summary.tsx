@@ -44,7 +44,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     if (newContent && newContent !== currentContent) {
       setHasBeenEdited(true)
       if (summary) {
-        actions.updateSummary(summary.id, newContent)
+        actions.updateSummary(summary.paragraphId, newContent)
       } else {
         // Create a new summary for this paragraph
         actions.createSummary({
