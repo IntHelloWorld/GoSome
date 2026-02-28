@@ -7,6 +7,7 @@ import { useSchemaSummaries } from '../context/schema-summaries-context'
 import { useSyncStatus } from '../hooks/use-sync-status'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
+import OLButton from '@/shared/components/ol/ol-button'
 
 const SUMMARY_FOLD_THRESHOLD = 200
 
@@ -27,6 +28,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false)
   const [hasBeenEdited, setHasBeenEdited] = useState(false)
+  const [summaryText, setSummaryText] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
   const { actions } = useSchemaSummaries()
   
@@ -178,18 +180,32 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           {renderHeader()}
         </div>
         <div className="schema-panel-summary__empty-state">
-          <div className="schema-panel-summary__empty-state-icon">
-            <span>📝</span>
-          </div>
-          <div className="schema-panel-summary__empty-state-title">No Summary</div>
-          <div className="schema-panel-summary__empty-state-hint">Click to generate a summary</div>
-          <button 
-            className="schema-panel-summary__empty-state-generate"
-            onClick={handleGenerateClick}
+          <textarea
+            className="schema-panel-summary__empty-state-textarea"
+            placeholder="No Summary Yet"
+            value={summaryText}
+            onChange={(e) => setSummaryText(e.target.value)}
             disabled={!isEditable}
-          >
-            Generate
-          </button>
+            rows={3}
+          />
+          <div className="schema-panel-ai-buttons">
+            <OLButton
+              variant="secondary"
+              size="sm"
+              onClick={() => actions.generateDocument(paragraph.id, summaryText)}
+              disabled={!isEditable || !summaryText.trim()}
+            >
+              Generate from Summary
+            </OLButton>
+            <OLButton
+              variant="primary"
+              size="sm"
+              onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en')}
+              disabled={!isEditable}
+            >
+              Generate from Paragraph
+            </OLButton>
+          </div>
         </div>
         {shouldFold && (
           <button 
