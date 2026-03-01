@@ -264,7 +264,91 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
 
   if (Features.hasFeature('registration-page')) {
     webRouter.get('/register', UserPagesController.registerPage)
+    webRouter.post('/register', async (req, res) => {
+      try {
+        const { name, email, password } = req.body
+        if (!name || !email || !password) {
+          return res.render('user/register', {
+            title: 'register',
+            error: 'Please fill in all fields'
+          })
+        }
+        
+        const AuthenticationManager = await import('./Features/Authentication/AuthenticationManager.mjs')
+        const emailError = AuthenticationManager.default.validateEmail(email)
+        const passwordError = AuthenticationManager.default.validatePassword(password, email)
+        
+        if (emailError || passwordError) {
+          return res.render('user/register', {
+            title: 'register',
+            error: emailError?.message || passwordError?.message || 'Invalid input'
+          })
+        }
+        
+        const UserRegistration = await import('./Features/User/UserRegistrationHandler.mjs')
+        const nameParts = name.trim().split(' ')
+        const firstName = nameParts[0] || 'User'
+        const lastName = nameParts.slice(1).join(' ') || ''
+
+        await UserRegistration.default.promises.registerNewUser({
+          first_name: firstName,
+          last_name: lastName,
+          email: email,
+          password: password,
+        })
+        
+        res.redirect('/login?registered=true')
+      } catch (error) {
+        res.render('user/register', {
+          title: 'register',
+          error: error.message || 'Registration failed'
+        })
+      }
+    })
+    webRouter.get('/user/register', UserPagesController.registerPage)
+    webRouter.post('/user/register', async (req, res) => {
+      try {
+        const { name, email, password } = req.body
+        if (!name || !email || !password) {
+          return res.render('user/register', {
+            title: 'register',
+            error: 'Please fill in all fields'
+          })
+        }
+
+        const AuthenticationManager = await import('./Features/Authentication/AuthenticationManager.mjs')
+        const emailError = AuthenticationManager.default.validateEmail(email)
+        const passwordError = AuthenticationManager.default.validatePassword(password, email)
+        
+        if (emailError || passwordError) {
+          return res.render('user/register', {
+            title: 'register',
+            error: emailError?.message || passwordError?.message || 'Invalid input'
+          })
+        }
+        
+        const UserRegistration = await import('./Features/User/UserRegistrationHandler.mjs')
+        const nameParts = name.trim().split(' ')
+        const firstName = nameParts[0] || 'User'
+        const lastName = nameParts.slice(1).join(' ') || ''
+
+        await UserRegistration.default.promises.registerNewUser({
+          first_name: firstName,
+          last_name: lastName,
+          email: email,
+          password: password,
+        })
+        
+        res.redirect('/login?registered=true')
+      } catch (error) {
+        res.render('user/register', {
+          title: 'register',
+          error: error.message || 'Registration failed'
+        })
+      }
+    })
     AuthenticationController.addEndpointToLoginWhitelist('/register')
+    AuthenticationController.addEndpointToLoginWhitelist('/user/register')
   }
 
   EditorRouter.apply(webRouter, privateApiRouter)
@@ -1303,3 +1387,4 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
 }
 
 export default { initialize, rateLimiters }
+

@@ -4,32 +4,42 @@ block content
 	main#main-content.content.content-alt
 		.container
 			.row
-				.registration-message
-					if sharedProjectData.user_first_name !== undefined
-						h1 #{translate("user_wants_you_to_see_project", {username:sharedProjectData.user_first_name, projectname:""})}
-							em #{sharedProjectData.project_name}
-						div
-							| #{translate("join_sl_to_view_project")}.
-						div
-							| #{translate("already_have_sl_account")}
-							|
-							a(href='/login') #{translate("login_here")}
-					else if newTemplateData.templateName !== undefined
-						h1 #{translate("register_to_edit_template", {templateName:newTemplateData.templateName})}
-
-						div #{translate("already_have_sl_account")}
-							|
-							a(href='/login') #{translate("login_here")}
-
-			.row
 				.col-lg-8.offset-lg-2.col-xl-6.offset-xl-3
 					.card
 						.card-body
 							.page-header
 								h1 #{translate("register")}
-							p
-								| Please contact
-								|
-								strong #{settings.adminEmail}
-								|
-								| to create an account.
+							if sharedProjectData && sharedProjectData.user_first_name !== undefined
+								h2 #{translate("user_wants_you_to_see_project", {username:sharedProjectData.user_first_name, projectname:""})}
+									em #{sharedProjectData.project_name}
+								p #{translate("join_sl_to_view_project")}.
+								p #{translate("already_have_sl_account")}
+									| 
+									a(href='/login') #{translate("login_here")}
+							else if newTemplateData && newTemplateData.templateName !== undefined
+								h2 #{translate("register_to_edit_template", {templateName:newTemplateData.templateName})}
+								p #{translate("already_have_sl_account")}
+									| 
+									a(href='/login') #{translate("login_here")}
+							else
+								form(method="post", action="/user/register")
+									input(type="hidden", name="_csrf", value=csrfToken)
+									
+									.form-group
+										label(for="registerName") #{translate("name")}
+										input.form-control#registerName(type="text", name="name", required=true, autocomplete="name")
+									
+									.form-group
+										label(for="registerEmail") #{translate("email")}
+										input.form-control#registerEmail(type="email", name="email", required=true, autocomplete="email")
+									
+									.form-group
+										label(for="registerPassword") #{translate("password")}
+										input.form-control#registerPassword(type="password", name="password", required=true, autocomplete="new-password", minlength="8")
+									
+									button.btn.btn-primary(type="submit") #{translate("register")}
+								
+								p.text-center
+									| #{translate("already_have_sl_account")}
+									| 
+									a(href='/login') #{translate("login_here")}

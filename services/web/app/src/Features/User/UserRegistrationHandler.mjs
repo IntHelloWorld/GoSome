@@ -14,10 +14,12 @@ import OError from '@overleaf/o-error'
 
 const UserRegistrationHandler = {
   _registrationRequestIsValid(body) {
-    const invalidEmail = AuthenticationManager.validateEmail(body.email || '')
+    const email = typeof body.email === 'string' ? body.email : (body.email?.address || '')
+    const password = typeof body.password === 'string' ? body.password : ''
+    const invalidEmail = AuthenticationManager.validateEmail(email)
     const invalidPassword = AuthenticationManager.validatePassword(
-      body.password || '',
-      body.email
+      password,
+      email
     )
     return !(invalidEmail || invalidPassword)
   },
