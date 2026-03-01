@@ -960,6 +960,11 @@ const _ProjectController = {
         symbolPaletteAvailable: Features.hasFeature('symbol-palette'),
         userRestrictions: Array.from(req.userRestrictions || []),
         showAiErrorAssistant: aiFeaturesAllowed && canUseErrorAssistant,
+        aiConfig: {
+          enabled: Settings.ai?.enabled || false,
+          model: Settings.ai?.model || 'gpt-4o-mini',
+          baseUrl: Settings.ai?.baseUrl || 'https://api.openai.com/v1',
+        },
         detachRole,
         metadata: { viewport: false },
         showUpgradePrompt,

@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import getMeta from '@/utils/meta'
 
 interface AiConfig {
   enabled: boolean
@@ -16,10 +17,11 @@ const STORAGE_KEYS = {
 } as const
 
 export function useAiConfig(): AiConfig {
-  // Get default config from backend settings
-  const defaultEnabled = window.olSettings?.ai?.enabled ?? false
-  const defaultModel = window.olSettings?.ai?.model ?? 'gpt-4o-mini'
-  const defaultBaseUrl = window.olSettings?.ai?.baseUrl ?? 'https://api.openai.com/v1'
+  // Get default config from backend settings via meta tags
+  const metaConfig = getMeta('ol-aiConfig')
+  const defaultEnabled = metaConfig?.enabled ?? false
+  const defaultModel = metaConfig?.model ?? 'gpt-4o-mini'
+  const defaultBaseUrl = metaConfig?.baseUrl ?? 'https://api.openai.com/v1'
 
   // Initialize state with localStorage overrides (except apiKey which is always from localStorage)
   const [model, setModel] = useState<string>(() => {

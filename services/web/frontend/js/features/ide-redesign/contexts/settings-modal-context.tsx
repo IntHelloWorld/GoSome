@@ -29,6 +29,7 @@ import DarkModePdfSetting from '../components/settings/appearance-settings/dark-
 import { useProjectSettingsContext } from '@/features/editor-left-menu/context/project-settings-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import ProjectNotificationsSetting from '../components/settings/editor-settings/project-notifications-setting'
+import { AiSettingsSection } from '../components/settings/ai-settings'
 
 const [referenceSearchSettingModule] = importOverleafModules(
   'referenceSearchSetting'
@@ -230,6 +231,23 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
                 key: 'newEditor',
                 component: <NewEditorSetting />,
                 hidden: noNewEditorOptOut,
+              },
+            ],
+          },
+        ],
+      },
+
+      {
+        key: 'ai',
+        title: t('ai_writing'),
+        icon: 'smart_toy' as const,
+        sections: [
+          {
+            key: 'general',
+            settings: [
+              {
+                key: 'ai-settings',
+                component: <AiSettingsSection />,
               },
             ],
           },
