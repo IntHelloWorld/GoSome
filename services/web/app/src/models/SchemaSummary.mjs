@@ -20,11 +20,6 @@ const SchemaSummarySchema = new Schema(
     syncStatus: { type: String, enum: ['empty', 'unsynced', 'synced', 'edited', 'generating', 'error'], default: 'empty' },
     paragraphHash: { type: String },
     lastSyncAt: { type: Date },
-      type: String,
-      enum: ['pending', 'generating', 'completed', 'error'],
-      default: 'pending',
-    },
-    language: { type: String, default: 'en' },
   },
   { timestamps: true }
 )

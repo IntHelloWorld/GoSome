@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react'
 import { SchemaSummary, SyncStatus } from '../types/schema-summary'
-import { putJSON, getJSON } from '@/infrastructure/fetch-json'
+import { putJSON, getJSON, deleteJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
 
@@ -205,13 +205,43 @@ export const SchemaSummariesProvider: React.FC<{
   }, [projectId, docId, state.summaries, getSummariesForDoc])
 
   const deleteSummary = useCallback(async (summaryId: string) => {
-    setState(prev => {
-      const summaries = { ...prev.summaries }
-      delete summaries[summaryId]
-      return { summaries }
-    })
-    // Note: Backend delete endpoint not specified, implement when available
-  }, [])
+    const existingSummary = state.summaries[summaryId]
+    if (!existingSummary) return
+
+    // Optimistically update state
+    setState(prev => ({
+      summaries: {
+        ...prev.summaries,
+        [summaryId]: {
+          ...prev.summaries[summaryId]!,
+          status: 'deleting' as const,
+        }
+      }
+    }))
+
+    try {
+      await withRetry(() => deleteJSON(
+        `/project/${projectId}/docs/${docId}/summaries/${existingSummary.paragraphId}`
+      ))
+      
+      // Remove from state after successful deletion
+      setState(prev => {
+        const summaries = { ...prev.summaries }
+        delete summaries[summaryId]
+        return { summaries }
+      })
+    } catch (error) {
+      console.error('[SchemaSummaries] deleteSummary: Failed', error)
+      // Restore the summary in state
+      setState(prev => ({
+        summaries: {
+          ...prev.summaries,
+          [summaryId]: existingSummary,
+        },
+        error: error as FetchError
+      }))
+    }
+  }, [projectId, docId, state.summaries])
 
   const updateSummary = useCallback(async (
     summaryId: string,
@@ -238,26 +268,19 @@ export const SchemaSummariesProvider: React.FC<{
           }
         }
       ))
-      // Update local state with the response
       setState(prev => ({
         summaries: {
           ...prev.summaries,
           [summaryId]: {
-            ...prev.summaries[summaryId]!,
-            summary,
-            sectionTitle,
-            sectionLevel,
-            from: from ?? existingSummary.from,
-            to: to ?? existingSummary.to,
-            updatedAt: new Date(),
-            status: 'completed' as const,
+            ...response.summary,
+            status: 'completed',
             syncStatus: 'edited' as SyncStatus,
           }
         },
         error: null
       }))
     } catch (error) {
-      console.error('Failed to update summary after retries:', error)
+      console.error('[SchemaSummaries] Failed to update summary after retries:', error)
       setState(prev => ({
         summaries: {
           ...prev.summaries,
@@ -284,6 +307,7 @@ export const SchemaSummariesProvider: React.FC<{
     sectionLevel?: number
     from: number
     to: number
+    language?: string
   }) => {
     const summaryId = params.paragraphId
 
@@ -295,27 +319,47 @@ export const SchemaSummariesProvider: React.FC<{
             summary: params.summary,
             sectionTitle: params.sectionTitle,
             sectionLevel: params.sectionLevel,
-            language: 'en',
+            language: params.language || 'en',
             from: params.from,
             to: params.to,
-            status: 'completed',
           }
         }
       ))
-      // Update local state with the response
       setState(prev => ({
         ...prev,
         summaries: {
           ...prev.summaries,
-          [summaryId]: response.summary,
+          [summaryId]: {
+            ...response.summary,
+            status: 'completed',
+            syncStatus: 'edited' as SyncStatus,
+          },
         },
         error: null
       }))
     } catch (error) {
-      console.error('Failed to create summary after retries:', error)
+      console.error('[SchemaSummaries] Failed to create summary after retries:', error)
       setState(prev => ({
         ...prev,
-        error: error as FetchError
+        error: error as FetchError,
+        summaries: {
+          ...prev.summaries,
+          [summaryId]: {
+            id: summaryId,
+            docId,
+            paragraphId: params.paragraphId,
+            from: params.from,
+            to: params.to,
+            summary: params.summary,
+            sectionTitle: params.sectionTitle,
+            sectionLevel: params.sectionLevel,
+            language: params.language || 'en',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            status: 'error' as const,
+            syncStatus: 'error' as SyncStatus,
+          }
+        }
       }))
     }
   }, [projectId, docId])

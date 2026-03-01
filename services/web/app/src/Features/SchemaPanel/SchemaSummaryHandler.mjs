@@ -1,5 +1,6 @@
 import { SchemaSummary } from '../../models/SchemaSummary.mjs'
 import { callbackify } from '@overleaf/promise-utils'
+import { ObjectId } from 'mongodb'
 
 async function getSummary(docId, paragraphId) {
   return SchemaSummary.findOne({ docId, paragraphId })
@@ -15,8 +16,8 @@ async function upsertSummary(projectId, docId, paragraphId, data) {
     {
       $set: {
         ...data,
-        projectId,
-        docId,
+        projectId: new ObjectId(projectId),
+        docId: new ObjectId(docId),
         paragraphId,
       },
     },

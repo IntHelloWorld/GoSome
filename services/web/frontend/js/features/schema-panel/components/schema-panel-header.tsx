@@ -19,10 +19,11 @@ const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
   const { t } = useTranslation()
   const newEditor = useIsNewEditorEnabled()
   const { enabled: aiEnabled } = useAiConfig()
-  const paragraphs = useParagraphExtraction(view.state)
   const { state, actions } = useSchemaSummaries()
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
   const [generatedCount, setGeneratedCount] = useState(0)
+  
+  const paragraphs = useParagraphExtraction(view?.state ?? null as any)
 
   const handleGenerateAllSummaries = useCallback(async () => {
     // Filter paragraphs that need summaries (not already generated or generating)

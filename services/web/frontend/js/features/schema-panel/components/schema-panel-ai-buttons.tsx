@@ -1,13 +1,11 @@
 import React from 'react'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useSchemaSummaries } from '../context/schema-summaries-context'
-import { useAiConfig } from '../hooks/use-ai-config'
 
 interface SchemaPanelAiButtonsProps {
   paragraphId: string
   paragraphText: string
   summary?: string
-  sectionTitle?: string
   disabled?: boolean
 }
 
@@ -15,11 +13,9 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   paragraphId,
   paragraphText,
   summary,
-  sectionTitle,
   disabled = false,
 }) => {
   const { actions, state } = useSchemaSummaries()
-  const { enabled: aiEnabled } = useAiConfig()
 
   const existingSummary = state.summaries[paragraphId]
   const isGenerating = existingSummary?.status === 'generating'
@@ -36,15 +32,16 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   }
 
   const handleRetry = async () => {
-    await actions.retry(paragraphId)
+    try {
+      await actions.retry(paragraphId)
+    } catch (error) {
+      console.error('[SchemaPanelAiButtons] Retry failed:', error)
+    }
   }
 
-  if (!aiEnabled) {
-    return null
-  }
-
+  // Always render the buttons with the same layout as empty state
   return (
-    <div className="schema-panel-ai-buttons">
+    <div className="schema-panel-summary__empty-state-actions">
       {hasError ? (
         <OLButton
           variant="danger-ghost"
@@ -58,22 +55,24 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
         <OLButton
           variant="secondary"
           size="sm"
+          leadingIcon="arrow_back"
           onClick={handleGenerateSummary}
           isLoading={isGenerating}
           disabled={disabled || isGenerating}
         >
-          Generate Summary
+          Summarize
         </OLButton>
       )}
       {summary && (
         <OLButton
           variant="primary"
           size="sm"
+          trailingIcon="arrow_forward"
           onClick={handleGenerateDocument}
           isLoading={isGenerating}
-          disabled={disabled || isGenerating || !summary}
+          disabled={disabled || isGenerating}
         >
-          Generate Document
+          Generation
         </OLButton>
       )}
     </div>

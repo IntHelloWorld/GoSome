@@ -4,8 +4,8 @@ import AiSummaryService from '../../../../app/src/AiSummaryService.mjs'
 
 async function getSummaries(req, res, next) {
   try {
-    const { docId } = req.params
-    const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(docId)
+    const { doc_id } = req.params
+    const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(doc_id)
     res.json({ summaries })
   } catch (error) {
     next(error)
@@ -14,13 +14,22 @@ async function getSummaries(req, res, next) {
 
 async function updateSummary(req, res, next) {
   try {
-    const { projectId, docId, paragraphId } = req.params
+    const { project_id, doc_id, paragraph_id } = req.params
     const { summary, sectionTitle, sectionLevel, language, from, to } = req.body
     
+    console.log('[SchemaPanelController] updateSummary:', {
+      project_id,
+      doc_id,
+      paragraph_id,
+      summaryLength: summary?.length,
+      from,
+      to,
+    })
+    
     const result = await SchemaSummaryHandler.promises.upsertSummary(
-      projectId,
-      docId,
-      paragraphId,
+      project_id,
+      doc_id,
+      paragraph_id,
       {
         summary: summary || '',
         sectionTitle,
@@ -32,25 +41,34 @@ async function updateSummary(req, res, next) {
       }
     )
     
+    console.log('[SchemaPanelController] updateSummary result:', {
+      id: result._id,
+      status: result.status,
+      syncStatus: result.syncStatus,
+    })
+    
     res.json({ summary: result })
   } catch (error) {
+    console.error('[SchemaPanelController] updateSummary error:', error)
     next(error)
   }
 }
 
 async function deleteSummary(req, res, next) {
   try {
-    const { docId, paragraphId } = req.params
-    await SchemaSummaryHandler.promises.deleteSummary(docId, paragraphId)
+    const { project_id, doc_id, paragraph_id } = req.params
+    await SchemaSummaryHandler.promises.deleteSummary(doc_id, paragraph_id)
+    console.log('[SchemaPanelController] deleteSummary success:', { project_id, doc_id, paragraph_id })
     res.json({ success: true })
   } catch (error) {
+    console.error('[SchemaPanelController] deleteSummary error:', error)
     next(error)
   }
 }
 
 async function generateSummary(req, res, next) {
   try {
-    const { projectId, docId, paragraphId } = req.params
+    const { project_id, doc_id, paragraph_id } = req.params
     const { paragraphText, sectionTitle, language } = req.body
 
     const generatedSummary = await AiSummaryService.generateSummary(
@@ -60,9 +78,9 @@ async function generateSummary(req, res, next) {
     )
 
     const result = await SchemaSummaryHandler.promises.upsertSummary(
-      projectId,
-      docId,
-      paragraphId,
+      project_id,
+      doc_id,
+      paragraph_id,
       {
         summary: generatedSummary,
         sectionTitle,
@@ -82,7 +100,7 @@ async function generateSummary(req, res, next) {
 
 async function generateDocument(req, res, next) {
   try {
-    const { paragraphId } = req.params
+    const { paragraph_id } = req.params
     const { summary, sectionTitle } = req.body
 
     const generatedContent = await AiSummaryService.generateDocument(

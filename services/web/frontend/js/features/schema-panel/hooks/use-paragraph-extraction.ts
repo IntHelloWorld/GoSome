@@ -469,6 +469,7 @@ export function useParagraphExtraction(
   }, [state, retryCount])
 
   useEffect(() => {
+    if (!state || retryCount >= MAX_RETRIES) return
     if (retryCount >= MAX_RETRIES) return
 
     const tree = ensureSyntaxTree(state, state.doc.length, 0)

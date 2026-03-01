@@ -9,35 +9,35 @@ export default {
 
     // Get all summaries for a document
     webRouter.get(
-      '/project/:projectId/docs/:docId/summaries',
+      '/project/:project_id/docs/:doc_id/summaries',
       AuthorizationMiddleware.ensureUserCanReadProject,
       SchemaPanelController.getSummaries
     )
 
     // Update a summary for a paragraph
     webRouter.put(
-      '/project/:projectId/docs/:docId/summaries/:paragraphId',
+      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.updateSummary
     )
 
     // Delete a summary for a paragraph
     webRouter.delete(
-      '/project/:projectId/docs/:docId/summaries/:paragraphId',
+      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.deleteSummary
     )
 
     // Generate summary for a paragraph
     webRouter.post(
-      '/project/:projectId/docs/:docId/summaries/:paragraphId/generate',
+      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.generateSummary
     )
 
     // Generate document from summary
     webRouter.post(
-      '/project/:projectId/docs/:docId/summaries/:paragraphId/generate-doc',
+      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate-doc',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaPanelController.generateDocument
     )

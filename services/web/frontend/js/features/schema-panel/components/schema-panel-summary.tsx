@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react'
+import React, { useState, useCallback, useRef, useEffect } from 'react'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
@@ -8,8 +8,6 @@ import { useSyncStatus } from '../hooks/use-sync-status'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
 import OLButton from '@/shared/components/ol/ol-button'
-
-const SUMMARY_FOLD_THRESHOLD = 200
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -26,11 +24,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   onGenerate,
   isLoading = false,
 }) => {
-  const [isExpanded, setIsExpanded] = useState(false)
-  const [hasBeenEdited, setHasBeenEdited] = useState(false)
   const [summaryText, setSummaryText] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
-  const { actions } = useSchemaSummaries()
+  const lastSavedContentRef = useRef<string>('')
+  const { actions, state } = useSchemaSummaries()
   
   const { status: syncStatus } = useSyncStatus(paragraph, summary)
 
@@ -50,9 +47,13 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     const newContent = contentRef.current.innerText.trim()
     const currentContent = summary?.summary || paragraph.text
     
-    if (newContent && newContent !== currentContent) {
-      setHasBeenEdited(true)
-      if (summary) {
+    if (newContent !== currentContent) {
+      if (newContent === '') {
+        // Delete summary when content is empty
+        if (summary) {
+          actions.deleteSummary(paragraph.id)
+        }
+      } else if (summary) {
         actions.updateSummary(summary.paragraphId, newContent)
       } else {
         // Create a new summary for this paragraph
@@ -74,6 +75,73 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [syncStatus, actions, paragraph.id])
 
+  const saveEmptyStateSummary = useCallback(async (content: string) => {
+    const currentSummary = state.summaries[paragraph.id] || summary
+    const trimmedContent = content.trim()
+
+    try {
+      if (trimmedContent === '') {
+        // Delete summary when content is empty
+        if (currentSummary) {
+          await actions.deleteSummary(paragraph.id)
+        }
+        lastSavedContentRef.current = ''
+      } else {
+        // Skip if content hasn't changed since last save
+        if (trimmedContent === lastSavedContentRef.current) {
+          return
+        }
+
+        // Create or update summary with content
+        if (currentSummary) {
+          await actions.updateSummary(
+            currentSummary.paragraphId,
+            trimmedContent,
+            paragraph.sectionTitle,
+            paragraph.sectionLevel,
+            paragraph.from,
+            paragraph.to
+          )
+        } else {
+          await actions.createSummary({
+            paragraphId: paragraph.id,
+            summary: trimmedContent,
+            sectionTitle: paragraph.sectionTitle,
+            sectionLevel: paragraph.sectionLevel,
+            from: paragraph.from,
+            to: paragraph.to,
+          })
+        }
+        lastSavedContentRef.current = trimmedContent
+      }
+    } catch (error) {
+      console.error('[SchemaPanel] Failed to save summary:', error)
+    }
+    // Note: Don't reset summaryText here to preserve user's input and formatting
+    // Note: Don't call setHasBeenEdited here to avoid re-render and focus loss
+  }, [state.summaries, summary, paragraph, actions])
+
+  const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const newValue = e.target.value
+    setSummaryText(newValue)
+    // Don't save on change - only save on blur to avoid focus loss
+  }, [])
+
+  const handleTextareaBlur = useCallback((e: React.FocusEvent<HTMLTextAreaElement>) => {
+    // Save on blur
+    saveEmptyStateSummary(e.target.value)
+  }, [saveEmptyStateSummary])
+
+  useEffect(() => {
+    // Only reset summaryText when summary is deleted
+    if (!summary) {
+      lastSavedContentRef.current = ''
+      setSummaryText('')
+    } else if (lastSavedContentRef.current === '' && summary.summary) {
+      lastSavedContentRef.current = summary.summary
+    }
+  }, [summary])
+
   const renderHeader = () => (
     <>
       <span className="schema-panel-summary__type-icon">{paragraphIcon}</span>
@@ -84,9 +152,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       )}
       {paragraphNumber && (
         <span className="schema-panel-summary__number">{paragraphNumber}</span>
-      )}
-      {hasSummary && (
-        <span className="schema-panel-summary__status-indicator">✓</span>
       )}
       <SchemaPanelStatusIcon 
         status={syncStatus}
@@ -116,25 +181,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphId={paragraph.id}
             paragraphText={paragraph.text}
             summary={undefined}
-            sectionTitle={paragraph.sectionTitle}
             disabled={true}
           />
-        )}
-      </div>
-    )
-  }
+      )}
+    </div>
+  )
+}
 
   // Empty state for entries without summaries (paragraph type only)
   if (!summary) {
     // Environment entries don't show empty state - they show the raw text
     if (paragraph.type === 'environment') {
-      const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD
-      const displaySummary = isExpanded || !shouldFold ? paragraph.text : paragraph.text.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
-      
-      const handleToggleClick = () => {
-        setIsExpanded(!isExpanded)
-      }
-      
       return (
         <div className={classnames('schema-panel-summary', {
           'schema-panel-summary--environment': paragraph.type === 'environment',
@@ -146,32 +203,13 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             className="schema-panel-summary__content"
             ref={contentRef}
           >
-            {displaySummary}
+            {paragraph.text}
           </div>
-          {shouldFold && (
-            <button 
-              className="schema-panel-summary__toggle"
-              onClick={handleToggleClick}
-            >
-              {isExpanded ? 'Show less' : 'Show more'}
-            </button>
-          )}
         </div>
       )
     }
     
     // Paragraph entries without summary show empty state
-    const shouldFold = paragraph.text.length > SUMMARY_FOLD_THRESHOLD && !isEditable
-    const displaySummary = isExpanded || !shouldFold ? paragraph.text : paragraph.text.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
-    
-    const handleToggleClick = () => {
-      setIsExpanded(!isExpanded)
-    }
-    
-    const handleGenerateClick = () => {
-      onGenerate()
-    }
-    
     return (
       <div className={classnames('schema-panel-summary', {
         'schema-panel-summary--environment': paragraph.type === 'environment',
@@ -179,42 +217,36 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <div className="schema-panel-summary__header">
           {renderHeader()}
         </div>
-        <div className="schema-panel-summary__empty-state">
-          <textarea
-            className="schema-panel-summary__empty-state-textarea"
-            placeholder="No Summary Yet"
-            value={summaryText}
-            onChange={(e) => setSummaryText(e.target.value)}
+        <textarea
+          ref={null}
+          className="schema-panel-summary__empty-state-textarea"
+          placeholder="Edit writing schema here..."
+          value={summaryText}
+          onChange={handleTextareaChange}
+          onBlur={handleTextareaBlur}
+          disabled={!isEditable}
+          rows={3}
+        />
+        <div className="schema-panel-summary__empty-state-actions">
+          <OLButton
+            variant="secondary"
+            size="sm"
+            leadingIcon="arrow_back"
+            onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en')}
             disabled={!isEditable}
-            rows={3}
-          />
-          <div className="schema-panel-ai-buttons">
-            <OLButton
-              variant="secondary"
-              size="sm"
-              onClick={() => actions.generateDocument(paragraph.id, summaryText)}
-              disabled={!isEditable || !summaryText.trim()}
-            >
-              Generate from Summary
-            </OLButton>
-            <OLButton
-              variant="primary"
-              size="sm"
-              onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en')}
-              disabled={!isEditable}
-            >
-              Generate from Paragraph
-            </OLButton>
-          </div>
-        </div>
-        {shouldFold && (
-          <button 
-            className="schema-panel-summary__toggle"
-            onClick={handleToggleClick}
           >
-            {isExpanded ? 'Show less' : 'Show more'}
-          </button>
-        )}
+            Summarize
+          </OLButton>
+          <OLButton
+            variant="primary"
+            size="sm"
+            trailingIcon="arrow_forward"
+            onClick={() => actions.generateDocument(paragraph.id, summaryText)}
+            disabled={!isEditable || !summaryText.trim()}
+          >
+            Generate
+          </OLButton>
+        </div>
       </div>
     )
   }
@@ -237,13 +269,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     )
   }
 
-  const shouldFold = summary.summary.length > SUMMARY_FOLD_THRESHOLD
-  const displaySummary = isExpanded || !shouldFold ? summary.summary : summary.summary.slice(0, SUMMARY_FOLD_THRESHOLD) + '...'
-
-  const handleToggleClick = () => {
-    setIsExpanded(!isExpanded)
-  }
-
   return (
     <div className={classnames('schema-panel-summary', {
       'schema-panel-summary--environment': paragraph.type === 'environment',
@@ -259,24 +284,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         contentEditable={isEditable}
         onBlur={isEditable ? handleBlur : undefined}
       >
-        {displaySummary}
+        {summary.summary}
       </div>
       {paragraph.type === 'paragraph' && (
-        <SchemaPanelAiButtons
-          paragraphId={paragraph.id}
-          paragraphText={paragraph.text}
-          summary={summary.summary}
-          sectionTitle={paragraph.sectionTitle}
-          disabled={!isEditable}
-        />
-      )}
-      {shouldFold && (
-        <button 
-          className="schema-panel-summary__toggle"
-          onClick={handleToggleClick}
-        >
-          {isExpanded ? 'Show less' : 'Show more'}
-        </button>
+        <div className="schema-panel-summary__empty-state-actions">
+          <SchemaPanelAiButtons
+            paragraphId={paragraph.id}
+            paragraphText={paragraph.text}
+            summary={summary.summary}
+            disabled={!isEditable}
+          />
+        </div>
       )}
     </div>
   )
