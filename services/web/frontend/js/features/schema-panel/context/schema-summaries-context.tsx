@@ -41,7 +41,7 @@ const SchemaSummariesContext = React.createContext<{
 } | null>(null)
 
 interface SchemaSummariesActions {
-  generateSummary: (paragraphId: string, text: string, language: string, currentSummaryText?: string) => Promise<void>
+  generateSummary: (paragraphId: string, text: string, language: string, sectionTitle?: string, currentSummaryText?: string, force?: boolean) => Promise<void>
   regenerateSummary: (summaryId: string) => Promise<void>
   deleteSummary: (summaryId: string) => Promise<void>
   updateSummary: (summaryId: string, summary: string, sectionTitle?: string, sectionLevel?: number, from?: number, to?: number) => Promise<void>
@@ -49,7 +49,7 @@ interface SchemaSummariesActions {
   setLanguage: (language: string) => void
   generateDocument: (paragraphId: string, summary: string) => Promise<string | undefined>
   updateSyncStatus: (paragraphId: string, status: SyncStatus) => void
-  retry: (paragraphId: string, text: string) => Promise<void>
+  retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean) => Promise<void>
 }
 
 export const useSchemaSummaries = () => {
@@ -98,7 +98,14 @@ export const SchemaSummariesProvider: React.FC<{
     getSummariesForDoc()
   }, [getSummariesForDoc])
 
-  const generateSummary = useCallback(async (paragraphId: string, text: string, language: string, currentSummaryText?: string) => {
+  const generateSummary = useCallback(async (paragraphId: string, text: string, language: string, sectionTitle?: string, currentSummaryText?: string, force = false) => {
+    console.log('[SchemaSummariesContext] generateSummary triggered', { paragraphId, force, hasContent: !!currentSummaryText })
+    // Check if we should prompt for confirmation
+    if (!force && currentSummaryText && currentSummaryText.trim().length > 0) {
+      console.log('[SchemaSummariesContext] generateSummary blocked: confirmation required')
+      return // Component should handle confirmation UI
+    }
+
     const summaryId = paragraphId
 
     // Optimistically add the summary in 'generating' state
@@ -130,13 +137,25 @@ export const SchemaSummariesProvider: React.FC<{
     })
 
     try {
+      const storedModel = localStorage.getItem('schema-panel-ai-model')
+      const storedBaseUrl = localStorage.getItem('schema-panel-ai-base-url')
+      const storedApiKey = localStorage.getItem('schema-panel-ai-api-key')
+
+      const aiConfig = storedApiKey ? {
+        model: storedModel,
+        baseUrl: storedBaseUrl,
+        apiKey: storedApiKey
+      } : undefined;
+
       // Call the API to generate summary
       await withRetry(() => postJSON<{ summary: SchemaSummary }>(
         `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate`,
         {
           body: {
             paragraphText: text,
-            language
+            language,
+            sectionTitle,
+            aiConfig
           }
         }
       ))
@@ -392,11 +411,22 @@ export const SchemaSummariesProvider: React.FC<{
     }))
 
     try {
+      const storedModel = localStorage.getItem('schema-panel-ai-model')
+      const storedBaseUrl = localStorage.getItem('schema-panel-ai-base-url')
+      const storedApiKey = localStorage.getItem('schema-panel-ai-api-key')
+
+      const aiConfig = storedApiKey ? {
+        model: storedModel,
+        baseUrl: storedBaseUrl,
+        apiKey: storedApiKey
+      } : undefined;
+
       const response = await withRetry(() => postJSON<{ documentContent: string }>(
         `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate-doc`,
         {
           body: {
             summary,
+            aiConfig
           }
         }
       ))
@@ -453,13 +483,19 @@ export const SchemaSummariesProvider: React.FC<{
   }, [])
 
   // Retry action for error recovery
-  const retry = useCallback(async (paragraphId: string, text: string) => {
+  const retry = useCallback(async (paragraphId: string, text: string, currentSummaryText?: string, force = false) => {
+    console.log('[SchemaSummariesContext] retry triggered', { paragraphId, force })
     const summary = state.summaries[paragraphId]
     if (!summary) return
 
     // Clear error state and retry the last operation
     if (summary.syncStatus === 'error') {
       const target = summary.errorTarget
+
+      if (target === 'summary' && !force && currentSummaryText && currentSummaryText.trim().length > 0) {
+        console.log('[SchemaSummariesContext] retry blocked: confirmation required')
+        return // Component should handle confirmation UI
+      }
 
       // Clear the error state first
       setState(prev => ({
@@ -480,7 +516,7 @@ export const SchemaSummariesProvider: React.FC<{
         await generateDocument(paragraphId, summary.summary)
       } else {
         // Retry summary generation by default
-        await generateSummary(paragraphId, text, summary.language, summary.summary)
+        await generateSummary(paragraphId, text, summary.language, undefined, currentSummaryText || summary.summary, true)
       }
     }
   }, [state.summaries, generateSummary, generateDocument])

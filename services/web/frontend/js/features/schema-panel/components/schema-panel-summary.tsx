@@ -27,6 +27,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   onInsertText,
 }) => {
   const [summaryText, setSummaryText] = useState('')
+  const [currentText, setCurrentText] = useState('')
+  const [isConfirming, setIsConfirming] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const lastSavedContentRef = useRef<string>('')
   const { actions, state } = useSchemaSummaries()
@@ -119,28 +121,32 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     } catch (error) {
       console.error('[SchemaPanel] Failed to save summary:', error)
     }
-    // Note: Don't reset summaryText here to preserve user's input and formatting
-    // Note: Don't call setHasBeenEdited here to avoid re-render and focus loss
   }, [state.summaries, summary, paragraph, actions])
 
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value
     setSummaryText(newValue)
-    // Don't save on change - only save on blur to avoid focus loss
+    if (contentRef.current) {
+      contentRef.current.innerText = newValue
+    }
   }, [])
 
   const handleTextareaBlur = useCallback((e: React.FocusEvent<HTMLTextAreaElement>) => {
-    // Save on blur
     saveEmptyStateSummary(e.target.value)
   }, [saveEmptyStateSummary])
 
   useEffect(() => {
-    // Only reset summaryText when summary is deleted
     if (!summary) {
       lastSavedContentRef.current = ''
       setSummaryText('')
-    } else if (lastSavedContentRef.current === '' && summary.summary) {
-      lastSavedContentRef.current = summary.summary
+      setCurrentText('')
+    } else if (summary.summary) {
+      if (lastSavedContentRef.current === '') {
+        lastSavedContentRef.current = summary.summary
+      }
+      if (currentText === '' || currentText === lastSavedContentRef.current) {
+        setCurrentText(summary.summary)
+      }
     }
   }, [summary])
 
@@ -164,8 +170,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     </>
   )
 
-
-  // Loading state - show skeleton
   if (isLoading) {
     return (
       <div className="schema-panel-summary">
@@ -191,9 +195,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     )
   }
 
-  // Empty state for entries without summaries (paragraph type only)
   if (!summary) {
-    // Environment entries don't show empty state - they show the raw text
     if (paragraph.type === 'environment') {
       return (
         <div className={classnames('schema-panel-summary', {
@@ -212,7 +214,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       )
     }
 
-    // Paragraph entries without summary show empty state
     return (
       <div className={classnames('schema-panel-summary', {
         'schema-panel-summary--environment': paragraph.type === 'environment',
@@ -225,35 +226,80 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           className="schema-panel-summary__empty-state-textarea"
           placeholder="Edit writing schema here..."
           value={summaryText}
-          onChange={handleTextareaChange}
+          onChange={(e) => {
+            handleTextareaChange(e)
+            setCurrentText(e.target.value)
+          }}
           onBlur={handleTextareaBlur}
           disabled={!isEditable}
           rows={3}
         />
         <div className="schema-panel-summary__empty-state-actions">
-          <OLButton
-            variant="secondary"
-            size="sm"
-            leadingIcon="arrow_back"
-            onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en', summaryText)}
-            disabled={!isEditable}
-          >
-            Summarize
-          </OLButton>
-          <OLButton
-            variant="primary"
-            size="sm"
-            trailingIcon="arrow_forward"
-            onClick={async () => {
-              const text = await actions.generateDocument(paragraph.id, summaryText)
-              if (text && onInsertText) {
-                onInsertText(text)
-              }
-            }}
-            disabled={!isEditable || !summaryText.trim()}
-          >
-            Generate
-          </OLButton>
+          {isConfirming ? (
+            <div className="schema-panel-summary__confirmation">
+              <span className="schema-panel-summary__confirmation-label">
+                <span className="material-symbols">warning</span>
+                Overwrite existing content?
+              </span>
+              <div className="schema-panel-summary__confirmation-buttons">
+                <OLButton
+                  variant="primary"
+                  size="sm"
+                  leadingIcon="check"
+                  onClick={() => {
+                    setIsConfirming(false)
+                    actions.generateSummary(paragraph.id, paragraph.text || '', 'en', paragraph.sectionTitle, currentText, true)
+                  }}
+                >
+                  Confirm
+                </OLButton>
+                <OLButton
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon="close"
+                  onClick={() => {
+                    setIsConfirming(false)
+                  }}
+                >
+                  Cancel
+                </OLButton>
+              </div>
+            </div>
+          ) : (
+            <>
+              <OLButton
+                variant="secondary"
+                size="sm"
+                leadingIcon="arrow_back"
+                onClick={() => {
+                  if (currentText && currentText.trim().length > 0) {
+                    setIsConfirming(true)
+                  } else {
+                    actions.generateSummary(paragraph.id, paragraph.text || '', 'en', paragraph.sectionTitle, currentText, true)
+                  }
+                }}
+                isLoading={state.summaries[paragraph.id]?.status === 'generating' && state.summaries[paragraph.id]?.errorTarget !== 'document'}
+                disabled={!isEditable || state.summaries[paragraph.id]?.status === 'generating'}
+              >
+                Summarize
+              </OLButton>
+              <OLButton
+                variant="primary"
+                size="sm"
+                trailingIcon="arrow_forward"
+                onClick={async () => {
+                  const text = await actions.generateDocument(paragraph.id, currentText)
+                  if (text && onInsertText) {
+                    onInsertText(text)
+                  }
+                }}
+                isLoading={state.summaries[paragraph.id]?.status === 'generating' && state.summaries[paragraph.id]?.errorTarget === 'document'}
+                disabled={!isEditable || !currentText.trim() || state.summaries[paragraph.id]?.status === 'generating'}
+              >
+                Generate
+              </OLButton>
+            </>
+          )}
         </div>
       </div>
     )
@@ -292,6 +338,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           ref={contentRef}
           contentEditable={isEditable}
           onBlur={isEditable ? handleBlur : undefined}
+          onInput={(e) => {
+            setCurrentText(e.currentTarget.innerText)
+          }}
         >
           {summary.summary}
         </div>
@@ -300,9 +349,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             <SchemaPanelAiButtons
               paragraphId={paragraph.id}
               paragraphText={paragraph.text}
-              summary={summary.summary}
+              summary={currentText}
               disabled={!isEditable}
               onInsertText={onInsertText}
+              sectionTitle={paragraph.sectionTitle}
             />
           </div>
         )}
@@ -324,6 +374,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         ref={contentRef}
         contentEditable={isEditable}
         onBlur={isEditable ? handleBlur : undefined}
+        onInput={(e) => {
+          setCurrentText(e.currentTarget.innerText)
+        }}
       >
         {summary.summary}
       </div>
@@ -332,9 +385,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           <SchemaPanelAiButtons
             paragraphId={paragraph.id}
             paragraphText={paragraph.text}
-            summary={summary.summary}
+            summary={currentText}
             disabled={!isEditable}
             onInsertText={onInsertText}
+            sectionTitle={paragraph.sectionTitle}
           />
         </div>
       )}

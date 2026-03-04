@@ -22,10 +22,11 @@ const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
   const { state, actions } = useSchemaSummaries()
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
   const [generatedCount, setGeneratedCount] = useState(0)
-  
+  const [isConfirming, setIsConfirming] = useState(false)
+
   const paragraphs = useParagraphExtraction(view?.state ?? null as any)
 
-  const handleGenerateAllSummaries = useCallback(async () => {
+  const handleGenerateAllSummaries = useCallback(async (force = false) => {
     // Filter paragraphs that need summaries (not already generated or generating)
     const paragraphsToGenerate = paragraphs.filter(paragraph => {
       const summary = state.summaries[paragraph.id]
@@ -36,13 +37,27 @@ const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
       return
     }
 
+    // Check if any of these paragraphs have unsaved text in their summary boxes
+    if (!force) {
+      const hasExistingContent = paragraphsToGenerate.some(p => {
+        const s = state.summaries[p.id]
+        return s && s.summary && s.summary.trim().length > 0
+      })
+
+      if (hasExistingContent) {
+        setIsConfirming(true)
+        return
+      }
+    }
+
+    setIsConfirming(false)
     setIsGeneratingAll(true)
     setGeneratedCount(0)
 
     try {
       for (let i = 0; i < paragraphsToGenerate.length; i++) {
         const paragraph = paragraphsToGenerate[i]
-        await actions.generateSummary(paragraph.id, paragraph.text, 'en')
+        await actions.generateSummary(paragraph.id, paragraph.text, 'en', paragraph.sectionTitle, undefined, true)
         setGeneratedCount(i + 1)
       }
     } catch (error) {
@@ -69,18 +84,45 @@ const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
         <RailPanelHeader title={t('schema_panel')} />
       ) : (
         <PanelHeading title={t('schema_panel')} handleClose={closeSchemaPanel}>
-          {showGenerateAllButton && (
-            <OLButton
-              variant="primary"
-              size="sm"
-              onClick={handleGenerateAllSummaries}
-              isLoading={isGeneratingAll}
-              disabled={isGeneratingAll}
-            >
-              {isGeneratingAll
-                ? `Generating... (${generatedCount}/${paragraphsNeedingSummaries})`
-                : 'Generate All Summaries'}
-            </OLButton>
+          {isConfirming ? (
+            <div className="schema-panel-summary__confirmation schema-panel-header__confirmation">
+              <span className="schema-panel-summary__confirmation-label">
+                <span className="material-symbols">warning</span>
+                Overwrite all?
+              </span>
+              <div className="schema-panel-summary__confirmation-buttons">
+                <OLButton
+                  variant="primary"
+                  size="sm"
+                  leadingIcon="check"
+                  onClick={() => handleGenerateAllSummaries(true)}
+                >
+                  Yes
+                </OLButton>
+                <OLButton
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon="close"
+                  onClick={() => setIsConfirming(false)}
+                >
+                  No
+                </OLButton>
+              </div>
+            </div>
+          ) : (
+            showGenerateAllButton && (
+              <OLButton
+                variant="primary"
+                size="sm"
+                onClick={() => handleGenerateAllSummaries(false)}
+                isLoading={isGeneratingAll}
+                disabled={isGeneratingAll}
+              >
+                {isGeneratingAll
+                  ? `Generating... (${generatedCount}/${paragraphsNeedingSummaries})`
+                  : 'Generate All Summaries'}
+              </OLButton>
+            )
           )}
         </PanelHeading>
       )}

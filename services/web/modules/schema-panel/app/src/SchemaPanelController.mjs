@@ -16,7 +16,7 @@ async function updateSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
     const { summary, sectionTitle, sectionLevel, language, from, to } = req.body
-    
+
     console.log('[SchemaPanelController] updateSummary:', {
       project_id,
       doc_id,
@@ -25,7 +25,7 @@ async function updateSummary(req, res, next) {
       from,
       to,
     })
-    
+
     const result = await SchemaSummaryHandler.promises.upsertSummary(
       project_id,
       doc_id,
@@ -40,13 +40,13 @@ async function updateSummary(req, res, next) {
         status: 'completed',
       }
     )
-    
+
     console.log('[SchemaPanelController] updateSummary result:', {
       id: result._id,
       status: result.status,
       syncStatus: result.syncStatus,
     })
-    
+
     res.json({ summary: result })
   } catch (error) {
     console.error('[SchemaPanelController] updateSummary error:', error)
@@ -69,12 +69,13 @@ async function deleteSummary(req, res, next) {
 async function generateSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    const { paragraphText, sectionTitle, language } = req.body
+    const { paragraphText, sectionTitle, language, aiConfig } = req.body
 
     const generatedSummary = await AiSummaryService.generateSummary(
       paragraphText,
       sectionTitle,
-      language || 'en'
+      language || 'en',
+      aiConfig
     )
 
     const result = await SchemaSummaryHandler.promises.upsertSummary(
@@ -101,11 +102,12 @@ async function generateSummary(req, res, next) {
 async function generateDocument(req, res, next) {
   try {
     const { paragraph_id } = req.params
-    const { summary, sectionTitle } = req.body
+    const { summary, sectionTitle, aiConfig } = req.body
 
     const generatedContent = await AiSummaryService.generateDocument(
       summary,
-      sectionTitle
+      sectionTitle,
+      aiConfig
     )
 
     res.json({ documentContent: generatedContent })

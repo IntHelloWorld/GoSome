@@ -7,14 +7,15 @@ import logger from '@overleaf/logger'
  * Creates an OpenAI client configured with Settings.ai
  * @returns {object|null} OpenAI client or null if AI is disabled
  */
-function createAiClient() {
-  if (!Settings.ai?.enabled) {
+function createAiClient(customConfig) {
+  const enabled = customConfig?.enabled ?? Settings.ai?.enabled
+  if (!enabled) {
     return null
   }
 
   return createOpenAI({
-    apiKey: Settings.ai.apiKey,
-    baseURL: Settings.ai.baseUrl,
+    apiKey: customConfig?.apiKey || Settings.ai?.apiKey,
+    baseURL: customConfig?.baseUrl || Settings.ai?.baseUrl,
   })
 }
 
@@ -25,18 +26,21 @@ function createAiClient() {
  * @param {string} language - The language code (e.g., 'en', 'zh')
  * @returns {Promise<string>} The generated summary
  */
-export async function generateSummary(paragraphText, sectionTitle, language) {
-  if (!Settings.ai?.enabled) {
+export async function generateSummary(paragraphText, sectionTitle, language, customConfig) {
+  const enabled = customConfig?.apiKey ? true : Settings.ai?.enabled
+  if (!enabled) {
     throw new Error('AI features are not enabled')
   }
 
-  if (!Settings.ai?.apiKey) {
+  const apiKey = customConfig?.apiKey || Settings.ai?.apiKey
+  if (!apiKey) {
     throw new Error('AI API key is not configured')
   }
 
   try {
-    const openai = createAiClient()
-    const model = openai(Settings.ai.model)
+    const openai = createAiClient(customConfig)
+    const modelName = customConfig?.model || Settings.ai?.model || 'gpt-4o-mini'
+    const model = openai(modelName)
 
     const result = await generateText({
       model,
@@ -67,18 +71,21 @@ Provide only the summary, no additional commentary.`,
  * @param {string} sectionTitle - The title of the section
  * @returns {Promise<string>} The generated document content
  */
-export async function generateDocument(summary, sectionTitle) {
-  if (!Settings.ai?.enabled) {
+export async function generateDocument(summary, sectionTitle, customConfig) {
+  const enabled = customConfig?.apiKey ? true : Settings.ai?.enabled
+  if (!enabled) {
     throw new Error('AI features are not enabled')
   }
 
-  if (!Settings.ai?.apiKey) {
+  const apiKey = customConfig?.apiKey || Settings.ai?.apiKey
+  if (!apiKey) {
     throw new Error('AI API key is not configured')
   }
 
   try {
-    const openai = createAiClient()
-    const model = openai(Settings.ai.model)
+    const openai = createAiClient(customConfig)
+    const modelName = customConfig?.model || Settings.ai?.model || 'gpt-4o-mini'
+    const model = openai(modelName)
 
     const result = await generateText({
       model,
