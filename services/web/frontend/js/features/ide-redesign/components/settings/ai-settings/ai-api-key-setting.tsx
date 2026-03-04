@@ -4,24 +4,17 @@ import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import Setting from '../setting'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLButton from '@/shared/components/ol/ol-button'
-import OLFormFeedback from '@/shared/components/ol/ol-form-feedback'
 import MaterialIcon from '@/shared/components/material-icon'
 
 export default function AiApiKeySetting() {
   const { t } = useTranslation()
   const { apiKey, setConfig } = useAiConfig()
-  
+
   const [localValue, setLocalValue] = useState(apiKey || '')
   const [isVisible, setIsVisible] = useState(false)
-  const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState<{
-    success: boolean
-    message: string
-  } | null>(null)
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalValue(e.target.value)
-    setTestResult(null)
   }, [])
 
   const handleBlur = useCallback(() => {
@@ -35,64 +28,11 @@ export default function AiApiKeySetting() {
   const handleClear = useCallback(() => {
     setLocalValue('')
     setConfig({ apiKey: null })
-    setTestResult(null)
   }, [setConfig])
 
   const toggleVisibility = useCallback(() => {
     setIsVisible(prev => !prev)
   }, [])
-
-  const testConnection = useCallback(async () => {
-    if (!localValue) {
-      setTestResult({
-        success: false,
-        message: t('ai_api_key_test_no_key'),
-      })
-      return
-    }
-
-    setTesting(true)
-    setTestResult(null)
-
-    try {
-      const baseUrl =
-        localStorage.getItem('schema-panel-ai-base-url') ||
-        'https://api.openai.com/v1'
-
-      const response = await fetch(`${baseUrl}/models`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${localValue}`,
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (response.ok) {
-        setTestResult({
-          success: true,
-          message: t('ai_api_key_test_success'),
-        })
-      } else {
-        const errorData = await response.json().catch(() => ({}))
-        setTestResult({
-          success: false,
-          message:
-            errorData.error?.message ||
-            t('ai_api_key_test_failed_status', { status: response.status }),
-        })
-      }
-    } catch (error) {
-      setTestResult({
-        success: false,
-        message:
-          error instanceof Error
-            ? t('ai_api_key_test_failed_error', { error: error.message })
-            : t('ai_api_key_test_failed_unknown'),
-      })
-    } finally {
-      setTesting(false)
-    }
-  }, [localValue, t])
 
   return (
     <div className="ai-api-key-setting">
@@ -136,36 +76,8 @@ export default function AiApiKeySetting() {
           </div>
         </div>
       </Setting>
-      
-      <div className="ai-api-key-setting__actions">
-        <OLButton
-          variant="outline-secondary"
-          size="sm"
-          onClick={testConnection}
-          disabled={testing || !localValue}
-          className="ai-api-key-setting__test-btn"
-        >
-          {testing ? (
-            <>
-              <MaterialIcon type="refresh" className="spin-icon" />
-              {t('ai_api_key_testing')}
-            </>
-          ) : (
-            <>
-              <MaterialIcon type="science" />
-              {t('ai_api_key_test_connection')}
-            </>
-          )}
-        </OLButton>
-      </div>
 
-      {testResult && (
-        <OLFormFeedback type={testResult.success ? 'valid' : 'invalid'}>
-          {testResult.message}
-        </OLFormFeedback>
-      )}
-
-      {apiKey && !testResult && (
+      {apiKey && (
         <div className="ai-api-key-setting__status ai-api-key-setting__status--saved">
           <MaterialIcon type="check_circle" />
           <span>{t('ai_api_key_saved')}</span>
@@ -174,3 +86,4 @@ export default function AiApiKeySetting() {
     </div>
   )
 }
+

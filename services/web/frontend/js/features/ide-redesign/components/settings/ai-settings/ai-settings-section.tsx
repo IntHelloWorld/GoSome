@@ -5,6 +5,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import AiApiKeySetting from './ai-api-key-setting'
 import AiModelSetting from './ai-model-setting'
 import AiBaseUrlSetting from './ai-base-url-setting'
+import AiTestModelSetting from './ai-test-model-setting'
 
 export default function AiSettingsSection() {
   const { t } = useTranslation()
@@ -27,6 +28,7 @@ export default function AiSettingsSection() {
         <AiApiKeySetting />
         <AiModelSetting />
         <AiBaseUrlSetting />
+        <AiTestModelSetting />
       </div>
     </div>
   )

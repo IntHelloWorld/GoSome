@@ -2392,5 +2392,15 @@
   "ai_base_url_description": "",
   "ai_base_url_reset": "",
   "ai_features_enabled": "",
-  "ai_features_disabled": ""
+  "ai_features_disabled": "",
+  "ai_test_model": "",
+  "ai_test_model_description": "",
+  "ai_test_model_testing": "",
+  "ai_test_model_success": "",
+  "ai_test_model_no_config": "",
+  "ai_test_model_failed_status": "",
+  "ai_test_model_failed_error": "",
+  "ai_test_model_failed_unknown": "",
+  "ai_test_model_not_found": "",
+  "ai_test_model_btn": ""
 }

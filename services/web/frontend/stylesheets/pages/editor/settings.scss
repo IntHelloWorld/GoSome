@@ -1,7 +1,6 @@
 .ide-settings-tab-nav.nav {
   width: 300px;
-  border-right: var(--bs-modal-header-border-width) solid
-    var(--bs-modal-header-border-color);
+  border-right: var(--bs-modal-header-border-width) solid var(--bs-modal-header-border-color);
   padding: var(--spacing-02);
   gap: var(--spacing-02);
 }
@@ -214,10 +213,62 @@
   }
 }
 
+.ai-test-model-setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-04);
+  padding-top: var(--spacing-04);
+  border-top: 1px solid var(--border-divider);
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-04);
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-01);
+  }
+
+  &__actions {
+    flex-shrink: 0;
+  }
+
+  &__btn {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-01);
+    white-space: nowrap;
+
+    .spin-icon {
+      animation: spin 1s linear infinite;
+    }
+  }
+
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-02);
+    font-size: var(--font-size-02);
+
+    &--success {
+      color: var(--green-50, #198754);
+    }
+
+    &--error {
+      color: var(--red-50, #dc3545);
+    }
+  }
+}
+
 @keyframes spin {
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
