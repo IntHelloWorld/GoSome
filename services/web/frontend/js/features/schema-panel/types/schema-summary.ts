@@ -16,6 +16,7 @@ export interface SchemaSummary {
   syncStatus: 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
   paragraphHash?: string
   lastSyncAt?: Date
+  errorTarget?: 'summary' | 'document'
 }
 
 export type SchemaSummaries = Record<string, SchemaSummary>

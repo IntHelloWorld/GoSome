@@ -38,10 +38,10 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   useEffect(() => {
     // First ensure entry exists (in case parent's registerEntry hasn't run yet)
     registerEntry(paragraph.id, paragraph.from, paragraph.to)
-    
+
     // Then set the ref
     updateEntry(paragraph.id, { entryRef })
-    
+
     return () => {
       updateEntry(paragraph.id, { entryRef: null })
     }
@@ -55,18 +55,18 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
 
           if (fromPos && containerRef.current) {
             const scrollTop = view.scrollDOM.scrollTop
-            
+
             // Paragraph's absolute position from the top of scrollDOM content
             const absoluteParagraphTop = fromPos.top + scrollTop
-            
+
             // Container's absolute position from the top of scrollDOM content
             // The container starts at the top of the scrollDOM (same level as contentDOM)
             const containerStyle = window.getComputedStyle(containerRef.current)
             const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
-            
+
             // Entry position relative to container's content area
             const entryTop = absoluteParagraphTop - containerPaddingTop
-            
+
             return entryTop
           }
           return 0
@@ -106,6 +106,16 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     }
   }
 
+  const handleInsertText = (text: string) => {
+    view.dispatch({
+      changes: {
+        from: paragraph.from,
+        to: paragraph.to,
+        insert: text
+      }
+    })
+  }
+
   const entryClassName = classnames('schema-panel-entry', {
     'schema-panel-entry--environment': paragraph.type === 'environment',
     'schema-panel-entry--hovered': isHovered,
@@ -132,6 +142,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           summary={summary}
           allParagraphs={allParagraphs}
           onGenerate={handleGenerateClick}
+          onInsertText={handleInsertText}
         />
       </div>
     </div>

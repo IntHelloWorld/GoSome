@@ -15,6 +15,7 @@ interface SchemaPanelSummaryProps {
   allParagraphs?: ExtractedParagraph[]
   onGenerate: () => void
   isLoading?: boolean
+  onInsertText?: (text: string) => void
 }
 
 export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
@@ -23,16 +24,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   allParagraphs,
   onGenerate,
   isLoading = false,
+  onInsertText,
 }) => {
   const [summaryText, setSummaryText] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
   const lastSavedContentRef = useRef<string>('')
   const { actions, state } = useSchemaSummaries()
-  
+
   const { status: syncStatus } = useSyncStatus(paragraph, summary)
 
   const paragraphIcon = getParagraphIcon(paragraph)
-  
+
   const numberingMap = allParagraphs ? calculateParagraphNumbering(allParagraphs) : new Map()
   const numbering = numberingMap.get(paragraph.id)
   const paragraphNumber = numbering ? formatParagraphNumber(numbering) : ''
@@ -43,10 +45,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   const isEditable = paragraph.type === 'paragraph'
   const handleBlur = useCallback(() => {
     if (!contentRef.current || !isEditable) return
-    
+
     const newContent = contentRef.current.innerText.trim()
     const currentContent = summary?.summary || paragraph.text
-    
+
     if (newContent !== currentContent) {
       if (newContent === '') {
         // Delete summary when content is empty
@@ -153,7 +155,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       {paragraphNumber && (
         <span className="schema-panel-summary__number">{paragraphNumber}</span>
       )}
-      <SchemaPanelStatusIcon 
+      <SchemaPanelStatusIcon
         status={syncStatus}
         size={14}
         className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
@@ -182,11 +184,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={undefined}
             disabled={true}
+            onInsertText={onInsertText}
           />
-      )}
-    </div>
-  )
-}
+        )}
+      </div>
+    )
+  }
 
   // Empty state for entries without summaries (paragraph type only)
   if (!summary) {
@@ -199,7 +202,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           <div className="schema-panel-summary__header">
             {renderHeader()}
           </div>
-          <div 
+          <div
             className="schema-panel-summary__content"
             ref={contentRef}
           >
@@ -208,7 +211,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         </div>
       )
     }
-    
+
     // Paragraph entries without summary show empty state
     return (
       <div className={classnames('schema-panel-summary', {
@@ -232,7 +235,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             variant="secondary"
             size="sm"
             leadingIcon="arrow_back"
-            onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en')}
+            onClick={() => actions.generateSummary(paragraph.id, paragraph.text, 'en', summaryText)}
             disabled={!isEditable}
           >
             Summarize
@@ -241,7 +244,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             variant="primary"
             size="sm"
             trailingIcon="arrow_forward"
-            onClick={() => actions.generateDocument(paragraph.id, summaryText)}
+            onClick={async () => {
+              const text = await actions.generateDocument(paragraph.id, summaryText)
+              if (text && onInsertText) {
+                onInsertText(text)
+              }
+            }}
             disabled={!isEditable || !summaryText.trim()}
           >
             Generate
@@ -255,16 +263,49 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     return (
       <div className="schema-panel-summary schema-panel-summary--generating">
         <div className="schema-panel-summary__spinner" />
-        <span className="schema-panel-summary__status">Generating summary...</span>
+        <span className="schema-panel-summary__status">
+          {summary.errorTarget === 'document' ? 'Generating article...' : 'Generating summary...'}
+        </span>
       </div>
     )
   }
 
   if (summary.status === 'error') {
     return (
-      <div className="schema-panel-summary schema-panel-summary--error">
-        <span className="schema-panel-summary__icon">⚠️</span>
-        <span className="schema-panel-summary__status">Error generating summary</span>
+      <div className={classnames('schema-panel-summary', {
+        'schema-panel-summary--environment': paragraph.type === 'environment',
+        'schema-panel-summary--has-error': true,
+      })}>
+        <div className="schema-panel-summary__header">
+          {renderHeader()}
+        </div>
+        <div className="schema-panel-summary__error-message">
+          <span className="schema-panel-summary__icon">⚠️</span>
+          <span className="schema-panel-summary__status">
+            {summary.errorTarget === 'document' ? 'Error generating document content. Please try again.' : 'Error generating AI summary. Please try again.'}
+          </span>
+        </div>
+        <div
+          className={classnames('schema-panel-summary__content', {
+            'schema-panel-summary__content--editable': isEditable,
+          })}
+          ref={contentRef}
+          contentEditable={isEditable}
+          onBlur={isEditable ? handleBlur : undefined}
+        >
+          {summary.summary}
+        </div>
+        {paragraph.type === 'paragraph' && (
+          <div className="schema-panel-summary__empty-state-actions">
+            <SchemaPanelAiButtons
+              paragraphId={paragraph.id}
+              paragraphText={paragraph.text}
+              summary={summary.summary}
+              disabled={!isEditable}
+              onInsertText={onInsertText}
+            />
+          </div>
+        )}
       </div>
     )
   }
@@ -276,7 +317,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       <div className="schema-panel-summary__header">
         {renderHeader()}
       </div>
-      <div 
+      <div
         className={classnames('schema-panel-summary__content', {
           'schema-panel-summary__content--editable': isEditable,
         })}
@@ -293,6 +334,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={summary.summary}
             disabled={!isEditable}
+            onInsertText={onInsertText}
           />
         </div>
       )}

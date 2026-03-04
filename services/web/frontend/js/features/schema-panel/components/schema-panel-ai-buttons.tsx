@@ -7,6 +7,7 @@ interface SchemaPanelAiButtonsProps {
   paragraphText: string
   summary?: string
   disabled?: boolean
+  onInsertText?: (text: string) => void
 }
 
 export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
@@ -14,26 +15,38 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   paragraphText,
   summary,
   disabled = false,
+  onInsertText,
 }) => {
   const { actions, state } = useSchemaSummaries()
 
   const existingSummary = state.summaries[paragraphId]
   const isGenerating = existingSummary?.status === 'generating'
   const hasError = existingSummary?.status === 'error'
+  const errorTarget = existingSummary?.errorTarget
 
   const handleGenerateSummary = async () => {
     if (isGenerating) return
-    await actions.generateSummary(paragraphId, paragraphText, 'en')
+    await actions.generateSummary(paragraphId, paragraphText, 'en', summary)
   }
 
   const handleGenerateDocument = async () => {
     if (isGenerating || !summary) return
-    await actions.generateDocument(paragraphId, summary)
+    const text = await actions.generateDocument(paragraphId, summary)
+    if (text && onInsertText) {
+      onInsertText(text)
+    }
   }
 
   const handleRetry = async () => {
     try {
-      await actions.retry(paragraphId)
+      if (errorTarget === 'document' && summary) {
+        const text = await actions.generateDocument(paragraphId, summary)
+        if (text && onInsertText) {
+          onInsertText(text)
+        }
+      } else {
+        await actions.retry(paragraphId, paragraphText)
+      }
     } catch (error) {
       console.error('[SchemaPanelAiButtons] Retry failed:', error)
     }
@@ -42,14 +55,14 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   // Always render the buttons with the same layout as empty state
   return (
     <div className="schema-panel-summary__empty-state-actions">
-      {hasError ? (
+      {hasError && errorTarget === 'summary' ? (
         <OLButton
           variant="danger-ghost"
           size="sm"
           onClick={handleRetry}
           disabled={disabled || isGenerating}
         >
-          Retry
+          Retry Summarize
         </OLButton>
       ) : (
         <OLButton
@@ -57,22 +70,31 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
           size="sm"
           leadingIcon="arrow_back"
           onClick={handleGenerateSummary}
-          isLoading={isGenerating}
+          isLoading={isGenerating && errorTarget !== 'document'} // specific to summary generation
           disabled={disabled || isGenerating}
         >
           Summarize
         </OLButton>
       )}
-      {summary && (
+      {hasError && errorTarget === 'document' ? (
+        <OLButton
+          variant="danger-ghost"
+          size="sm"
+          onClick={handleRetry}
+          disabled={disabled || isGenerating}
+        >
+          Retry Generate
+        </OLButton>
+      ) : (
         <OLButton
           variant="primary"
           size="sm"
           trailingIcon="arrow_forward"
           onClick={handleGenerateDocument}
-          isLoading={isGenerating}
-          disabled={disabled || isGenerating}
+          isLoading={isGenerating && existingSummary?.status === 'generating' && errorTarget === 'document'}
+          disabled={disabled || isGenerating || !summary}
         >
-          Generation
+          Generate
         </OLButton>
       )}
     </div>
