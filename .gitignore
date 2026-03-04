@@ -5,6 +5,4 @@
 .env
 docker-compose.override.yml
 
-AGENTS.md
 agents
-.sisyphus
