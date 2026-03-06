@@ -18,6 +18,7 @@ interface SchemaPanelEntryProps {
   onHover: (paragraphId: string | null) => void
   onGenerateSummary: (paragraph: ExtractedParagraph) => void
   onCreateVirtualEntry?: (paragraphId: string, position: 'above' | 'below') => void
+  onDeleteEntry?: (paragraph: ExtractedParagraph) => void
   /** External ref to expose the entry DOM element to parent */
   entryRef?: React.RefObject<HTMLDivElement | null>
 }
@@ -33,6 +34,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   onHover,
   onGenerateSummary,
   onCreateVirtualEntry,
+  onDeleteEntry,
   entryRef: externalRef,
 }) => {
   const internalRef = useRef<HTMLDivElement>(null)
@@ -195,6 +197,8 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           onGenerate={handleGenerateClick}
           onInsertText={handleInsertText}
           onInsertChunk={handleInsertChunk}
+          onDeleteEntry={onDeleteEntry ? () => onDeleteEntry(paragraph) : undefined}
+          isHovered={isHovered}
         />
       </div>
       {isHovered && onCreateVirtualEntry && (

@@ -235,17 +235,32 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
 
     // Create a chunk handler
     let currentInsertPos = entry.insertPosition
+    const isAbove = entry.position === 'above'
     let isFirst = true
     const onChunk = (chunk: string, isFirstChunk: boolean) => {
       if (isFirstChunk || isFirst) {
-        const insertText = '\n\n' + chunk
-        view.dispatch({
-          changes: {
-            from: currentInsertPos,
-            insert: insertText
-          }
-        })
-        currentInsertPos += insertText.length
+        if (isAbove) {
+          // For 'above': insert chunk + '\n\n' in a single dispatch
+          // Advance cursor by only chunk.length so subsequent chunks
+          // are inserted before the '\n\n' separator
+          view.dispatch({
+            changes: {
+              from: currentInsertPos,
+              insert: chunk + '\n\n'
+            }
+          })
+          currentInsertPos += chunk.length
+        } else {
+          // For 'below': insert '\n\n' + chunk after the current paragraph
+          const insertText = '\n\n' + chunk
+          view.dispatch({
+            changes: {
+              from: currentInsertPos,
+              insert: insertText
+            }
+          })
+          currentInsertPos += insertText.length
+        }
         isFirst = false
       } else {
         view.dispatch({
@@ -264,16 +279,24 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
       insertPosition: entry.insertPosition,
       sectionTitle: entry.sectionTitle,
       onChunk,
-    }).then(() => {
-      // Remove virtual entry after successful generation
+    }).then(async () => {
+      // Remove virtual entry from local state
       setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
+      // Also delete the original persisted virtual entry from the backend
+      if (entry.persisted) {
+        try {
+          await deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`)
+        } catch (error) {
+          console.error('[SchemaPanelCurrentFile] Failed to delete original virtual entry after generation:', error)
+        }
+      }
     }).catch(() => {
       // Mark as error
       setVirtualEntries(prev =>
         prev.map(v => v.id === virtualId ? { ...v, status: 'error' as const } : v)
       )
     })
-  }, [view, actions])
+  }, [view, actions, projectId, docId])
 
   // Delete a virtual entry (user cancelled)
   const handleVirtualDelete = useCallback(async (virtualId: string) => {
@@ -294,6 +317,53 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     actions.cancelGeneration(virtualId)
     setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
   }, [actions])
+
+  // Delete a normal entry (summary + editor paragraph text)
+  const handleDeleteEntry = useCallback(async (paragraph: ExtractedParagraph) => {
+    try {
+      // 1. Delete summary from backend
+      await actions.deleteSummary(paragraph.id)
+    } catch (error) {
+      console.error('[SchemaPanelCurrentFile] Failed to delete summary:', error)
+    }
+
+    // 2. Delete paragraph text from editor, including appropriate blank line
+    const docLength = view.state.doc.length
+    const docText = view.state.doc.toString()
+    let deleteFrom = paragraph.from
+    let deleteTo = paragraph.to
+
+    const isFirstParagraph = paragraphs[0]?.id === paragraph.id
+    const isLastParagraph = paragraphs[paragraphs.length - 1]?.id === paragraph.id
+
+    if (isFirstParagraph && !isLastParagraph) {
+      // First paragraph: remove trailing blank line (\n\n)
+      const afterText = docText.substring(deleteTo)
+      const trailingMatch = afterText.match(/^\n\n/)
+      if (trailingMatch) {
+        deleteTo += trailingMatch[0].length
+      }
+    } else if (!isFirstParagraph) {
+      // Middle or last paragraph: remove leading blank line (\n\n)
+      const beforeText = docText.substring(0, deleteFrom)
+      const leadingMatch = beforeText.match(/\n\n$/)
+      if (leadingMatch) {
+        deleteFrom -= leadingMatch[0].length
+      }
+    }
+
+    // Clamp to document bounds
+    deleteFrom = Math.max(0, deleteFrom)
+    deleteTo = Math.min(docLength, deleteTo)
+
+    view.dispatch({
+      changes: {
+        from: deleteFrom,
+        to: deleteTo,
+        insert: ''
+      }
+    })
+  }, [view, paragraphs, actions])
 
   const updatePositions = useCallback(() => {
     if (containerRef.current) {
@@ -371,6 +441,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
             onHover={handleEntryHover}
             onGenerateSummary={handleGenerateSummary}
             onCreateVirtualEntry={handleCreateVirtualEntry}
+            onDeleteEntry={handleDeleteEntry}
             entryRef={getEntryRef(paragraph.id)}
           />
         )

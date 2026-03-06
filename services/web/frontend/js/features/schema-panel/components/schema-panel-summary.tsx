@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
@@ -17,6 +18,8 @@ interface SchemaPanelSummaryProps {
   isLoading?: boolean
   onInsertText?: (text: string) => void
   onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
+  onDeleteEntry?: () => void
+  isHovered?: boolean
 }
 
 export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
@@ -27,13 +30,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   isLoading = false,
   onInsertText,
   onInsertChunk,
+  onDeleteEntry,
+  isHovered = false,
 }) => {
   const [summaryText, setSummaryText] = useState('')
   const [currentText, setCurrentText] = useState('')
   const [isConfirming, setIsConfirming] = useState(false)
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const lastSavedContentRef = useRef<string>('')
   const { actions, state } = useSchemaSummaries()
+  const { t } = useTranslation()
 
   const { status: syncStatus } = useSyncStatus(paragraph, summary)
 
@@ -152,25 +159,69 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [summary])
 
-  const renderHeader = () => (
-    <>
-      <span className="schema-panel-summary__type-icon">{paragraphIcon}</span>
-      {paragraph.sectionTitle && (
-        <span className="schema-panel-summary__section-title" title={paragraph.sectionTitle}>
-          {paragraph.sectionTitle}
-        </span>
-      )}
-      {paragraphNumber && (
-        <span className="schema-panel-summary__number">{paragraphNumber}</span>
-      )}
-      <SchemaPanelStatusIcon
-        status={syncStatus}
-        size={14}
-        className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
-        onClick={handleStatusIconClick}
-      />
-    </>
-  )
+  const renderHeader = () => {
+    if (isConfirmingDelete) {
+      return (
+        <div className="schema-panel-summary__delete-confirm">
+          <span className="schema-panel-summary__delete-confirm-label">
+            <span className="material-symbols">warning</span>
+            {t('schema_panel_confirm_delete_paragraph')}
+          </span>
+          <div className="schema-panel-summary__delete-confirm-buttons">
+            <OLButton
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setIsConfirmingDelete(false)
+                onDeleteEntry?.()
+              }}
+            >
+              {t('delete')}
+            </OLButton>
+            <OLButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsConfirmingDelete(false)}
+            >
+              {t('cancel')}
+            </OLButton>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <>
+        <span className="schema-panel-summary__type-icon">{paragraphIcon}</span>
+        {paragraph.sectionTitle && (
+          <span className="schema-panel-summary__section-title" title={paragraph.sectionTitle}>
+            {paragraph.sectionTitle}
+          </span>
+        )}
+        {paragraphNumber && (
+          <span className="schema-panel-summary__number">{paragraphNumber}</span>
+        )}
+        <SchemaPanelStatusIcon
+          status={syncStatus}
+          size={14}
+          className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
+          onClick={handleStatusIconClick}
+        />
+        {isHovered && onDeleteEntry && (
+          <button
+            className="schema-panel-summary__delete-btn"
+            title={t('schema_panel_delete_paragraph')}
+            onClick={(e) => {
+              e.stopPropagation()
+              setIsConfirmingDelete(true)
+            }}
+          >
+            <span className="material-symbols">close</span>
+          </button>
+        )}
+      </>
+    )
+  }
 
   if (isLoading) {
     return (
@@ -227,7 +278,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <textarea
           ref={null}
           className="schema-panel-summary__empty-state-textarea"
-          placeholder="Edit writing schema here..."
+          placeholder={t('schema_panel_edit_placeholder')}
           value={summaryText}
           onChange={(e) => {
             handleTextareaChange(e)
@@ -242,7 +293,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             <div className="schema-panel-summary__confirmation">
               <span className="schema-panel-summary__confirmation-label">
                 <span className="material-symbols">warning</span>
-                Overwrite existing content?
+                {t('schema_panel_overwrite_existing_content')}
               </span>
               <div className="schema-panel-summary__confirmation-buttons">
                 <OLButton
@@ -254,7 +305,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
                     actions.generateSummary(paragraph.id, paragraph.text || '', 'en', paragraph.sectionTitle, currentText, true)
                   }}
                 >
-                  Confirm
+                  {t('confirm')}
                 </OLButton>
                 <OLButton
                   variant="secondary"
@@ -264,7 +315,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
                     setIsConfirming(false)
                   }}
                 >
-                  Cancel
+                  {t('cancel')}
                 </OLButton>
               </div>
             </div>
@@ -284,7 +335,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
                 isLoading={state.summaries[paragraph.id]?.status === 'generating' && state.summaries[paragraph.id]?.errorTarget !== 'document'}
                 disabled={!isEditable || state.summaries[paragraph.id]?.status === 'generating'}
               >
-                Summarize
+                {t('schema_panel_summarize')}
               </OLButton>
               <OLButton
                 variant="primary"
@@ -299,7 +350,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
                 isLoading={state.summaries[paragraph.id]?.status === 'generating' && state.summaries[paragraph.id]?.errorTarget === 'document'}
                 disabled={!isEditable || !currentText.trim() || state.summaries[paragraph.id]?.status === 'generating'}
               >
-                Generate
+                {t('generate')}
               </OLButton>
             </>
           )}
@@ -353,7 +404,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <div className="schema-panel-summary__error-message">
           <span className="schema-panel-summary__icon">⚠️</span>
           <span className="schema-panel-summary__status">
-            {summary.errorTarget === 'document' ? 'Error generating document content. Please try again.' : 'Error generating AI summary. Please try again.'}
+            {summary.errorTarget === 'document' ? t('schema_panel_error_generating_document') : t('schema_panel_error_generating_summary')}
           </span>
         </div>
         <div
