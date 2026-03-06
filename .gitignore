@@ -6,3 +6,4 @@
 docker-compose.override.yml
 
 agents
+node_modules
