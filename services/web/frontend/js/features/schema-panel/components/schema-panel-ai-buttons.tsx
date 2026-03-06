@@ -8,6 +8,7 @@ interface SchemaPanelAiButtonsProps {
   summary?: string
   disabled?: boolean
   onInsertText?: (text: string) => void
+  onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
   sectionTitle?: string
 }
 
@@ -17,6 +18,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   summary,
   disabled = false,
   onInsertText,
+  onInsertChunk,
   sectionTitle,
 }) => {
   const { actions, state } = useSchemaSummaries()
@@ -43,8 +45,8 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   const handleGenerateDocument = async () => {
     if (isGenerating || !summary) return
-    const text = await actions.generateDocument(paragraphId, summary)
-    if (text && onInsertText) {
+    const text = await actions.generateDocument(paragraphId, summary, onInsertChunk)
+    if (text && onInsertText && !onInsertChunk) {
       onInsertText(text)
     }
   }
@@ -52,8 +54,8 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   const handleRetry = async () => {
     try {
       if (errorTarget === 'document' && summary) {
-        const text = await actions.generateDocument(paragraphId, summary)
-        if (text && onInsertText) {
+        const text = await actions.generateDocument(paragraphId, summary, onInsertChunk)
+        if (text && onInsertText && !onInsertChunk) {
           onInsertText(text)
         }
       } else {
@@ -110,6 +112,15 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             </OLButton>
           </div>
         </div>
+      ) : isGenerating ? (
+        <OLButton
+          variant="secondary"
+          size="sm"
+          leadingIcon="close"
+          onClick={() => actions.cancelGeneration(paragraphId)}
+        >
+          Cancel
+        </OLButton>
       ) : (
         <>
           {hasError && errorTarget === 'summary' ? (
@@ -117,7 +128,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
               variant="danger-ghost"
               size="sm"
               onClick={handleRetry}
-              disabled={disabled || isGenerating}
+              disabled={disabled}
             >
               Retry Summarize
             </OLButton>
@@ -127,8 +138,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
               size="sm"
               leadingIcon="arrow_back"
               onClick={handleGenerateSummary}
-              isLoading={isGenerating && errorTarget !== 'document'} // specific to summary generation
-              disabled={disabled || isGenerating}
+              disabled={disabled}
             >
               Summarize
             </OLButton>
@@ -138,7 +148,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
               variant="danger-ghost"
               size="sm"
               onClick={handleRetry}
-              disabled={disabled || isGenerating}
+              disabled={disabled}
             >
               Retry Generate
             </OLButton>
@@ -148,8 +158,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
               size="sm"
               trailingIcon="arrow_forward"
               onClick={handleGenerateDocument}
-              isLoading={isGenerating && existingSummary?.status === 'generating' && errorTarget === 'document'}
-              disabled={disabled || isGenerating || !summary}
+              disabled={disabled || !summary}
             >
               Generate
             </OLButton>

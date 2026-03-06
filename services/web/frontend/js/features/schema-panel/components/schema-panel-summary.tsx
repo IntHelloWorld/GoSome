@@ -16,6 +16,7 @@ interface SchemaPanelSummaryProps {
   onGenerate: () => void
   isLoading?: boolean
   onInsertText?: (text: string) => void
+  onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
 }
 
 export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
@@ -25,6 +26,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   onGenerate,
   isLoading = false,
   onInsertText,
+  onInsertChunk,
 }) => {
   const [summaryText, setSummaryText] = useState('')
   const [currentText, setCurrentText] = useState('')
@@ -189,6 +191,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             summary={undefined}
             disabled={true}
             onInsertText={onInsertText}
+            onInsertChunk={onInsertChunk}
           />
         )}
       </div>
@@ -288,8 +291,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
                 size="sm"
                 trailingIcon="arrow_forward"
                 onClick={async () => {
-                  const text = await actions.generateDocument(paragraph.id, currentText)
-                  if (text && onInsertText) {
+                  const text = await actions.generateDocument(paragraph.id, currentText, onInsertChunk)
+                  if (text && onInsertText && !onInsertChunk) {
                     onInsertText(text)
                   }
                 }}
@@ -307,11 +310,33 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   if (summary.status === 'generating') {
     return (
-      <div className="schema-panel-summary schema-panel-summary--generating">
-        <div className="schema-panel-summary__spinner" />
-        <span className="schema-panel-summary__status">
-          {summary.errorTarget === 'document' ? 'Generating article...' : 'Generating summary...'}
-        </span>
+      <div className={classnames('schema-panel-summary', {
+        'schema-panel-summary--environment': paragraph.type === 'environment',
+        'schema-panel-summary--generating': true,
+      })}>
+        <div className="schema-panel-summary__header">
+          {renderHeader()}
+        </div>
+        <div className={classnames('schema-panel-summary__content', {
+          'schema-panel-summary__content--streaming': true,
+        })}
+        >
+          {summary.streamingText || ''}
+          <span className="schema-panel-summary__cursor"></span>
+        </div>
+        {paragraph.type === 'paragraph' && (
+          <div className="schema-panel-summary__empty-state-actions">
+            <SchemaPanelAiButtons
+              paragraphId={paragraph.id}
+              paragraphText={paragraph.text}
+              summary={summary.streamingText || currentText}
+              disabled={false}
+              onInsertText={onInsertText}
+              onInsertChunk={onInsertChunk}
+              sectionTitle={paragraph.sectionTitle}
+            />
+          </div>
+        )}
       </div>
     )
   }
@@ -352,6 +377,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               summary={currentText}
               disabled={!isEditable}
               onInsertText={onInsertText}
+              onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
             />
           </div>
@@ -388,6 +414,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             summary={currentText}
             disabled={!isEditable}
             onInsertText={onInsertText}
+            onInsertChunk={onInsertChunk}
             sectionTitle={paragraph.sectionTitle}
           />
         </div>

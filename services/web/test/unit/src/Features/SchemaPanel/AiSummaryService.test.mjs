@@ -8,6 +8,7 @@ describe('AiSummaryService', function () {
     ctx.mockOpenAIClient = sinon.stub().returns('mock-model')
     ctx.mockCreateOpenAI = sinon.stub().returns(ctx.mockOpenAIClient)
     ctx.mockGenerateText = sinon.stub()
+    ctx.mockStreamText = sinon.stub()
     ctx.mockLogger = {
       error: sinon.stub(),
     }
@@ -23,6 +24,7 @@ describe('AiSummaryService', function () {
 
     vi.doMock('ai', () => ({
       generateText: ctx.mockGenerateText,
+      streamText: ctx.mockStreamText,
     }))
 
     vi.doMock('@ai-sdk/openai', () => ({
@@ -235,6 +237,108 @@ describe('AiSummaryService', function () {
           sectionTitle,
         }),
         'Failed to generate document from summary'
+      )
+    })
+  })
+
+  describe('generateSummaryStream', function () {
+    it('should generate a summary stream using AI', async function (ctx) {
+      const paragraphText = 'This is a test paragraph for summarization.'
+      const sectionTitle = 'Introduction'
+      const language = 'en'
+      const customConfig = { abortSignal: {} }
+      const expectedStream = { textStream: {} }
+
+      ctx.mockStreamText.resolves(expectedStream)
+
+      const result = await ctx.AiSummaryService.generateSummaryStream(
+        paragraphText,
+        sectionTitle,
+        language,
+        customConfig
+      )
+
+      expect(ctx.mockCreateOpenAI).to.have.been.calledWith({
+        apiKey: ctx.Settings.ai.apiKey,
+        baseURL: ctx.Settings.ai.baseUrl,
+      })
+      expect(ctx.mockOpenAIClient).to.have.been.calledWith(ctx.Settings.ai.model)
+      expect(ctx.mockStreamText).to.have.been.calledWith(
+        sinon.match({
+          model: 'mock-model',
+          prompt: sinon.match.string,
+          abortSignal: customConfig.abortSignal,
+        })
+      )
+      expect(result).to.equal(expectedStream)
+    })
+
+    it('should handle AI generation stream errors', async function (ctx) {
+      const paragraphText = 'Test paragraph'
+      const sectionTitle = 'Discussion'
+      const language = 'en'
+      const error = new Error('AI service stream unavailable')
+
+      ctx.mockStreamText.rejects(error)
+
+      await expect(
+        ctx.AiSummaryService.generateSummaryStream(paragraphText, sectionTitle, language, {})
+      ).to.be.rejectedWith('Failed to start summary stream. Please try again.')
+
+      expect(ctx.mockLogger.error).to.have.been.calledWith(
+        sinon.match({
+          err: error,
+          sectionTitle,
+          language,
+        }),
+        'Failed to generate AI summary stream'
+      )
+    })
+  })
+
+  describe('generateDocumentStream', function () {
+    it('should generate document stream from summary using AI', async function (ctx) {
+      const summary = 'This is a summary to expand.'
+      const sectionTitle = 'Conclusion'
+      const customConfig = { abortSignal: {} }
+      const expectedStream = { textStream: {} }
+
+      ctx.mockStreamText.resolves(expectedStream)
+
+      const result = await ctx.AiSummaryService.generateDocumentStream(summary, sectionTitle, customConfig)
+
+      expect(ctx.mockCreateOpenAI).to.have.been.calledWith({
+        apiKey: ctx.Settings.ai.apiKey,
+        baseURL: ctx.Settings.ai.baseUrl,
+      })
+      expect(ctx.mockOpenAIClient).to.have.been.calledWith(ctx.Settings.ai.model)
+      expect(ctx.mockStreamText).to.have.been.calledWith(
+        sinon.match({
+          model: 'mock-model',
+          prompt: sinon.match.string,
+          abortSignal: customConfig.abortSignal,
+        })
+      )
+      expect(result).to.equal(expectedStream)
+    })
+
+    it('should handle AI generation stream errors', async function (ctx) {
+      const summary = 'Test summary'
+      const sectionTitle = 'Methods'
+      const error = new Error('AI service stream unavailable')
+
+      ctx.mockStreamText.rejects(error)
+
+      await expect(
+        ctx.AiSummaryService.generateDocumentStream(summary, sectionTitle, {})
+      ).to.be.rejectedWith('Failed to start document stream. Please try again.')
+
+      expect(ctx.mockLogger.error).to.have.been.calledWith(
+        sinon.match({
+          err: error,
+          sectionTitle,
+        }),
+        'Failed to generate document stream from summary'
       )
     })
   })

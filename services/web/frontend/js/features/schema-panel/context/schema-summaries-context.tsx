@@ -3,6 +3,7 @@ import { SchemaSummary, SyncStatus } from '../types/schema-summary'
 import { putJSON, getJSON, deleteJSON, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
+import getMeta from '@/utils/meta'
 
 // Retry helper with exponential backoff
 async function withRetry<T>(
@@ -32,6 +33,7 @@ interface SchemaSummariesState {
   summaries: SchemaSummaries
   loading: boolean
   error: FetchError | null
+  abortControllers: Record<string, AbortController>
 }
 
 const SchemaSummariesContext = React.createContext<{
@@ -47,9 +49,10 @@ interface SchemaSummariesActions {
   updateSummary: (summaryId: string, summary: string, sectionTitle?: string, sectionLevel?: number, from?: number, to?: number) => Promise<void>
   createSummary: (params: { paragraphId: string; summary: string; sectionTitle?: string; sectionLevel?: number; from: number; to: number }) => Promise<void>
   setLanguage: (language: string) => void
-  generateDocument: (paragraphId: string, summary: string) => Promise<string | undefined>
+  generateDocument: (paragraphId: string, summary: string, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<string | undefined>
   updateSyncStatus: (paragraphId: string, status: SyncStatus) => void
-  retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean) => Promise<void>
+  retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<void>
+  cancelGeneration: (paragraphId: string) => void
 }
 
 export const useSchemaSummaries = () => {
@@ -65,7 +68,7 @@ export const SchemaSummariesProvider: React.FC<{
   docId: string
 }> = ({ children, docId }) => {
   const { projectId } = useProjectContext()
-  const [state, setState] = useState<SchemaSummariesState>({ summaries: {}, loading: false, error: null })
+  const [state, setState] = useState<SchemaSummariesState>({ summaries: {}, loading: false, error: null, abortControllers: {} })
 
   const getSummariesForDoc = useCallback(async () => {
     setState(prev => ({ ...prev, loading: true, error: null }))
@@ -100,15 +103,14 @@ export const SchemaSummariesProvider: React.FC<{
 
   const generateSummary = useCallback(async (paragraphId: string, text: string, language: string, sectionTitle?: string, currentSummaryText?: string, force = false) => {
     console.log('[SchemaSummariesContext] generateSummary triggered', { paragraphId, force, hasContent: !!currentSummaryText })
-    // Check if we should prompt for confirmation
     if (!force && currentSummaryText && currentSummaryText.trim().length > 0) {
       console.log('[SchemaSummariesContext] generateSummary blocked: confirmation required')
       return // Component should handle confirmation UI
     }
 
     const summaryId = paragraphId
+    const abortController = new AbortController()
 
-    // Optimistically add the summary in 'generating' state
     setState(prev => {
       const existingSummary = prev.summaries[summaryId]
       const fallbackSummary = currentSummaryText !== undefined ? currentSummaryText : ''
@@ -131,7 +133,12 @@ export const SchemaSummariesProvider: React.FC<{
             syncStatus: 'generating' as SyncStatus,
             language,
             errorTarget: undefined,
+            streamingText: '',
           }
+        },
+        abortControllers: {
+          ...prev.abortControllers,
+          [summaryId]: abortController
         }
       }
     })
@@ -147,23 +154,98 @@ export const SchemaSummariesProvider: React.FC<{
         apiKey: storedApiKey
       } : undefined;
 
-      // Call the API to generate summary
-      await withRetry(() => postJSON<{ summary: SchemaSummary }>(
-        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate`,
-        {
-          body: {
-            paragraphText: text,
-            language,
-            sectionTitle,
-            aiConfig
+      const response = await fetch(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate-stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': getMeta('ol-csrfToken') || '',
+          Accept: 'text/plain',
+        },
+        body: JSON.stringify({
+          paragraphText: text,
+          language,
+          sectionTitle,
+          aiConfig
+        }),
+        signal: abortController.signal
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      if (!response.body) {
+        throw new Error('ReadableStream not supported')
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder('utf-8')
+
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+
+        const chunk = decoder.decode(value, { stream: true })
+        setState(prev => {
+          const summary = prev.summaries[summaryId]
+          if (!summary) return prev
+          return {
+            ...prev,
+            summaries: {
+              ...prev.summaries,
+              [summaryId]: {
+                ...summary,
+                streamingText: (summary.streamingText || '') + chunk
+              }
+            }
+          }
+        })
+      }
+
+      // Final decoding flush
+      decoder.decode()
+
+      setState(prev => {
+        const summary = prev.summaries[summaryId]
+        if (!summary) return prev
+        return {
+          ...prev,
+          summaries: {
+            ...prev.summaries,
+            [summaryId]: {
+              ...summary,
+              streamingText: undefined
+            }
           }
         }
-      ))
-      // Refresh summaries after generation
+      })
+
       await getSummariesForDoc()
     } catch (error) {
-      console.error('Failed to generate summary after retries:', error)
+      if ((error as Error).name === 'AbortError') {
+        console.log('[SchemaSummariesContext] Generation cancelled:', paragraphId)
+        setState(prev => {
+          const summary = prev.summaries[summaryId]
+          if (!summary) return prev
+          return {
+            ...prev,
+            summaries: {
+              ...prev.summaries,
+              [summaryId]: {
+                ...summary,
+                status: 'completed',
+                syncStatus: 'edited',
+                streamingText: undefined
+              }
+            }
+          }
+        })
+        return
+      }
+
+      console.error('Failed to generate summary stream:', error)
       setState(prev => ({
+        ...prev,
         summaries: {
           ...prev.summaries,
           [summaryId]: {
@@ -172,10 +254,17 @@ export const SchemaSummariesProvider: React.FC<{
             syncStatus: 'error' as SyncStatus,
             updatedAt: new Date(),
             errorTarget: 'summary',
+            streamingText: undefined
           }
         },
         error: error as FetchError
       }))
+    } finally {
+      setState(prev => {
+        const newControllers = { ...prev.abortControllers }
+        delete newControllers[summaryId]
+        return { ...prev, abortControllers: newControllers }
+      })
     }
   }, [projectId, docId, getSummariesForDoc])
 
@@ -254,7 +343,7 @@ export const SchemaSummariesProvider: React.FC<{
       setState(prev => {
         const summaries = { ...prev.summaries }
         delete summaries[summaryId]
-        return { summaries }
+        return { ...prev, summaries }
       })
     } catch (error) {
       console.error('[SchemaSummaries] deleteSummary: Failed', error)
@@ -393,12 +482,14 @@ export const SchemaSummariesProvider: React.FC<{
   }, [projectId, docId])
 
   // Generate document from summary (inserts summary into the document)
-  const generateDocument = useCallback(async (paragraphId: string, summary: string) => {
+  const generateDocument = useCallback(async (paragraphId: string, summary: string, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => {
     const existingSummary = state.summaries[paragraphId]
     if (!existingSummary) return
 
-    // Set status to generating before API call
+    const abortController = new AbortController()
+
     setState(prev => ({
+      ...prev,
       summaries: {
         ...prev.summaries,
         [paragraphId]: {
@@ -406,7 +497,12 @@ export const SchemaSummariesProvider: React.FC<{
           status: 'generating' as const,
           syncStatus: 'generating' as SyncStatus,
           errorTarget: 'document',
+          streamingText: '',
         }
+      },
+      abortControllers: {
+        ...prev.abortControllers,
+        [paragraphId]: abortController
       }
     }))
 
@@ -421,17 +517,69 @@ export const SchemaSummariesProvider: React.FC<{
         apiKey: storedApiKey
       } : undefined;
 
-      const response = await withRetry(() => postJSON<{ documentContent: string }>(
-        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate-doc`,
-        {
-          body: {
-            summary,
-            aiConfig
+      const response = await fetch(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}/generate-doc-stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': getMeta('ol-csrfToken') || '',
+          Accept: 'text/plain',
+        },
+        body: JSON.stringify({
+          summary,
+          sectionTitle: existingSummary.sectionTitle,
+          aiConfig
+        }),
+        signal: abortController.signal
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      if (!response.body) {
+        throw new Error('ReadableStream not supported')
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let fullContent = ''
+      let isFirstChunk = true
+
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+
+        const chunk = decoder.decode(value, { stream: true })
+        if (chunk) {
+          fullContent += chunk
+
+          if (onChunk) {
+            onChunk(chunk, isFirstChunk)
           }
+          isFirstChunk = false
         }
-      ))
-      // Update sync status to 'synced' on success
+
+        // Still update the local state so the streaming text can potentially be read or stored (though we might not render it in the summary panel anymore)
+        if (!onChunk) {
+          setState(prev => {
+            const summ = prev.summaries[paragraphId]
+            if (!summ) return prev
+            return {
+              ...prev,
+              summaries: {
+                ...prev.summaries,
+                [paragraphId]: {
+                  ...summ,
+                  streamingText: fullContent
+                }
+              }
+            }
+          })
+        }
+      }
+
       setState(prev => ({
+        ...prev,
         summaries: {
           ...prev.summaries,
           [paragraphId]: {
@@ -440,14 +588,37 @@ export const SchemaSummariesProvider: React.FC<{
             syncStatus: 'synced' as SyncStatus,
             updatedAt: new Date(),
             errorTarget: undefined,
+            streamingText: undefined
           }
         },
         error: null
       }))
-      return response.documentContent
+      return fullContent
     } catch (error) {
-      console.error('Failed to generate document after retries:', error)
+      if ((error as Error).name === 'AbortError') {
+        console.log('[SchemaSummariesContext] Document generation cancelled:', paragraphId)
+        setState(prev => {
+          const summ = prev.summaries[paragraphId]
+          if (!summ) return prev
+          return {
+            ...prev,
+            summaries: {
+              ...prev.summaries,
+              [paragraphId]: {
+                ...summ,
+                status: 'completed',
+                syncStatus: 'synced',
+                streamingText: undefined
+              }
+            }
+          }
+        })
+        return undefined
+      }
+
+      console.error('Failed to generate document stream:', error)
       setState(prev => ({
+        ...prev,
         summaries: {
           ...prev.summaries,
           [paragraphId]: {
@@ -456,10 +627,18 @@ export const SchemaSummariesProvider: React.FC<{
             syncStatus: 'error' as SyncStatus,
             updatedAt: new Date(),
             errorTarget: 'document',
+            streamingText: undefined
           }
         },
         error: error as FetchError
       }))
+      return undefined
+    } finally {
+      setState(prev => {
+        const newControllers = { ...prev.abortControllers }
+        delete newControllers[paragraphId]
+        return { ...prev, abortControllers: newControllers }
+      })
     }
   }, [projectId, docId, state.summaries])
 
@@ -483,7 +662,7 @@ export const SchemaSummariesProvider: React.FC<{
   }, [])
 
   // Retry action for error recovery
-  const retry = useCallback(async (paragraphId: string, text: string, currentSummaryText?: string, force = false) => {
+  const retry = useCallback(async (paragraphId: string, text: string, currentSummaryText?: string, force = false, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => {
     console.log('[SchemaSummariesContext] retry triggered', { paragraphId, force })
     const summary = state.summaries[paragraphId]
     if (!summary) return
@@ -513,13 +692,23 @@ export const SchemaSummariesProvider: React.FC<{
 
       if (target === 'document') {
         // Retry document generation
-        await generateDocument(paragraphId, summary.summary)
+        await generateDocument(paragraphId, summary.summary, onChunk)
       } else {
         // Retry summary generation by default
         await generateSummary(paragraphId, text, summary.language, undefined, currentSummaryText || summary.summary, true)
       }
     }
   }, [state.summaries, generateSummary, generateDocument])
+
+  const cancelGeneration = useCallback((paragraphId: string) => {
+    setState(prev => {
+      const controller = prev.abortControllers[paragraphId]
+      if (controller) {
+        controller.abort()
+      }
+      return prev
+    })
+  }, [])
 
   const actions = {
     generateSummary,
@@ -531,6 +720,7 @@ export const SchemaSummariesProvider: React.FC<{
     generateDocument,
     updateSyncStatus,
     retry,
+    cancelGeneration,
   }
 
   return (

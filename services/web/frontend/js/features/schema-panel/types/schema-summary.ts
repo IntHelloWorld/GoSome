@@ -17,6 +17,7 @@ export interface SchemaSummary {
   paragraphHash?: string
   lastSyncAt?: Date
   errorTarget?: 'summary' | 'document'
+  streamingText?: string
 }
 
 export type SchemaSummaries = Record<string, SchemaSummary>

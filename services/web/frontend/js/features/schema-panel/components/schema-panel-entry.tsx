@@ -33,6 +33,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   const [isHovered, setIsHovered] = useState(false)
   const { updateEntry, registerEntry } = useSchemaPanelConnector()
   const hasCalledOnPositioned = useRef(false)
+  const insertPosRef = useRef<number>(paragraph.from)
 
   // Register and set entry ref with connector context
   useEffect(() => {
@@ -116,6 +117,27 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     })
   }
 
+  const handleInsertChunk = (chunk: string, isFirstChunk: boolean) => {
+    if (isFirstChunk) {
+      view.dispatch({
+        changes: {
+          from: paragraph.from,
+          to: paragraph.to,
+          insert: chunk
+        }
+      })
+      insertPosRef.current = paragraph.from + chunk.length
+    } else {
+      view.dispatch({
+        changes: {
+          from: insertPosRef.current,
+          insert: chunk
+        }
+      })
+      insertPosRef.current += chunk.length
+    }
+  }
+
   const entryClassName = classnames('schema-panel-entry', {
     'schema-panel-entry--environment': paragraph.type === 'environment',
     'schema-panel-entry--hovered': isHovered,
@@ -143,6 +165,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           allParagraphs={allParagraphs}
           onGenerate={handleGenerateClick}
           onInsertText={handleInsertText}
+          onInsertChunk={handleInsertChunk}
         />
       </div>
     </div>

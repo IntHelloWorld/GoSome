@@ -1,3 +1,4 @@
+import { Readable } from 'stream'
 import { expressify } from '@overleaf/promise-utils'
 import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
 import AiSummaryService from '../../../../app/src/AiSummaryService.mjs'
@@ -99,6 +100,54 @@ async function generateSummary(req, res, next) {
   }
 }
 
+async function generateSummaryStream(req, res, next) {
+  const abortController = new AbortController()
+  req.on('close', () => abortController.abort())
+
+  try {
+    const { project_id, doc_id, paragraph_id } = req.params
+    const { paragraphText, sectionTitle, language, aiConfig } = req.body
+
+    const result = await AiSummaryService.generateSummaryStream(
+      paragraphText,
+      sectionTitle,
+      language || 'en',
+      { abortSignal: abortController.signal, aiConfig }
+    )
+
+    const response = result.toTextStreamResponse()
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    res.setHeader('Transfer-Encoding', 'chunked')
+
+    const nodeReadable = Readable.fromWeb(response.body)
+    nodeReadable.pipe(res)
+
+    const generatedSummary = await result.text
+
+    await SchemaSummaryHandler.promises.upsertSummary(
+      project_id,
+      doc_id,
+      paragraph_id,
+      {
+        summary: generatedSummary,
+        sectionTitle,
+        language: language || 'en',
+        from: 0,
+        to: 0,
+        status: 'completed',
+        syncStatus: 'synced',
+      }
+    )
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      return
+    }
+    if (!res.headersSent) {
+      next(error)
+    }
+  }
+}
+
 async function generateDocument(req, res, next) {
   try {
     const { paragraph_id } = req.params
@@ -116,10 +165,43 @@ async function generateDocument(req, res, next) {
   }
 }
 
+async function generateDocumentStream(req, res, next) {
+  const abortController = new AbortController()
+  req.on('close', () => abortController.abort())
+
+  try {
+    const { summary, sectionTitle, aiConfig } = req.body
+
+    const result = await AiSummaryService.generateDocumentStream(
+      summary,
+      sectionTitle,
+      { abortSignal: abortController.signal, aiConfig }
+    )
+
+    const response = result.toTextStreamResponse()
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    res.setHeader('Transfer-Encoding', 'chunked')
+
+    const nodeReadable = Readable.fromWeb(response.body)
+    nodeReadable.pipe(res)
+
+    await result.text
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      return
+    }
+    if (!res.headersSent) {
+      next(error)
+    }
+  }
+}
+
 export default {
   getSummaries: expressify(getSummaries),
   updateSummary: expressify(updateSummary),
   deleteSummary: expressify(deleteSummary),
   generateSummary: expressify(generateSummary),
+  generateSummaryStream,
   generateDocument: expressify(generateDocument),
+  generateDocumentStream,
 }
