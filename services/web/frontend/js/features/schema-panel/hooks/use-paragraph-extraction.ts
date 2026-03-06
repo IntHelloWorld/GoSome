@@ -1,35 +1,47 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { EditorState } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { SyntaxNode, SyntaxNodeRef, Tree } from '@lezer/common'
+import debounce from 'lodash/debounce'
 import { ExtractedParagraph } from '../types/schema-summary'
 import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
 
-const CONTENT_ENVIRONMENTS = new Set([
+// Marker constants for content regions
+const CONTENT_START_MARKER = /^\s*%\s*@content-start\s*$/
+const CONTENT_END_MARKER = /^\s*%\s*@content-end\s*$/
+
+// Block environments that are automatically extracted via syntax tree
+const BLOCK_ENVIRONMENTS = new Set([
   tokens.FigureEnvironment,
   tokens.TableEnvironment,
-  tokens.EquationEnvironment,
-  tokens.EquationArrayEnvironment,
   tokens.VerbatimEnvironment,
   tokens.TikzPictureEnvironment,
-  // Note: TabularEnvironment is intentionally excluded as it's typically nested inside TableEnvironment
 ])
 
 const ENVIRONMENT_TYPE_MAP: Record<number, string> = {
   [tokens.FigureEnvironment]: 'figure',
   [tokens.TableEnvironment]: 'table',
-  [tokens.EquationEnvironment]: 'equation',
-  [tokens.EquationArrayEnvironment]: 'equation-array',
   [tokens.VerbatimEnvironment]: 'verbatim',
   [tokens.TikzPictureEnvironment]: 'tikzpicture',
 }
 
-function isContentEnvironment(node: SyntaxNode): boolean {
-  return CONTENT_ENVIRONMENTS.has(node.type.id)
-}
+const GENERIC_BLOCK_ENV_NAMES = new Set([
+  'algorithm', 'algorithm2e', 'algorithmic', 'abstract', 'lstlisting', 'minted',
+])
 
-function getEnvironmentTypeName(node: SyntaxNode): string | undefined {
-  return ENVIRONMENT_TYPE_MAP[node.type.id]
+// ─── Environment helpers (retained for auto-extraction of figure/table) ───
+
+function isBlockEnvironment(node: SyntaxNode, state: EditorState): boolean {
+  if (BLOCK_ENVIRONMENTS.has(node.type.id)) return true
+  if (node.type.id === tokens.Environment || node.type.id === tokens.KnownEnvironment) {
+    const beginEnv = node.getChild('BeginEnv')
+    if (beginEnv) {
+      const beginText = state.sliceDoc(beginEnv.from, beginEnv.to)
+      const match = beginText.match(/\\begin\s*\{([^{}]+)\}/)
+      if (match && GENERIC_BLOCK_ENV_NAMES.has(match[1].trim())) return true
+    }
+  }
+  return false
 }
 
 function extractImagePath(state: EditorState, node: SyntaxNodeRef): string | null {
@@ -38,51 +50,37 @@ function extractImagePath(state: EditorState, node: SyntaxNodeRef): string | nul
     .getChild(isIncludeSvg ? 'IncludeSvgArgument' : 'IncludeGraphicsArgument')
     ?.getChild('FilePathArgument')
     ?.getChild('LiteralArgContent')
-
   if (!argContent) return null
-
   let path = state.sliceDoc(argContent.from, argContent.to)
-
-  if (isIncludeSvg && !path.endsWith('.svg')) {
-    path += '.svg'
-  }
-
+  if (isIncludeSvg && !path.endsWith('.svg')) path += '.svg'
   return path
 }
 
-function extractTextContent(state: EditorState, node: SyntaxNodeRef): string {
-  const parts: string[] = []
-
-  node.node.cursor().iterate((child) => {
-    if (child.from >= node.to) return false
-
-    if (!child.node.firstChild) {
-      parts.push(state.sliceDoc(child.from, child.to))
-    }
-
-    return true
-  })
-
-  return parts.join('')
+function extractCaptionText(state: EditorState, captionNode: SyntaxNode): string {
+  const argNode = captionNode.getChild('TextArgument')
+    || captionNode.getChild('CaptionArgument')
+    || captionNode.getChild('Argument')
+  if (!argNode) {
+    const fullText = state.sliceDoc(captionNode.from, captionNode.to)
+    const match = fullText.match(/\{([^}]*)\}/)
+    return match ? match[1].trim() : ''
+  }
+  const fullText = state.sliceDoc(argNode.from, argNode.to)
+  return fullText.replace(/^\{|\}$/g, '').trim()
 }
 
 function extractLabelContent(state: EditorState, node: SyntaxNodeRef): string {
   const labelArg = node.node.getChild('LabelArgument')?.getChild('ShortTextArgument')?.getChild('ShortArg')
-  if (labelArg) {
-    return state.sliceDoc(labelArg.from, labelArg.to)
-  }
+  if (labelArg) return state.sliceDoc(labelArg.from, labelArg.to)
   return ''
 }
 
 function extractFigureData(state: EditorState, node: SyntaxNode): {
-  imagePaths: string[]
-  caption?: string
-  label?: string
+  imagePaths: string[]; caption?: string; label?: string
 } {
   const imagePaths: string[] = []
   let caption: string | undefined
   let label: string | undefined
-
   node.cursor().iterate((child) => {
     if (child.type.is('IncludeGraphics') || child.type.is('IncludeSvg')) {
       const path = extractImagePath(state, child)
@@ -92,288 +90,74 @@ function extractFigureData(state: EditorState, node: SyntaxNode): {
     } else if (child.type.is('Label')) {
       label = extractLabelContent(state, child)
     }
-
     return true
   })
-
   return { imagePaths, caption, label }
 }
 
-function extractEnvironmentParagraph(
-  state: EditorState,
-  node: SyntaxNode,
-  idCounter: number,
-  currentSection: SectionInfo | null
-): ExtractedParagraph | null {
-  const environmentType = getEnvironmentTypeName(node)
-  if (!environmentType) return null
-
-  const paragraph: ExtractedParagraph = {
-    id: `env-para-${idCounter}`,
-    type: 'environment',
-    from: node.from,
-    to: node.to,
-    text: state.sliceDoc(node.from, node.to),
-    environmentType,
+function getEnvironmentNameFromNode(state: EditorState, node: SyntaxNode): string {
+  if (ENVIRONMENT_TYPE_MAP[node.type.id]) return ENVIRONMENT_TYPE_MAP[node.type.id]
+  const beginEnv = node.getChild('BeginEnv')
+  if (beginEnv) {
+    const beginText = state.sliceDoc(beginEnv.from, beginEnv.to)
+    const match = beginText.match(/\\begin\s*\{([^{}]+)\}/)
+    if (match) return match[1].trim()
   }
-
-  if (node.type.is(tokens.FigureEnvironment)) {
-    const figureData = extractFigureData(state, node)
-    paragraph.imagePaths = figureData.imagePaths
-    paragraph.caption = figureData.caption
-    paragraph.label = figureData.label
-  } else {
-    // Use cursor().iterate() to recursively find Caption and Label nodes
-    node.cursor().iterate((child) => {
-      if (child.type.is('Caption')) {
-        paragraph.caption = extractCaptionText(state, child.node)
-      } else if (child.type.is('Label')) {
-        paragraph.label = extractLabelContent(state, child)
-      }
-      return true
-    })
-  }
-
-  // Priority: caption > section title
-  if (paragraph.caption) {
-    paragraph.sectionTitle = paragraph.caption
-  } else if (currentSection && currentSection.title) {
-    paragraph.sectionTitle = currentSection.title
-  }
-  
-  return paragraph
+  return 'environment'
 }
 
-function isSectionHeading(node: SyntaxNode): boolean {
-  return node.type.is('$Section')
-}
+// ─── Section extraction (retained) ───
 
-function extractNonEnvironmentParagraphs(
-  state: EditorState,
-  tree: Tree,
-  startIdCounter: number,
-  environmentRanges: Array<{ from: number; to: number }>,
-  sections: SectionInfo[]
-): { paragraphs: ExtractedParagraph[], idCounter: number } {
-  const paragraphs: ExtractedParagraph[] = []
-  let idCounter = startIdCounter
-
-  const doc = state.doc
-  const lines: Array<{ number: number; text: string; from: number; to: number }> = []
-
-  for (let i = 1; i <= doc.lines; i++) {
-    const line = doc.line(i)
-    lines.push({
-      number: i,
-      text: line.text,
-      from: line.from,
-      to: line.to,
-    })
-  }
-
-  let currentParagraphStart: number | null = null
-  let currentParagraphLines: Array<{ from: number; to: number }> = []
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-
-    const isInEnvironment = environmentRanges.some(
-      range => line.from >= range.from && line.to <= range.to
-    )
-
-    if (isInEnvironment) {
-      if (currentParagraphStart !== null && currentParagraphLines.length > 0) {
-        const lastLineTo = currentParagraphLines[currentParagraphLines.length - 1].to
-        const paragraphText = doc.sliceString(currentParagraphStart, lastLineTo)
-        if (paragraphText.trim().length > 0) {
-          const section = findSectionForPosition(currentParagraphStart, sections)
-          paragraphs.push({
-            id: `para-${idCounter++}`,
-            type: 'paragraph',
-            from: currentParagraphStart,
-            to: lastLineTo,
-            text: paragraphText,
-            sectionTitle: section?.title,
-          })
-        }
-        currentParagraphStart = null
-        currentParagraphLines = []
-      }
-      continue
-    }
-
-    const isBlank = line.text.trim().length === 0
-    const isComment = isCommentLine(line.text)
-
-    if (isBlank) {
-      if (currentParagraphStart !== null && currentParagraphLines.length > 0) {
-        const lastLineTo = currentParagraphLines[currentParagraphLines.length - 1].to
-        const paragraphText = doc.sliceString(currentParagraphStart, lastLineTo)
-        if (paragraphText.trim().length > 0) {
-          const section = findSectionForPosition(currentParagraphStart, sections)
-          paragraphs.push({
-            id: `para-${idCounter++}`,
-            type: 'paragraph',
-            from: currentParagraphStart,
-            to: lastLineTo,
-            text: paragraphText,
-            sectionTitle: section?.title,
-          })
-        }
-        currentParagraphStart = null
-        currentParagraphLines = []
-      }
-    } else if (currentParagraphStart === null && !isComment) {
-      currentParagraphStart = line.from
-      currentParagraphLines.push(line)
-    } else if (currentParagraphStart !== null) {
-      currentParagraphLines.push(line)
-    }
-  }
-
-  if (currentParagraphStart !== null && currentParagraphLines.length > 0) {
-    const lastLineTo = currentParagraphLines[currentParagraphLines.length - 1].to
-    const paragraphText = doc.sliceString(currentParagraphStart, lastLineTo)
-    if (paragraphText.trim().length > 0) {
-      const section = findSectionForPosition(currentParagraphStart, sections)
-      paragraphs.push({
-        id: `para-${idCounter++}`,
-        type: 'paragraph',
-        from: currentParagraphStart,
-        to: lastLineTo,
-        text: paragraphText,
-        sectionTitle: section?.title,
-      })
-    }
-  }
-
-  return { paragraphs, idCounter }
-}
-
-/**
- * Filter out nested environments, keeping only the outermost ones
- */
-function filterOutermostEnvironments(
-  ranges: Array<{ from: number; to: number; node: SyntaxNode }>
-): Array<{ from: number; to: number; node: SyntaxNode }> {
-  // Sort by from position
-  const sorted = [...ranges].sort((a, b) => a.from - b.from)
-  
-  const result: Array<{ from: number; to: number; node: SyntaxNode }> = []
-  let lastEnd = -1
-  
-  for (const range of sorted) {
-    // If this environment starts after the last one ended, it's not nested
-    if (range.from >= lastEnd) {
-      result.push(range)
-      lastEnd = range.to
-    }
-    // Otherwise it's nested inside the previous one, skip it
-  }
-  
-  return result
-}
-
-/**
- * Extract section title from a Section node in the syntax tree
- */
 function extractSectionTitle(state: EditorState, node: SyntaxNode): string | undefined {
-  // Get the full text of the Section node
   const fullText = state.sliceDoc(node.from, node.to)
-  
-  // Find the first { and match it with the corresponding }
   const startBrace = fullText.indexOf('{')
   if (startBrace === -1) return undefined
-  
-  // Count braces to find the matching closing brace (handles nested braces)
   let braceCount = 1
   let endBrace = startBrace + 1
-  
   while (endBrace < fullText.length && braceCount > 0) {
     const char = fullText[endBrace]
-    if (char === '{') {
-      braceCount++
-    } else if (char === '}') {
-      braceCount--
-    }
+    if (char === '{') braceCount++
+    else if (char === '}') braceCount--
     endBrace++
   }
-  
   if (braceCount !== 0) return undefined
-  
-  // Extract content between braces (excluding the braces themselves)
   const title = fullText.slice(startBrace + 1, endBrace - 1).trim()
   return title || undefined
 }
 
-/**
- * Extract pure text from Caption node, skipping \caption command
- */
-function extractCaptionText(state: EditorState, captionNode: SyntaxNode): string {
-  // Caption structure: CaptionCtrlSeq ... TextArgument
-  // TextArgument structure: OpenBrace LongArg CloseBrace
-  const argNode = captionNode.getChild('TextArgument')
-    || captionNode.getChild('CaptionArgument')
-    || captionNode.getChild('Argument')
-  
-  if (!argNode) {
-    // Fallback: try to get content between braces from full text
-    const fullText = state.sliceDoc(captionNode.from, captionNode.to)
-    const match = fullText.match(/\{([^}]*)\}/)
-    return match ? match[1].trim() : ''
-  }
-  
-  // Extract all text from the argument node
-  const fullText = state.sliceDoc(argNode.from, argNode.to)
-  // Remove surrounding braces and trim
-  return fullText.replace(/^\{|\}$/g, '').trim()
-}
-
-/**
- * Get section level from node type name
- */
 function getSectionLevel(typeName: string): number {
   const levelMap: Record<string, number> = {
-    'Book': 0,
-    'Part': 1,
-    'Chapter': 2,
-    'Section': 3,
-    'SubSection': 4,
-    'SubSubSection': 5,
-    'Paragraph': 6,
-    'SubParagraph': 7,
+    'Book': 0, 'Part': 1, 'Chapter': 2, 'Section': 3,
+    'SubSection': 4, 'SubSubSection': 5, 'Paragraph': 6, 'SubParagraph': 7,
   }
   return levelMap[typeName] ?? 99
 }
 
-/**
- * Find the section that contains the given position
- * Returns the most recent section before the position (with non-empty title)
- */
 function findSectionForPosition(position: number, sections: SectionInfo[]): SectionInfo | null {
   let result: SectionInfo | null = null
-  
   for (const section of sections) {
-    if (section.from <= position && section.title) {
-      result = section
-    } else if (section.from > position) {
-      break
-    }
+    if (section.from <= position && section.title) result = section
+    else if (section.from > position) break
   }
-  
   return result
 }
 
-/**
- * Extract all sections from the syntax tree
- */
-function extractSectionsFromTree(state: EditorState, tree: Tree): SectionInfo[] {
+interface SectionInfo {
+  title?: string
+  level: number
+  from: number
+  to: number
+}
+
+const SECTION_NODE_NAMES = [
+  'Section', 'SubSection', 'SubSubSection', 'Paragraph', 'SubParagraph', 'Chapter', 'Part', 'Book'
+]
+
+export function extractSectionsFromTree(state: EditorState, tree: Tree): SectionInfo[] {
   const sections: SectionInfo[] = []
-  const sectionNodeNames = ['Section', 'SubSection', 'SubSubSection', 'Paragraph', 'SubParagraph', 'Chapter', 'Part', 'Book']
-  
   tree.iterate({
     enter: (nodeRef) => {
-      if (sectionNodeNames.includes(nodeRef.node.type.name)) {
+      if (SECTION_NODE_NAMES.includes(nodeRef.node.type.name)) {
         const title = extractSectionTitle(state, nodeRef.node)
         if (title) {
           sections.push({
@@ -387,99 +171,208 @@ function extractSectionsFromTree(state: EditorState, tree: Tree): SectionInfo[] 
       return true
     },
   })
-  
   return sections
 }
 
-function isCommentLine(lineText: string): boolean {
-  return /^\s*%/.test(lineText)
+// ─── Block environment extraction via syntax tree (retained) ───
+
+function extractBlockEnvironments(
+  state: EditorState,
+  tree: Tree,
+  sections: SectionInfo[]
+): ExtractedParagraph[] {
+  const environments: ExtractedParagraph[] = []
+  let envIdCounter = 0
+
+  tree.iterate({
+    enter(nodeRef) {
+      if (
+        nodeRef.type.name.includes('Environment') &&
+        nodeRef.type.name !== 'DocumentEnvironment' &&
+        isBlockEnvironment(nodeRef.node, state)
+      ) {
+        const envType = getEnvironmentNameFromNode(state, nodeRef.node)
+        const section = findSectionForPosition(nodeRef.from, sections)
+        const envParagraph: ExtractedParagraph = {
+          id: `env-para-${envIdCounter++}`,
+          type: 'environment',
+          from: nodeRef.from,
+          to: nodeRef.to,
+          text: state.doc.sliceString(nodeRef.from, nodeRef.to),
+          environmentType: envType,
+          sectionTitle: section?.title,
+          sectionLevel: section?.level,
+        }
+
+        if (nodeRef.type.id === tokens.FigureEnvironment) {
+          const figureData = extractFigureData(state, nodeRef.node)
+          envParagraph.imagePaths = figureData.imagePaths
+          envParagraph.caption = figureData.caption
+          envParagraph.label = figureData.label
+        } else {
+          nodeRef.node.cursor().iterate((child) => {
+            if (child.type.is('Caption')) {
+              envParagraph.caption = extractCaptionText(state, child.node)
+            } else if (child.type.is('Label')) {
+              envParagraph.label = extractLabelContent(state, child)
+            }
+            return true
+          })
+        }
+
+        if (envParagraph.caption) envParagraph.sectionTitle = envParagraph.caption
+        environments.push(envParagraph)
+        return false // Skip subtree
+      }
+      return true
+    }
+  })
+
+  return environments
 }
 
-interface SectionInfo {
-  title?: string
-  level: number
-  from: number
-  to: number
+// ─── Marker-driven paragraph extraction (NEW) ───
+
+interface ContentRegion {
+  from: number  // character offset of start (after the marker line)
+  to: number    // character offset of end (before the marker line)
 }
+
+/**
+ * Scan document text for `% @content-start` / `% @content-end` marker pairs.
+ * Returns the character offset ranges of each content region.
+ */
+function findContentRegions(doc: { toString(): string; line(n: number): { from: number; to: number; text: string }; lines: number }): ContentRegion[] {
+  const regions: ContentRegion[] = []
+  let currentStart: number | null = null
+
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i)
+    const text = line.text
+
+    if (CONTENT_START_MARKER.test(text)) {
+      // Start a new region from the next line (if there is one)
+      if (i < doc.lines) {
+        currentStart = doc.line(i + 1).from
+      }
+    } else if (CONTENT_END_MARKER.test(text)) {
+      if (currentStart !== null) {
+        // End the region at end of previous line
+        const regionEnd = line.from > 0 ? line.from - 1 : line.from
+        if (regionEnd > currentStart) {
+          regions.push({ from: currentStart, to: regionEnd })
+        }
+        currentStart = null
+      }
+    }
+  }
+
+  // Unclosed regions are ignored — only matched start/end pairs are valid.
+
+  return regions
+}
+
+/**
+ * Core extraction logic: marker-driven paragraphs + auto-detected block environments.
+ *
+ * Within each `% @content-start` / `% @content-end` region, text is split into
+ * paragraphs at blank lines (two or more consecutive newlines).
+ */
+export function extractParagraphsFromMarkers(
+  state: EditorState,
+  tree: Tree,
+  sections: SectionInfo[]
+): ExtractedParagraph[] {
+  const doc = state.doc
+
+  // 1. Extract marker-driven paragraphs
+  const regions = findContentRegions(doc)
+  const paragraphs: ExtractedParagraph[] = []
+  let idCounter = 0
+
+  for (const region of regions) {
+    const regionText = doc.sliceString(region.from, region.to)
+
+    // Split by blank lines (one or more empty lines)
+    const chunks = regionText.split(/\n\s*\n/)
+
+    let offset = region.from
+    for (const chunk of chunks) {
+      const trimmed = chunk.trim()
+      if (trimmed.length > 0) {
+        // Calculate actual position in document
+        const chunkStartInRegion = regionText.indexOf(chunk, offset - region.from)
+        const from = region.from + chunkStartInRegion
+        const to = from + chunk.length
+
+        const section = findSectionForPosition(from, sections)
+        paragraphs.push({
+          id: `para-${idCounter++}`,
+          type: 'paragraph',
+          from,
+          to,
+          text: trimmed,
+          sectionTitle: section?.title,
+          sectionLevel: section?.level,
+        })
+
+        offset = to
+      }
+    }
+  }
+
+  // 2. Extract block environments via syntax tree (figure, table, etc.)
+  const environments = extractBlockEnvironments(state, tree, sections)
+
+  // 3. Merge and sort by document position
+  const result = [...paragraphs, ...environments]
+  result.sort((a, b) => a.from - b.from)
+
+  return result
+}
+
+// ─── React Hook (API preserved) ───
 
 export function useParagraphExtraction(
   state: EditorState
 ): ExtractedParagraph[] {
   const [retryCount, setRetryCount] = useState(0)
+  const [debouncedState, setDebouncedState] = useState<EditorState | null>(null)
   const MAX_RETRIES = 10
 
-  const paragraphs = useMemo(() => {
-    if (!state) return []
-
-    const tree = ensureSyntaxTree(state, state.doc.length, 100)
-    if (!tree) return []
-
-    // Step 1: Extract all sections from syntax tree (efficient!)
-    const sections = extractSectionsFromTree(state, tree)
-
-    // Step 2: Identify all environment ranges
-    const allEnvironmentRanges: Array<{ from: number; to: number; node: SyntaxNode }> = []
-    tree.iterate({
-      enter: (nodeRef) => {
-        if (isContentEnvironment(nodeRef.node)) {
-          allEnvironmentRanges.push({ 
-            from: nodeRef.from, 
-            to: nodeRef.to,
-            node: nodeRef.node
-          })
-        }
-        return true
-      },
-    })
-
-    // Filter out nested environments (keep only outermost)
-    const environmentRanges = filterOutermostEnvironments(allEnvironmentRanges)
-
-    // Step 3: Extract all paragraphs with section info
-    let paragraphIdCounter = 0
-    const result: ExtractedParagraph[] = []
-
-    // Extract environment paragraphs (using filtered ranges)
-    environmentRanges.forEach(({ node }) => {
-      const section = findSectionForPosition(node.from, sections)
-      const envParagraph = extractEnvironmentParagraph(
-        state,
-        node,
-        paragraphIdCounter++,
-        section
-      )
-      if (envParagraph) {
-        result.push(envParagraph)
-      }
-    })
-
-    // Extract non-environment paragraphs
-    const { paragraphs: nonEnvParagraphs, idCounter: finalCounter } = extractNonEnvironmentParagraphs(
-      state,
-      tree,
-      paragraphIdCounter,
-      environmentRanges.map(r => ({ from: r.from, to: r.to })),
-      sections
-    )
-    result.push(...nonEnvParagraphs)
-
-    result.sort((a, b) => a.from - b.from)
-
-    return result
-  }, [state, retryCount])
+  const debouncerRef = useRef(
+    debounce((s: EditorState) => {
+      setDebouncedState(s)
+      setRetryCount(0)
+    }, 300)
+  )
 
   useEffect(() => {
-    if (!state || retryCount >= MAX_RETRIES) return
-    if (retryCount >= MAX_RETRIES) return
+    debouncerRef.current(state)
+  }, [state])
 
-    const tree = ensureSyntaxTree(state, state.doc.length, 0)
+  useEffect(() => {
+    return () => { debouncerRef.current.cancel() }
+  }, [])
+
+  const paragraphs = useMemo(() => {
+    if (!debouncedState) return []
+
+    const tree = ensureSyntaxTree(debouncedState, debouncedState.doc.length, 100)
+    if (!tree) return []
+
+    const sections = extractSectionsFromTree(debouncedState, tree)
+    return extractParagraphsFromMarkers(debouncedState, tree, sections)
+  }, [debouncedState, retryCount])
+
+  useEffect(() => {
+    if (!debouncedState || retryCount >= MAX_RETRIES) return
+    const tree = ensureSyntaxTree(debouncedState, debouncedState.doc.length, 0)
     if (!tree) {
-      const timer = setTimeout(() => {
-        setRetryCount(c => c + 1)
-      }, 100)
+      const timer = setTimeout(() => { setRetryCount(c => c + 1) }, 100)
       return () => clearTimeout(timer)
     }
-  }, [state, retryCount])
+  }, [debouncedState, retryCount])
 
   return paragraphs
 }
