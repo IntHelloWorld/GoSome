@@ -68,29 +68,17 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     const updatePosition = () => {
       view.requestMeasure({
         read: () => {
-          const fromPos = view.coordsAtPos(paragraph.from)
-
-          if (fromPos && containerRef.current) {
-            const scrollTop = view.scrollDOM.scrollTop
-
-            // Paragraph's absolute position from the top of scrollDOM content
-            const absoluteParagraphTop = fromPos.top + scrollTop
-
-            // Container's absolute position from the top of scrollDOM content
-            // The container starts at the top of the scrollDOM (same level as contentDOM)
-            const containerStyle = window.getComputedStyle(containerRef.current)
-            const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
-
-            // Entry position relative to container's content area
-            const entryTop = absoluteParagraphTop - containerPaddingTop
-
-            return entryTop
-          }
-          // Paragraph not visible in CodeMirror's virtual viewport — skip update
-          return null
+          if (!containerRef.current) return null
+          // lineBlockAt returns document-relative coordinates (.top)
+          // that work reliably for both visible and off-screen positions.
+          // For off-screen lines, it returns estimates based on average line height.
+          const block = view.lineBlockAt(paragraph.from)
+          const containerStyle = window.getComputedStyle(containerRef.current)
+          const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
+          return block.top - containerPaddingTop
         },
         write: (entryTop) => {
-          if (entryTop === null) return // Keep last known position
+          if (entryTop === null) return
           // Directly update DOM — bypasses React to avoid style.top conflicts
           const el = internalRef.current
           if (el) {

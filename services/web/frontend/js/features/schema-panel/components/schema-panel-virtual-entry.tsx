@@ -42,8 +42,6 @@ export const SchemaPanelVirtualEntry: React.FC<SchemaPanelVirtualEntryProps> = (
     const inputRef = useRef<HTMLTextAreaElement>(null)
     const lastSavedRef = useRef(initialSummary)
     const entryRef = useRef<HTMLDivElement>(null)
-    // Use pre-calculated initialTop to avoid first-frame flicker
-    const [top, setTop] = useState<number>(initialTop ?? 0)
 
     // Debounced save: auto-persist text changes after 500ms of inactivity
     const debouncedSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -62,36 +60,42 @@ export const SchemaPanelVirtualEntry: React.FC<SchemaPanelVirtualEntryProps> = (
         return () => {
             if (debouncedSaveRef.current) {
                 clearTimeout(debouncedSaveRef.current)
-                // Save immediately on unmount if text changed
-                // We can't call onSave here safely, but the blur handler should cover this
             }
         }
     }, [])
 
-    // Calculate position based on anchor entry
+    // Calculate desired position and write to data-top.
+    // positionSchemaItems reads data-top and sets the actual style.top,
+    // so virtual entries now participate in the same positioning system as normal entries.
     const updatePosition = useCallback(() => {
         if (!anchorEntryRef?.current || !entryRef.current) return
 
         const anchorEl = anchorEntryRef.current
-        const anchorTop = parseFloat(anchorEl.dataset.top || '0')
+        // Read the anchor's desired position from data-top (document coordinate)
+        const anchorDesiredTop = parseFloat(anchorEl.dataset.top || '0')
         const anchorHeight = anchorEl.offsetHeight
         const selfHeight = entryRef.current.offsetHeight
 
         let newTop: number
         if (position === 'above') {
-            newTop = anchorTop - selfHeight - GAP_BETWEEN_ENTRIES
+            newTop = anchorDesiredTop - selfHeight - GAP_BETWEEN_ENTRIES
             if (newTop < 0) newTop = 0
         } else {
-            newTop = anchorTop + anchorHeight + GAP_BETWEEN_ENTRIES
+            newTop = anchorDesiredTop + anchorHeight + GAP_BETWEEN_ENTRIES
         }
 
-        setTop(newTop)
+        entryRef.current.dataset.top = String(newTop)
     }, [anchorEntryRef, position])
 
-    // Use useLayoutEffect to calculate position before browser paint (方案 B)
+    // Set initial data-top before first paint to avoid flicker
     useLayoutEffect(() => {
-        updatePosition()
-    }, [updatePosition])
+        if (entryRef.current) {
+            if (initialTop !== undefined) {
+                entryRef.current.dataset.top = String(initialTop)
+            }
+            updatePosition()
+        }
+    }, [updatePosition, initialTop])
 
     // Observe anchor element style changes for ongoing position updates
     useEffect(() => {
@@ -160,7 +164,6 @@ export const SchemaPanelVirtualEntry: React.FC<SchemaPanelVirtualEntryProps> = (
             data-pos={sortOrder}
             style={{
                 position: 'absolute',
-                top: `${top}px`,
                 left: 0,
                 right: 0,
             }}

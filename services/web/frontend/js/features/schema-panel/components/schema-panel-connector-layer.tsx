@@ -21,6 +21,7 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
   const [curvePath, setCurvePath] = useState('')
   const [rangeTop, setRangeTop] = useState(0)
   const [rangeHeight, setRangeHeight] = useState(0)
+  const [visible, setVisible] = useState(false)
 
   const updateConnector = React.useCallback(() => {
     const entryElement = entryRef.current
@@ -32,6 +33,7 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
     const fromPos = view.coordsAtPos(entry.from)
     const toPos = view.coordsAtPos(entry.to)
     if (!fromPos || !toPos) {
+      setVisible(false)
       return
     }
 
@@ -55,7 +57,7 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
 
     // Entry middle Y (adjusted for SVG offset)
     const entryMiddleY = entryHeight / 2 + yOffset
-    
+
     // Paragraph positions (adjusted for SVG offset)
     const adjustedParagraphTop = paragraphTop + yOffset
     const adjustedParagraphBottom = paragraphBottom + yOffset
@@ -76,11 +78,12 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
     setCurvePath(curvePath)
     setRangeTop(highlightBarTop)
     setRangeHeight(highlightBarHeight)
+    setVisible(true)
   }, [entry.from, entry.to, entry.paragraphId, view, entryRef, stripRef])
 
   useEffect(() => {
     updateConnector()
-    
+
     // Use requestAnimationFrame to ensure layout is stable
     // Run a few frames to catch any layout shifts during initial render
     let frameCount = 0
@@ -93,7 +96,7 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
       }
     }
     const rafId = requestAnimationFrame(checkLayout)
-    
+
     return () => cancelAnimationFrame(rafId)
   }, [updateConnector])
 
@@ -112,6 +115,8 @@ export const SchemaPanelConnectorLayer: React.FC<SchemaPanelConnectorLayerProps>
   const curveWidth = entry.isHovered ? 2 : 1
   const barWidth = entry.isHovered ? 3 : 2
   const barX = entry.isHovered ? 18 : 19
+
+  if (!visible) return null
 
   return (
     <svg

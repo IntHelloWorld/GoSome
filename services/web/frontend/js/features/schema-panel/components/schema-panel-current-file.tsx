@@ -145,6 +145,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     const anchorRef = entryRefsMap.current.get(paragraphId)
     if (anchorRef?.current) {
       const anchorEl = anchorRef.current
+      // Read desired position from data-top (document coordinate), consistent with virtual entry's updatePosition
       const anchorTop = parseFloat(anchorEl.dataset.top || '0')
       const anchorHeight = anchorEl.offsetHeight
       if (position === 'above') {
