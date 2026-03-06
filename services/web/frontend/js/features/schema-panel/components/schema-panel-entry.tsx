@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import classnames from 'classnames'
 import { EditorView } from '@codemirror/view'
 import { SchemaPanelSummary } from './schema-panel-summary'
+import { SchemaPanelAddButton } from './schema-panel-add-button'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
+import { positionSchemaItems } from '../utils/position-items'
 
 interface SchemaPanelEntryProps {
   paragraph: ExtractedParagraph
@@ -15,6 +17,9 @@ interface SchemaPanelEntryProps {
   onPositioned: (paragraphId: string) => void
   onHover: (paragraphId: string | null) => void
   onGenerateSummary: (paragraph: ExtractedParagraph) => void
+  onCreateVirtualEntry?: (paragraphId: string, position: 'above' | 'below') => void
+  /** External ref to expose the entry DOM element to parent */
+  entryRef?: React.RefObject<HTMLDivElement | null>
 }
 
 export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
@@ -27,9 +32,18 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   onPositioned,
   onHover,
   onGenerateSummary,
+  onCreateVirtualEntry,
+  entryRef: externalRef,
 }) => {
-  const entryRef = useRef<HTMLDivElement>(null)
-  const [top, setTop] = useState<number>(0)
+  const internalRef = useRef<HTMLDivElement>(null)
+
+  // Ref callback to sync internal and external refs
+  const setEntryRef = React.useCallback((node: HTMLDivElement | null) => {
+    (internalRef as React.MutableRefObject<HTMLDivElement | null>).current = node
+    if (externalRef) {
+      (externalRef as React.MutableRefObject<HTMLDivElement | null>).current = node
+    }
+  }, [externalRef])
   const [isHovered, setIsHovered] = useState(false)
   const { updateEntry, registerEntry } = useSchemaPanelConnector()
   const hasCalledOnPositioned = useRef(false)
@@ -41,7 +55,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     registerEntry(paragraph.id, paragraph.from, paragraph.to)
 
     // Then set the ref
-    updateEntry(paragraph.id, { entryRef })
+    updateEntry(paragraph.id, { entryRef: internalRef })
 
     return () => {
       updateEntry(paragraph.id, { entryRef: null })
@@ -70,11 +84,22 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
 
             return entryTop
           }
-          return 0
+          // Paragraph not visible in CodeMirror's virtual viewport — skip update
+          return null
         },
         write: (entryTop) => {
-          setTop(entryTop)
+          if (entryTop === null) return // Keep last known position
+          // Directly update DOM — bypasses React to avoid style.top conflicts
+          const el = internalRef.current
+          if (el) {
+            el.dataset.top = String(entryTop)
+          }
           onPositioned(paragraph.id)
+          // Immediately run overlap prevention within this frame
+          if (containerRef.current) {
+            positionSchemaItems(containerRef.current)
+            positionSchemaItems.flush()
+          }
         },
       })
     }
@@ -145,19 +170,23 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
 
   return (
     <div
-      ref={entryRef}
+      ref={setEntryRef}
       className={entryClassName}
-      data-top={top}
       data-pos={index}
       style={{
         position: 'absolute',
-        top: 0,
         left: 0,
         right: 0,
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
+      {isHovered && onCreateVirtualEntry && (
+        <SchemaPanelAddButton
+          position="above"
+          onAdd={() => onCreateVirtualEntry(paragraph.id, 'above')}
+        />
+      )}
       <div className="schema-panel-entry-content">
         <SchemaPanelSummary
           paragraph={paragraph}
@@ -168,6 +197,12 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           onInsertChunk={handleInsertChunk}
         />
       </div>
+      {isHovered && onCreateVirtualEntry && (
+        <SchemaPanelAddButton
+          position="below"
+          onAdd={() => onCreateVirtualEntry(paragraph.id, 'below')}
+        />
+      )}
     </div>
   )
 }

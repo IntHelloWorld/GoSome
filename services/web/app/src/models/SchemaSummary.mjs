@@ -11,6 +11,11 @@ const SchemaSummarySchema = new Schema(
     summary: { type: String, default: '' },
     sectionTitle: { type: String },
     sectionLevel: { type: Number },
+    isVirtual: { type: Boolean, default: false },
+    insertAfter: { type: String },
+    insertPosition: { type: Number },
+    position: { type: String, enum: ['above', 'below'] },
+    anchorParagraphId: { type: String },
     status: {
       type: String,
       enum: ['pending', 'generating', 'completed', 'error'],

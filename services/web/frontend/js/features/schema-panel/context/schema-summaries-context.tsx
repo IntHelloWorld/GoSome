@@ -53,6 +53,8 @@ interface SchemaSummariesActions {
   updateSyncStatus: (paragraphId: string, status: SyncStatus) => void
   retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
+  addVirtualParagraph: (params: { summary: string; insertAfterParagraphId: string; insertPosition: number; sectionTitle?: string; onChunk?: (chunk: string, isFirstChunk: boolean) => void }) => Promise<void>
+  deleteVirtualParagraph: (paragraphId: string) => Promise<void>
 }
 
 export const useSchemaSummaries = () => {
@@ -710,6 +712,190 @@ export const SchemaSummariesProvider: React.FC<{
     })
   }, [])
 
+  const addVirtualParagraph = useCallback(async (params: {
+    summary: string
+    insertAfterParagraphId: string
+    insertPosition: number
+    sectionTitle?: string
+    onChunk?: (chunk: string, isFirstChunk: boolean) => void
+  }) => {
+    const virtualId = `virtual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const abortController = new AbortController()
+
+    // 1. Create virtual entry in local state
+    setState(prev => ({
+      ...prev,
+      summaries: {
+        ...prev.summaries,
+        [virtualId]: {
+          id: virtualId,
+          docId,
+          paragraphId: virtualId,
+          from: params.insertPosition,
+          to: params.insertPosition,
+          summary: params.summary,
+          sectionTitle: params.sectionTitle,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          status: 'generating',
+          language: 'en',
+          syncStatus: 'generating',
+          isVirtual: true,
+          insertAfter: params.insertAfterParagraphId,
+          insertPosition: params.insertPosition,
+          streamingText: '',
+        }
+      },
+      abortControllers: {
+        ...prev.abortControllers,
+        [virtualId]: abortController
+      }
+    }))
+
+    try {
+      // 2. Persist to backend
+      await withRetry(() => putJSON<{ summary: SchemaSummary }>(
+        `/project/${projectId}/docs/${docId}/summaries/${virtualId}`,
+        {
+          body: {
+            summary: params.summary,
+            sectionTitle: params.sectionTitle,
+            language: 'en',
+            from: params.insertPosition,
+            to: params.insertPosition,
+            isVirtual: true,
+            insertAfter: params.insertAfterParagraphId,
+            insertPosition: params.insertPosition,
+          }
+        }
+      ))
+
+      // 3. Directly call generate-doc-stream (avoid stale closure from generateDocument)
+      const storedModel = localStorage.getItem('schema-panel-ai-model')
+      const storedBaseUrl = localStorage.getItem('schema-panel-ai-base-url')
+      const storedApiKey = localStorage.getItem('schema-panel-ai-api-key')
+
+      const aiConfig = storedApiKey ? {
+        model: storedModel,
+        baseUrl: storedBaseUrl,
+        apiKey: storedApiKey
+      } : undefined
+
+      const response = await fetch(`/project/${projectId}/docs/${docId}/summaries/${virtualId}/generate-doc-stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': getMeta('ol-csrfToken') || '',
+          Accept: 'text/plain',
+        },
+        body: JSON.stringify({
+          summary: params.summary,
+          sectionTitle: params.sectionTitle,
+          aiConfig
+        }),
+        signal: abortController.signal
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      if (!response.body) {
+        throw new Error('ReadableStream not supported')
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let fullContent = ''
+      let isFirstChunk = true
+
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+
+        const chunk = decoder.decode(value, { stream: true })
+        if (chunk) {
+          fullContent += chunk
+          if (params.onChunk) {
+            params.onChunk(chunk, isFirstChunk)
+          }
+          isFirstChunk = false
+        }
+      }
+
+      // 4. After text is inserted into editor, delete virtual entry
+      if (fullContent) {
+        await withRetry(() => deleteJSON(
+          `/project/${projectId}/docs/${docId}/summaries/${virtualId}`
+        ))
+        setState(prev => {
+          const summaries = { ...prev.summaries }
+          delete summaries[virtualId]
+          return { ...prev, summaries }
+        })
+      } else {
+        setState(prev => ({
+          ...prev,
+          summaries: {
+            ...prev.summaries,
+            [virtualId]: {
+              ...prev.summaries[virtualId]!,
+              status: 'completed',
+              syncStatus: 'synced',
+              streamingText: undefined,
+            }
+          }
+        }))
+      }
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') {
+        console.log('[SchemaSummaries] Virtual paragraph generation cancelled:', virtualId)
+        setState(prev => {
+          const summaries = { ...prev.summaries }
+          delete summaries[virtualId]
+          return { ...prev, summaries }
+        })
+        return
+      }
+      console.error('[SchemaSummaries] addVirtualParagraph failed:', error)
+      setState(prev => ({
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [virtualId]: {
+            ...prev.summaries[virtualId]!,
+            status: 'error',
+            syncStatus: 'error',
+            errorTarget: 'document',
+            streamingText: undefined,
+          }
+        },
+        error: error as FetchError
+      }))
+    } finally {
+      setState(prev => {
+        const newControllers = { ...prev.abortControllers }
+        delete newControllers[virtualId]
+        return { ...prev, abortControllers: newControllers }
+      })
+    }
+  }, [projectId, docId])
+
+  const deleteVirtualParagraph = useCallback(async (paragraphId: string) => {
+    try {
+      await withRetry(() => deleteJSON(
+        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}`
+      ))
+      setState(prev => {
+        const summaries = { ...prev.summaries }
+        delete summaries[paragraphId]
+        return { ...prev, summaries }
+      })
+    } catch (error) {
+      console.error('[SchemaSummaries] deleteVirtualParagraph failed:', error)
+    }
+  }, [projectId, docId])
+
   const actions = {
     generateSummary,
     regenerateSummary,
@@ -721,6 +907,8 @@ export const SchemaSummariesProvider: React.FC<{
     updateSyncStatus,
     retry,
     cancelGeneration,
+    addVirtualParagraph,
+    deleteVirtualParagraph,
   }
 
   return (

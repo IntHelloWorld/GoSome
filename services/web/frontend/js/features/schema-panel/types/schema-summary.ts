@@ -18,6 +18,11 @@ export interface SchemaSummary {
   lastSyncAt?: Date
   errorTarget?: 'summary' | 'document'
   streamingText?: string
+  isVirtual?: boolean
+  insertAfter?: string
+  insertPosition?: number
+  position?: 'above' | 'below'
+  anchorParagraphId?: string
 }
 
 export type SchemaSummaries = Record<string, SchemaSummary>

@@ -46,17 +46,26 @@ async function deleteSummary(docId, paragraphId) {
   })
 }
 
+async function deleteVirtualSummaries(docId) {
+  await SchemaSummary.deleteMany({
+    docId,
+    isVirtual: true,
+  })
+}
+
 export default {
   getSummary: callbackify(getSummary),
   getSummariesForDoc: callbackify(getSummariesForDoc),
   upsertSummary: callbackify(upsertSummary),
   updateSummary: callbackify(updateSummary),
   deleteSummary: callbackify(deleteSummary),
+  deleteVirtualSummaries: callbackify(deleteVirtualSummaries),
   promises: {
     getSummary,
     getSummariesForDoc,
     upsertSummary,
     updateSummary,
     deleteSummary,
+    deleteVirtualSummaries,
   },
 }

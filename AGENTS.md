@@ -18,6 +18,10 @@ sudo chmod -R 755 /var/lib/docker/volumes/develop_web-data/_data
 ```
 Run the above commands in the host terminal, then restart the services to apply the changes.
 
+## Test
+
+- Do not run any test file, give user instructions on how to run manual test in the browser
+
 # Web App Debug
 
 - visit http://172.17.0.1 in the browser

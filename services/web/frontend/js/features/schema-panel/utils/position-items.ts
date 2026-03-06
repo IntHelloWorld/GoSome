@@ -5,7 +5,7 @@ const GAP_BETWEEN_ENTRIES = 8
 export const positionSchemaItems = debounce(
   (element: HTMLDivElement) => {
     const items = Array.from(
-      element.querySelectorAll<HTMLDivElement>('.schema-panel-entry')
+      element.querySelectorAll<HTMLDivElement>('.schema-panel-entry, .schema-panel-virtual-entry')
     )
 
     items.sort((a, b) => Number(a.dataset.pos) - Number(b.dataset.pos))

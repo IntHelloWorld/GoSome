@@ -16,7 +16,7 @@ async function getSummaries(req, res, next) {
 async function updateSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    const { summary, sectionTitle, sectionLevel, language, from, to } = req.body
+    const { summary, sectionTitle, sectionLevel, language, from, to, isVirtual, insertAfter, insertPosition, position, anchorParagraphId } = req.body
 
     console.log('[SchemaPanelController] updateSummary:', {
       project_id,
@@ -25,21 +25,29 @@ async function updateSummary(req, res, next) {
       summaryLength: summary?.length,
       from,
       to,
+      isVirtual,
     })
+
+    const data = {
+      summary: summary || '',
+      sectionTitle,
+      sectionLevel,
+      language: language || 'en',
+      from: from || 0,
+      to: to || 0,
+      status: 'completed',
+    }
+    if (isVirtual !== undefined) data.isVirtual = isVirtual
+    if (insertAfter !== undefined) data.insertAfter = insertAfter
+    if (insertPosition !== undefined) data.insertPosition = insertPosition
+    if (position !== undefined) data.position = position
+    if (anchorParagraphId !== undefined) data.anchorParagraphId = anchorParagraphId
 
     const result = await SchemaSummaryHandler.promises.upsertSummary(
       project_id,
       doc_id,
       paragraph_id,
-      {
-        summary: summary || '',
-        sectionTitle,
-        sectionLevel,
-        language: language || 'en',
-        from: from || 0,
-        to: to || 0,
-        status: 'completed',
-      }
+      data
     )
 
     console.log('[SchemaPanelController] updateSummary result:', {

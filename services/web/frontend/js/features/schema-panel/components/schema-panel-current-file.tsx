@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
 import { EditorView } from '@codemirror/view'
 import { useParagraphExtraction } from '../hooks/use-paragraph-extraction'
 import { useSchemaSummaries } from '../context/schema-summaries-context'
@@ -6,13 +6,30 @@ import { useSchemaPanelHover } from '../context/schema-panel-hover-context'
 import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
 import { SchemaPanelEntry } from './schema-panel-entry'
 import { SchemaPanelEmptyState } from './schema-panel-empty-state'
-import type { ExtractedParagraph } from '../types/schema-summary'
+import { SchemaPanelVirtualEntry } from './schema-panel-virtual-entry'
+import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import { positionSchemaItems } from '../utils/position-items'
 import useEventListener from '@/shared/hooks/use-event-listener'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useProjectContext } from '@/shared/context/project-context'
+import { putJSON, deleteJSON } from '@/infrastructure/fetch-json'
 
 interface SchemaPanelCurrentFileProps {
   view: EditorView
+}
+
+interface LocalVirtualEntry {
+  id: string
+  insertAfterParagraphId: string // '' means at the top
+  insertPosition: number
+  sectionTitle?: string
+  summary?: string
+  status: 'editing' | 'generating' | 'error'
+  streamingText?: string
+  persisted: boolean // whether it's been saved to backend
+  position: 'above' | 'below' // relative to anchor paragraph
+  anchorParagraphId: string // the paragraph this virtual entry is anchored to
+  initialTop?: number // pre-calculated initial top position for flicker-free rendering
 }
 
 export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
@@ -25,24 +42,54 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   const { registerEntry, unregisterEntry, updateEntry } = useSchemaPanelConnector()
   const registeredIdsRef = useRef<Set<string>>(new Set())
   const { currentDocumentId } = useEditorOpenDocContext()
+  const { projectId } = useProjectContext()
   const docId = currentDocumentId || 'default'
+  const [virtualEntries, setVirtualEntries] = useState<LocalVirtualEntry[]>([])
+  const virtualEntriesRef = useRef<LocalVirtualEntry[]>(virtualEntries)
+  virtualEntriesRef.current = virtualEntries
+  const initializedRef = useRef(false)
+  const entryRefsMap = useRef<Map<string, React.RefObject<HTMLDivElement | null>>>(new Map())
+
+  // Initialize virtual entries from backend summaries on first load
+  useEffect(() => {
+    if (initializedRef.current) return
+    const backendVirtuals = Object.values(summaryState.summaries).filter(
+      (s: SchemaSummary) => s.isVirtual
+    )
+    if (backendVirtuals.length > 0 || Object.keys(summaryState.summaries).length > 0) {
+      initializedRef.current = true
+      if (backendVirtuals.length > 0) {
+        setVirtualEntries(backendVirtuals.map((s: SchemaSummary) => ({
+          id: s.paragraphId,
+          insertAfterParagraphId: s.insertAfter || '',
+          insertPosition: s.insertPosition || s.from || 0,
+          sectionTitle: s.sectionTitle,
+          summary: s.summary,
+          status: 'editing' as const,
+          persisted: true,
+          position: (s.position || 'below') as 'above' | 'below',
+          anchorParagraphId: s.anchorParagraphId || s.insertAfter || '',
+        })))
+      }
+    }
+  }, [summaryState.summaries])
 
   // Register entries on mount or when paragraphs change (but preserve existing entries)
   useEffect(() => {
     const currentIds = new Set(paragraphs.map(p => p.id))
-    
+
     // Unregister entries that no longer exist
     registeredIdsRef.current.forEach(id => {
       if (!currentIds.has(id)) {
         unregisterEntry(id)
       }
     })
-    
+
     // Register new or update existing entries
     paragraphs.forEach(para => {
       registerEntry(para.id, para.from, para.to)
     })
-    
+
     registeredIdsRef.current = currentIds
   }, [paragraphs, registerEntry, unregisterEntry])
 
@@ -81,6 +128,173 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     actions.generateSummary(paragraph.id, paragraph.text, 'en')
   }
 
+  // Create a local virtual entry (no AI call yet)
+  const handleCreateVirtualEntry = useCallback((paragraphId: string, position: 'above' | 'below') => {
+    const paragraph = paragraphs.find(p => p.id === paragraphId)
+    if (!paragraph) return
+
+    const insertPosition = position === 'above' ? paragraph.from : paragraph.to
+    const insertAfterParagraphId = position === 'above'
+      ? (paragraphs.find((_, i) => paragraphs[i + 1]?.id === paragraphId)?.id || '')
+      : paragraphId
+
+    const virtualId = `virtual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+    // Pre-calculate initial top from anchor entry's current DOM position
+    let initialTop: number | undefined
+    const anchorRef = entryRefsMap.current.get(paragraphId)
+    if (anchorRef?.current) {
+      const anchorEl = anchorRef.current
+      const anchorTop = parseFloat(anchorEl.dataset.top || '0')
+      const anchorHeight = anchorEl.offsetHeight
+      if (position === 'above') {
+        initialTop = Math.max(0, anchorTop - 150 - 8)
+      } else {
+        initialTop = anchorTop + anchorHeight + 8
+      }
+    }
+
+    const sectionTitle = summaryState.summaries[paragraphId]?.sectionTitle
+
+    setVirtualEntries(prev => [...prev, {
+      id: virtualId,
+      insertAfterParagraphId,
+      insertPosition,
+      sectionTitle,
+      status: 'editing',
+      persisted: false,
+      position,
+      anchorParagraphId: paragraphId,
+      initialTop,
+    }])
+
+    // Immediately persist to backend (fire-and-forget)
+    putJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`, {
+      body: {
+        summary: '',
+        sectionTitle,
+        language: 'en',
+        from: insertPosition,
+        to: insertPosition,
+        isVirtual: true,
+        insertAfter: insertAfterParagraphId,
+        insertPosition,
+        position,
+        anchorParagraphId: paragraphId,
+      }
+    }).then(() => {
+      setVirtualEntries(prev =>
+        prev.map(v => v.id === virtualId ? { ...v, persisted: true } : v)
+      )
+    }).catch(error => {
+      console.error('[SchemaPanelCurrentFile] Failed to persist new virtual entry:', error)
+    })
+  }, [paragraphs, summaryState.summaries, projectId, docId])
+
+  // Save virtual entry to backend (called on text change and blur)
+  const handleVirtualSave = useCallback(async (virtualId: string, summaryText: string) => {
+    setVirtualEntries(prev =>
+      prev.map(v => v.id === virtualId ? { ...v, summary: summaryText } : v)
+    )
+
+    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
+    if (!entry) return
+
+    try {
+      await putJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`, {
+        body: {
+          summary: summaryText,
+          sectionTitle: entry.sectionTitle,
+          language: 'en',
+          from: entry.insertPosition,
+          to: entry.insertPosition,
+          isVirtual: true,
+          insertAfter: entry.insertAfterParagraphId,
+          insertPosition: entry.insertPosition,
+          position: entry.position,
+          anchorParagraphId: entry.anchorParagraphId,
+        }
+      })
+      setVirtualEntries(prev =>
+        prev.map(v => v.id === virtualId ? { ...v, persisted: true } : v)
+      )
+    } catch (error) {
+      console.error('[SchemaPanelCurrentFile] Failed to save virtual entry:', error)
+    }
+  }, [projectId, docId])
+
+  // When user clicks Generate in a virtual entry
+  const handleVirtualGenerate = useCallback((virtualId: string, summary: string) => {
+    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
+    if (!entry) return
+
+    // Mark as generating
+    setVirtualEntries(prev =>
+      prev.map(v => v.id === virtualId ? { ...v, status: 'generating' as const, summary } : v)
+    )
+
+    // Create a chunk handler
+    let currentInsertPos = entry.insertPosition
+    let isFirst = true
+    const onChunk = (chunk: string, isFirstChunk: boolean) => {
+      if (isFirstChunk || isFirst) {
+        const insertText = '\n\n' + chunk
+        view.dispatch({
+          changes: {
+            from: currentInsertPos,
+            insert: insertText
+          }
+        })
+        currentInsertPos += insertText.length
+        isFirst = false
+      } else {
+        view.dispatch({
+          changes: {
+            from: currentInsertPos,
+            insert: chunk
+          }
+        })
+        currentInsertPos += chunk.length
+      }
+    }
+
+    actions.addVirtualParagraph({
+      summary,
+      insertAfterParagraphId: entry.insertAfterParagraphId,
+      insertPosition: entry.insertPosition,
+      sectionTitle: entry.sectionTitle,
+      onChunk,
+    }).then(() => {
+      // Remove virtual entry after successful generation
+      setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
+    }).catch(() => {
+      // Mark as error
+      setVirtualEntries(prev =>
+        prev.map(v => v.id === virtualId ? { ...v, status: 'error' as const } : v)
+      )
+    })
+  }, [view, actions])
+
+  // Delete a virtual entry (user cancelled)
+  const handleVirtualDelete = useCallback(async (virtualId: string) => {
+    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
+    // Delete from backend if persisted
+    if (entry?.persisted) {
+      try {
+        await deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`)
+      } catch (error) {
+        console.error('[SchemaPanelCurrentFile] Failed to delete virtual entry:', error)
+      }
+    }
+    setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
+  }, [projectId, docId])
+
+  // Cancel generation of a virtual entry
+  const handleVirtualCancel = useCallback((virtualId: string) => {
+    actions.cancelGeneration(virtualId)
+    setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
+  }, [actions])
+
   const updatePositions = useCallback(() => {
     if (containerRef.current) {
       positionSchemaItems(containerRef.current)
@@ -88,10 +302,11 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     }
   }, [])
 
-  // Position items when paragraphs or summaries change
-  useEffect(() => {
+  // Position items when paragraphs, summaries or virtual entries change
+  // useLayoutEffect ensures positioning completes before browser paint
+  useLayoutEffect(() => {
     updatePositions()
-  }, [paragraphs, summaryState.summaries, updatePositions])
+  }, [paragraphs, summaryState.summaries, virtualEntries, updatePositions])
 
   // Listen for position updates from entries
   useEventListener('schema-panel:position', updatePositions)
@@ -109,7 +324,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     })
 
     // Observe all entry elements
-    const entries = container.querySelectorAll('.schema-panel-entry')
+    const entries = container.querySelectorAll('.schema-panel-entry, .schema-panel-virtual-entry')
     entries.forEach(entry => resizeObserver.observe(entry))
 
     return () => {
@@ -119,6 +334,21 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
 
   if (paragraphs.length === 0) {
     return <SchemaPanelEmptyState />
+  }
+
+  // Helper: get or create a stable ref for a paragraph entry
+  const getEntryRef = (paragraphId: string) => {
+    if (!entryRefsMap.current.has(paragraphId)) {
+      entryRefsMap.current.set(paragraphId, React.createRef<HTMLDivElement>())
+    }
+    return entryRefsMap.current.get(paragraphId)!
+  }
+
+  // Compute sortOrder for each virtual entry based on its anchor paragraph index
+  const getSortOrder = (v: LocalVirtualEntry) => {
+    const anchorIndex = paragraphs.findIndex(p => p.id === v.anchorParagraphId)
+    if (anchorIndex < 0) return -0.5 // top-level virtual entries
+    return v.position === 'above' ? anchorIndex - 0.5 : anchorIndex + 0.5
   }
 
   return (
@@ -140,9 +370,31 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
             onPositioned={handleEntryPositioned}
             onHover={handleEntryHover}
             onGenerateSummary={handleGenerateSummary}
+            onCreateVirtualEntry={handleCreateVirtualEntry}
+            entryRef={getEntryRef(paragraph.id)}
           />
         )
       })}
+
+      {/* All virtual entries rendered flat with absolute positioning */}
+      {virtualEntries.map(v => (
+        <SchemaPanelVirtualEntry
+          key={v.id}
+          virtualId={v.id}
+          initialSummary={v.summary}
+          isGenerating={v.status === 'generating'}
+          hasError={v.status === 'error'}
+          streamingText={v.streamingText}
+          anchorEntryRef={getEntryRef(v.anchorParagraphId)}
+          position={v.position}
+          sortOrder={getSortOrder(v)}
+          initialTop={v.initialTop}
+          onGenerate={handleVirtualGenerate}
+          onDelete={handleVirtualDelete}
+          onCancel={handleVirtualCancel}
+          onSave={handleVirtualSave}
+        />
+      ))}
     </div>
   )
 }
