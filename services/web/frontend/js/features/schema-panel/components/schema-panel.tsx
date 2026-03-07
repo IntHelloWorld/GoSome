@@ -7,6 +7,7 @@ import { SchemaPanelOverview } from './schema-panel-overview'
 import SchemaPanelTabs from './schema-panel-tabs'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useSchemaPanelStyles } from '../hooks/use-schema-panel-styles'
+import { useProjectExtraction } from '../hooks/use-project-extraction'
 
 interface SchemaPanelProps {
   view: any
@@ -31,19 +32,21 @@ export const SchemaPanel: React.FC<SchemaPanelProps> = ({
     'schema-panel-subview-overview': activeView === 'overview',
   })
 
+  const { extractions, loading } = useProjectExtraction(view)
+
   return (
     <div className={containerClassName} style={styles} data-testid="schema-panel">
       <div className="schema-panel-inner">
-        {!newEditor && !mini && <SchemaPanelHeader view={view} />}
+        {!newEditor && !mini && <SchemaPanelHeader view={view} extractions={extractions} />}
 
         {activeView === 'cur_file' && (
           <div id="schema-panel-current-file" role="tabpanel">
-            <SchemaPanelCurrentFile view={view} />
+            <SchemaPanelCurrentFile view={view} extractions={extractions} loading={loading} />
           </div>
         )}
         {activeView === 'overview' && (
           <div id="schema-panel-overview" role="tabpanel">
-            <SchemaPanelOverview />
+            <SchemaPanelOverview extractions={extractions} loading={loading} />
           </div>
         )}
 

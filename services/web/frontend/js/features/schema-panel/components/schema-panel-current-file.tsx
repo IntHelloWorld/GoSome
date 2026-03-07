@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
 import { EditorView } from '@codemirror/view'
-import { useParagraphExtraction } from '../hooks/use-paragraph-extraction'
 import { useSchemaSummaries } from '../context/schema-summaries-context'
 import { useSchemaPanelHover } from '../context/schema-panel-hover-context'
 import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
@@ -13,9 +12,12 @@ import useEventListener from '@/shared/hooks/use-event-listener'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import { putJSON, deleteJSON } from '@/infrastructure/fetch-json'
+import { DocExtraction } from '../hooks/use-project-extraction'
 
 interface SchemaPanelCurrentFileProps {
   view: EditorView
+  extractions: DocExtraction[]
+  loading: boolean
 }
 
 interface LocalVirtualEntry {
@@ -34,9 +36,10 @@ interface LocalVirtualEntry {
 
 export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   view,
+  extractions,
+  loading: extractionLoading,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
-  const paragraphs = useParagraphExtraction(view.state)
   const { state: summaryState, actions } = useSchemaSummaries()
   const { setHoveredParagraphId } = useSchemaPanelHover()
   const { registerEntry, unregisterEntry, updateEntry } = useSchemaPanelConnector()
@@ -44,6 +47,12 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   const { currentDocumentId } = useEditorOpenDocContext()
   const { projectId } = useProjectContext()
   const docId = currentDocumentId || 'default'
+
+  // Look up extraction for current file
+  const docData = extractions.find(d => d.docId === docId)
+  const paragraphs: ExtractedParagraph[] = docData ? docData.paragraphs : []
+  const loading = extractionLoading
+
   const [virtualEntries, setVirtualEntries] = useState<LocalVirtualEntry[]>([])
   const virtualEntriesRef = useRef<LocalVirtualEntry[]>(virtualEntries)
   virtualEntriesRef.current = virtualEntries
@@ -53,13 +62,12 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   // Initialize virtual entries from backend summaries on first load
   useEffect(() => {
     if (initializedRef.current) return
-    const backendVirtuals = Object.values(summaryState.summaries).filter(
-      (s: SchemaSummary) => s.isVirtual
-    )
+    const summariesArray = Object.values(summaryState.summaries) as SchemaSummary[]
+    const backendVirtuals = summariesArray.filter(s => s.isVirtual)
     if (backendVirtuals.length > 0 || Object.keys(summaryState.summaries).length > 0) {
       initializedRef.current = true
       if (backendVirtuals.length > 0) {
-        setVirtualEntries(backendVirtuals.map((s: SchemaSummary) => ({
+        setVirtualEntries(backendVirtuals.map(s => ({
           id: s.paragraphId,
           insertAfterParagraphId: s.insertAfter || '',
           insertPosition: s.insertPosition || s.from || 0,
@@ -92,6 +100,46 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
 
     registeredIdsRef.current = currentIds
   }, [paragraphs, registerEntry, unregisterEntry])
+
+  // Track paragraphs already synced to DB to avoid duplicate PUT requests
+  const syncedIdsRef = useRef<Set<string>>(new Set())
+
+  // Auto-sync extracted paragraphs to DB: create empty summary records
+  // for any newly detected paragraphs (including figures/tables) so that
+  // the Overview tab can display them even before summaries are generated.
+  useEffect(() => {
+    if (!paragraphs.length) return
+
+    const newParagraphs = paragraphs.filter(
+      p => !summaryState.summaries[p.id] && !p.id.startsWith('virtual-') && !syncedIdsRef.current.has(p.id)
+    )
+
+    if (newParagraphs.length === 0) return
+
+    // Mark as synced before sending to prevent retries
+    for (const para of newParagraphs) {
+      syncedIdsRef.current.add(para.id)
+    }
+
+    // Batch upsert in parallel (fire-and-forget)
+    for (const para of newParagraphs) {
+      putJSON(`/project/${projectId}/docs/${docId}/summaries/${para.id}`, {
+        body: {
+          summary: '',
+          sectionTitle: para.sectionTitle,
+          sectionLevel: para.sectionLevel,
+          language: 'en',
+          from: para.from,
+          to: para.to,
+          syncStatus: 'empty',
+        },
+      }).catch(error => {
+        // Remove from synced set so it can be retried
+        syncedIdsRef.current.delete(para.id)
+        console.error('[SchemaPanelCurrentFile] Failed to auto-sync entry:', para.id, error)
+      })
+    }
+  }, [paragraphs, summaryState.summaries, projectId, docId])
 
   // Unregister all on unmount
   useEffect(() => {

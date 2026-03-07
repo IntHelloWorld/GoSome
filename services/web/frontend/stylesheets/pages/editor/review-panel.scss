@@ -492,6 +492,116 @@ del.review-panel-content-highlight {
   }
 }
 
+.schema-panel-overview-stats {
+  display: flex;
+  justify-content: space-around;
+  padding: var(--spacing-03) var(--spacing-04);
+  border-bottom: 1px solid var(--review-panel-border-color);
+  background: var(--review-panel-header-bg-color);
+  gap: var(--spacing-02);
+  margin-bottom: var(--spacing-02);
+}
+
+.schema-panel-overview-stat {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-01);
+  font-size: var(--font-size-01);
+  color: var(--content-secondary);
+}
+
+.schema-panel-overview-stat-icon {
+  font-size: 14px;
+}
+
+.schema-panel-overview-stat-label {
+  display: none;
+  /* Hide label to save space if needed, or adjust */
+}
+
+.schema-panel-overview-stat-count {
+  font-weight: 500;
+  color: var(--content-primary);
+}
+
+/* Colors for specific stats */
+.schema-panel-overview-stat--synced .schema-panel-overview-stat-icon {
+  color: var(--green-40);
+}
+
+.schema-panel-overview-stat--unsynced .schema-panel-overview-stat-icon {
+  color: var(--yellow-40);
+}
+
+.schema-panel-overview-stat--generating .schema-panel-overview-stat-icon {
+  color: var(--blue-40);
+}
+
+.schema-panel-overview-stat--error .schema-panel-overview-stat-icon {
+  color: var(--red-40);
+}
+
+.schema-panel-overview-stat--empty .schema-panel-overview-stat-icon {
+  color: var(--neutral-40);
+}
+
+/* Schema Panel Tree styling */
+.schema-panel-overview-section-header {
+  padding-top: var(--spacing-02);
+  padding-bottom: 2px;
+  color: var(--content-secondary);
+  font-size: 11px;
+  /* font-weight: 600; -> handled in inline style based on depth */
+  letter-spacing: 0.5px;
+}
+
+.schema-panel-overview-section-children {
+  position: relative;
+}
+
+/* 
+ * Flat absolute vertical guide lines that highlight on hover
+ * but don't disrupt full-width hover backgrounds for entries 
+ */
+.schema-panel-tree-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0px;
+  width: 1px;
+  background-color: rgba(150, 150, 150, 0.3);
+  z-index: 1;
+}
+
+.schema-panel-overview-section-children:hover>.schema-panel-tree-guide {
+  background-color: rgba(150, 150, 150, 0.8);
+}
+
+/* Adjust button layout to align with indent */
+.schema-panel-file-header-static {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-01) var(--spacing-02);
+  margin-top: var(--spacing-01);
+  border-bottom: 1px solid rgba(150, 150, 150, 0.15);
+  /* Lighter border */
+  margin-bottom: var(--spacing-01);
+}
+
+.schema-panel-file-name {
+  font-weight: 400;
+  /* No longer bold */
+  font-size: 11px;
+  color: #888888;
+  /* Lighter text color */
+}
+
+.schema-panel-file-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: #888888;
+}
+
 .review-panel-overfile-divider {
   border-bottom: 1px solid var(--review-panel-border-color);
   margin: var(--spacing-01) 0;
@@ -578,9 +688,7 @@ del.review-panel-content-highlight {
   }
 
   &.upwards {
-    top: calc(
-      var(--review-panel-top) + var(--review-panel-header-height) + 16px
-    );
+    top: calc(var(--review-panel-top) + var(--review-panel-header-height) + 16px);
   }
 }
 
@@ -731,7 +839,7 @@ del.review-panel-content-highlight {
   }
 
   // prevent gap between button and menu
-  > .dropdown-menu {
+  >.dropdown-menu {
     margin-top: -2px;
   }
 }

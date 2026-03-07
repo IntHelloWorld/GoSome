@@ -1,12 +1,25 @@
 import { Readable } from 'stream'
+import path from 'path'
 import { expressify } from '@overleaf/promise-utils'
 import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
 import AiSummaryService from '../../../../app/src/AiSummaryService.mjs'
+import ProjectEntityHandler from '../../../../app/src/Features/Project/ProjectEntityHandler.mjs'
+import ProjectGetter from '../../../../app/src/Features/Project/ProjectGetter.mjs'
 
 async function getSummaries(req, res, next) {
   try {
     const { doc_id } = req.params
     const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(doc_id)
+    res.json({ summaries })
+  } catch (error) {
+    next(error)
+  }
+}
+
+async function getProjectSummaries(req, res, next) {
+  try {
+    const { project_id } = req.params
+    const summaries = await SchemaSummaryHandler.promises.getSummariesForProject(project_id)
     res.json({ summaries })
   } catch (error) {
     next(error)
@@ -71,6 +84,16 @@ async function deleteSummary(req, res, next) {
     res.json({ success: true })
   } catch (error) {
     console.error('[SchemaPanelController] deleteSummary error:', error)
+    next(error)
+  }
+}
+
+async function deleteProjectSummaries(req, res, next) {
+  try {
+    const { project_id } = req.params
+    const result = await SchemaSummaryHandler.promises.deleteAllSummariesForProject(project_id)
+    res.json({ success: true, deletedCount: result.deletedCount })
+  } catch (error) {
     next(error)
   }
 }
@@ -204,10 +227,185 @@ async function generateDocumentStream(req, res, next) {
   }
 }
 
+// ─── Section level mapping (LaTeX command type → numeric level) ───
+
+const SECTION_REGEX = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*(?:\*\s*)?\{/g
+const SECTION_LEVEL_MAP = {
+  part: 1,
+  chapter: 2,
+  section: 3,
+  subsection: 4,
+  subsubsection: 5,
+  paragraph: 6,
+  subparagraph: 7,
+}
+
+/**
+ * Extract section titles and levels from LaTeX source lines.
+ * Returns sorted array of { title, level, from }.
+ */
+function extractSectionsFromLines(lines) {
+  const sections = []
+  const fullText = lines.join('\n')
+
+  // Calculate line offsets for character positions
+  const lineOffsets = []
+  let offset = 0
+  for (const line of lines) {
+    lineOffsets.push(offset)
+    offset += line.length + 1 // +1 for newline
+  }
+
+  // Use regex to find all section commands
+  let match
+  while ((match = SECTION_REGEX.exec(fullText)) !== null) {
+    const cmdType = match[1]
+    const level = SECTION_LEVEL_MAP[cmdType] || 99
+    const braceStart = match.index + match[0].length
+
+    // Extract title by matching braces
+    let depth = 1
+    let i = braceStart
+    while (i < fullText.length && depth > 0) {
+      if (fullText[i] === '{') depth++
+      else if (fullText[i] === '}') depth--
+      i++
+    }
+
+    if (depth === 0) {
+      const title = fullText.slice(braceStart, i - 1).trim()
+      if (title) {
+        sections.push({
+          title,
+          level,
+          from: match.index,
+        })
+      }
+    }
+  }
+
+  return sections
+}
+
+/**
+ * Parse \input{} and \include{} commands to determine compilation order.
+ * Returns ordered list of file paths relative to root doc directory.
+ */
+function parseInputOrder(lines) {
+  const inputs = []
+  const inputRegex = /\\(?:input|include)\s*\{([^}]+)\}/g
+  const fullText = lines.join('\n')
+
+  let match
+  while ((match = inputRegex.exec(fullText)) !== null) {
+    let filePath = match[1].trim()
+    // Add .tex if no extension
+    if (!path.extname(filePath)) {
+      filePath += '.tex'
+    }
+    inputs.push(filePath)
+  }
+
+  return inputs
+}
+
+/**
+ * Build compilation-ordered list of docs by following \input/\include from root.
+ */
+function buildCompilationOrder(allDocs, rootDocPath) {
+  const ordered = []
+  const visited = new Set()
+
+  function visit(docPath) {
+    if (visited.has(docPath)) return
+    const doc = allDocs[docPath]
+    if (!doc) return
+    visited.add(docPath)
+    ordered.push({ path: docPath, ...doc })
+
+    // Parse \input/\include from this doc
+    const dirName = path.dirname(docPath)
+    const inputs = parseInputOrder(doc.lines)
+    for (const inputPath of inputs) {
+      // Resolve relative to current doc's directory
+      const resolvedPath = path.join(dirName, inputPath)
+      // Normalize: remove leading /
+      const normalizedPath = resolvedPath.startsWith('/') ? resolvedPath : '/' + resolvedPath
+      visit(normalizedPath)
+    }
+  }
+
+  // Start from root
+  visit(rootDocPath)
+
+  // Add any remaining .tex docs not reached via \input/\include
+  for (const [docPath, doc] of Object.entries(allDocs)) {
+    if (!visited.has(docPath) && docPath.endsWith('.tex')) {
+      visited.add(docPath)
+      ordered.push({ path: docPath, ...doc })
+    }
+  }
+
+  return ordered
+}
+
+async function getDocStructures(req, res, next) {
+  try {
+    const { project_id } = req.params
+
+    // Get all docs with content
+    const allDocs = await ProjectEntityHandler.promises.getAllDocs(project_id)
+
+    // Get project to find root doc
+    const project = await ProjectGetter.promises.getProject(project_id, {
+      rootDoc_id: 1,
+      rootFolder: 1,
+    })
+
+    // Find root doc path
+    let rootDocPath = null
+    if (project?.rootDoc_id) {
+      const rootDocIdStr = project.rootDoc_id.toString()
+      for (const [docPath, doc] of Object.entries(allDocs)) {
+        if (doc._id.toString() === rootDocIdStr) {
+          rootDocPath = docPath
+          break
+        }
+      }
+    }
+
+    // If no root doc found, use first .tex file
+    if (!rootDocPath) {
+      rootDocPath = Object.keys(allDocs).find(p => p.endsWith('.tex')) || Object.keys(allDocs)[0]
+    }
+
+    // Build compilation order
+    const orderedDocs = buildCompilationOrder(allDocs, rootDocPath)
+
+    // Return docs with content for frontend Lezer parsing
+    const docs = orderedDocs
+      .filter(doc => doc.path.endsWith('.tex'))
+      .map(doc => ({
+        docId: doc._id.toString(),
+        name: doc.name,
+        path: doc.path,
+        content: doc.lines.join('\n'),
+      }))
+
+    res.json({ docs })
+  } catch (error) {
+    console.error('[SchemaPanelController] getDocStructures error:', error)
+    next(error)
+  }
+}
+
 export default {
   getSummaries: expressify(getSummaries),
+  getProjectSummaries: expressify(getProjectSummaries),
+  getDocStructures: expressify(getDocStructures),
   updateSummary: expressify(updateSummary),
   deleteSummary: expressify(deleteSummary),
+  deleteProjectSummaries: expressify(deleteProjectSummaries),
   generateSummary: expressify(generateSummary),
   generateSummaryStream,
   generateDocument: expressify(generateDocument),

@@ -10,6 +10,10 @@ async function getSummariesForDoc(docId) {
   return SchemaSummary.find({ docId })
 }
 
+async function getSummariesForProject(projectId) {
+  return SchemaSummary.find({ projectId: new ObjectId(projectId) })
+}
+
 async function upsertSummary(projectId, docId, paragraphId, data) {
   return SchemaSummary.findOneAndUpdate(
     { docId, paragraphId },
@@ -53,19 +57,27 @@ async function deleteVirtualSummaries(docId) {
   })
 }
 
+async function deleteAllSummariesForProject(projectId) {
+  return SchemaSummary.deleteMany({ projectId: new ObjectId(projectId) })
+}
+
 export default {
   getSummary: callbackify(getSummary),
   getSummariesForDoc: callbackify(getSummariesForDoc),
+  getSummariesForProject: callbackify(getSummariesForProject),
   upsertSummary: callbackify(upsertSummary),
   updateSummary: callbackify(updateSummary),
   deleteSummary: callbackify(deleteSummary),
   deleteVirtualSummaries: callbackify(deleteVirtualSummaries),
+  deleteAllSummariesForProject: callbackify(deleteAllSummariesForProject),
   promises: {
     getSummary,
     getSummariesForDoc,
+    getSummariesForProject,
     upsertSummary,
     updateSummary,
     deleteSummary,
     deleteVirtualSummaries,
+    deleteAllSummariesForProject,
   },
 }

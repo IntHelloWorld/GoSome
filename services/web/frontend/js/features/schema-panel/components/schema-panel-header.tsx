@@ -2,7 +2,6 @@ import React, { memo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelHeading } from '@/shared/components/panel-heading'
 import { EditorView } from '@codemirror/view'
-import { useParagraphExtraction } from '../hooks/use-paragraph-extraction'
 import { useSchemaSummaries } from '../context/schema-summaries-context'
 import { useAiConfig } from '../hooks/use-ai-config'
 import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
@@ -10,12 +9,17 @@ import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-
 import OLButton from '@/shared/components/ol/ol-button'
 import useSchemaPanelLayout from '../hooks/use-schema-panel-layout'
 
+import type { DocExtraction } from '../hooks/use-project-extraction'
+import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+
 interface SchemaPanelHeaderProps {
   view: EditorView
+  extractions: DocExtraction[]
 }
 
-const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
+const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view, extractions }) => {
   const { closeSchemaPanel } = useSchemaPanelLayout()
+  const { currentDocumentId } = useEditorOpenDocContext()
   const { t } = useTranslation()
   const newEditor = useIsNewEditorEnabled()
   const { enabled: aiEnabled } = useAiConfig()
@@ -24,7 +28,9 @@ const SchemaPanelHeader: React.FC<SchemaPanelHeaderProps> = ({ view }) => {
   const [generatedCount, setGeneratedCount] = useState(0)
   const [isConfirming, setIsConfirming] = useState(false)
 
-  const paragraphs = useParagraphExtraction(view?.state ?? null as any)
+  const docId = currentDocumentId || 'default'
+  const docData = extractions?.find(d => d.docId === docId)
+  const paragraphs = docData?.paragraphs ?? []
 
   const handleGenerateAllSummaries = useCallback(async (force = false) => {
     // Filter paragraphs that need summaries (not already generated or generating)

@@ -7,6 +7,27 @@ export default {
   apply(webRouter) {
     logger.debug({}, 'Init schema-panel router')
 
+    // Get document structures for a project (sections + compilation order)
+    webRouter.get(
+      '/project/:project_id/doc-structures',
+      AuthorizationMiddleware.ensureUserCanReadProject,
+      SchemaPanelController.getDocStructures
+    )
+
+    // Get all summaries for a project (overview)
+    webRouter.get(
+      '/project/:project_id/summaries',
+      AuthorizationMiddleware.ensureUserCanReadProject,
+      SchemaPanelController.getProjectSummaries
+    )
+
+    // Delete all summaries for a project
+    webRouter.delete(
+      '/project/:project_id/summaries',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      SchemaPanelController.deleteProjectSummaries
+    )
+
     // Get all summaries for a document
     webRouter.get(
       '/project/:project_id/docs/:doc_id/summaries',
