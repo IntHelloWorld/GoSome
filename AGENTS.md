@@ -22,11 +22,6 @@ Run the above commands in the host terminal, then restart the services to apply 
 
 - Do not run any test file, give user instructions on how to run manual test in the browser
 
-# Web App Debug
-
-- visit http://172.17.0.1 in the browser
-- login with account [test@wordflow.com] and password [qinABC123w] if needed
-
 ## Tips for docker commands
 
 I have deployed the development environment in docker
