@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import MaterialIcon from '@/shared/components/material-icon'
 import { useProjectSummaries } from '../hooks/use-project-summaries'
 import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
 import type { SchemaSummary } from '../types/schema-summary'
@@ -89,70 +90,54 @@ export const SchemaPanelOverview: React.FC<SchemaPanelOverviewProps> = ({
     )
   }
 
-  const hasAnySummaries = summaries.length > 0
+  const STAT_ITEMS = [
+    { key: 'synced', icon: 'check_circle', count: stats.synced },
+    { key: 'unsynced', icon: 'pending', count: stats.unsynced },
+    { key: 'empty', icon: 'radio_button_unchecked', count: stats.empty },
+    { key: 'generating', icon: 'sync', count: stats.generating },
+    { key: 'error', icon: 'error', count: stats.errored },
+  ] as const
 
   return (
     <div className="schema-panel-overview" id="schema-panel-overview">
-      {/* Stats bar */}
-      {hasAnySummaries && (
-        <div className="schema-panel-overview-stats">
-          {stats.synced > 0 && (
-            <div className="schema-panel-overview-stat schema-panel-overview-stat--synced">
-              <span className="material-symbols-outlined schema-panel-overview-stat-icon">check_circle</span>
-              <span className="schema-panel-overview-stat-label">{t('synced')}</span>
-              <span className="schema-panel-overview-stat-count">{stats.synced}</span>
-            </div>
-          )}
-          {stats.unsynced > 0 && (
-            <div className="schema-panel-overview-stat schema-panel-overview-stat--unsynced">
-              <span className="material-symbols-outlined schema-panel-overview-stat-icon">pending</span>
-              <span className="schema-panel-overview-stat-label">{t('unsynced')}</span>
-              <span className="schema-panel-overview-stat-count">{stats.unsynced}</span>
-            </div>
-          )}
-          {stats.empty > 0 && (
-            <div className="schema-panel-overview-stat schema-panel-overview-stat--empty">
-              <span className="material-symbols-outlined schema-panel-overview-stat-icon">radio_button_unchecked</span>
-              <span className="schema-panel-overview-stat-label">{t('empty')}</span>
-              <span className="schema-panel-overview-stat-count">{stats.empty}</span>
-            </div>
-          )}
-          {stats.generating > 0 && (
-            <div className="schema-panel-overview-stat schema-panel-overview-stat--generating">
-              <span className="material-symbols-outlined schema-panel-overview-stat-icon fa-spin">sync</span>
-              <span className="schema-panel-overview-stat-label">{t('generating')}</span>
-              <span className="schema-panel-overview-stat-count">{stats.generating}</span>
-            </div>
-          )}
-          {stats.errored > 0 && (
-            <div className="schema-panel-overview-stat schema-panel-overview-stat--error">
-              <span className="material-symbols-outlined schema-panel-overview-stat-icon">error</span>
-              <span className="schema-panel-overview-stat-label">{t('error')}</span>
-              <span className="schema-panel-overview-stat-count">{stats.errored}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* File list — from doc-structures API, in compilation order */}
-      {extractions.length > 0 ? (
-        <div className="schema-panel-overview-files">
-          {extractions.map(doc => (
-            <SchemaPanelOverviewFile
-              key={doc.docId}
-              docStructure={doc}
-              summaries={summariesByDoc.get(doc.docId) || []}
-              selectedEntryId={selectedEntryId}
-              onSelectEntry={handleSelectEntry}
-              minLevel={minLevel}
+      {/* Stats bar — fixed at top, outside scroll */}
+      <div className="schema-panel-overview-stats">
+        {STAT_ITEMS.map(({ key, icon, count }) => (
+          <div
+            key={key}
+            className={`schema-panel-overview-stat schema-panel-overview-stat--${key}${count === 0 ? ' schema-panel-overview-stat--zero' : ''}`}
+            title={t(`schema_panel_status_${key}`)}
+          >
+            <MaterialIcon
+              type={icon}
+              className={`schema-panel-overview-stat-icon${key === 'generating' && count > 0 ? ' fa-spin' : ''}`}
             />
-          ))}
-        </div>
-      ) : (
-        <div className="schema-panel-overview-empty">
-          <p>{t('no_schema_summaries')}</p>
-        </div>
-      )}
+            <span className="schema-panel-overview-stat-count">{count}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Scrollable content */}
+      <div className="schema-panel-overview-scroll">
+        {extractions.length > 0 ? (
+          <div className="schema-panel-overview-files">
+            {extractions.map(doc => (
+              <SchemaPanelOverviewFile
+                key={doc.docId}
+                docStructure={doc}
+                summaries={summariesByDoc.get(doc.docId) || []}
+                selectedEntryId={selectedEntryId}
+                onSelectEntry={handleSelectEntry}
+                minLevel={minLevel}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="schema-panel-overview-empty">
+            <p>{t('no_schema_summaries')}</p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

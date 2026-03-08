@@ -695,15 +695,23 @@ $highlight-color: #098842;
 }
 
 .schema-panel-overview {
-  padding: var(--spacing-02);
+  padding: 0;
   position: fixed;
   top: var(--schema-panel-top);
   bottom: var(--schema-panel-footer-height);
   width: var(--schema-panel-width);
-  overflow: auto;
-  overscroll-behavior-block: none;
+  display: flex;
+  flex-direction: column;
   background-color: var(--schema-panel-bg-color);
   z-index: 3;
+}
+
+// Scrollable content area (below stats bar)
+.schema-panel-overview-scroll {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-block: none;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -745,43 +753,51 @@ $highlight-color: #098842;
   align-items: center;
   gap: var(--spacing-04);
   padding: var(--spacing-02) var(--spacing-03);
-  margin-bottom: var(--spacing-02);
   font-size: var(--font-size-00);
   color: var(--schema-panel-color-secondary);
   border-bottom: 1px solid var(--schema-panel-border-color);
+  background-color: var(--schema-panel-header-bg-color);
+  flex-shrink: 0;
 }
 
 .schema-panel-overview-stat {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-01);
+  cursor: default;
 
-  .schema-panel-overview-stat-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
+  &--zero {
+    opacity: 0.3;
   }
 
-  &--synced .schema-panel-overview-stat-dot {
-    background-color: $highlight-color;
+  .schema-panel-overview-stat-icon {
+    font-size: 14px;
   }
 
-  &--unsynced .schema-panel-overview-stat-dot {
-    background-color: #e67e22;
+  .schema-panel-overview-stat-count {
+    font-weight: 500;
+    font-size: var(--font-size-00);
+    color: var(--schema-panel-color);
   }
 
-  &--empty .schema-panel-overview-stat-dot {
-    background-color: #888;
+  &--synced .schema-panel-overview-stat-icon {
+    color: $highlight-color;
   }
 
-  &--generating .schema-panel-overview-stat-dot {
-    background-color: #e67e22;
-    animation: schema-panel-pulse 1.5s ease-in-out infinite;
+  &--unsynced .schema-panel-overview-stat-icon {
+    color: #e67e22;
   }
 
-  &--error .schema-panel-overview-stat-dot {
-    background-color: #e74c3c;
+  &--empty .schema-panel-overview-stat-icon {
+    color: #888;
+  }
+
+  &--generating .schema-panel-overview-stat-icon {
+    color: #e67e22;
+  }
+
+  &--error .schema-panel-overview-stat-icon {
+    color: #e74c3c;
   }
 }
 
@@ -789,6 +805,7 @@ $highlight-color: #098842;
 .schema-panel-overview-files {
   display: flex;
   flex-direction: column;
+  padding: var(--spacing-02);
 }
 
 // File group
