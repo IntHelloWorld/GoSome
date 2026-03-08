@@ -117,9 +117,39 @@ function getEnvironmentNameFromNode(text: string, node: SyntaxNode): string {
   return 'environment'
 }
 
-// ─── Section extraction (retained) ───
+// ─── Section extraction (optimized) ───
 
+export interface SectionInfo {
+  title?: string
+  level: number
+  from: number
+  to: number
+}
+
+// Module-level constants (avoid per-call allocation)
+const SECTION_LEVEL_MAP: Record<string, number> = {
+  'Book': 0, 'Part': 1, 'Chapter': 2, 'Section': 3,
+  'SubSection': 4, 'SubSubSection': 5, 'Paragraph': 6, 'SubParagraph': 7,
+}
+
+const SECTION_NODE_NAMES = new Set(Object.keys(SECTION_LEVEL_MAP))
+
+/**
+ * Extract section title by reading the SectioningArgument child from the syntax tree.
+ * Falls back to manual brace matching only when the tree node is absent.
+ */
 function extractSectionTitle(text: string, node: SyntaxNode): string | undefined {
+  // Fast path: use the syntax tree's SectioningCommand → SectioningArgument
+  const sectioningCmd = node.getChild('SectioningCommand')
+  if (sectioningCmd) {
+    const sectioningArg = sectioningCmd.getChild('SectioningArgument')
+    if (sectioningArg) {
+      // SectioningArgument = OpenBrace LongArg CloseBrace, skip braces
+      const inner = text.slice(sectioningArg.from + 1, sectioningArg.to - 1).trim()
+      return inner || undefined
+    }
+  }
+  // Fallback: manual brace matching
   const fullText = text.slice(node.from, node.to)
   const startBrace = fullText.indexOf('{')
   if (startBrace === -1) return undefined
@@ -136,44 +166,36 @@ function extractSectionTitle(text: string, node: SyntaxNode): string | undefined
   return title || undefined
 }
 
-function getSectionLevel(typeName: string): number {
-  const levelMap: Record<string, number> = {
-    'Book': 0, 'Part': 1, 'Chapter': 2, 'Section': 3,
-    'SubSection': 4, 'SubSubSection': 5, 'Paragraph': 6, 'SubParagraph': 7,
-  }
-  return levelMap[typeName] ?? 99
-}
-
+/**
+ * Binary search: find the last section whose `from` is <= `position`.
+ * sections must be sorted by `from` ascending.
+ */
 function findSectionForPosition(position: number, sections: SectionInfo[]): SectionInfo | null {
+  let lo = 0
+  let hi = sections.length - 1
   let result: SectionInfo | null = null
-  for (const section of sections) {
-    if (section.from <= position && section.title) result = section
-    else if (section.from > position) break
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    if (sections[mid].from <= position) {
+      if (sections[mid].title) result = sections[mid]
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
   }
   return result
 }
-
-export interface SectionInfo {
-  title?: string
-  level: number
-  from: number
-  to: number
-}
-
-const SECTION_NODE_NAMES = [
-  'Section', 'SubSection', 'SubSubSection', 'Paragraph', 'SubParagraph', 'Chapter', 'Part', 'Book'
-]
 
 export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[] {
   const sections: SectionInfo[] = []
   tree.iterate({
     enter: (nodeRef) => {
-      if (SECTION_NODE_NAMES.includes(nodeRef.node.type.name)) {
+      if (SECTION_NODE_NAMES.has(nodeRef.node.type.name)) {
         const title = extractSectionTitle(text, nodeRef.node)
         if (title) {
           sections.push({
             title,
-            level: getSectionLevel(nodeRef.node.type.name),
+            level: SECTION_LEVEL_MAP[nodeRef.node.type.name] ?? 99,
             from: nodeRef.from,
             to: nodeRef.to,
           })
@@ -295,10 +317,26 @@ function findContentRegions(text: string): ContentRegion[] {
 }
 
 /**
+ * Binary search helper: check if any section node falls within [from, to).
+ */
+function regionContainsSectionNode(from: number, to: number, sections: SectionInfo[]): boolean {
+  // Binary search for the first section with `from >= regionFrom`
+  let lo = 0
+  let hi = sections.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (sections[mid].from < from) lo = mid + 1
+    else hi = mid
+  }
+  // Check if this section starts within our region
+  return lo < sections.length && sections[lo].from < to
+}
+
+/**
  * Core extraction logic: marker-driven paragraphs + auto-detected block environments.
  *
  * Each `% @content-start` / `% @content-end` region is treated as a single paragraph entry.
- * If the region text contains LaTeX section commands, `containsSectionCommand` is set to true.
+ * If the region overlaps with any section node, `containsSectionCommand` is set to true.
  */
 export function extractParagraphsFromMarkers(
   text: string,
@@ -310,8 +348,6 @@ export function extractParagraphsFromMarkers(
   const regions = findContentRegions(text)
   const paragraphs: ExtractedParagraph[] = []
   let idCounter = 0
-
-  const SECTION_CMD_REGEX = /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?\s*\{/
 
   for (const region of regions) {
     const regionText = text.slice(region.from, region.to)
@@ -331,7 +367,7 @@ export function extractParagraphsFromMarkers(
         text: trimmed,
         sectionTitle: section?.title,
         sectionLevel: section?.level,
-        containsSectionCommand: SECTION_CMD_REGEX.test(trimmed),
+        containsSectionCommand: regionContainsSectionNode(actualFrom, actualTo, sections),
       })
     }
   }

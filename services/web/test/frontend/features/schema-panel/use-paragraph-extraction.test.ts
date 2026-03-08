@@ -16,8 +16,9 @@ function extractParagraphs(content: string): ExtractedParagraph[] {
   })
   const tree = ensureSyntaxTree(state, state.doc.length, 5000)
   if (!tree) throw new Error('Failed to parse syntax tree')
-  const sections = extractSectionsFromTree(state, tree)
-  return extractParagraphsFromMarkers(state, tree, sections)
+  const text = state.doc.toString()
+  const sections = extractSectionsFromTree(text, tree)
+  return extractParagraphsFromMarkers(text, tree, sections, 'test-doc')
 }
 
 describe('Marker-Driven Paragraph Extraction', () => {
@@ -249,7 +250,7 @@ Second paragraph.
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
       // Now only one entry per region
       expect(textParas).to.have.lengthOf(1)
-      expect(textParas[0].id).to.equal('para-0')
+      expect(textParas[0].id).to.equal('test-doc-para-0')
     })
 
     it('should sort marker paragraphs and environments by position', () => {
