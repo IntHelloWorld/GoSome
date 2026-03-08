@@ -784,7 +784,11 @@ $highlight-color: #098842;
     color: $highlight-color;
   }
 
-  &--unsynced .schema-panel-overview-stat-icon {
+  &--text-unsynced .schema-panel-overview-stat-icon {
+    color: #e67e22;
+  }
+
+  &--summary-unsynced .schema-panel-overview-stat-icon {
     color: #e67e22;
   }
 
@@ -906,31 +910,6 @@ $highlight-color: #098842;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-
-  .material-symbols {
-    font-size: 10px;
-  }
-
-  &.status-synced {
-    color: $highlight-color;
-  }
-
-  &.status-unsynced {
-    color: #e67e22;
-  }
-
-  &.status-empty {
-    color: #888;
-  }
-
-  &.status-generating {
-    color: #e67e22;
-    animation: spin 0.8s linear infinite;
-  }
-
-  &.status-error {
-    color: #e74c3c;
-  }
 }
 
 .schema-panel-overview-entry-text {
@@ -1012,13 +991,6 @@ $highlight-color: #098842;
   to {
     transform: rotate(360deg);
   }
-}
-
-
-.schema-panel-status-icon {
-  display: inline-block;
-  vertical-align: middle;
-  line-height: 0;
 }
 
 
@@ -1113,14 +1085,38 @@ $highlight-color: #098842;
 
 /* Smooth transitions for status icon changes */
 .schema-panel-status-icon {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  transition: opacity 0.2s ease;
 
-  svg {
-    transition: opacity 0.2s ease;
+  .material-symbols {
+    font-size: inherit;
   }
 
-  &--spinning {
-    animation: spin 0.8s linear infinite;
+  &--empty {
+    color: #9CA3AF;
+  }
+
+  &--synced {
+    color: #10B981;
+  }
+
+  &--text-unsynced,
+  &--summary-unsynced {
+    color: #F59E0B;
+  }
+
+  &--generating {
+    color: #3B82F6;
+
+    .material-symbols {
+      animation: spin 0.8s linear infinite;
+    }
+  }
+
+  &--error {
+    color: #EF4444;
   }
 }
 

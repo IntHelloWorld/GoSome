@@ -89,7 +89,7 @@ export const schemaPanelChangeListener = (
       for (const paragraphId of affectedIds) {
         // Only update if not already marked
         if (!markedAsUnsynced.has(paragraphId)) {
-          updateSyncStatus(paragraphId, 'unsynced')
+          updateSyncStatus(paragraphId, 'text_unsynced')
           markedAsUnsynced.add(paragraphId)
         }
       }
@@ -148,7 +148,7 @@ export function createSchemaPanelChangeListener(): {
     ) => {
       for (const paragraphId of affectedIds) {
         if (!markedAsUnsynced.has(paragraphId)) {
-          updateSyncStatusFn(paragraphId, 'unsynced')
+          updateSyncStatusFn(paragraphId, 'text_unsynced')
           markedAsUnsynced.add(paragraphId)
         }
       }

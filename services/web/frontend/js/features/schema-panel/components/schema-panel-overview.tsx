@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useProjectSummaries } from '../hooks/use-project-summaries'
 import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
+import { computeSyncStatus } from '../hooks/use-sync-status'
+import { useSchemaSummaries } from '../context/schema-summaries-context'
 import type { SchemaSummary } from '../types/schema-summary'
 import { DocExtraction } from '../hooks/use-project-extraction'
 
@@ -16,16 +18,35 @@ export const SchemaPanelOverview: React.FC<SchemaPanelOverviewProps> = ({
   loading: extractionLoading
 }) => {
   const { t } = useTranslation()
-  const { summaries, loading: summariesLoading, error: summariesError, refetch } = useProjectSummaries()
+  const { summaries: apiSummaries, loading: summariesLoading, error: summariesError, refetch } = useProjectSummaries()
+  const { state: currentFileState } = useSchemaSummaries()
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
 
   const loading = extractionLoading || summariesLoading
   const error = summariesError
 
+  // Merge API summaries with current file context (context is the
+  // single source of truth for the current document, handles deletes)
+  const mergedSummaries = useMemo(() => {
+    const contextSummaries = currentFileState.summaries
+    const contextValues = Object.values(contextSummaries)
+
+    // Determine which docId the context manages
+    const currentDocId = contextValues.length > 0
+      ? contextValues[0].docId
+      : null
+
+    if (!currentDocId) return apiSummaries
+
+    // For the current doc, use ONLY context data; for other docs, keep API data
+    const otherDocSummaries = apiSummaries.filter(s => s.docId !== currentDocId)
+    return [...otherDocSummaries, ...contextValues]
+  }, [apiSummaries, currentFileState.summaries])
+
   // Group summaries by docId
   const summariesByDoc = useMemo(() => {
     const map = new Map<string, SchemaSummary[]>()
-    for (const summary of summaries) {
+    for (const summary of mergedSummaries) {
       const docId = summary.docId
       if (!map.has(docId)) {
         map.set(docId, [])
@@ -33,24 +54,38 @@ export const SchemaPanelOverview: React.FC<SchemaPanelOverviewProps> = ({
       map.get(docId)!.push(summary)
     }
     return map
-  }, [summaries])
+  }, [mergedSummaries])
 
-  // Compute stats
+  // Build a summary lookup from merged data
+  const summaryMap = useMemo(() => {
+    const map = new Map<string, SchemaSummary>()
+    for (const s of mergedSummaries) {
+      map.set(s.paragraphId, s)
+    }
+    return map
+  }, [mergedSummaries])
+
+  // Compute stats based on ALL paragraphs (not just summaries)
   const stats = useMemo(() => {
-    let synced = 0, unsynced = 0, empty = 0, generating = 0, errored = 0
-    for (const s of summaries) {
-      if (s.isVirtual) continue
-      switch (s.syncStatus) {
-        case 'synced': synced++; break
-        case 'unsynced':
-        case 'edited': unsynced++; break
-        case 'empty': empty++; break
-        case 'generating': generating++; break
-        case 'error': errored++; break
+    let synced = 0, textUnsynced = 0, summaryUnsynced = 0, empty = 0, generating = 0, errored = 0
+    let total = 0
+    for (const doc of extractions) {
+      for (const p of doc.paragraphs) {
+        total++
+        const summary = summaryMap.get(p.id) || null
+        const status = computeSyncStatus(p, summary)
+        switch (status) {
+          case 'synced': synced++; break
+          case 'text_unsynced': textUnsynced++; break
+          case 'summary_unsynced': summaryUnsynced++; break
+          case 'empty': empty++; break
+          case 'generating': generating++; break
+          case 'error': errored++; break
+        }
       }
     }
-    return { synced, unsynced, empty, generating, errored, total: summaries.filter(s => !s.isVirtual).length }
-  }, [summaries])
+    return { synced, textUnsynced, summaryUnsynced, empty, generating, errored, total }
+  }, [extractions, summaryMap])
 
   // Compute global minLevel for normalizing LaTeX section levels
   const minLevel = useMemo(() => {
@@ -92,7 +127,8 @@ export const SchemaPanelOverview: React.FC<SchemaPanelOverviewProps> = ({
 
   const STAT_ITEMS = [
     { key: 'synced', icon: 'check_circle', count: stats.synced },
-    { key: 'unsynced', icon: 'pending', count: stats.unsynced },
+    { key: 'text-unsynced', icon: 'arrow_back', count: stats.textUnsynced },
+    { key: 'summary-unsynced', icon: 'arrow_forward', count: stats.summaryUnsynced },
     { key: 'empty', icon: 'radio_button_unchecked', count: stats.empty },
     { key: 'generating', icon: 'sync', count: stats.generating },
     { key: 'error', icon: 'error', count: stats.errored },

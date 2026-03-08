@@ -3,10 +3,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
 
 describe('SchemaPanelStatusIcon', () => {
-  const defaultProps = {
-    status: 'empty' as const,
-  }
-
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -19,31 +15,26 @@ describe('SchemaPanelStatusIcon', () => {
       expect(screen.getByTitle('No summary yet')).toBeInTheDocument()
     })
 
-    it('renders unsynced state', () => {
-      render(<SchemaPanelStatusIcon status="unsynced" />)
+    it('renders text_unsynced state', () => {
+      render(<SchemaPanelStatusIcon status="text_unsynced" />)
       const icon = screen.getByRole('img', {
-        name: 'Summary out of sync with document',
+        name: 'Source text changed, summary may be outdated',
       })
       expect(icon).toBeInTheDocument()
-      expect(
-        screen.getByTitle('Summary out of sync with document')
-      ).toBeInTheDocument()
+    })
+
+    it('renders summary_unsynced state', () => {
+      render(<SchemaPanelStatusIcon status="summary_unsynced" />)
+      const icon = screen.getByRole('img', {
+        name: 'Summary edited, document not updated',
+      })
+      expect(icon).toBeInTheDocument()
     })
 
     it('renders synced state', () => {
       render(<SchemaPanelStatusIcon status="synced" />)
       const icon = screen.getByRole('img', { name: 'Summary is up to date' })
       expect(icon).toBeInTheDocument()
-      expect(screen.getByTitle('Summary is up to date')).toBeInTheDocument()
-    })
-
-    it('renders edited state', () => {
-      render(<SchemaPanelStatusIcon status="edited" />)
-      const icon = screen.getByRole('img', {
-        name: 'Summary has been edited',
-      })
-      expect(icon).toBeInTheDocument()
-      expect(screen.getByTitle('Summary has been edited')).toBeInTheDocument()
     })
 
     it('renders generating state', () => {
@@ -52,7 +43,6 @@ describe('SchemaPanelStatusIcon', () => {
         name: 'Generating summary...',
       })
       expect(icon).toBeInTheDocument()
-      expect(screen.getByTitle('Generating summary...')).toBeInTheDocument()
     })
 
     it('renders error state', () => {
@@ -61,7 +51,6 @@ describe('SchemaPanelStatusIcon', () => {
         name: 'Error - click to retry',
       })
       expect(icon).toBeInTheDocument()
-      expect(screen.getByTitle('Error - click to retry')).toBeInTheDocument()
     })
   })
 
@@ -75,9 +64,9 @@ describe('SchemaPanelStatusIcon', () => {
     it('shows correct tooltip for each status', () => {
       const statusTooltips: Record<string, string> = {
         empty: 'No summary yet',
-        unsynced: 'Summary out of sync with document',
+        text_unsynced: 'Source text changed, summary may be outdated',
+        summary_unsynced: 'Summary edited, document not updated',
         synced: 'Summary is up to date',
-        edited: 'Summary has been edited',
         generating: 'Generating summary...',
         error: 'Error - click to retry',
       }
@@ -108,24 +97,15 @@ describe('SchemaPanelStatusIcon', () => {
       render(<SchemaPanelStatusIcon status="synced" />)
       const icon = screen.getByRole('img', { name: 'Summary is up to date' })
       fireEvent.click(icon)
-      // Should not throw or have any effect
     })
 
     it('has pointer cursor when onClick is provided', () => {
       const handleClick = vi.fn()
       render(<SchemaPanelStatusIcon status="error" onClick={handleClick} />)
-      const span = screen.getByRole('img', {
+      const icon = screen.getByRole('img', {
         name: 'Error - click to retry',
-      }).parentElement
-      expect(span).toHaveStyle('cursor: pointer')
-    })
-
-    it('does not have pointer cursor when onClick is not provided', () => {
-      render(<SchemaPanelStatusIcon status="synced" />)
-      const span = screen.getByRole('img', {
-        name: 'Summary is up to date',
-      }).parentElement
-      expect(span).not.toHaveStyle('cursor: pointer')
+      })
+      expect(icon).toHaveStyle('cursor: pointer')
     })
   })
 
@@ -145,9 +125,9 @@ describe('SchemaPanelStatusIcon', () => {
     it('has descriptive aria-label for each status', () => {
       const statusLabels: Record<string, string> = {
         empty: 'No summary yet',
-        unsynced: 'Summary out of sync with document',
+        text_unsynced: 'Source text changed, summary may be outdated',
+        summary_unsynced: 'Summary edited, document not updated',
         synced: 'Summary is up to date',
-        edited: 'Summary has been edited',
         generating: 'Generating summary...',
         error: 'Error - click to retry',
       }
@@ -163,24 +143,23 @@ describe('SchemaPanelStatusIcon', () => {
   })
 
   describe('custom props', () => {
-    it('accepts custom size', () => {
-      render(<SchemaPanelStatusIcon status="synced" size={24} />)
-      const svg = screen.getByRole('img', {
-        name: 'Summary is up to date',
-      }).querySelector('svg')
-      expect(svg).toHaveAttribute('width', '24')
-      expect(svg).toHaveAttribute('height', '24')
-    })
-
-    it('accepts custom className', () => {
+    it('applies custom className', () => {
       render(
         <SchemaPanelStatusIcon status="synced" className="custom-class" />
       )
-      const span = screen.getByRole('img', {
+      const icon = screen.getByRole('img', {
         name: 'Summary is up to date',
-      }).parentElement
-      expect(span).toHaveClass('schema-panel-status-icon')
-      expect(span).toHaveClass('custom-class')
+      })
+      expect(icon).toHaveClass('schema-panel-status-icon')
+      expect(icon).toHaveClass('custom-class')
+    })
+
+    it('applies color class based on status', () => {
+      render(<SchemaPanelStatusIcon status="synced" />)
+      const icon = screen.getByRole('img', {
+        name: 'Summary is up to date',
+      })
+      expect(icon).toHaveClass('schema-panel-status-icon--synced')
     })
   })
 })

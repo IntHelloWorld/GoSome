@@ -1,4 +1,4 @@
-export type SyncStatus = 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+export type SyncStatus = 'empty' | 'text_unsynced' | 'summary_unsynced' | 'synced' | 'generating' | 'error'
 
 export interface SchemaSummary {
   id: string
@@ -13,7 +13,7 @@ export interface SchemaSummary {
   updatedAt: Date
   status: 'pending' | 'generating' | 'completed' | 'error'
   language: string
-  syncStatus: 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+  syncStatus: SyncStatus
   paragraphHash?: string
   lastSyncAt?: Date
   errorTarget?: 'summary' | 'document'

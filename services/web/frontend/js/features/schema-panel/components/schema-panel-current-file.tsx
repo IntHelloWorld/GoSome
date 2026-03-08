@@ -13,6 +13,7 @@ import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-ope
 import { useProjectContext } from '@/shared/context/project-context'
 import { putJSON, deleteJSON } from '@/infrastructure/fetch-json'
 import { DocExtraction } from '../hooks/use-project-extraction'
+import { hashText } from '../hooks/use-sync-status'
 
 interface SchemaPanelCurrentFileProps {
   view: EditorView
@@ -42,8 +43,7 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
   const { state: summaryState, actions } = useSchemaSummaries()
   const { setHoveredParagraphId } = useSchemaPanelHover()
-  const { registerEntry, unregisterEntry, updateEntry } = useSchemaPanelConnector()
-  const registeredIdsRef = useRef<Set<string>>(new Set())
+  const { updateEntry } = useSchemaPanelConnector()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { projectId } = useProjectContext()
   const docId = currentDocumentId || 'default'
@@ -81,25 +81,6 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
       }
     }
   }, [summaryState.summaries])
-
-  // Register entries on mount or when paragraphs change (but preserve existing entries)
-  useEffect(() => {
-    const currentIds = new Set(paragraphs.map(p => p.id))
-
-    // Unregister entries that no longer exist
-    registeredIdsRef.current.forEach(id => {
-      if (!currentIds.has(id)) {
-        unregisterEntry(id)
-      }
-    })
-
-    // Register new or update existing entries
-    paragraphs.forEach(para => {
-      registerEntry(para.id, para.from, para.to)
-    })
-
-    registeredIdsRef.current = currentIds
-  }, [paragraphs, registerEntry, unregisterEntry])
 
   // Track paragraphs already synced to DB to avoid duplicate PUT requests
   const syncedIdsRef = useRef<Set<string>>(new Set())
@@ -141,14 +122,17 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     }
   }, [paragraphs, summaryState.summaries, projectId, docId])
 
-  // Unregister all on unmount
+  // Backfill paragraphHash for existing summaries that have content but no hash.
+  // This enables computeSyncStatus to detect text changes via hash comparison.
   useEffect(() => {
-    return () => {
-      registeredIdsRef.current.forEach(id => {
-        unregisterEntry(id)
-      })
+    for (const para of paragraphs) {
+      const summary = summaryState.summaries[para.id]
+      if (!summary || !summary.summary?.trim()) continue
+      if (summary.paragraphHash) continue // Already has hash
+      // Set the hash to current text — baseline for future comparison
+      actions.updateParagraphHash(para.id, hashText(para.text))
     }
-  }, [unregisterEntry])
+  }, [paragraphs, summaryState.summaries, actions])
 
   const handleEntryPositioned = (paragraphId: string) => {
     updateEntry(paragraphId, { isPositioned: true })
@@ -156,20 +140,6 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
 
   const handleEntryHover = (paragraphId: string | null) => {
     setHoveredParagraphId(paragraphId)
-    // Clear previous hover state
-    if (paragraphId) {
-      // First clear all hover states
-      paragraphs.forEach(para => {
-        updateEntry(para.id, { isHovered: false })
-      })
-      // Then set the new hover state
-      updateEntry(paragraphId, { isHovered: true })
-    } else {
-      // Clear all hover states when mouse leaves
-      paragraphs.forEach(para => {
-        updateEntry(para.id, { isHovered: false })
-      })
-    }
   }
 
   const handleGenerateSummary = (paragraph: ExtractedParagraph) => {

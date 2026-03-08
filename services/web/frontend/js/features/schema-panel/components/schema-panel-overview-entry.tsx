@@ -2,7 +2,9 @@ import React from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
+import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
+import { useSyncStatus } from '../hooks/use-sync-status'
 
 interface SchemaPanelOverviewEntryProps {
     paragraph: ExtractedParagraph
@@ -12,26 +14,6 @@ interface SchemaPanelOverviewEntryProps {
     onClick: () => void
     /** Left indent in pixels, driven by section depth */
     indent?: number
-}
-
-function getSyncStatusIcon(syncStatus?: string): {
-    icon: string
-    className: string
-} {
-    switch (syncStatus) {
-        case 'synced':
-            return { icon: 'circle', className: 'status-synced' }
-        case 'unsynced':
-        case 'edited':
-            return { icon: 'circle', className: 'status-unsynced' }
-        case 'generating':
-            return { icon: 'sync', className: 'status-generating' }
-        case 'error':
-            return { icon: 'error', className: 'status-error' }
-        case 'empty':
-        default:
-            return { icon: 'radio_button_unchecked', className: 'status-empty' }
-    }
 }
 
 /**
@@ -45,9 +27,8 @@ function getDisplayText(paragraph: ExtractedParagraph, summary?: SchemaSummary):
         if (paragraph.caption) return paragraph.caption
         return paragraph.environmentType || 'environment'
     }
-    // For paragraphs, show a snippet of the raw text
-    const snippet = paragraph.text.slice(0, 80).replace(/\s+/g, ' ').trim()
-    return snippet || ''
+    // No summary yet — show empty
+    return ''
 }
 
 export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> = ({
@@ -60,7 +41,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
 }) => {
     const isFigure = label.startsWith('F')
     const isTable = label.startsWith('T')
-    const { icon, className: statusClassName } = getSyncStatusIcon(summary?.syncStatus)
+    const { status: syncStatus } = useSyncStatus(paragraph, summary ?? null)
     const displayText = getDisplayText(paragraph, summary)
     const { t } = useTranslation()
 
@@ -86,8 +67,8 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
                 />
             )}
 
-            <span className={`schema-panel-overview-entry-status ${statusClassName}`}>
-                <MaterialIcon type={icon} />
+            <span className="schema-panel-overview-entry-status">
+                <SchemaPanelStatusIcon status={syncStatus} size={12} />
             </span>
 
             <span className="schema-panel-overview-entry-text">

@@ -1,5 +1,11 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import { SchemaSummary, SyncStatus } from '../types/schema-summary'
+import type { SchemaSummary, SyncStatus } from '../types/schema-summary'
+import { hashText } from '../hooks/use-sync-status'
+
+/** Client-only extension for tracking pre-generation sync status during cancellation recovery. */
+interface SchemaSummaryInternal extends SchemaSummary {
+  _prevSyncStatus?: SyncStatus
+}
 import { putJSON, getJSON, deleteJSON, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
@@ -51,6 +57,7 @@ interface SchemaSummariesActions {
   setLanguage: (language: string) => void
   generateDocument: (paragraphId: string, summary: string, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<string | undefined>
   updateSyncStatus: (paragraphId: string, status: SyncStatus) => void
+  updateParagraphHash: (paragraphId: string, hash: string) => void
   retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   addVirtualParagraph: (params: { summary: string; insertAfterParagraphId: string; insertPosition: number; sectionTitle?: string; onChunk?: (chunk: string, isFirstChunk: boolean) => void }) => Promise<void>
@@ -82,12 +89,23 @@ export const SchemaSummariesProvider: React.FC<{
       for (const summary of response.summaries) {
         summariesMap[summary.paragraphId] = summary
       }
-      setState(prev => ({
-        ...prev,
-        summaries: summariesMap,
-        loading: false,
-        error: null
-      }))
+      setState(prev => {
+        // Merge backend data with existing local state to preserve
+        // client-only fields like paragraphHash and syncStatus overrides
+        const merged: SchemaSummaries = {}
+        for (const [id, backendSummary] of Object.entries(summariesMap)) {
+          const existing = prev.summaries[id]
+          merged[id] = existing
+            ? { ...backendSummary, paragraphHash: existing.paragraphHash ?? backendSummary.paragraphHash, syncStatus: existing.syncStatus ?? backendSummary.syncStatus }
+            : backendSummary
+        }
+        return {
+          ...prev,
+          summaries: merged,
+          loading: false,
+          error: null
+        }
+      })
     } catch (error) {
       console.error('Failed to get summaries after retries:', error)
       setState(prev => ({
@@ -133,6 +151,7 @@ export const SchemaSummariesProvider: React.FC<{
             updatedAt: new Date(),
             status: 'generating',
             syncStatus: 'generating' as SyncStatus,
+            _prevSyncStatus: existingSummary?.syncStatus || ('empty' as SyncStatus),
             language,
             errorTarget: undefined,
             streamingText: '',
@@ -223,20 +242,42 @@ export const SchemaSummariesProvider: React.FC<{
       })
 
       await getSummariesForDoc()
+
+      // Store paragraph text hash for future text-change detection
+      const textHash = hashText(text)
+      setState(prev => {
+        const summary = prev.summaries[summaryId]
+        if (!summary) return prev
+        return {
+          ...prev,
+          summaries: {
+            ...prev.summaries,
+            [summaryId]: {
+              ...summary,
+              status: 'completed',
+              paragraphHash: textHash,
+              syncStatus: 'synced' as SyncStatus,
+              _prevSyncStatus: undefined,
+            }
+          }
+        }
+      })
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         console.log('[SchemaSummariesContext] Generation cancelled:', paragraphId)
         setState(prev => {
           const summary = prev.summaries[summaryId]
           if (!summary) return prev
+          const restoredStatus = (summary as SchemaSummaryInternal)._prevSyncStatus || 'empty'
           return {
             ...prev,
             summaries: {
               ...prev.summaries,
               [summaryId]: {
                 ...summary,
-                status: 'completed',
-                syncStatus: 'edited',
+                status: summary.summary ? 'completed' : undefined,
+                syncStatus: restoredStatus,
+                _prevSyncStatus: undefined,
                 streamingText: undefined
               }
             }
@@ -391,7 +432,7 @@ export const SchemaSummariesProvider: React.FC<{
           [summaryId]: {
             ...response.summary,
             status: 'completed',
-            syncStatus: 'edited' as SyncStatus,
+            syncStatus: 'summary_unsynced' as SyncStatus,
             errorTarget: undefined,
           }
         },
@@ -451,7 +492,7 @@ export const SchemaSummariesProvider: React.FC<{
           [summaryId]: {
             ...response.summary,
             status: 'completed',
-            syncStatus: 'edited' as SyncStatus,
+            syncStatus: 'summary_unsynced' as SyncStatus,
           },
         },
         error: null
@@ -657,6 +698,23 @@ export const SchemaSummariesProvider: React.FC<{
             ...existingSummary,
             syncStatus: status,
             updatedAt: new Date(),
+          }
+        }
+      }
+    })
+  }, [])
+
+  const updateParagraphHash = useCallback((paragraphId: string, hash: string) => {
+    setState(prev => {
+      const existingSummary = prev.summaries[paragraphId]
+      if (!existingSummary || existingSummary.paragraphHash === hash) return prev
+      return {
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...existingSummary,
+            paragraphHash: hash,
           }
         }
       }
@@ -905,6 +963,7 @@ export const SchemaSummariesProvider: React.FC<{
     setLanguage,
     generateDocument,
     updateSyncStatus,
+    updateParagraphHash,
     retry,
     cancelGeneration,
     addVirtualParagraph,

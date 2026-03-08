@@ -3,6 +3,7 @@ import { getJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { EditorView } from '@codemirror/view'
+import { StateEffect } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { ExtractedParagraph } from '../types/schema-summary'
 import {
@@ -112,15 +113,41 @@ export function useProjectExtraction(view: EditorView | null) {
             doLiveExtract(view)
         }
 
-        // Lightweight interval: only re-extract when doc object changes
-        const timer = setInterval(() => {
-            const currentDoc = view.state.doc
-            if (currentDoc !== liveStateRef.current.docObj) {
-                doLiveExtract(view)
-            }
-        }, 500)
+        // Debounced re-extract on document changes via CodeMirror update listener.
+        // This replaces setInterval polling: positions are always in sync with the doc.
+        let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
-        return () => clearInterval(timer)
+        const extension = EditorView.updateListener.of(update => {
+            if (!update.docChanged) return
+
+            // Immediately map paragraph positions so connectors stay stable
+            // during the debounce window. mapPos is O(n) and very cheap.
+            const live = liveStateRef.current
+            if (live.extraction) {
+                const mapped = {
+                    ...live.extraction,
+                    paragraphs: live.extraction.paragraphs.map(p => ({
+                        ...p,
+                        from: update.changes.mapPos(p.from, 1),
+                        to: update.changes.mapPos(p.to, -1),
+                    })),
+                }
+                liveStateRef.current = { ...live, extraction: mapped }
+                setLiveTick(t => t + 1)
+            }
+
+            if (debounceTimer) clearTimeout(debounceTimer)
+            debounceTimer = setTimeout(() => {
+                doLiveExtract(view)
+                debounceTimer = null
+            }, 100)
+        })
+
+        view.dispatch({ effects: StateEffect.appendConfig.of(extension) })
+
+        return () => {
+            if (debounceTimer) clearTimeout(debounceTimer)
+        }
     }, [view, doLiveExtract])
 
     // Merge backend extractions with live editor extraction

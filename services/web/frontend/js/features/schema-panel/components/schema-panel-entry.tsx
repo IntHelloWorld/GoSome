@@ -51,18 +51,15 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   const hasCalledOnPositioned = useRef(false)
   const insertPosRef = useRef<number>(paragraph.from)
 
-  // Register and set entry ref with connector context
+  // Register and set entry ref with connector context (position data flows via props)
   useEffect(() => {
-    // First ensure entry exists (in case parent's registerEntry hasn't run yet)
-    registerEntry(paragraph.id, paragraph.from, paragraph.to)
-
-    // Then set the ref
+    registerEntry(paragraph.id)
     updateEntry(paragraph.id, { entryRef: internalRef })
 
     return () => {
       updateEntry(paragraph.id, { entryRef: null })
     }
-  }, [paragraph.id, paragraph.from, paragraph.to, updateEntry, registerEntry])
+  }, [paragraph.id, updateEntry, registerEntry])
 
   useEffect(() => {
     const updatePosition = () => {

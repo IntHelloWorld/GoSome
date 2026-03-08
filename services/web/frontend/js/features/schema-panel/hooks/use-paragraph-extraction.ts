@@ -354,20 +354,18 @@ export function extractParagraphsFromMarkers(
     const trimmed = regionText.trim()
 
     if (trimmed.length > 0) {
-      const trimStart = regionText.indexOf(trimmed)
-      const actualFrom = region.from + trimStart
-      const actualTo = actualFrom + trimmed.length
-
-      const section = findSectionForPosition(actualFrom, sections)
+      // Use stable region boundaries for from/to to avoid connector flicker.
+      // Only the `text` field is trimmed for content purposes.
+      const section = findSectionForPosition(region.from, sections)
       paragraphs.push({
         id: `${docId}-para-${idCounter++}`,
         type: 'paragraph',
-        from: actualFrom,
-        to: actualTo,
+        from: region.from,
+        to: region.to,
         text: trimmed,
         sectionTitle: section?.title,
         sectionLevel: section?.level,
-        containsSectionCommand: regionContainsSectionNode(actualFrom, actualTo, sections),
+        containsSectionCommand: regionContainsSectionNode(region.from, region.to, sections),
       })
     }
   }

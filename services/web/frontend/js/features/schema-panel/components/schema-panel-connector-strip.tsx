@@ -1,16 +1,21 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState, useRef, useMemo } from 'react'
 import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
 import { SchemaPanelConnectorLayer } from './schema-panel-connector-layer'
-import useEventListener from '@/shared/hooks/use-event-listener'
+import type { ExtractedParagraph } from '../types/schema-summary'
 
 interface SchemaPanelConnectorStripProps {
   view: any
+  paragraphs: ExtractedParagraph[]
+  hoveredParagraphId: string | null
 }
 
-export const SchemaPanelConnectorStrip: React.FC<SchemaPanelConnectorStripProps> = ({ view }) => {
+export const SchemaPanelConnectorStrip: React.FC<SchemaPanelConnectorStripProps> = ({
+  view,
+  paragraphs,
+  hoveredParagraphId,
+}) => {
   const { entries } = useSchemaPanelConnector()
   const [bgColor, setBgColor] = useState('')
-  const [, forceUpdate] = useState(0)
   const stripRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -32,16 +37,28 @@ export const SchemaPanelConnectorStrip: React.FC<SchemaPanelConnectorStripProps>
     return () => observer.disconnect()
   }, [view])
 
-  useEventListener('schema-panel:position', () => {
-    forceUpdate(n => n + 1)
-  })
-
-  useEffect(() => {
-    forceUpdate(n => n + 1)
-  }, [entries, entries.size])
-
-  const entriesArray = Array.from(entries.values())
-  const positionedEntries = entriesArray.filter(entry => entry.isPositioned && entry.entryRef)
+  // Merge paragraph positions with context UI state (entryRef)
+  const connectorItems = useMemo(() => {
+    return paragraphs
+      .map(p => {
+        const entry = entries.get(p.id)
+        if (!entry?.isPositioned || !entry.entryRef) return null
+        return {
+          paragraphId: p.id,
+          from: p.from,
+          to: p.to,
+          entryRef: entry.entryRef,
+          isHovered: hoveredParagraphId === p.id,
+        }
+      })
+      .filter(Boolean) as Array<{
+        paragraphId: string
+        from: number
+        to: number
+        entryRef: React.RefObject<HTMLDivElement>
+        isHovered: boolean
+      }>
+  }, [paragraphs, entries, hoveredParagraphId])
 
   return (
     <div
@@ -49,12 +66,15 @@ export const SchemaPanelConnectorStrip: React.FC<SchemaPanelConnectorStripProps>
       className="schema-panel-connector-strip"
       style={bgColor ? { backgroundColor: bgColor } : undefined}
     >
-      {positionedEntries.map(entry => (
+      {connectorItems.map(item => (
         <SchemaPanelConnectorLayer
-          key={entry.paragraphId}
-          entry={entry}
+          key={item.paragraphId}
+          paragraphId={item.paragraphId}
+          from={item.from}
+          to={item.to}
+          isHovered={item.isHovered}
           view={view}
-          entryRef={entry.entryRef!}
+          entryRef={item.entryRef}
           stripRef={stripRef}
         />
       ))}

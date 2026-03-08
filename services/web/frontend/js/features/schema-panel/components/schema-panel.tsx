@@ -7,16 +7,20 @@ import { SchemaPanelOverview } from './schema-panel-overview'
 import SchemaPanelTabs from './schema-panel-tabs'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useSchemaPanelStyles } from '../hooks/use-schema-panel-styles'
-import { useProjectExtraction } from '../hooks/use-project-extraction'
+import { DocExtraction } from '../hooks/use-project-extraction'
 
 interface SchemaPanelProps {
   view: any
   mini?: boolean
+  extractions: DocExtraction[]
+  loading: boolean
 }
 
 export const SchemaPanel: React.FC<SchemaPanelProps> = ({
   view,
   mini = false,
+  extractions,
+  loading,
 }) => {
   const { view: currentView } = useSchemaPanelView()
   const newEditor = useIsNewEditorEnabled()
@@ -31,8 +35,6 @@ export const SchemaPanel: React.FC<SchemaPanelProps> = ({
     'schema-panel-mini': mini,
     'schema-panel-subview-overview': activeView === 'overview',
   })
-
-  const { extractions, loading } = useProjectExtraction(view)
 
   return (
     <div className={containerClassName} style={styles} data-testid="schema-panel">

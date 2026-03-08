@@ -1,7 +1,8 @@
 import React, { memo } from 'react'
 import classnames from 'classnames'
+import MaterialIcon from '@/shared/components/material-icon'
 
-export type SyncStatus = 'empty' | 'unsynced' | 'synced' | 'edited' | 'generating' | 'error'
+export type SyncStatus = 'empty' | 'text_unsynced' | 'summary_unsynced' | 'synced' | 'generating' | 'error'
 
 interface SchemaPanelStatusIconProps {
   status: SyncStatus
@@ -10,23 +11,13 @@ interface SchemaPanelStatusIconProps {
   onClick?: () => void
 }
 
-
-const STATUS_DESCRIPTIONS: Record<SyncStatus, string> = {
-  empty: 'No summary yet',
-  unsynced: 'Summary out of sync with document',
-  synced: 'Summary is up to date',
-  edited: 'Summary has been edited',
-  generating: 'Generating summary...',
-  error: 'Error - click to retry',
-}
-
-const STATUS_COLORS: Record<SyncStatus, string> = {
-  empty: '#9CA3AF',
-  unsynced: '#F59E0B',
-  synced: '#10B981',
-  edited: '#3B82F6',
-  generating: '#3B82F6',
-  error: '#EF4444',
+const STATUS_CONFIG: Record<SyncStatus, { icon: string; colorClass: string; description: string }> = {
+  empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', description: 'No summary yet' },
+  synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', description: 'Summary is up to date' },
+  text_unsynced: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--text-unsynced', description: 'Source text changed, summary may be outdated' },
+  summary_unsynced: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--summary-unsynced', description: 'Summary edited, document not updated' },
+  generating: { icon: 'sync', colorClass: 'schema-panel-status-icon--generating', description: 'Generating summary...' },
+  error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', description: 'Error - click to retry' },
 }
 
 const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
@@ -35,163 +26,24 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
   className,
   onClick,
 }) => {
-
-  const renderIcon = () => {
-    switch (status) {
-      case 'empty':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="No summary yet"
-          >
-            <circle
-              cx="8"
-              cy="8"
-              r="7"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="1.5"
-              fill="none"
-            />
-          </svg>
-        )
-
-      case 'unsynced':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Summary out of sync with document"
-          >
-            <circle cx="8" cy="8" r="7" fill={STATUS_COLORS[status]} />
-          </svg>
-        )
-
-      case 'synced':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Summary is up to date"
-          >
-            <path
-              d="M13 4L5.5 11.5L2 8"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </svg>
-        )
-
-      case 'edited':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Summary has been edited"
-          >
-            <path
-              d="M11.5 2.5L13.5 4.5L5 13H3V11L11.5 2.5Z"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <path
-              d="M9.5 4.5L11.5 6.5"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </svg>
-        )
-
-      case 'generating':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Generating summary..."
-            className="schema-panel-status-icon--spinning"
-          >
-            <circle
-              cx="8"
-              cy="8"
-              r="7"
-              stroke={`${STATUS_COLORS[status]}40`}
-              strokeWidth="1.5"
-              fill="none"
-            />
-            <path
-              d="M8 1A7 7 0 0 1 15 8"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
-        )
-
-      case 'error':
-        return (
-          <svg
-            width={size}
-            height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="Error - click to retry"
-          >
-            <circle cx="8" cy="8" r="7" stroke={STATUS_COLORS[status]} strokeWidth="1.5" fill="none" />
-            <path
-              d="M8 4V9"
-              stroke={STATUS_COLORS[status]}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <circle cx="8" cy="12" r="0.75" fill={STATUS_COLORS[status]} />
-          </svg>
-        )
-
-      default:
-        return null
-    }
-  }
+  const config = STATUS_CONFIG[status]
+  if (!config) return null
 
   return (
     <span
-      className={classnames('schema-panel-status-icon', className)}
-      title={STATUS_DESCRIPTIONS[status]}
+      className={classnames('schema-panel-status-icon', config.colorClass, className)}
+      title={config.description}
       role="img"
-      aria-label={STATUS_DESCRIPTIONS[status]}
+      aria-label={config.description}
       onClick={onClick}
-      style={onClick ? { cursor: 'pointer' } : undefined}
+      style={{
+        fontSize: `${size}px`,
+        ...(onClick ? { cursor: 'pointer' } : {}),
+      }}
     >
-      {renderIcon()}
+      <MaterialIcon type={config.icon} />
     </span>
   )
-
 }
 
 export default memo(SchemaPanelStatusIcon)
