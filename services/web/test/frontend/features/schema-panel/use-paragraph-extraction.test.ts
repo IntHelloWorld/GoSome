@@ -35,7 +35,7 @@ This is the first paragraph.
       expect(textParas[0].text).to.equal('This is the first paragraph.')
     })
 
-    it('should split paragraphs at blank lines within a content region', () => {
+    it('should treat entire content region as a single entry (no blank-line splitting)', () => {
       const content = `% @content-start
 First paragraph with some text.
 
@@ -46,10 +46,10 @@ Third paragraph.
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
-      expect(textParas).to.have.lengthOf(3)
-      expect(textParas[0].text).to.equal('First paragraph with some text.')
-      expect(textParas[1].text).to.equal('Second paragraph with more text.')
-      expect(textParas[2].text).to.equal('Third paragraph.')
+      expect(textParas).to.have.lengthOf(1)
+      expect(textParas[0].text).to.include('First paragraph with some text.')
+      expect(textParas[0].text).to.include('Second paragraph with more text.')
+      expect(textParas[0].text).to.include('Third paragraph.')
     })
 
     it('should handle multiple content regions', () => {
@@ -113,6 +113,45 @@ Actual paragraph content here.
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
       expect(textParas).to.have.lengthOf(1)
       expect(textParas[0].text).to.equal('Actual paragraph content here.')
+    })
+  })
+
+  describe('Section command detection', () => {
+    it('should set containsSectionCommand when section command is in content region', () => {
+      const content = `% @content-start
+\\subsection{Print Debugging}
+
+Print debugging is a straightforward technique.
+% @content-end`
+
+      const paragraphs = extractParagraphs(content)
+      const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
+      expect(textParas).to.have.lengthOf(1)
+      expect(textParas[0].containsSectionCommand).to.equal(true)
+      expect(textParas[0].text).to.include('\\subsection{Print Debugging}')
+      expect(textParas[0].text).to.include('Print debugging is a straightforward technique.')
+    })
+
+    it('should not set containsSectionCommand when no section command present', () => {
+      const content = `% @content-start
+This is plain content without any section commands.
+% @content-end`
+
+      const paragraphs = extractParagraphs(content)
+      const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
+      expect(textParas).to.have.lengthOf(1)
+      expect(textParas[0].containsSectionCommand).to.equal(false)
+    })
+
+    it('should detect various section command types', () => {
+      const content = `% @content-start
+\\section{Test Section}
+Some content.
+% @content-end`
+
+      const paragraphs = extractParagraphs(content)
+      const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
+      expect(textParas[0].containsSectionCommand).to.equal(true)
     })
   })
 
@@ -199,7 +238,7 @@ This should be extracted.
       expect(textParas[0].text).to.equal('This should be extracted.')
     })
 
-    it('should generate correct IDs', () => {
+    it('should generate correct IDs with one entry per region', () => {
       const content = `% @content-start
 First paragraph.
 
@@ -208,8 +247,9 @@ Second paragraph.
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
+      // Now only one entry per region
+      expect(textParas).to.have.lengthOf(1)
       expect(textParas[0].id).to.equal('para-0')
-      expect(textParas[1].id).to.equal('para-1')
     })
 
     it('should sort marker paragraphs and environments by position', () => {

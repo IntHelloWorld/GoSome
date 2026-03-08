@@ -207,6 +207,14 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
           onClick={handleStatusIconClick}
         />
+        {paragraph.containsSectionCommand && (
+          <span
+            className="schema-panel-summary__section-warning"
+            title={t('schema_panel_section_command_warning')}
+          >
+            <span className="material-symbols">warning</span>
+          </span>
+        )}
         {isHovered && onDeleteEntry && (
           <button
             className="schema-panel-summary__delete-btn"

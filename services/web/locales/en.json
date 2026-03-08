@@ -2041,6 +2041,7 @@
   "schema_panel_error_generating_document": "Error generating document content. Please try again.",
   "schema_panel_error_generating_summary": "Error generating AI summary. Please try again.",
   "schema_panel_summarize": "Summarize",
+  "schema_panel_section_command_warning": "This entry contains section commands. Consider moving them outside the markers.",
   "confirm_overwrite": "Confirm Overwrite",
   "no_summaries_generated_yet": "No summaries generated yet",
   "more_summaries": "More summaries",

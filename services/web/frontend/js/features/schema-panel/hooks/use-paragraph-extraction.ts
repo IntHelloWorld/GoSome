@@ -297,8 +297,8 @@ function findContentRegions(text: string): ContentRegion[] {
 /**
  * Core extraction logic: marker-driven paragraphs + auto-detected block environments.
  *
- * Within each `% @content-start` / `% @content-end` region, text is split into
- * paragraphs at blank lines (two or more consecutive newlines).
+ * Each `% @content-start` / `% @content-end` region is treated as a single paragraph entry.
+ * If the region text contains LaTeX section commands, `containsSectionCommand` is set to true.
  */
 export function extractParagraphsFromMarkers(
   text: string,
@@ -306,44 +306,33 @@ export function extractParagraphsFromMarkers(
   sections: SectionInfo[],
   docId: string
 ): ExtractedParagraph[] {
-  // 1. Extract marker-driven paragraphs
+  // 1. Extract marker-driven paragraphs (one per region)
   const regions = findContentRegions(text)
   const paragraphs: ExtractedParagraph[] = []
   let idCounter = 0
 
+  const SECTION_CMD_REGEX = /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?\s*\{/
+
   for (const region of regions) {
     const regionText = text.slice(region.from, region.to)
+    const trimmed = regionText.trim()
 
-    // Split by blank lines (one or more empty lines)
-    const chunks = regionText.split(/\n\s*\n/)
+    if (trimmed.length > 0) {
+      const trimStart = regionText.indexOf(trimmed)
+      const actualFrom = region.from + trimStart
+      const actualTo = actualFrom + trimmed.length
 
-    let chunkOffsetInRegion = 0
-    for (const chunk of chunks) {
-      const checkPosition = regionText.indexOf(chunk, chunkOffsetInRegion)
-      if (checkPosition !== -1) {
-        chunkOffsetInRegion = checkPosition
-      }
-
-      const trimmed = chunk.trim()
-      if (trimmed.length > 0) {
-        const from = region.from + chunkOffsetInRegion
-        // We calculate to relative to the chunk before trimming, plus whitespace difference
-        const trimStart = chunk.indexOf(trimmed)
-        const actualFrom = from + trimStart
-        const actualTo = actualFrom + trimmed.length
-
-        const section = findSectionForPosition(actualFrom, sections)
-        paragraphs.push({
-          id: `${docId}-para-${idCounter++}`,
-          type: 'paragraph',
-          from: actualFrom,
-          to: actualTo,
-          text: trimmed,
-          sectionTitle: section?.title,
-          sectionLevel: section?.level,
-        })
-      }
-      chunkOffsetInRegion += chunk.length
+      const section = findSectionForPosition(actualFrom, sections)
+      paragraphs.push({
+        id: `${docId}-para-${idCounter++}`,
+        type: 'paragraph',
+        from: actualFrom,
+        to: actualTo,
+        text: trimmed,
+        sectionTitle: section?.title,
+        sectionLevel: section?.level,
+        containsSectionCommand: SECTION_CMD_REGEX.test(trimmed),
+      })
     }
   }
 

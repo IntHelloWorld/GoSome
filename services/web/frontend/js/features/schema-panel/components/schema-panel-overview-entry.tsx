@@ -1,5 +1,6 @@
 import React from 'react'
 import classnames from 'classnames'
+import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 
@@ -61,6 +62,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
     const isTable = label.startsWith('T')
     const { icon, className: statusClassName } = getSyncStatusIcon(summary?.syncStatus)
     const displayText = getDisplayText(paragraph, summary)
+    const { t } = useTranslation()
 
     return (
         <button
@@ -91,6 +93,15 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
             <span className="schema-panel-overview-entry-text">
                 {displayText || <span className="schema-panel-overview-entry-empty">(empty)</span>}
             </span>
+
+            {paragraph.containsSectionCommand && (
+                <span
+                    className="schema-panel-overview-entry-warning"
+                    title={t('schema_panel_section_command_warning')}
+                >
+                    <MaterialIcon type="warning" />
+                </span>
+            )}
         </button>
     )
 }
