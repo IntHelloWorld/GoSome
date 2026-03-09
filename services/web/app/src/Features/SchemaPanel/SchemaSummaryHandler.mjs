@@ -57,6 +57,14 @@ async function deleteVirtualSummaries(docId) {
   })
 }
 
+async function updateSyncStatusOverride(docId, paragraphId, syncStatusOverride) {
+  return SchemaSummary.findOneAndUpdate(
+    { docId, paragraphId },
+    { $set: { syncStatusOverride } },
+    { new: true }
+  )
+}
+
 async function deleteAllSummariesForProject(projectId) {
   return SchemaSummary.deleteMany({ projectId: new ObjectId(projectId) })
 }
@@ -70,6 +78,7 @@ export default {
   deleteSummary: callbackify(deleteSummary),
   deleteVirtualSummaries: callbackify(deleteVirtualSummaries),
   deleteAllSummariesForProject: callbackify(deleteAllSummariesForProject),
+  updateSyncStatusOverride: callbackify(updateSyncStatusOverride),
   promises: {
     getSummary,
     getSummariesForDoc,
@@ -79,5 +88,6 @@ export default {
     deleteSummary,
     deleteVirtualSummaries,
     deleteAllSummariesForProject,
+    updateSyncStatusOverride,
   },
 }

@@ -227,6 +227,32 @@ async function generateDocumentStream(req, res, next) {
   }
 }
 
+async function updateSyncStatusOverride(req, res, next) {
+  try {
+    const { doc_id, paragraph_id } = req.params
+    const { syncStatusOverride } = req.body
+
+    const allowedValues = ['synced', 'summary_unsynced', 'text_unsynced', null]
+    if (!allowedValues.includes(syncStatusOverride)) {
+      return res.status(400).json({ error: 'Invalid syncStatusOverride value' })
+    }
+
+    const result = await SchemaSummaryHandler.promises.updateSyncStatusOverride(
+      doc_id,
+      paragraph_id,
+      syncStatusOverride
+    )
+
+    if (!result) {
+      return res.status(404).json({ error: 'Summary not found' })
+    }
+
+    res.json({ summary: result })
+  } catch (error) {
+    next(error)
+  }
+}
+
 // ─── Section level mapping (LaTeX command type → numeric level) ───
 
 const SECTION_REGEX = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*(?:\*\s*)?\{/g
@@ -404,6 +430,7 @@ export default {
   getProjectSummaries: expressify(getProjectSummaries),
   getDocStructures: expressify(getDocStructures),
   updateSummary: expressify(updateSummary),
+  updateSyncStatusOverride: expressify(updateSyncStatusOverride),
   deleteSummary: expressify(deleteSummary),
   deleteProjectSummaries: expressify(deleteProjectSummaries),
   generateSummary: expressify(generateSummary),

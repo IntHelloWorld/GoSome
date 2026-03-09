@@ -25,6 +25,7 @@ const SchemaSummarySchema = new Schema(
     syncStatus: { type: String, enum: ['empty', 'unsynced', 'synced', 'edited', 'generating', 'error'], default: 'empty' },
     paragraphHash: { type: String },
     lastSyncAt: { type: Date },
+    syncStatusOverride: { type: String, enum: ['synced', 'summary_unsynced', 'text_unsynced', null], default: null },
   },
   { timestamps: true }
 )

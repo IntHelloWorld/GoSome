@@ -32,6 +32,9 @@ export function computeSyncStatus(
   // Summary record exists but has no actual content
   if (!summary.summary?.trim()) return 'empty'
 
+  // User override takes precedence over automatic detection
+  if (summary.syncStatusOverride) return summary.syncStatusOverride
+
   // Text unsynced: detected by change listener (field) OR hash mismatch
   // Priority: text_unsynced > summary_unsynced (if both changed,
   // the summary is based on stale text and needs regeneration)

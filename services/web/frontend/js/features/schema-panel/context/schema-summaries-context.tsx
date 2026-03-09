@@ -2,6 +2,8 @@ import React, { useState, useCallback, useEffect } from 'react'
 import type { SchemaSummary, SyncStatus } from '../types/schema-summary'
 import { hashText } from '../hooks/use-sync-status'
 
+type SyncStatusOverrideValue = 'synced' | 'summary_unsynced' | 'text_unsynced'
+
 /** Client-only extension for tracking pre-generation sync status during cancellation recovery. */
 interface SchemaSummaryInternal extends SchemaSummary {
   _prevSyncStatus?: SyncStatus
@@ -62,6 +64,7 @@ interface SchemaSummariesActions {
   cancelGeneration: (paragraphId: string) => void
   addVirtualParagraph: (params: { summary: string; insertAfterParagraphId: string; insertPosition: number; sectionTitle?: string; onChunk?: (chunk: string, isFirstChunk: boolean) => void }) => Promise<void>
   deleteVirtualParagraph: (paragraphId: string) => Promise<void>
+  setSyncStatusOverride: (paragraphId: string, status: SyncStatusOverrideValue) => Promise<void>
 }
 
 export const useSchemaSummaries = () => {
@@ -257,6 +260,7 @@ export const SchemaSummariesProvider: React.FC<{
               status: 'completed',
               paragraphHash: textHash,
               syncStatus: 'synced' as SyncStatus,
+              syncStatusOverride: null,
               _prevSyncStatus: undefined,
             }
           }
@@ -954,6 +958,51 @@ export const SchemaSummariesProvider: React.FC<{
     }
   }, [projectId, docId])
 
+  const setSyncStatusOverride = useCallback(async (paragraphId: string, status: SyncStatusOverrideValue) => {
+    const existingSummary = state.summaries[paragraphId]
+    if (!existingSummary) return
+
+    // Optimistic update
+    setState(prev => {
+      const summary = prev.summaries[paragraphId]
+      if (!summary) return prev
+      return {
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...summary,
+            syncStatusOverride: status,
+          }
+        }
+      }
+    })
+
+    try {
+      await withRetry(() => putJSON(
+        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/sync-status`,
+        { body: { syncStatusOverride: status } }
+      ))
+    } catch (error) {
+      console.error('[SchemaSummaries] setSyncStatusOverride failed:', error)
+      // Rollback on failure
+      setState(prev => {
+        const summary = prev.summaries[paragraphId]
+        if (!summary) return prev
+        return {
+          ...prev,
+          summaries: {
+            ...prev.summaries,
+            [paragraphId]: {
+              ...summary,
+              syncStatusOverride: existingSummary.syncStatusOverride,
+            }
+          }
+        }
+      })
+    }
+  }, [projectId, docId, state.summaries])
+
   const actions = {
     generateSummary,
     regenerateSummary,
@@ -968,6 +1017,7 @@ export const SchemaSummariesProvider: React.FC<{
     cancelGeneration,
     addVirtualParagraph,
     deleteVirtualParagraph,
+    setSyncStatusOverride,
   }
 
   return (

@@ -49,6 +49,13 @@ export default {
       SchemaPanelController.deleteSummary
     )
 
+    // Update sync status override for a paragraph
+    webRouter.put(
+      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/sync-status',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      SchemaPanelController.updateSyncStatusOverride
+    )
+
     // Generate summary for a paragraph
     webRouter.post(
       '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate',

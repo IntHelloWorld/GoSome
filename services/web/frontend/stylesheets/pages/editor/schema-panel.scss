@@ -1118,6 +1118,55 @@ $highlight-color: #098842;
   &--error {
     color: #EF4444;
   }
+
+  &--clickable {
+    cursor: pointer;
+  }
+}
+
+// Dropdown picker for status override (expands upward from icon)
+.schema-panel-status-dropdown {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: var(--schema-panel-entry-bg-color, #1e1e1e);
+  border-radius: 0.8em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2em;
+    height: 1.2em;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: inherit;
+    line-height: 1;
+    transition: background-color 0.15s ease;
+
+    .material-symbols {
+      font-size: inherit;
+    }
+
+    &:hover {
+      background-color: rgba(128, 128, 128, 0.3);
+    }
+
+    &--active {
+      background-color: rgba(128, 128, 128, 0.15);
+    }
+  }
 }
 
 /* Enhanced hover/focus states for buttons */

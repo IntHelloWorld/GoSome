@@ -206,6 +206,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           size={14}
           className={syncStatus === 'error' ? 'schema-panel-summary__status-icon--clickable' : undefined}
           onClick={handleStatusIconClick}
+          onStatusChange={(newStatus) => actions.setSyncStatusOverride(paragraph.id, newStatus)}
+          canChangeStatus={!!summary && !!summary.summary?.trim() && syncStatus !== 'generating' && syncStatus !== 'error' && syncStatus !== 'empty'}
         />
         {paragraph.containsSectionCommand && (
           <span
@@ -215,7 +217,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             <span className="material-symbols">warning</span>
           </span>
         )}
-        {isHovered && onDeleteEntry && (
+        {onDeleteEntry && (
           <button
             className="schema-panel-summary__delete-btn"
             title={t('schema_panel_delete_paragraph')}

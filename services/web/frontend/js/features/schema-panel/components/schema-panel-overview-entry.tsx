@@ -5,6 +5,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
 import { useSyncStatus } from '../hooks/use-sync-status'
+import { useSchemaSummaries } from '../context/schema-summaries-context'
 
 interface SchemaPanelOverviewEntryProps {
     paragraph: ExtractedParagraph
@@ -42,8 +43,11 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
     const isFigure = label.startsWith('F')
     const isTable = label.startsWith('T')
     const { status: syncStatus } = useSyncStatus(paragraph, summary ?? null)
+    const { actions } = useSchemaSummaries()
     const displayText = getDisplayText(paragraph, summary)
     const { t } = useTranslation()
+
+    const canChangeStatus = !!summary && !!summary.summary?.trim() && syncStatus !== 'generating' && syncStatus !== 'error' && syncStatus !== 'empty'
 
     return (
         <button
@@ -68,7 +72,12 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
             )}
 
             <span className="schema-panel-overview-entry-status">
-                <SchemaPanelStatusIcon status={syncStatus} size={12} />
+                <SchemaPanelStatusIcon
+                    status={syncStatus}
+                    size={12}
+                    onStatusChange={(newStatus) => actions.setSyncStatusOverride(paragraph.id, newStatus)}
+                    canChangeStatus={canChangeStatus}
+                />
             </span>
 
             <span className="schema-panel-overview-entry-text">

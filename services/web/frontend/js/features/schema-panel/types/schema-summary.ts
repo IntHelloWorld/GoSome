@@ -23,6 +23,7 @@ export interface SchemaSummary {
   insertPosition?: number
   position?: 'above' | 'below'
   anchorParagraphId?: string
+  syncStatusOverride?: 'synced' | 'summary_unsynced' | 'text_unsynced' | null
 }
 
 export type SchemaSummaries = Record<string, SchemaSummary>
