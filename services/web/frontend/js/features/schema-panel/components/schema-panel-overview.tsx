@@ -19,29 +19,27 @@ export const SchemaPanelOverview: React.FC<SchemaPanelOverviewProps> = ({
 }) => {
   const { t } = useTranslation()
   const { summaries: apiSummaries, loading: summariesLoading, error: summariesError, refetch } = useProjectSummaries()
-  const { state: currentFileState } = useSchemaSummaries()
+  const { docId: currentDocId, state: currentFileState } = useSchemaSummaries()
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
 
   const loading = extractionLoading || summariesLoading
   const error = summariesError
 
   // Merge API summaries with current file context (context is the
-  // single source of truth for the current document, handles deletes)
+  // single source of truth for the current document, handles deletes).
+  // Use docId directly from context — never infer it from stale summary data.
   const mergedSummaries = useMemo(() => {
     const contextSummaries = currentFileState.summaries
     const contextValues = Object.values(contextSummaries)
-
-    // Determine which docId the context manages
-    const currentDocId = contextValues.length > 0
-      ? contextValues[0].docId
-      : null
-
-    if (!currentDocId) return apiSummaries
+    if (!currentDocId || contextValues.length === 0) return apiSummaries
+    if (!contextValues.every(summary => summary.docId === currentDocId)) {
+      return apiSummaries
+    }
 
     // For the current doc, use ONLY context data; for other docs, keep API data
     const otherDocSummaries = apiSummaries.filter(s => s.docId !== currentDocId)
     return [...otherDocSummaries, ...contextValues]
-  }, [apiSummaries, currentFileState.summaries])
+  }, [apiSummaries, currentFileState.summaries, currentDocId])
 
   // Group summaries by docId
   const summariesByDoc = useMemo(() => {

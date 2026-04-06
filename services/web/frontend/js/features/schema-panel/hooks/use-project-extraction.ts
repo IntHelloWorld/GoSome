@@ -27,47 +27,54 @@ interface ProjectExtractionState {
     error: Error | null
 }
 
+const projectExtractionCache = new Map<string, DocExtraction[]>()
+
 export function useProjectExtraction(view: EditorView | null) {
     const { projectId } = useProjectContext()
     const { getCurrentDocumentId } = useEditorManagerContext()
+    const cachedExtractions = projectExtractionCache.get(projectId) ?? []
     const [state, setState] = useState<ProjectExtractionState>({
-        extractions: [],
-        loading: true,
+        extractions: cachedExtractions,
+        loading: cachedExtractions.length === 0,
         error: null,
     })
 
-    // To avoid parsing loop, we keep track of the last doc identity and the extracted data
     const liveStateRef = useRef<{
         docId: string | null
         docObj: any // CodeMirror Text
+        text: string
         extraction: DocExtraction | null
-    }>({ docId: null, docObj: null, extraction: null })
+    }>({ docId: null, docObj: null, text: '', extraction: null })
 
-    const [liveTick, setLiveTick] = useState(0) // Forces array rebuild when live doc changes
+    const [liveTick, setLiveTick] = useState(0)
 
-    // Fetch initial project-wide document texts
+    // Use a ref so doLiveExtract doesn't depend on getCurrentDocumentId,
+    // keeping the callback stable and preventing CM extension accumulation.
+    const getDocIdRef = useRef(getCurrentDocumentId)
+    useEffect(() => {
+        getDocIdRef.current = getCurrentDocumentId
+    }, [getCurrentDocumentId])
+
     const fetchStructures = useCallback(async () => {
-        setState(prev => ({ ...prev, loading: true, error: null }))
+        setState(prev => ({
+            ...prev,
+            loading: prev.extractions.length === 0,
+            error: null,
+        }))
         try {
             const response = await getJSON<{
                 docs: { docId: string; name: string; path: string; content: string }[]
             }>(`/project/${projectId}/doc-structures`)
 
-            // Process all documents with Lezer
             const newExtractions: DocExtraction[] = response.docs.map(doc => {
                 const text = doc.content || ''
                 const tree = parseLatex(text)
                 const sections = extractSectionsFromTree(text, tree)
                 const paragraphs = extractParagraphsFromMarkers(text, tree, sections, doc.docId)
-                return {
-                    docId: doc.docId,
-                    name: doc.name,
-                    path: doc.path,
-                    sections,
-                    paragraphs
-                }
+                return { docId: doc.docId, name: doc.name, path: doc.path, sections, paragraphs }
             })
 
+            projectExtractionCache.set(projectId, newExtractions)
             setState({ extractions: newExtractions, loading: false, error: null })
         } catch (error) {
             console.error('[useProjectExtraction] Failed to fetch:', error)
@@ -75,53 +82,45 @@ export function useProjectExtraction(view: EditorView | null) {
         }
     }, [projectId])
 
-    useEffect(() => {
-        fetchStructures()
-    }, [fetchStructures])
+    useEffect(() => { fetchStructures() }, [fetchStructures])
 
-    // Live extraction from the active EditorView
+    // Stable callback — reads docId from ref, never recreated on docId change.
     const doLiveExtract = useCallback((editorView: EditorView) => {
-        const docId = getCurrentDocumentId()
+        const docId = getDocIdRef.current()
         if (!docId) return
 
-        const cmState = editorView.state
-        const text = cmState.doc.toString()
-        const tree = ensureSyntaxTree(cmState, cmState.doc.length, 200) || parseLatex(text)
+        const cmDoc = editorView.state.doc
+        const prev = liveStateRef.current
 
+        // Race guard: docId already points to new doc but CM still holds old content.
+        if (prev.docId && docId !== prev.docId && cmDoc === prev.docObj) {
+            return
+        }
+
+        const text = cmDoc === prev.docObj ? prev.text : cmDoc.toString()
+        const tree = ensureSyntaxTree(editorView.state, cmDoc.length, 200) || parseLatex(text)
         const sections = extractSectionsFromTree(text, tree)
         const paragraphs = extractParagraphsFromMarkers(text, tree, sections, docId)
 
         liveStateRef.current = {
-            docId,
-            docObj: cmState.doc,
-            extraction: {
-                docId,
-                name: '', // We don't overwrite name/path from live
-                path: '',
-                sections,
-                paragraphs
-            }
+            docId, docObj: cmDoc, text,
+            extraction: { docId, name: '', path: '', sections, paragraphs }
         }
         setLiveTick(t => t + 1)
-    }, [getCurrentDocumentId])
+    }, []) // stable — no deps
 
     useEffect(() => {
         if (!view) return
 
-        // Extract once immediately if doc changed
         if (view.state.doc !== liveStateRef.current.docObj) {
             doLiveExtract(view)
         }
 
-        // Debounced re-extract on document changes via CodeMirror update listener.
-        // This replaces setInterval polling: positions are always in sync with the doc.
         let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
         const extension = EditorView.updateListener.of(update => {
             if (!update.docChanged) return
 
-            // Immediately map paragraph positions so connectors stay stable
-            // during the debounce window. mapPos is O(n) and very cheap.
             const live = liveStateRef.current
             if (live.extraction) {
                 const mapped = {
@@ -148,12 +147,20 @@ export function useProjectExtraction(view: EditorView | null) {
         return () => {
             if (debounceTimer) clearTimeout(debounceTimer)
         }
-    }, [view, doLiveExtract])
+    }, [view, doLiveExtract]) // doLiveExtract is stable → extension only registered once per view
 
-    // Merge backend extractions with live editor extraction
+    // Merge backend extractions with live editor extraction.
+    // Guard: only apply live data if the CM view currently holds the same document object
+    // that was parsed (docObj check). This prevents a race where getCurrentDocumentId()
+    // returns the new docId before CodeMirror has actually loaded its content, causing
+    // the old document's text to be mis-attributed to the new docId.
     const mergedExtractions = useMemo(() => {
-        const { docId: liveId, extraction: liveExt } = liveStateRef.current
+        const { docId: liveId, extraction: liveExt, docObj: liveDocObj } = liveStateRef.current
         if (!liveId || !liveExt) return state.extractions
+
+        // If the view's current doc object doesn't match what we parsed, the live data is stale.
+        const viewDocMatches = view && view.state.doc === liveDocObj
+        if (!viewDocMatches) return state.extractions
 
         return state.extractions.map(doc => {
             if (doc.docId === liveId) {
@@ -165,7 +172,7 @@ export function useProjectExtraction(view: EditorView | null) {
             }
             return doc
         })
-    }, [state.extractions, liveTick]) // Recompute when backend state or live text changes
+    }, [state.extractions, liveTick, view]) // Recompute when backend state or live text changes
 
     return { extractions: mergedExtractions, loading: state.loading, error: state.error, refetch: fetchStructures }
 }

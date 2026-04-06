@@ -2,7 +2,7 @@ import { ChangeEvent, FC, memo, useCallback } from 'react'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { sendMB } from '../../../infrastructure/event-tracking'
 import { useTranslation } from 'react-i18next'
-import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import { isVisualEditorAvailable } from '../utils/visual-editor'
 
@@ -10,7 +10,8 @@ function EditorSwitch() {
   const { t } = useTranslation()
   const { showVisual: visual, setShowVisual: setVisual } =
     useEditorPropertiesContext()
-  const { openDocName } = useEditorOpenDocContext()
+  const { openEntity } = useFileTreeOpenContext()
+  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
 
   const richTextAvailable = openDocName
     ? isVisualEditorAvailable(openDocName)

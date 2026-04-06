@@ -82,18 +82,23 @@ function buildStructureTree(
   const flatSections = flattenSectionTree(root).sort((a, b) => a.from - b.from)
   const orphanEntries: OverviewEntry[] = []
 
+  // Binary search: find the rightmost section whose `from` <= entry.from + 50.
+  // flatSections is sorted by `from` (ascending), so this is O(log S) per entry.
   for (const entry of entries) {
-    let assigned = false
-    // Find the deepest (last in order) section that starts before this entry
-    for (let i = flatSections.length - 1; i >= 0; i--) {
-      // Use a small fudge factor (e.g. 10 chars) so that if @content-start is embedded tightly, it still falls into the section.
-      if (flatSections[i].from <= entry.paragraph.from || flatSections[i].from - entry.paragraph.from < 50) {
-        flatSections[i].entries.push(entry)
-        assigned = true
-        break
+    let lo = 0, hi = flatSections.length - 1, best = -1
+    const target = entry.paragraph.from + 50
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1
+      if (flatSections[mid].from <= target) {
+        best = mid
+        lo = mid + 1
+      } else {
+        hi = mid - 1
       }
     }
-    if (!assigned) {
+    if (best >= 0) {
+      flatSections[best].entries.push(entry)
+    } else {
       orphanEntries.push(entry)
     }
   }
@@ -111,13 +116,13 @@ function flattenSectionTree(nodes: SectionNode[]): SectionNode[] {
   return result
 }
 
-export const SchemaPanelOverviewFile: React.FC<SchemaPanelOverviewFileProps> = ({
+export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(function SchemaPanelOverviewFile({
   docStructure,
   summaries,
   selectedEntryId,
   onSelectEntry,
   minLevel,
-}) => {
+}: SchemaPanelOverviewFileProps) {
   const editorManager = useEditorManagerContext()
   const { openDocWithId, getCurrentDocumentId, getCurrentDocValue } = editorManager
 
@@ -235,7 +240,7 @@ export const SchemaPanelOverviewFile: React.FC<SchemaPanelOverviewFileProps> = (
       </div>
     </div>
   )
-}
+})
 
 /**
  * Recursively renders a section with its entries and child sections.

@@ -2,6 +2,8 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { EditorView, showPanel } from '@codemirror/view'
 
 const toggleToolbarEffect = StateEffect.define<boolean>()
+let toolbarPanelDom: HTMLDivElement | null = null
+
 const toolbarState = StateField.define<boolean>({
   create: () => true,
   update: (value, tr) => {
@@ -16,9 +18,13 @@ const toolbarState = StateField.define<boolean>({
 })
 
 export function createToolbarPanel() {
-  const dom = document.createElement('div')
-  dom.classList.add('ol-cm-toolbar-portal')
-  dom.id = 'ol-cm-toolbar-portal'
+  if (!toolbarPanelDom) {
+    toolbarPanelDom = document.createElement('div')
+    toolbarPanelDom.classList.add('ol-cm-toolbar-portal')
+    toolbarPanelDom.id = 'ol-cm-toolbar-portal'
+  }
+
+  const dom = toolbarPanelDom
   return { dom, top: true }
 }
 

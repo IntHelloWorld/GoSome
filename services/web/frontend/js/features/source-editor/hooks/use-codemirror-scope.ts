@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { EditorState } from '@codemirror/state'
 import useScopeEventEmitter from '../../../shared/hooks/use-scope-event-emitter'
 import useEventListener from '../../../shared/hooks/use-event-listener'
@@ -53,6 +53,7 @@ import { GotoOffsetOptions } from '@/features/ide-react/context/editor-manager-c
 import { GotoLineOptions } from '@/features/ide-react/types/goto-line-options'
 import { useOnlineUsersContext } from '@/features/ide-react/context/online-users-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
@@ -74,7 +75,9 @@ function useCodeMirrorScope(view: EditorView) {
   const { logEntryAnnotations, editedSinceCompileStarted, compiling } =
     useCompileContext()
 
-  const { openDocName, currentDocument } = useEditorOpenDocContext()
+  const { currentDocument } = useEditorOpenDocContext()
+  const { openEntity } = useFileTreeOpenContext()
+  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
   const metadata = useMetadataContext()
 
   const { id: userId } = useUserContext()
@@ -314,7 +317,7 @@ function useCodeMirrorScope(view: EditorView) {
 
   // create a new state when currentDocument changes
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (currentDocument) {
       debugConsole.log('creating new editor state')
 

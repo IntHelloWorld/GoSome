@@ -49,12 +49,19 @@ const sourceEditorToolbarEndButtons = importOverleafModules(
 export const CodeMirrorToolbar = () => {
   const view = useCodeMirrorViewContext()
   const panel = getPanel(view, createToolbarPanel)
+  const panelDomRef = useRef<HTMLElement | null>(null)
 
-  if (!panel) {
+  if (panel?.dom) {
+    panelDomRef.current = panel.dom
+  }
+
+  const portalTarget = panel?.dom ?? panelDomRef.current
+
+  if (!portalTarget) {
     return null
   }
 
-  return createPortal(<Toolbar />, panel.dom)
+  return createPortal(<Toolbar />, portalTarget)
 }
 
 const Toolbar = memo(function Toolbar() {

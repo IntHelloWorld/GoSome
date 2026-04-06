@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { sendMB } from '@/infrastructure/event-tracking'
 import { OpenDocuments } from '@/features/ide-react/editor/open-documents'
 import EditorWatchdogManager from '@/features/ide-react/connection/editor-watchdog-manager'
@@ -434,6 +435,10 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
         resolve(doc)
       }
 
+      const preserveVisibleDocumentWhileOpening = Boolean(
+        options.keepCurrentView && currentDocument
+      )
+
       // If we already have the document open, or are opening the document, we can return at this point.
       // Note: only use forceReopen:true to override this when the document is
       // out of sync and needs to be reloaded from the server.
@@ -444,15 +449,23 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
 
       // We're now either opening a new document or reloading a broken one.
       currentDocumentIdRef.current = doc._id as DocId
-      setCurrentDocumentId(doc._id as DocId)
-      setOpenDocName(doc.name)
-      setOpening(true)
+      if (preserveVisibleDocumentWhileOpening) {
+        setOpening(false)
+      } else {
+        setCurrentDocumentId(doc._id as DocId)
+        setOpenDocName(doc.name)
+        setOpening(true)
+      }
 
       try {
         const document = await openNewDocument(doc)
         syncTrackChangesState(document)
-        setOpening(false)
-        setCurrentDocument(document)
+        flushSync(() => {
+          setCurrentDocumentId(doc._id as DocId)
+          setOpenDocName(doc.name)
+          setOpening(false)
+          setCurrentDocument(document)
+        })
         done(true)
       } catch (error: any) {
         if (error?.message === 'another document was loaded') {
@@ -484,6 +497,7 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
       syncTrackChangesState,
       t,
       view,
+      currentDocument,
     ]
   )
 

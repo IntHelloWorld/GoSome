@@ -24,7 +24,7 @@ import EditorContextMenu from './editor-context-menu'
 import { useToolbarMenuBarEditorCommands } from '@/features/ide-redesign/hooks/use-toolbar-menu-editor-commands'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
-import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 
 // TODO: remove this when definitely no longer used
@@ -75,8 +75,9 @@ function CodeMirrorEditor() {
 function CodeMirrorEditorComponents() {
   useToolbarMenuBarEditorCommands()
   const { features } = useProjectContext()
-  const { openDocName } = useEditorOpenDocContext()
+  const { openEntity } = useFileTreeOpenContext()
   const { showVisual } = useEditorPropertiesContext()
+  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
 
   const VisualEditor =
     showVisual && openDocName != null

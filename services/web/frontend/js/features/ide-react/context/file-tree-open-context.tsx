@@ -12,11 +12,13 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { useIdeReactContext } from '@/features/ide-react/context/ide-react-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import {
   FileTreeDocumentFindResult,
   FileTreeFileRefFindResult,
   FileTreeFindResult,
 } from '@/features/ide-react/types/file-tree'
+import { findInTree } from '@/features/file-tree/util/find-in-tree'
 import { debugConsole } from '@/utils/debugging'
 import { convertFileRefToBinaryFile } from '@/features/ide-react/util/file-view'
 import { sendMB } from '@/infrastructure/event-tracking'
@@ -47,8 +49,12 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
   const { eventEmitter, projectJoined } = useIdeReactContext()
   const { openDocWithId, openInitialDoc } = useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
+  const { fileTreeData } = useFileTreeData()
   const { setOpenFile } = useLayoutContext()
-  const [openEntity, setOpenEntity] = useState<
+  const [selectedEntityType, setSelectedEntityType] = useState<
+    FileTreeFindResult['type'] | null
+  >(null)
+  const [selectedOpenEntity, setSelectedOpenEntity] = useState<
     FileTreeDocumentFindResult | FileTreeFileRefFindResult | null
   >(null)
   const [selectedEntityCount, setSelectedEntityCount] = useState(0)
@@ -79,17 +85,20 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
       debugConsole.log('File tree selection changed', selectedEntities)
       setSelectedEntityCount(selectedEntities.length)
       if (selectedEntities.length !== 1) {
-        setOpenEntity(null)
+        setSelectedEntityType(null)
+        setSelectedOpenEntity(null)
         return
       }
       const [selected] = selectedEntities
+      setSelectedEntityType(selected.type)
 
       if (selected.type === 'folder') {
+        setSelectedOpenEntity(null)
         return
       }
 
-      setOpenEntity(selected)
       if (selected.type === 'doc' && fileTreeReady) {
+        setSelectedOpenEntity(null)
         openDocWithId(selected.entity._id, { keepCurrentView: true })
         if (selected.entity.name.endsWith('.bib')) {
           sendMB('open-bib-file', {
@@ -104,6 +113,7 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
         selected.type === 'fileRef'
           ? convertFileRefToBinaryFile(selected.entity)
           : null
+      setSelectedOpenEntity(selected.type === 'fileRef' ? selected : null)
       setOpenFile(openFile)
       if (openFile) {
         if (selected?.entity?.name?.endsWith('.bib')) {
@@ -119,6 +129,39 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
     },
     [fileTreeReady, setOpenFile, openDocWithId, projectOwner]
   )
+
+  const openEntity = useMemo<
+    FileTreeDocumentFindResult | FileTreeFileRefFindResult | null
+  >(() => {
+    if (selectedEntityCount !== 1) {
+      return null
+    }
+
+    if (selectedEntityType === 'folder') {
+      return null
+    }
+
+    if (selectedOpenEntity?.type === 'fileRef') {
+      return selectedOpenEntity
+    }
+
+    if (!currentDocumentId || !fileTreeData) {
+      return null
+    }
+
+    const found = findInTree(fileTreeData, currentDocumentId)
+    if (!found || found.type === 'folder') {
+      return null
+    }
+
+    return found
+  }, [
+    selectedEntityCount,
+    selectedEntityType,
+    selectedOpenEntity,
+    currentDocumentId,
+    fileTreeData,
+  ])
 
   const handleFileTreeDelete = useCallback(
     (entity: FileTreeFindResult, isFileRestore?: boolean) => {
@@ -156,8 +199,12 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
     handleFileTreeDelete,
     handleFileTreeInit,
     handleFileTreeSelect,
+    currentDocumentId,
+    fileTreeData,
     openEntity,
     selectedEntityCount,
+    selectedEntityType,
+    selectedOpenEntity,
     fileTreeExpanded,
     toggleFileTreeExpanded,
     expandFileTree,

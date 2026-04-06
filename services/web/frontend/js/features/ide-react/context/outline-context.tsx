@@ -13,7 +13,6 @@ import useEventListener from '@/shared/hooks/use-event-listener'
 import { isValidTeXFile } from '@/main/is-valid-tex-file'
 import localStorage from '@/infrastructure/local-storage'
 import { useProjectContext } from '@/shared/context/project-context'
-import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeOpenContext } from './file-tree-open-context'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
 
@@ -122,14 +121,14 @@ export const OutlineProvider: FC<React.PropsWithChildren> = ({ children }) => {
     [flatOutline, currentlyHighlightedLine]
   )
 
-  const { openDocName } = useEditorOpenDocContext()
+  const { openEntity, selectedEntityCount } = useFileTreeOpenContext()
+  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
   const isTexFile = useMemo(
     () => (openDocName ? isValidTeXFile(openDocName) : false),
     [openDocName]
   )
-
-  const { selectedEntityCount } = useFileTreeOpenContext()
-  const hasSingleEntityOpen = selectedEntityCount === 1
+  const hasSingleEntityOpen =
+    selectedEntityCount === 1 && openEntity?.type === 'doc'
 
   const { projectId } = useProjectContext()
   const storageKey = `file_outline.expanded.${projectId}`

@@ -45,6 +45,7 @@ interface SchemaSummariesState {
 }
 
 const SchemaSummariesContext = React.createContext<{
+  docId: string
   state: SchemaSummariesState
   actions: SchemaSummariesActions
   getSummariesForDoc: () => Promise<void>
@@ -1021,7 +1022,7 @@ export const SchemaSummariesProvider: React.FC<{
   }
 
   return (
-    <SchemaSummariesContext.Provider value={{ state, actions, getSummariesForDoc }}>
+    <SchemaSummariesContext.Provider value={{ docId, state, actions, getSummariesForDoc }}>
       {children}
     </SchemaSummariesContext.Provider>
   )
