@@ -3,13 +3,13 @@ import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
-import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
-import { useSyncStatus } from '../hooks/use-sync-status'
-import { useSchemaSummaries } from '../context/schema-summaries-context'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import type { SummaryView } from '../utils/project-block-views'
 
 interface SchemaPanelOverviewEntryProps {
     paragraph: ExtractedParagraph
-    summary?: SchemaSummary  // may not exist if no DB record yet
+    summary?: SummaryView
     label: string // P1, F1, T1 etc.
     isSelected: boolean
     onClick: () => void
@@ -21,7 +21,7 @@ interface SchemaPanelOverviewEntryProps {
  * Derive a meaningful preview text for the entry.
  * Priority: summary text > paragraph text snippet > "(empty)"
  */
-function getDisplayText(paragraph: ExtractedParagraph, summary?: SchemaSummary): string {
+function getDisplayText(paragraph: ExtractedParagraph, summary?: SummaryView): string {
     if (summary?.summary?.trim()) return summary.summary.trim()
     // For environments, show caption or env type
     if (paragraph.type === 'environment') {
@@ -42,12 +42,24 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
 }) => {
     const isFigure = label.startsWith('F')
     const isTable = label.startsWith('T')
-    const { status: syncStatus } = useSyncStatus(paragraph, summary ?? null)
-    const { actions } = useSchemaSummaries()
+    const { setParagraphSyncStatus } = useProjectBlocks()
+    const hasParagraphText = paragraph.text.trim().length > 0
+    const syncStatus = summary?.syncStatus ?? 'empty'
+    const displayStatus =
+        summary?.status === 'generating'
+            ? 'generating'
+            : summary?.status === 'error' || summary?.errorTarget
+                ? 'error'
+                : syncStatus
     const displayText = getDisplayText(paragraph, summary)
     const { t } = useTranslation()
 
-    const canChangeStatus = !!summary && !!summary.summary?.trim() && syncStatus !== 'generating' && syncStatus !== 'error' && syncStatus !== 'empty'
+    const canChangeStatus =
+        !!summary &&
+        !!summary.summary?.trim() &&
+        displayStatus !== 'generating' &&
+        displayStatus !== 'error' &&
+        syncStatus !== 'empty'
 
     return (
         <button
@@ -73,10 +85,15 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
 
             <span className="schema-panel-overview-entry-status">
                 <SchemaPanelStatusIcon
-                    status={syncStatus}
+                    status={displayStatus}
                     size={12}
-                    onStatusChange={(newStatus) => actions.setSyncStatusOverride(paragraph.id, newStatus)}
+                    onStatusChange={(newStatus) => void setParagraphSyncStatus(paragraph.id, newStatus)}
                     canChangeStatus={canChangeStatus}
+                    allowedStatuses={
+                        hasParagraphText
+                            ? undefined
+                            : ['synced', 'summary_unsynced']
+                    }
                 />
             </span>
 

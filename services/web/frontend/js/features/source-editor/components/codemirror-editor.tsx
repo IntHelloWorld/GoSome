@@ -19,12 +19,11 @@ import {
   CodeMirrorViewContext,
 } from './codemirror-context'
 import MathPreviewTooltip from './math-preview-tooltip'
-import { getVisualEditorComponent } from '../utils/visual-editor'
+import ComposerEditor from '@/features/composer/components/composer-editor'
 import EditorContextMenu from './editor-context-menu'
 import { useToolbarMenuBarEditorCommands } from '@/features/ide-redesign/hooks/use-toolbar-menu-editor-commands'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
-import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 
 // TODO: remove this when definitely no longer used
@@ -75,20 +74,20 @@ function CodeMirrorEditor() {
 function CodeMirrorEditorComponents() {
   useToolbarMenuBarEditorCommands()
   const { features } = useProjectContext()
-  const { openEntity } = useFileTreeOpenContext()
   const { showVisual } = useEditorPropertiesContext()
-  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
 
-  const VisualEditor =
-    showVisual && openDocName != null
-      ? getVisualEditorComponent(openDocName)
-      : null
+  const showComposer = showVisual
 
   return (
     <ReviewPanelProviders>
       <SchemaPanelProviders>
         <CodemirrorOutline />
-        <CodeMirrorView />
+        <div className="position-relative h-100">
+          <div className="h-100">
+            <CodeMirrorView />
+          </div>
+          {showComposer && <ComposerEditor />}
+        </div>
         <FigureModal />
         <CodeMirrorSearch />
         <CodeMirrorToolbar />
@@ -96,9 +95,11 @@ function CodeMirrorEditorComponents() {
         
         <MathPreviewTooltip />
         <EditorContextMenu />
-        {features.trackChangesVisible && <ReviewTooltipMenu />}
+        {(features.trackChangesVisible || features.schemaPanelVisible) && (
+          <ReviewTooltipMenu />
+        )}
         {features.trackChangesVisible && <ReviewPanelRoot />}
-        {features.schemaPanelVisible && <SchemaPanelRoot />}
+        {features.schemaPanelVisible && !showComposer && <SchemaPanelRoot />}
         
         {sourceEditorComponents.map(
           ({ import: { default: Component }, path }) => (
@@ -106,7 +107,6 @@ function CodeMirrorEditorComponents() {
           )
         )}
         
-        {VisualEditor && <VisualEditor />}
       </SchemaPanelProviders>
     </ReviewPanelProviders>
   )

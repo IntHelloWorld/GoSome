@@ -1,6 +1,7 @@
 import logger from '@overleaf/logger'
 
 import SchemaPanelController from './SchemaPanelController.mjs'
+import ComposerController from './ComposerController.mjs'
 import AuthorizationMiddleware from '../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
 
 export default {
@@ -19,6 +20,12 @@ export default {
       '/project/:project_id/summaries',
       AuthorizationMiddleware.ensureUserCanReadProject,
       SchemaPanelController.getProjectSummaries
+    )
+
+    webRouter.post(
+      '/project/:project_id/composer/init',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      ComposerController.initializeComposer
     )
 
     // Delete all summaries for a project
@@ -49,11 +56,11 @@ export default {
       SchemaPanelController.deleteSummary
     )
 
-    // Update sync status override for a paragraph
+    // Update sync status for a paragraph
     webRouter.put(
       '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/sync-status',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      SchemaPanelController.updateSyncStatusOverride
+      SchemaPanelController.updateSyncStatus
     )
 
     // Generate summary for a paragraph

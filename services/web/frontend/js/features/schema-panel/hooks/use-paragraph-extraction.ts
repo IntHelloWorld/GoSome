@@ -1,11 +1,51 @@
 import { SyntaxNode, SyntaxNodeRef, Tree } from '@lezer/common'
 import { parser } from '../../source-editor/lezer-latex/latex.mjs'
-import { ExtractedParagraph } from '../types/schema-summary'
+import { ExtractedParagraph } from '../types/extracted-paragraph'
 import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
 
 // Marker constants for content regions
-const CONTENT_START_MARKER = /^\s*%\s*@content-start\s*$/
+const CONTENT_START_MARKER =
+  /^\s*%\s*@content-start\s+wf:id=(?<id>[A-Za-z0-9_-]+)\s*$/
 const CONTENT_END_MARKER = /^\s*%\s*@content-end\s*$/
+
+function hashText(text: string): string {
+  let hash = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash
+  }
+  return Math.abs(hash).toString(36)
+}
+
+function createGeneratedParagraphId(
+  docId: string,
+  prefix: string,
+  seed: string
+) {
+  return `${docId}-${prefix}-${hashText(seed)}`
+}
+
+function ensureUniqueGeneratedId(
+  baseId: string,
+  occurrences: Map<string, number>
+) {
+  const count = occurrences.get(baseId) ?? 0
+  occurrences.set(baseId, count + 1)
+  return count === 0 ? baseId : `${baseId}-${count + 1}`
+}
+
+function parseContentStartMarker(lineText: string) {
+  const match = lineText.match(CONTENT_START_MARKER)
+  const id = match?.groups?.id
+  if (!id) {
+    return null
+  }
+
+  return {
+    id,
+  }
+}
 
 // Block environments that are automatically extracted via syntax tree
 const BLOCK_ENVIRONMENTS = new Set([
@@ -216,7 +256,7 @@ function extractBlockEnvironments(
   docId: string
 ): ExtractedParagraph[] {
   const environments: ExtractedParagraph[] = []
-  let envIdCounter = 0
+  const generatedIdOccurrences = new Map<string, number>()
 
   tree.iterate({
     enter(nodeRef) {
@@ -227,19 +267,33 @@ function extractBlockEnvironments(
       ) {
         const envType = getEnvironmentNameFromNode(text, nodeRef.node)
         const section = findSectionForPosition(nodeRef.from, sections)
+        const environmentText = text.slice(nodeRef.from, nodeRef.to)
+        const isFigureEnvironment =
+          nodeRef.type.id === tokens.FigureEnvironment || envType === 'figure'
+        const figureData = isFigureEnvironment
+          ? extractFigureData(text, nodeRef.node)
+          : null
+        const label = figureData?.label
+        const caption = figureData?.caption
         const envParagraph: ExtractedParagraph = {
-          id: `${docId}-env-para-${envIdCounter++}`,
+          id: ensureUniqueGeneratedId(
+            createGeneratedParagraphId(
+              docId,
+              `env-${envType}`,
+              label || `${envType}:${caption || environmentText}`
+            ),
+            generatedIdOccurrences
+          ),
           type: 'environment',
           from: nodeRef.from,
           to: nodeRef.to,
-          text: text.slice(nodeRef.from, nodeRef.to),
+          text: environmentText,
           environmentType: envType,
           sectionTitle: section?.title,
           sectionLevel: section?.level,
         }
 
-        if (nodeRef.type.id === tokens.FigureEnvironment || envType === 'figure') {
-          const figureData = extractFigureData(text, nodeRef.node)
+        if (isFigureEnvironment && figureData) {
           envParagraph.imagePaths = figureData.imagePaths
           envParagraph.caption = figureData.caption
           envParagraph.label = figureData.label
@@ -268,13 +322,14 @@ function extractBlockEnvironments(
 // ─── Marker-driven paragraph extraction ───
 
 interface ContentRegion {
+  id: string
   from: number  // character offset of start (after the marker line)
   to: number    // character offset of end (before the marker line)
 }
 
 function findContentRegions(text: string): ContentRegion[] {
   const regions: ContentRegion[] = []
-  let currentStart: number | null = null
+  let currentRegion: { id: string; from: number } | null = null
 
   // We need to iterate over lines and their offsets
   const lineEnds: number[] = []
@@ -294,19 +349,23 @@ function findContentRegions(text: string): ContentRegion[] {
     const lineEnd = lineEnds[i]
     const lineText = text.slice(lineStart, lineEnd)
 
-    if (CONTENT_START_MARKER.test(lineText)) {
+    const startMarker = parseContentStartMarker(lineText)
+    if (startMarker) {
       // Start a new region from the next line (if there is one)
       if (i + 1 < lineEnds.length) {
-        currentStart = lineEnds[i] + 1 // Start after the \n
+        currentRegion = {
+          id: startMarker.id,
+          from: lineEnds[i] + 1,
+        }
       }
     } else if (CONTENT_END_MARKER.test(lineText)) {
-      if (currentStart !== null) {
+      if (currentRegion !== null) {
         // End the region at end of previous line (before the \n of this line)
         const regionEnd = lineStart > 0 ? lineStart - 1 : lineStart
-        if (regionEnd > currentStart) {
-          regions.push({ from: currentStart, to: regionEnd })
+        if (regionEnd >= currentRegion.from) {
+          regions.push({ ...currentRegion, to: regionEnd })
         }
-        currentStart = null
+        currentRegion = null
       }
     }
 
@@ -335,7 +394,7 @@ function regionContainsSectionNode(from: number, to: number, sections: SectionIn
 /**
  * Core extraction logic: marker-driven paragraphs + auto-detected block environments.
  *
- * Each `% @content-start` / `% @content-end` region is treated as a single paragraph entry.
+ * Each `% @content-start wf:id=...` / `% @content-end` region is treated as a single paragraph entry.
  * If the region overlaps with any section node, `containsSectionCommand` is set to true.
  */
 export function extractParagraphsFromMarkers(
@@ -347,27 +406,25 @@ export function extractParagraphsFromMarkers(
   // 1. Extract marker-driven paragraphs (one per region)
   const regions = findContentRegions(text)
   const paragraphs: ExtractedParagraph[] = []
-  let idCounter = 0
 
   for (const region of regions) {
     const regionText = text.slice(region.from, region.to)
     const trimmed = regionText.trim()
-
-    if (trimmed.length > 0) {
-      // Use stable region boundaries for from/to to avoid connector flicker.
-      // Only the `text` field is trimmed for content purposes.
-      const section = findSectionForPosition(region.from, sections)
-      paragraphs.push({
-        id: `${docId}-para-${idCounter++}`,
-        type: 'paragraph',
-        from: region.from,
-        to: region.to,
-        text: trimmed,
-        sectionTitle: section?.title,
-        sectionLevel: section?.level,
-        containsSectionCommand: regionContainsSectionNode(region.from, region.to, sections),
-      })
-    }
+    // Keep empty composer regions in the extraction result so a newly inserted
+    // paragraph immediately shows up in the schema panel as an editable item.
+    // Use stable region boundaries for from/to to avoid connector flicker.
+    // Only the `text` field is trimmed for content purposes.
+    const section = findSectionForPosition(region.from, sections)
+    paragraphs.push({
+      id: region.id,
+      type: 'paragraph',
+      from: region.from,
+      to: region.to,
+      text: trimmed,
+      sectionTitle: section?.title,
+      sectionLevel: section?.level,
+      containsSectionCommand: regionContainsSectionNode(region.from, region.to, sections),
+    })
   }
 
   // 2. Extract block environments via syntax tree (figure, table, etc.)

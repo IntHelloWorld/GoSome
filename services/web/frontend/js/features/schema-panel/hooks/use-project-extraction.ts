@@ -5,7 +5,7 @@ import { useEditorManagerContext } from '@/features/ide-react/context/editor-man
 import { EditorView } from '@codemirror/view'
 import { StateEffect } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { ExtractedParagraph } from '../types/schema-summary'
+import { ExtractedParagraph } from '../types/extracted-paragraph'
 import {
     parseLatex,
     extractSectionsFromTree,
@@ -27,7 +27,67 @@ interface ProjectExtractionState {
     error: Error | null
 }
 
+interface UpdateSectionParams {
+    docId: string
+    from: number
+    to: number
+    title: string
+}
+
+interface UpdateParagraphParams {
+    docId: string
+    paragraphId: string
+    patch: Partial<ExtractedParagraph>
+}
+
+function rangesOverlap(
+    changeFrom: number,
+    changeTo: number,
+    paragraphFrom: number,
+    paragraphTo: number
+) {
+    return changeFrom <= paragraphTo && changeTo >= paragraphFrom
+}
+
 const projectExtractionCache = new Map<string, DocExtraction[]>()
+const LEGACY_CONTENT_START_MARKER = /^(\s*%\s*@content-start)(\s*)$/
+
+function createComposerParagraphId() {
+    const randomPart =
+        typeof globalThis.crypto?.randomUUID === 'function'
+            ? globalThis.crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+
+    return `wf-${randomPart}`
+}
+
+function getLegacyMarkerIdChanges(text: string) {
+    const changes: Array<{ from: number; to: number; insert: string }> = []
+    let lineStart = 0
+
+    while (lineStart <= text.length) {
+        const lineEndIndex = text.indexOf('\n', lineStart)
+        const lineEnd = lineEndIndex === -1 ? text.length : lineEndIndex
+        const lineText = text.slice(lineStart, lineEnd)
+        const legacyMatch = lineText.match(LEGACY_CONTENT_START_MARKER)
+
+        if (legacyMatch) {
+            changes.push({
+                from: lineStart + legacyMatch[1].length,
+                to: lineStart + legacyMatch[1].length,
+                insert: ` wf:id=${createComposerParagraphId()}`,
+            })
+        }
+
+        if (lineEndIndex === -1) {
+            break
+        }
+
+        lineStart = lineEndIndex + 1
+    }
+
+    return changes
+}
 
 export function useProjectExtraction(view: EditorView | null) {
     const { projectId } = useProjectContext()
@@ -39,14 +99,24 @@ export function useProjectExtraction(view: EditorView | null) {
         error: null,
     })
 
+    useEffect(() => {
+        setState({
+            extractions: cachedExtractions,
+            loading: cachedExtractions.length === 0,
+            error: null,
+        })
+    }, [projectId, cachedExtractions])
+
     const liveStateRef = useRef<{
         docId: string | null
         docObj: any // CodeMirror Text
         text: string
         extraction: DocExtraction | null
     }>({ docId: null, docObj: null, text: '', extraction: null })
+    const dirtyParagraphIdsRef = useRef(new Set<string>())
 
     const [liveTick, setLiveTick] = useState(0)
+    const legacyMarkerFixTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     // Use a ref so doLiveExtract doesn't depend on getCurrentDocumentId,
     // keeping the callback stable and preventing CM extension accumulation.
@@ -82,7 +152,69 @@ export function useProjectExtraction(view: EditorView | null) {
         }
     }, [projectId])
 
-    useEffect(() => { fetchStructures() }, [fetchStructures])
+    useEffect(() => {
+        if (cachedExtractions.length === 0) {
+            fetchStructures()
+        }
+    }, [cachedExtractions.length, fetchStructures])
+
+    const updateDocExtraction = useCallback((
+        docId: string,
+        updater: (extraction: DocExtraction) => DocExtraction
+    ) => {
+        const applyUpdates = (extractions: DocExtraction[]) =>
+            extractions.map(extraction =>
+                extraction.docId === docId ? updater(extraction) : extraction
+            )
+
+        setState(prev => ({
+            ...prev,
+            extractions: applyUpdates(prev.extractions),
+        }))
+
+        const cached = projectExtractionCache.get(projectId) ?? []
+        projectExtractionCache.set(projectId, applyUpdates(cached))
+
+        const live = liveStateRef.current
+        if (live.extraction?.docId === docId) {
+            liveStateRef.current = {
+                ...live,
+                extraction: updater(live.extraction),
+            }
+            setLiveTick(t => t + 1)
+        }
+    }, [projectId])
+
+    const updateSection = useCallback((params: UpdateSectionParams) => {
+        updateDocExtraction(params.docId, extraction => ({
+            ...extraction,
+            sections: extraction.sections.map(section =>
+                section.from === params.from && section.to === params.to
+                    ? { ...section, title: params.title }
+                    : section
+            ),
+        }))
+    }, [updateDocExtraction])
+
+    const updateParagraph = useCallback((params: UpdateParagraphParams) => {
+        updateDocExtraction(params.docId, extraction => ({
+            ...extraction,
+            paragraphs: extraction.paragraphs.map(paragraph =>
+                paragraph.id === params.paragraphId
+                    ? { ...paragraph, ...params.patch }
+                    : paragraph
+            ),
+        }))
+    }, [updateDocExtraction])
+
+    const removeParagraph = useCallback((docId: string, paragraphId: string) => {
+        updateDocExtraction(docId, extraction => ({
+            ...extraction,
+            paragraphs: extraction.paragraphs.filter(
+                paragraph => paragraph.id !== paragraphId
+            ),
+        }))
+    }, [updateDocExtraction])
 
     // Stable callback — reads docId from ref, never recreated on docId change.
     const doLiveExtract = useCallback((editorView: EditorView) => {
@@ -101,6 +233,11 @@ export function useProjectExtraction(view: EditorView | null) {
         const tree = ensureSyntaxTree(editorView.state, cmDoc.length, 200) || parseLatex(text)
         const sections = extractSectionsFromTree(text, tree)
         const paragraphs = extractParagraphsFromMarkers(text, tree, sections, docId)
+            .map(paragraph =>
+                dirtyParagraphIdsRef.current.has(paragraph.id)
+                    ? { ...paragraph, isTextUnsynced: true }
+                    : paragraph
+            )
 
         liveStateRef.current = {
             docId, docObj: cmDoc, text,
@@ -112,6 +249,24 @@ export function useProjectExtraction(view: EditorView | null) {
     useEffect(() => {
         if (!view) return
 
+        const scheduleLegacyMarkerFix = () => {
+            if (legacyMarkerFixTimerRef.current) {
+                clearTimeout(legacyMarkerFixTimerRef.current)
+            }
+
+            legacyMarkerFixTimerRef.current = setTimeout(() => {
+                legacyMarkerFixTimerRef.current = null
+                const changes = getLegacyMarkerIdChanges(view.state.doc.toString())
+                if (changes.length === 0) {
+                    return
+                }
+
+                view.dispatch({ changes })
+            }, 0)
+        }
+
+        scheduleLegacyMarkerFix()
+
         if (view.state.doc !== liveStateRef.current.docObj) {
             doLiveExtract(view)
         }
@@ -121,17 +276,53 @@ export function useProjectExtraction(view: EditorView | null) {
         const extension = EditorView.updateListener.of(update => {
             if (!update.docChanged) return
 
+            scheduleLegacyMarkerFix()
+
             const live = liveStateRef.current
             if (live.extraction) {
+                const affectedParagraphIds = new Set<string>()
+
+                update.changes.iterChanges((
+                    fromA: number,
+                    toA: number,
+                    _fromB: number,
+                    _toB: number
+                ) => {
+                    for (const paragraph of live.extraction?.paragraphs ?? []) {
+                        if (
+                            rangesOverlap(
+                                fromA,
+                                toA,
+                                paragraph.from,
+                                paragraph.to
+                            )
+                        ) {
+                            affectedParagraphIds.add(paragraph.id)
+                        }
+                    }
+                })
+
+                affectedParagraphIds.forEach(paragraphId => {
+                    dirtyParagraphIdsRef.current.add(paragraphId)
+                })
+
                 const mapped = {
                     ...live.extraction,
                     paragraphs: live.extraction.paragraphs.map(p => ({
                         ...p,
                         from: update.changes.mapPos(p.from, 1),
                         to: update.changes.mapPos(p.to, -1),
+                        isTextUnsynced:
+                            p.isTextUnsynced ||
+                            affectedParagraphIds.has(p.id),
                     })),
                 }
-                liveStateRef.current = { ...live, extraction: mapped }
+                liveStateRef.current = {
+                    ...live,
+                    docObj: update.state.doc,
+                    text: update.state.doc.toString(),
+                    extraction: mapped,
+                }
                 setLiveTick(t => t + 1)
             }
 
@@ -146,6 +337,10 @@ export function useProjectExtraction(view: EditorView | null) {
 
         return () => {
             if (debounceTimer) clearTimeout(debounceTimer)
+            if (legacyMarkerFixTimerRef.current) {
+                clearTimeout(legacyMarkerFixTimerRef.current)
+                legacyMarkerFixTimerRef.current = null
+            }
         }
     }, [view, doLiveExtract]) // doLiveExtract is stable → extension only registered once per view
 
@@ -174,5 +369,13 @@ export function useProjectExtraction(view: EditorView | null) {
         })
     }, [state.extractions, liveTick, view]) // Recompute when backend state or live text changes
 
-    return { extractions: mergedExtractions, loading: state.loading, error: state.error, refetch: fetchStructures }
+    return {
+        extractions: mergedExtractions,
+        loading: state.loading,
+        error: state.error,
+        refetch: fetchStructures,
+        updateSection,
+        updateParagraph,
+        removeParagraph,
+    }
 }

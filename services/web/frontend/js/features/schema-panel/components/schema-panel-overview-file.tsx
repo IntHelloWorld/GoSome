@@ -1,22 +1,32 @@
 import React, { useMemo, useCallback } from 'react'
 import { SchemaPanelOverviewEntry } from './schema-panel-overview-entry'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
-import type { SchemaSummary, ExtractedParagraph } from '../types/schema-summary'
-import type { DocExtraction } from '../hooks/use-project-extraction'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
 import type { SectionInfo } from '../hooks/use-paragraph-extraction'
+import type {
+  ComposerBlock,
+  ComposerSourceDocument,
+} from '@/features/composer/types/composer'
+import {
+  isRenderableParagraphBlock,
+  toExtractedParagraph,
+  toSummaryView,
+  type ParagraphEntryBlock,
+  type SummaryView,
+} from '../utils/project-block-views'
 
 interface SchemaPanelOverviewFileProps {
-  docStructure: DocExtraction
-  summaries: SchemaSummary[]
+  doc: ComposerSourceDocument
+  blocks: ComposerBlock[]
   selectedEntryId: string | null
   onSelectEntry: (entryId: string) => void
   minLevel: number
 }
 
-// Represent an entry combining the base extracted paragraph + DB summary
 interface OverviewEntry {
+  block: ParagraphEntryBlock
   paragraph: ExtractedParagraph
-  summary?: SchemaSummary
+  summary?: SummaryView
 }
 
 interface SectionNode {
@@ -34,19 +44,13 @@ interface SectionNode {
  */
 function buildStructureTree(
   sections: SectionInfo[],
-  paragraphs: ExtractedParagraph[],
-  summariesByParaId: Map<string, SchemaSummary>,
+  entries: OverviewEntry[],
   minLevel: number
 ): { tree: SectionNode[], orphanEntries: OverviewEntry[] } {
   const sortedSections = [...sections].sort((a, b) => a.from - b.from)
-
-  // Create combined entries
-  const entries: OverviewEntry[] = [...paragraphs]
-    .sort((a, b) => a.from - b.from)
-    .map(p => ({
-      paragraph: p,
-      summary: summariesByParaId.get(p.id)
-    }))
+  const sortedEntries = [...entries].sort(
+    (left, right) => left.paragraph.from - right.paragraph.from
+  )
 
   // Build section nodes
   const root: SectionNode[] = []
@@ -84,7 +88,7 @@ function buildStructureTree(
 
   // Binary search: find the rightmost section whose `from` <= entry.from + 50.
   // flatSections is sorted by `from` (ascending), so this is O(log S) per entry.
-  for (const entry of entries) {
+  for (const entry of sortedEntries) {
     let lo = 0, hi = flatSections.length - 1, best = -1
     const target = entry.paragraph.from + 50
     while (lo <= hi) {
@@ -117,8 +121,8 @@ function flattenSectionTree(nodes: SectionNode[]): SectionNode[] {
 }
 
 export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(function SchemaPanelOverviewFile({
-  docStructure,
-  summaries,
+  doc,
+  blocks,
   selectedEntryId,
   onSelectEntry,
   minLevel,
@@ -126,30 +130,33 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
   const editorManager = useEditorManagerContext()
   const { openDocWithId, getCurrentDocumentId, getCurrentDocValue } = editorManager
 
-  const nonVirtualSummaries = useMemo(
-    () => summaries.filter(s => !s.isVirtual),
-    [summaries]
+  const paragraphBlocks = useMemo(
+    () =>
+      blocks
+        .filter(isRenderableParagraphBlock)
+        .sort((left, right) => (left.from ?? 0) - (right.from ?? 0)),
+    [blocks]
   )
 
-  const summariesMap = useMemo(() => {
-    const map = new Map<string, SchemaSummary>()
-    for (const s of nonVirtualSummaries) {
-      map.set(s.paragraphId, s)
-    }
-    return map
-  }, [nonVirtualSummaries])
+  const entries = useMemo<OverviewEntry[]>(
+    () =>
+      paragraphBlocks.map(block => ({
+        block,
+        paragraph: toExtractedParagraph(block),
+        summary: toSummaryView(block),
+      })),
+    [paragraphBlocks]
+  )
 
   const { tree: sectionTree, orphanEntries } = useMemo(
-    () => buildStructureTree(docStructure.sections, docStructure.paragraphs, summariesMap, minLevel),
-    [docStructure.sections, docStructure.paragraphs, summariesMap, minLevel]
+    () => buildStructureTree(doc.sections, entries, minLevel),
+    [doc.sections, entries, minLevel]
   )
 
-  // Entry counters (P/F/T) for the whole file based on PARAGRAPHS, not just summaries
   const entryLabels = useMemo(() => {
     const labels = new Map<string, string>()
     let pCount = 0, fCount = 0, tCount = 0
-    const sorted = [...docStructure.paragraphs].sort((a, b) => a.from - b.from)
-    for (const p of sorted) {
+    for (const { paragraph: p } of entries) {
       if (p.type === 'environment') {
         if (p.environmentType === 'table') {
           tCount++
@@ -164,14 +171,14 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
       }
     }
     return labels
-  }, [docStructure.paragraphs])
+  }, [entries])
 
   const handleEntryClick = useCallback((entry: OverviewEntry) => {
-    onSelectEntry(`${docStructure.docId}:${entry.paragraph.id}`)
+    onSelectEntry(`${doc.docId}:${entry.paragraph.id}`)
     let targetOffset = entry.paragraph.from
 
     // Attempt live resolution if editing the same file
-    if (docStructure.docId === getCurrentDocumentId()) {
+    if (doc.docId === getCurrentDocumentId()) {
       const liveText = getCurrentDocValue()
       if (liveText) {
         // Look up by snippet from summary OR from raw text
@@ -189,15 +196,15 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
       }
     }
 
-    openDocWithId(docStructure.docId, {
+    openDocWithId(doc.docId, {
       gotoOffset: targetOffset,
       keepCurrentView: true,
     })
-  }, [docStructure.docId, openDocWithId, getCurrentDocumentId, getCurrentDocValue, onSelectEntry])
+  }, [doc.docId, openDocWithId, getCurrentDocumentId, getCurrentDocValue, onSelectEntry])
 
   // Show this file if it has sections OR paragraphs
-  const hasSections = docStructure.sections.length > 0
-  const hasEntries = docStructure.paragraphs.length > 0
+  const hasSections = doc.sections.length > 0
+  const hasEntries = entries.length > 0
   if (!hasSections && !hasEntries) {
     return null
   }
@@ -205,7 +212,7 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
   return (
     <div className="schema-panel-overview-file">
       <div className="schema-panel-file-header-static" translate="no">
-        <span className="schema-panel-file-name">{docStructure.name} <span className="schema-panel-file-count">({docStructure.paragraphs.length})</span></span>
+        <span className="schema-panel-file-name">{doc.name} <span className="schema-panel-file-count">({entries.length})</span></span>
       </div>
 
       <div className="schema-panel-overview-file-content">
@@ -216,7 +223,7 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
             paragraph={entry.paragraph}
             summary={entry.summary}
             label={entryLabels.get(entry.paragraph.id) || 'P?'}
-            isSelected={selectedEntryId === `${docStructure.docId}:${entry.paragraph.id}`}
+            isSelected={selectedEntryId === `${doc.docId}:${entry.paragraph.id}`}
             onClick={() => handleEntryClick(entry)}
             indent={16}
           />
@@ -231,7 +238,7 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
             selectedEntryId={selectedEntryId}
             onEntryClick={handleEntryClick}
             depth={0}
-            docId={docStructure.docId}
+            docId={doc.docId}
             openDocWithId={openDocWithId}
             getCurrentDocumentId={getCurrentDocumentId}
             getCurrentDocValue={getCurrentDocValue}

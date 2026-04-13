@@ -16,6 +16,10 @@ import { isMac } from '@/shared/utils/os'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
+import {
+  convertSelectionToComposerParagraph,
+  insertComposerParagraph,
+} from '@/features/source-editor/utils/composer-paragraphs'
 
 export const ToolbarItems: FC<{
   state: EditorState
@@ -137,6 +141,23 @@ export const ToolbarItems: FC<{
                   disabled={state.selection.main.empty}
                   command={commands.addComment}
                   icon="add_comment"
+                />
+              )}
+              {features.schemaPanelVisible && (
+                <ToolbarButton
+                  id="toolbar-convert-to-composer"
+                  label="Convert to Composer"
+                  disabled={state.selection.main.empty}
+                  command={convertSelectionToComposerParagraph}
+                  icon="article"
+                />
+              )}
+              {features.schemaPanelVisible && (
+                <ToolbarButton
+                  id="toolbar-new-composer-paragraph"
+                  label="New Composer Paragraph"
+                  command={insertComposerParagraph}
+                  icon="add_box"
                 />
               )}
               <ToolbarButton

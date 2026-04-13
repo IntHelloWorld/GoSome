@@ -57,6 +57,7 @@ import { tooltipsReposition } from './tooltips-reposition'
 import { selectionListener } from '@/features/source-editor/extensions/selection-listener'
 import { contextMenu } from './context-menu'
 import { schemaPanelHighlights } from '@/features/schema-panel/extensions/schema-panel-highlights'
+import { composerMarkers } from './composer-markers'
 
 const moduleExtensions: Array<(options: Record<string, any>) => Extension> =
   importOverleafModules('sourceEditorExtensions').map(
@@ -117,6 +118,7 @@ export const createExtensions = (options: Record<string, any>): Extension[] => [
   keymaps,
   goToLinePanel(),
   filterCharacters(),
+  composerMarkers(),
 
   // NOTE: `autoComplete` needs to be before `keybindings` so that arrow key handling
   // in the autocomplete pop-up takes precedence over Vim/Emacs key bindings

@@ -1,86 +1,106 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState } from 'react'
 import { EditorView } from '@codemirror/view'
-import { useSchemaSummaries } from '../context/schema-summaries-context'
 import { useSchemaPanelHover } from '../context/schema-panel-hover-context'
-import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
 import { SchemaPanelEntry } from './schema-panel-entry'
 import { SchemaPanelEmptyState } from './schema-panel-empty-state'
-import { SchemaPanelVirtualEntry } from './schema-panel-virtual-entry'
-import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
-import { positionSchemaItems } from '../utils/position-items'
-import useEventListener from '@/shared/hooks/use-event-listener'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import { positionSchemaItems } from '../utils/position-schema-items'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
-import { useProjectContext } from '@/shared/context/project-context'
-import { putJSON, deleteJSON } from '@/infrastructure/fetch-json'
-import { DocExtraction } from '../hooks/use-project-extraction'
-import { hashText } from '../hooks/use-sync-status'
+import { useEditorSelectionContext } from '@/shared/context/editor-selection-context'
+import { hashText } from '../utils/hash-text'
+import { insertComposerParagraphRelativeToSource } from '@/features/source-editor/utils/composer-paragraphs'
+import { debounce } from 'lodash'
+import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import type { ParagraphEntryBlock } from '../utils/project-block-views'
+import {
+  isRenderableParagraphBlock,
+  toExtractedParagraph,
+  toSummaryView,
+} from '../utils/project-block-views'
 
-interface SchemaPanelCurrentFileProps {
-  view: EditorView
-  extractions: DocExtraction[]
-  loading: boolean
+interface LayoutViewport {
+  top: number
+  bottom: number
+  center: number
 }
 
-interface LocalVirtualEntry {
-  id: string
-  insertAfterParagraphId: string // '' means at the top
-  insertPosition: number
-  sectionTitle?: string
-  summary?: string
-  status: 'editing' | 'generating' | 'error'
-  streamingText?: string
-  persisted: boolean // whether it's been saved to backend
-  position: 'above' | 'below' // relative to anchor paragraph
-  anchorParagraphId: string // the paragraph this virtual entry is anchored to
-  initialTop?: number // pre-calculated initial top position for flicker-free rendering
+function areNumberMapsEqual(a: Map<string, number>, b: Map<string, number>) {
+  if (a === b) return true
+  if (a.size !== b.size) return false
+  for (const [key, value] of a) {
+    if (b.get(key) !== value) {
+      return false
+    }
+  }
+  return true
 }
 
-export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
+function isViewportEqual(a: LayoutViewport, b: LayoutViewport) {
+  return a.top === b.top && a.bottom === b.bottom && a.center === b.center
+}
+
+function getEntryOuterHeight(element: HTMLDivElement) {
+  const rectHeight = Math.ceil(element.getBoundingClientRect().height)
+  const style = window.getComputedStyle(element)
+  const marginTop = Math.ceil(parseFloat(style.marginTop) || 0)
+  const marginBottom = Math.ceil(parseFloat(style.marginBottom) || 0)
+
+  return rectHeight + marginTop + marginBottom
+}
+
+export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   view,
-  extractions,
-  loading: extractionLoading,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
-  const { state: summaryState, actions } = useSchemaSummaries()
-  const { setHoveredParagraphId } = useSchemaPanelHover()
-  const { updateEntry } = useSchemaPanelConnector()
+  const {
+    getBlocksByDoc,
+    getSummaryByParagraphId,
+    createEmptySummary,
+    deleteSummary,
+    updateParagraphHash,
+  } = useProjectBlocks()
+  const { hoveredParagraphId, setHoveredParagraphId } = useSchemaPanelHover()
   const { currentDocumentId } = useEditorOpenDocContext()
-  const { projectId } = useProjectContext()
+  const { editorSelection } = useEditorSelectionContext()
   const docId = currentDocumentId || 'default'
 
-  // Look up extraction for current file
-  const docData = extractions.find(d => d.docId === docId)
-  const paragraphs: ExtractedParagraph[] = docData ? docData.paragraphs : []
-  const loading = extractionLoading
-
-  const [virtualEntries, setVirtualEntries] = useState<LocalVirtualEntry[]>([])
-  const virtualEntriesRef = useRef<LocalVirtualEntry[]>(virtualEntries)
-  virtualEntriesRef.current = virtualEntries
-  const initializedRef = useRef(false)
-  const entryRefsMap = useRef<Map<string, React.RefObject<HTMLDivElement | null>>>(new Map())
-
-  // Initialize virtual entries from backend summaries on first load
-  useEffect(() => {
-    if (initializedRef.current) return
-    const summariesArray = Object.values(summaryState.summaries) as SchemaSummary[]
-    const backendVirtuals = summariesArray.filter(s => s.isVirtual)
-    if (backendVirtuals.length > 0 || Object.keys(summaryState.summaries).length > 0) {
-      initializedRef.current = true
-      if (backendVirtuals.length > 0) {
-        setVirtualEntries(backendVirtuals.map(s => ({
-          id: s.paragraphId,
-          insertAfterParagraphId: s.insertAfter || '',
-          insertPosition: s.insertPosition || s.from || 0,
-          sectionTitle: s.sectionTitle,
-          summary: s.summary,
-          status: 'editing' as const,
-          persisted: true,
-          position: (s.position || 'below') as 'above' | 'below',
-          anchorParagraphId: s.anchorParagraphId || s.insertAfter || '',
-        })))
+  const paragraphBlocks = useMemo(
+    () =>
+      getBlocksByDoc(docId)
+        .filter(isRenderableParagraphBlock)
+        .sort((left, right) => (left.from ?? 0) - (right.from ?? 0)),
+    [docId, getBlocksByDoc]
+  )
+  const paragraphs: ExtractedParagraph[] = useMemo(
+    () => paragraphBlocks.map(toExtractedParagraph),
+    [paragraphBlocks]
+  )
+  const paragraphBlocksById = useMemo(() => {
+    const map = new Map<string, ParagraphEntryBlock>()
+    for (const block of paragraphBlocks) {
+      if (block.paragraphId) {
+        map.set(block.paragraphId, block)
       }
     }
-  }, [summaryState.summaries])
+    return map
+  }, [paragraphBlocks])
+
+  const paragraphOrderKey = useMemo(
+    () => paragraphs.map(paragraph => paragraph.id).join('|'),
+    [paragraphs]
+  )
+  const paragraphsRef = useRef(paragraphs)
+  paragraphsRef.current = paragraphs
+
+  const previousTopsRef = useRef<Map<string, number>>(new Map())
+  const [anchorTops, setAnchorTops] = useState<Map<string, number>>(new Map())
+  const [entryHeights, setEntryHeights] = useState<Map<string, number>>(new Map())
+  const [displayTops, setDisplayTops] = useState<Map<string, number>>(new Map())
+  const [viewport, setViewport] = useState<LayoutViewport>({
+    top: 0,
+    bottom: 0,
+    center: 0,
+  })
 
   // Track paragraphs already synced to DB to avoid duplicate PUT requests
   const syncedIdsRef = useRef<Set<string>>(new Set())
@@ -92,7 +112,9 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
     if (!paragraphs.length) return
 
     const newParagraphs = paragraphs.filter(
-      p => !summaryState.summaries[p.id] && !p.id.startsWith('virtual-') && !syncedIdsRef.current.has(p.id)
+      p =>
+        !paragraphBlocksById.get(p.id)?.summary.hasRecord &&
+        !syncedIdsRef.current.has(p.id)
     )
 
     if (newParagraphs.length === 0) return
@@ -104,244 +126,64 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
 
     // Batch upsert in parallel (fire-and-forget)
     for (const para of newParagraphs) {
-      putJSON(`/project/${projectId}/docs/${docId}/summaries/${para.id}`, {
-        body: {
-          summary: '',
-          sectionTitle: para.sectionTitle,
-          sectionLevel: para.sectionLevel,
-          language: 'en',
-          from: para.from,
-          to: para.to,
-          syncStatus: 'empty',
-        },
+      createEmptySummary({
+        paragraphId: para.id,
+        sectionTitle: para.sectionTitle,
+        sectionLevel: para.sectionLevel,
+        language: 'en',
+        from: para.from,
+        to: para.to,
       }).catch(error => {
         // Remove from synced set so it can be retried
         syncedIdsRef.current.delete(para.id)
         console.error('[SchemaPanelCurrentFile] Failed to auto-sync entry:', para.id, error)
       })
     }
-  }, [paragraphs, summaryState.summaries, projectId, docId])
+  }, [paragraphs, paragraphBlocksById, createEmptySummary])
 
   // Backfill paragraphHash for existing summaries that have content but no hash.
-  // This enables computeSyncStatus to detect text changes via hash comparison.
+  // This preserves a baseline for refresh-time status restoration.
   useEffect(() => {
     for (const para of paragraphs) {
-      const summary = summaryState.summaries[para.id]
+      const summary = getSummaryByParagraphId(para.id)
       if (!summary || !summary.summary?.trim()) continue
       if (summary.paragraphHash) continue // Already has hash
       // Set the hash to current text — baseline for future comparison
-      actions.updateParagraphHash(para.id, hashText(para.text))
+      updateParagraphHash(para.id, hashText(para.text))
     }
-  }, [paragraphs, summaryState.summaries, actions])
-
-  const handleEntryPositioned = (paragraphId: string) => {
-    updateEntry(paragraphId, { isPositioned: true })
-  }
+  }, [paragraphs, getSummaryByParagraphId, updateParagraphHash])
 
   const handleEntryHover = (paragraphId: string | null) => {
     setHoveredParagraphId(paragraphId)
   }
 
-  const handleGenerateSummary = (paragraph: ExtractedParagraph) => {
-    actions.generateSummary(paragraph.id, paragraph.text, 'en')
-  }
-
-  // Create a local virtual entry (no AI call yet)
-  const handleCreateVirtualEntry = useCallback((paragraphId: string, position: 'above' | 'below') => {
+  const handleInsertComposerParagraph = useCallback((paragraphId: string, position: 'above' | 'below') => {
     const paragraph = paragraphs.find(p => p.id === paragraphId)
     if (!paragraph) return
 
-    const insertPosition = position === 'above' ? paragraph.from : paragraph.to
-    const insertAfterParagraphId = position === 'above'
-      ? (paragraphs.find((_, i) => paragraphs[i + 1]?.id === paragraphId)?.id || '')
-      : paragraphId
-
-    const virtualId = `virtual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-
-    // Pre-calculate initial top from anchor entry's current DOM position
-    let initialTop: number | undefined
-    const anchorRef = entryRefsMap.current.get(paragraphId)
-    if (anchorRef?.current) {
-      const anchorEl = anchorRef.current
-      // Read desired position from data-top (document coordinate), consistent with virtual entry's updatePosition
-      const anchorTop = parseFloat(anchorEl.dataset.top || '0')
-      const anchorHeight = anchorEl.offsetHeight
-      if (position === 'above') {
-        initialTop = Math.max(0, anchorTop - 150 - 8)
-      } else {
-        initialTop = anchorTop + anchorHeight + 8
-      }
-    }
-
-    const sectionTitle = summaryState.summaries[paragraphId]?.sectionTitle
-
-    setVirtualEntries(prev => [...prev, {
-      id: virtualId,
-      insertAfterParagraphId,
-      insertPosition,
-      sectionTitle,
-      status: 'editing',
-      persisted: false,
+    const insertedParagraph = insertComposerParagraphRelativeToSource(view, {
+      anchorParagraphId: paragraph.id,
+      anchorFrom: paragraph.from,
+      anchorTo: paragraph.to,
       position,
-      anchorParagraphId: paragraphId,
-      initialTop,
-    }])
+    })
 
-    // Immediately persist to backend (fire-and-forget)
-    putJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`, {
-      body: {
-        summary: '',
-        sectionTitle,
-        language: 'en',
-        from: insertPosition,
-        to: insertPosition,
-        isVirtual: true,
-        insertAfter: insertAfterParagraphId,
-        insertPosition,
-        position,
-        anchorParagraphId: paragraphId,
-      }
-    }).then(() => {
-      setVirtualEntries(prev =>
-        prev.map(v => v.id === virtualId ? { ...v, persisted: true } : v)
-      )
+    createEmptySummary({
+      paragraphId: insertedParagraph.id,
+      sectionTitle: paragraph.sectionTitle,
+      sectionLevel: paragraph.sectionLevel,
+      from: insertedParagraph.from,
+      to: insertedParagraph.to,
     }).catch(error => {
-      console.error('[SchemaPanelCurrentFile] Failed to persist new virtual entry:', error)
+      console.error('[SchemaPanelCurrentFile] Failed to create empty summary for inserted paragraph:', error)
     })
-  }, [paragraphs, summaryState.summaries, projectId, docId])
-
-  // Save virtual entry to backend (called on text change and blur)
-  const handleVirtualSave = useCallback(async (virtualId: string, summaryText: string) => {
-    setVirtualEntries(prev =>
-      prev.map(v => v.id === virtualId ? { ...v, summary: summaryText } : v)
-    )
-
-    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
-    if (!entry) return
-
-    try {
-      await putJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`, {
-        body: {
-          summary: summaryText,
-          sectionTitle: entry.sectionTitle,
-          language: 'en',
-          from: entry.insertPosition,
-          to: entry.insertPosition,
-          isVirtual: true,
-          insertAfter: entry.insertAfterParagraphId,
-          insertPosition: entry.insertPosition,
-          position: entry.position,
-          anchorParagraphId: entry.anchorParagraphId,
-        }
-      })
-      setVirtualEntries(prev =>
-        prev.map(v => v.id === virtualId ? { ...v, persisted: true } : v)
-      )
-    } catch (error) {
-      console.error('[SchemaPanelCurrentFile] Failed to save virtual entry:', error)
-    }
-  }, [projectId, docId])
-
-  // When user clicks Generate in a virtual entry
-  const handleVirtualGenerate = useCallback((virtualId: string, summary: string) => {
-    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
-    if (!entry) return
-
-    // Mark as generating
-    setVirtualEntries(prev =>
-      prev.map(v => v.id === virtualId ? { ...v, status: 'generating' as const, summary } : v)
-    )
-
-    // Create a chunk handler
-    let currentInsertPos = entry.insertPosition
-    const isAbove = entry.position === 'above'
-    let isFirst = true
-    const onChunk = (chunk: string, isFirstChunk: boolean) => {
-      if (isFirstChunk || isFirst) {
-        if (isAbove) {
-          // For 'above': insert chunk + '\n\n' in a single dispatch
-          // Advance cursor by only chunk.length so subsequent chunks
-          // are inserted before the '\n\n' separator
-          view.dispatch({
-            changes: {
-              from: currentInsertPos,
-              insert: chunk + '\n\n'
-            }
-          })
-          currentInsertPos += chunk.length
-        } else {
-          // For 'below': insert '\n\n' + chunk after the current paragraph
-          const insertText = '\n\n' + chunk
-          view.dispatch({
-            changes: {
-              from: currentInsertPos,
-              insert: insertText
-            }
-          })
-          currentInsertPos += insertText.length
-        }
-        isFirst = false
-      } else {
-        view.dispatch({
-          changes: {
-            from: currentInsertPos,
-            insert: chunk
-          }
-        })
-        currentInsertPos += chunk.length
-      }
-    }
-
-    actions.addVirtualParagraph({
-      summary,
-      insertAfterParagraphId: entry.insertAfterParagraphId,
-      insertPosition: entry.insertPosition,
-      sectionTitle: entry.sectionTitle,
-      onChunk,
-    }).then(async () => {
-      // Remove virtual entry from local state
-      setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
-      // Also delete the original persisted virtual entry from the backend
-      if (entry.persisted) {
-        try {
-          await deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`)
-        } catch (error) {
-          console.error('[SchemaPanelCurrentFile] Failed to delete original virtual entry after generation:', error)
-        }
-      }
-    }).catch(() => {
-      // Mark as error
-      setVirtualEntries(prev =>
-        prev.map(v => v.id === virtualId ? { ...v, status: 'error' as const } : v)
-      )
-    })
-  }, [view, actions, projectId, docId])
-
-  // Delete a virtual entry (user cancelled)
-  const handleVirtualDelete = useCallback(async (virtualId: string) => {
-    const entry = virtualEntriesRef.current.find(v => v.id === virtualId)
-    // Delete from backend if persisted
-    if (entry?.persisted) {
-      try {
-        await deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${virtualId}`)
-      } catch (error) {
-        console.error('[SchemaPanelCurrentFile] Failed to delete virtual entry:', error)
-      }
-    }
-    setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
-  }, [projectId, docId])
-
-  // Cancel generation of a virtual entry
-  const handleVirtualCancel = useCallback((virtualId: string) => {
-    actions.cancelGeneration(virtualId)
-    setVirtualEntries(prev => prev.filter(v => v.id !== virtualId))
-  }, [actions])
+  }, [createEmptySummary, paragraphs, view])
 
   // Delete a normal entry (summary + editor paragraph text)
   const handleDeleteEntry = useCallback(async (paragraph: ExtractedParagraph) => {
     try {
       // 1. Delete summary from backend
-      await actions.deleteSummary(paragraph.id)
+      await deleteSummary(paragraph.id)
     } catch (error) {
       console.error('[SchemaPanelCurrentFile] Failed to delete summary:', error)
     }
@@ -382,109 +224,259 @@ export const SchemaPanelCurrentFile: React.FC<SchemaPanelCurrentFileProps> = ({
         insert: ''
       }
     })
-  }, [view, paragraphs, actions])
+  }, [view, paragraphs, deleteSummary])
 
-  const updatePositions = useCallback(() => {
-    if (containerRef.current) {
-      positionSchemaItems(containerRef.current)
-      positionSchemaItems.flush()
+  const measureParagraphAnchors = useCallback(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    view.requestMeasure({
+      read: () => {
+        const containerStyle = window.getComputedStyle(container)
+        const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
+
+        const viewportTop = view.scrollDOM.scrollTop - containerPaddingTop
+        const viewportBottom = viewportTop + view.scrollDOM.clientHeight
+
+        const anchors = new Map<string, number>()
+        for (const paragraph of paragraphsRef.current) {
+          const block = view.lineBlockAt(paragraph.from)
+          anchors.set(paragraph.id, block.top - containerPaddingTop)
+        }
+
+        return {
+          anchors,
+          viewport: {
+            top: viewportTop,
+            bottom: viewportBottom,
+            center: (viewportTop + viewportBottom) / 2,
+          },
+        }
+      },
+      write: measurement => {
+        if (!measurement) return
+
+        setAnchorTops(prev =>
+          areNumberMapsEqual(prev, measurement.anchors) ? prev : measurement.anchors
+        )
+        setViewport(prev =>
+          isViewportEqual(prev, measurement.viewport) ? prev : measurement.viewport
+        )
+      },
+    })
+  }, [view])
+
+  const currentParagraphId = useMemo(() => {
+    const cursorPos = editorSelection?.main.head
+    if (cursorPos === undefined) {
+      return null
     }
-  }, [])
 
-  // Position items when paragraphs, summaries or virtual entries change
-  // useLayoutEffect ensures positioning completes before browser paint
+    for (const paragraph of paragraphs) {
+      if (paragraph.from <= cursorPos && cursorPos <= paragraph.to) {
+        return paragraph.id
+      }
+    }
+
+    let nearestParagraphId: string | null = null
+    let nearestDistance = Number.POSITIVE_INFINITY
+
+    for (const paragraph of paragraphs) {
+      const distance =
+        cursorPos < paragraph.from
+          ? paragraph.from - cursorPos
+          : cursorPos - paragraph.to
+
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearestParagraphId = paragraph.id
+      }
+    }
+
+    return nearestParagraphId
+  }, [editorSelection, paragraphs])
+
+  const positionedEntries = useMemo(() => {
+    const items = paragraphs.map(paragraph => ({
+      id: paragraph.id,
+      height: entryHeights.get(paragraph.id) ?? 0,
+      anchorTop: anchorTops.get(paragraph.id),
+    }))
+
+    return positionSchemaItems({
+      items,
+      viewport,
+      previousTops: previousTopsRef.current,
+      currentParagraphId,
+      hoveredParagraphId,
+    })
+  }, [paragraphs, entryHeights, anchorTops, viewport, currentParagraphId, hoveredParagraphId])
+
   useLayoutEffect(() => {
-    updatePositions()
-  }, [paragraphs, summaryState.summaries, virtualEntries, updatePositions])
+    previousTopsRef.current = positionedEntries.tops
+  }, [positionedEntries.tops])
 
-  // Listen for position updates from entries
-  useEventListener('schema-panel:position', updatePositions)
+  const commitDisplayTops = useMemo(
+    () =>
+      debounce((tops: Map<string, number>) => {
+        setDisplayTops(new Map(tops))
+      }, 60),
+    []
+  )
 
-  // Listen for editor geometry changes
-  useEventListener('editor:geometry-change', updatePositions)
+  useEffect(() => {
+    commitDisplayTops(positionedEntries.tops)
 
-  // Watch for entry height changes (expand/collapse)
+    return () => {
+      commitDisplayTops.cancel()
+    }
+  }, [positionedEntries.tops, commitDisplayTops])
+
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    const resizeObserver = new ResizeObserver(() => {
-      updatePositions()
+    const resizeObserver = new ResizeObserver(entries => {
+      setEntryHeights(prev => {
+        let changed = false
+        const next = new Map(prev)
+
+        for (const entry of entries) {
+          const element = entry.target as HTMLDivElement
+          const paragraphId = element.dataset.paragraphId
+          const height = getEntryOuterHeight(element)
+
+          if (!paragraphId || height <= 0 || next.get(paragraphId) === height) {
+            continue
+          }
+
+          next.set(paragraphId, height)
+          changed = true
+        }
+
+        return changed ? next : prev
+      })
     })
 
-    // Observe all entry elements
-    const entries = container.querySelectorAll('.schema-panel-entry, .schema-panel-virtual-entry')
-    entries.forEach(entry => resizeObserver.observe(entry))
+    const entries = container.querySelectorAll('.schema-panel-entry')
+    entries.forEach(entry => {
+      resizeObserver.observe(entry)
+
+      const paragraphId = entry.getAttribute('data-paragraph-id')
+      const height = getEntryOuterHeight(entry as HTMLDivElement)
+      if (!paragraphId || height <= 0) return
+
+      setEntryHeights(prev => {
+        if (prev.get(paragraphId) === height) {
+          return prev
+        }
+        const next = new Map(prev)
+        next.set(paragraphId, height)
+        return next
+      })
+    })
 
     return () => {
       resizeObserver.disconnect()
     }
-  }, [paragraphs, updatePositions])
+  }, [paragraphOrderKey])
+
+  useEffect(() => {
+    measureParagraphAnchors()
+
+    const handleScroll = () => {
+      measureParagraphAnchors()
+    }
+    const handleGeometryChange = () => {
+      measureParagraphAnchors()
+    }
+
+    view.scrollDOM.addEventListener('scroll', handleScroll)
+    window.addEventListener('editor:geometry-change', handleGeometryChange)
+
+    return () => {
+      view.scrollDOM.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('editor:geometry-change', handleGeometryChange)
+    }
+  }, [measureParagraphAnchors, view])
+
+  useEffect(() => {
+    measureParagraphAnchors()
+  }, [measureParagraphAnchors, paragraphOrderKey])
+
+  useEffect(() => {
+    const paragraphIds = new Set(paragraphs.map(paragraph => paragraph.id))
+
+    setAnchorTops(prev => {
+      const next = new Map<string, number>()
+      for (const [paragraphId, top] of prev) {
+        if (paragraphIds.has(paragraphId)) {
+          next.set(paragraphId, top)
+        }
+      }
+      return areNumberMapsEqual(prev, next) ? prev : next
+    })
+
+    setEntryHeights(prev => {
+      const next = new Map<string, number>()
+      for (const [paragraphId, height] of prev) {
+        if (paragraphIds.has(paragraphId)) {
+          next.set(paragraphId, height)
+        }
+      }
+      return areNumberMapsEqual(prev, next) ? prev : next
+    })
+
+    setDisplayTops(prev => {
+      const next = new Map<string, number>()
+      for (const [paragraphId, top] of prev) {
+        if (paragraphIds.has(paragraphId)) {
+          next.set(paragraphId, top)
+        }
+      }
+      return areNumberMapsEqual(prev, next) ? prev : next
+    })
+
+    previousTopsRef.current = new Map(
+      Array.from(previousTopsRef.current.entries()).filter(([paragraphId]) =>
+        paragraphIds.has(paragraphId)
+      )
+    )
+  }, [paragraphs])
 
   if (paragraphs.length === 0) {
     return <SchemaPanelEmptyState />
-  }
-
-  // Helper: get or create a stable ref for a paragraph entry
-  const getEntryRef = (paragraphId: string) => {
-    if (!entryRefsMap.current.has(paragraphId)) {
-      entryRefsMap.current.set(paragraphId, React.createRef<HTMLDivElement>())
-    }
-    return entryRefsMap.current.get(paragraphId)!
-  }
-
-  // Compute sortOrder for each virtual entry based on its anchor paragraph index
-  const getSortOrder = (v: LocalVirtualEntry) => {
-    const anchorIndex = paragraphs.findIndex(p => p.id === v.anchorParagraphId)
-    if (anchorIndex < 0) return -0.5 // top-level virtual entries
-    return v.position === 'above' ? anchorIndex - 0.5 : anchorIndex + 0.5
   }
 
   return (
     <div
       ref={containerRef}
       className="schema-panel-current-file"
+      style={{
+        minHeight: `${positionedEntries.totalHeight}px`,
+      }}
     >
-      {paragraphs.map((paragraph, index) => {
-        const summary = summaryState.summaries[paragraph.id]
+      {paragraphs.map(paragraph => {
+        const block = paragraphBlocksById.get(paragraph.id)
+        const summary = block
+          ? toSummaryView(block)
+          : getSummaryByParagraphId(paragraph.id)
+
         return (
           <SchemaPanelEntry
             key={paragraph.id}
             paragraph={paragraph}
             summary={summary}
             view={view}
-            containerRef={containerRef}
-            index={index}
+            top={displayTops.get(paragraph.id)}
+            isActive={paragraph.id === currentParagraphId}
             allParagraphs={paragraphs}
-            onPositioned={handleEntryPositioned}
             onHover={handleEntryHover}
-            onGenerateSummary={handleGenerateSummary}
-            onCreateVirtualEntry={handleCreateVirtualEntry}
+            onInsertComposerParagraph={handleInsertComposerParagraph}
             onDeleteEntry={handleDeleteEntry}
-            entryRef={getEntryRef(paragraph.id)}
           />
         )
       })}
-
-      {/* All virtual entries rendered flat with absolute positioning */}
-      {virtualEntries.map(v => (
-        <SchemaPanelVirtualEntry
-          key={v.id}
-          virtualId={v.id}
-          initialSummary={v.summary}
-          isGenerating={v.status === 'generating'}
-          hasError={v.status === 'error'}
-          streamingText={v.streamingText}
-          anchorEntryRef={getEntryRef(v.anchorParagraphId)}
-          position={v.position}
-          sortOrder={getSortOrder(v)}
-          initialTop={v.initialTop}
-          onGenerate={handleVirtualGenerate}
-          onDelete={handleVirtualDelete}
-          onCancel={handleVirtualCancel}
-          onSave={handleVirtualSave}
-        />
-      ))}
     </div>
   )
 }

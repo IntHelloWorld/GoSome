@@ -36,6 +36,8 @@ import classNames from 'classnames'
 import useEventListener from '@/shared/hooks/use-event-listener'
 import useReviewPanelLayout from '../hooks/use-review-panel-layout'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
+import { useProjectContext } from '@/shared/context/project-context'
+import { convertSelectionToComposerParagraph } from '@/features/source-editor/utils/composer-paragraphs'
 
 const EDIT_MODE_SWITCH_WIDGET_HEIGHT = 40
 const CM_LINE_RIGHT_PADDING = 8
@@ -45,6 +47,7 @@ const ReviewTooltipMenu: FC = () => {
   const state = useCodeMirrorStateContext()
   const view = useCodeMirrorViewContext()
   const permissions = usePermissionsContext()
+  const { features } = useProjectContext()
   const [show, setShow] = useState(true)
   const { setView } = useReviewPanelViewActionsContext()
   const { openReviewPanel } = useReviewPanelLayout()
@@ -79,7 +82,10 @@ const ReviewTooltipMenu: FC = () => {
 
   useEventListener('add-new-review-comment', addComment)
 
-  if (!permissions.comment || !show || !tooltipState) {
+  const showComposerAction =
+    features.schemaPanelVisible && (permissions.write || permissions.trackedWrite)
+
+  if ((!permissions.comment && !showComposerAction) || !show || !tooltipState) {
     return null
   }
 
@@ -105,10 +111,16 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
     const { acceptChanges, rejectChanges } = useRangesActionsContext()
     const { showGenericConfirmModal } = useModalsContext()
     const { wantTrackChanges } = useEditorPropertiesContext()
+    const { features } = useProjectContext()
+    const permissions = usePermissionsContext()
     const [tooltipStyle, setTooltipStyle] = useState<
       CSSProperties | undefined
     >()
     const [visible, setVisible] = useState(false)
+    const showComposerAction =
+      features.schemaPanelVisible &&
+      (permissions.write || permissions.trackedWrite)
+    const showCommentAction = permissions.comment
 
     const changesInSelection = useMemo(() => {
       return (ranges?.changes ?? []).filter(({ op }) => {
@@ -217,16 +229,31 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
         })}
         style={tooltipStyle}
       >
-        <button
-          className="review-tooltip-menu-button review-tooltip-add-comment-button"
-          onClick={onAddComment}
-        >
-          <MaterialIcon type="chat" />
-          {t('add_comment')}
-        </button>
+        {showCommentAction && (
+          <button
+            className="review-tooltip-menu-button review-tooltip-add-comment-button"
+            onClick={onAddComment}
+          >
+            <MaterialIcon type="chat" />
+            {t('add_comment')}
+          </button>
+        )}
+        {showComposerAction && (
+          <button
+            className="review-tooltip-menu-button review-tooltip-add-comment-button"
+            onClick={() => {
+              convertSelectionToComposerParagraph(view)
+            }}
+          >
+            <MaterialIcon type="article" />
+            Convert to Composer
+          </button>
+        )}
         {showChangesButtons && (
           <>
-            <div className="review-tooltip-menu-divider" />
+            {(showCommentAction || showComposerAction) && (
+              <div className="review-tooltip-menu-divider" />
+            )}
             <OLTooltip
               id="accept-all-changes"
               description={t('accept_selected_changes')}

@@ -5,22 +5,18 @@ import SchemaPanelHeader from './schema-panel-header'
 import { SchemaPanelCurrentFile } from './schema-panel-current-file'
 import { SchemaPanelOverview } from './schema-panel-overview'
 import SchemaPanelTabs from './schema-panel-tabs'
+import { SchemaPanelGlobalErrorAlert } from './schema-panel-global-error-alert'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useSchemaPanelStyles } from '../hooks/use-schema-panel-styles'
-import { DocExtraction } from '../hooks/use-project-extraction'
 
 interface SchemaPanelProps {
   view: any
   mini?: boolean
-  extractions: DocExtraction[]
-  loading: boolean
 }
 
 export const SchemaPanel: React.FC<SchemaPanelProps> = ({
   view,
   mini = false,
-  extractions,
-  loading,
 }) => {
   const { view: currentView } = useSchemaPanelView()
   const newEditor = useIsNewEditorEnabled()
@@ -38,17 +34,18 @@ export const SchemaPanel: React.FC<SchemaPanelProps> = ({
 
   return (
     <div className={containerClassName} style={styles} data-testid="schema-panel">
+      <SchemaPanelGlobalErrorAlert />
       <div className="schema-panel-inner">
-        {!newEditor && !mini && <SchemaPanelHeader view={view} extractions={extractions} />}
+        {!newEditor && !mini && <SchemaPanelHeader />}
 
         {activeView === 'cur_file' && (
           <div id="schema-panel-current-file" role="tabpanel">
-            <SchemaPanelCurrentFile view={view} extractions={extractions} loading={loading} />
+            <SchemaPanelCurrentFile view={view} />
           </div>
         )}
         {activeView === 'overview' && (
           <div id="schema-panel-overview" role="tabpanel">
-            <SchemaPanelOverview extractions={extractions} loading={loading} />
+            <SchemaPanelOverview />
           </div>
         )}
 

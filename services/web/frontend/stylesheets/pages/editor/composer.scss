@@ -1,0 +1,195 @@
+// Composer Block Tree & Node Styles
+// Reuses schema-panel CSS custom properties for theme consistency
+
+.composer-block-tree {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--schema-panel-border-color, var(--border-divider));
+  border-radius: var(--border-radius-base);
+  background-color: var(--schema-panel-bg-color, var(--bg-light-secondary));
+}
+
+// Stats bar (matches schema-panel-overview-stats)
+.composer-block-tree__stats {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-04);
+  padding: var(--spacing-02) var(--spacing-03);
+  font-size: var(--font-size-00);
+  color: var(--schema-panel-color-secondary, var(--content-secondary));
+  border-bottom: 1px solid var(--schema-panel-border-color, var(--border-divider));
+  background-color: var(--schema-panel-header-bg-color, var(--bg-light-primary));
+  flex-shrink: 0;
+}
+
+.composer-block-tree__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-01);
+  cursor: default;
+
+  &--zero {
+    opacity: 0.3;
+  }
+}
+
+.composer-block-tree__stat-icon {
+  font-size: 14px;
+}
+
+.composer-block-tree__stat-count {
+  font-weight: 500;
+  font-size: var(--font-size-00);
+  color: var(--schema-panel-color, var(--content-primary));
+}
+
+// Status color variants (same as schema-panel)
+.composer-block-tree__stat--synced .composer-block-tree__stat-icon {
+  color: #098842;
+}
+.composer-block-tree__stat--text-unsynced .composer-block-tree__stat-icon,
+.composer-block-tree__stat--summary-unsynced .composer-block-tree__stat-icon,
+.composer-block-tree__stat--generating .composer-block-tree__stat-icon {
+  color: #e67e22;
+}
+.composer-block-tree__stat--empty .composer-block-tree__stat-icon {
+  color: #888;
+}
+.composer-block-tree__stat--error .composer-block-tree__stat-icon {
+  color: #e74c3c;
+}
+
+// Scrollable tree area
+.composer-block-tree__scroll {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--spacing-02) 0;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--schema-panel-border-color, var(--border-divider));
+    border-radius: var(--border-radius-full);
+  }
+}
+
+// ---- Block Node ----
+
+.composer-block-node {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-02);
+  padding: 2px var(--spacing-03) 2px 8px; // left padding overridden by inline style
+  min-height: 28px;
+  cursor: pointer;
+  font-size: var(--font-size-01);
+  color: var(--schema-panel-color, var(--content-primary));
+  transition: background-color 0.12s ease;
+  border-radius: var(--border-radius-base);
+
+  &:hover {
+    background-color: var(--schema-panel-button-hover-bg-color, var(--bg-light-tertiary));
+  }
+
+  &--editing {
+    background-color: var(--schema-panel-button-hover-bg-color, var(--bg-light-tertiary));
+  }
+}
+
+.composer-block-node__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  width: 18px;
+  justify-content: center;
+}
+
+.composer-block-node__type-icon {
+  font-size: 16px !important;
+  color: var(--schema-panel-color-secondary, var(--content-secondary));
+}
+
+.composer-block-node__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 1px 4px;
+  transition: border-color 0.15s ease;
+
+  &--section {
+    font-weight: 600;
+  }
+
+  &--empty {
+    color: var(--schema-panel-color-secondary, var(--content-secondary));
+    font-style: italic;
+  }
+
+  // Editing state: show border, allow wrapping
+  .composer-block-node--editing & {
+    white-space: pre-wrap;
+    border-color: var(--schema-panel-highlight-color, #098842);
+  }
+}
+
+.composer-block-node__input,
+.composer-block-node__textarea {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  outline: none;
+  border: 1px solid var(--schema-panel-highlight-color, #098842);
+  border-radius: 3px;
+  padding: 3px 6px;
+  color: var(--schema-panel-color, var(--content-primary));
+  background-color: var(--bg-light-primary);
+}
+
+.composer-block-node__input {
+  min-height: 28px;
+  font-weight: 600;
+}
+
+.composer-block-node__textarea {
+  resize: vertical;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.composer-block-node__source-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: var(--schema-panel-color-secondary, var(--content-secondary));
+  cursor: pointer;
+  padding: 1px;
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+
+  .material-symbols {
+    font-size: 14px;
+  }
+
+  .composer-block-node:hover & {
+    opacity: 1;
+  }
+
+  &:hover {
+    color: var(--schema-panel-highlight-color, #098842);
+  }
+}

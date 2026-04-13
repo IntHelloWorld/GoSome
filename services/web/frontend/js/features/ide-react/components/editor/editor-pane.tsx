@@ -15,19 +15,21 @@ const SymbolPalettePane = lazy(
 )
 
 export const EditorPane: FC = () => {
-  const { showSymbolPalette } = useEditorPropertiesContext()
+  const { showSymbolPalette, showVisual } = useEditorPropertiesContext()
   const { selectedEntityCount, openEntity } = useFileTreeOpenContext()
   const { isLoading } = useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
 
-  if (!currentDocumentId) {
+  if (!currentDocumentId && !showVisual) {
     return null
   }
 
   return (
     <div
       className={classNames('ide-react-editor-content', 'full-size', {
-        hidden: openEntity?.type !== 'doc' || selectedEntityCount !== 1,
+        hidden:
+          !showVisual &&
+          (openEntity?.type !== 'doc' || selectedEntityCount !== 1),
       })}
     >
       <PanelGroup autoSaveId="ide-editor-layout" direction="vertical">

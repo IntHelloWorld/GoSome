@@ -1,6 +1,8 @@
 import React from 'react'
 import OLButton from '@/shared/components/ol/ol-button'
-import { useSchemaSummaries } from '../context/schema-summaries-context'
+import { useTranslation } from 'react-i18next'
+import { useModalsContext } from '@/features/ide-react/context/modals-context'
+import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 
 interface SchemaPanelAiButtonsProps {
   paragraphId: string
@@ -10,6 +12,7 @@ interface SchemaPanelAiButtonsProps {
   onInsertText?: (text: string) => void
   onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
   sectionTitle?: string
+  onBeforeAction?: () => void
 }
 
 export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
@@ -20,32 +23,66 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   onInsertText,
   onInsertChunk,
   sectionTitle,
+  onBeforeAction,
 }) => {
-  const { actions, state } = useSchemaSummaries()
-  const [isConfirming, setIsConfirming] = React.useState(false)
-  const [confirmAction, setConfirmAction] = React.useState<'summarize' | 'retry' | null>(null)
+  const {
+    getSummaryByParagraphId,
+    generateSummary,
+    generateDocument,
+    retrySummary,
+    cancelGeneration,
+  } = useProjectBlocks()
+  const { t } = useTranslation()
+  const { showGenericConfirmModal } = useModalsContext()
 
-  const existingSummary = state.summaries[paragraphId]
+  const existingSummary = getSummaryByParagraphId(paragraphId)
   const isGenerating = existingSummary?.status === 'generating'
-  const hasError = existingSummary?.status === 'error'
+  const hasError = !!existingSummary?.errorTarget
   const errorTarget = existingSummary?.errorTarget
+  const hasParagraphText = paragraphText.trim().length > 0
+
+  const preventBlurOnMouseDown = (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event.preventDefault()
+  }
 
   const handleGenerateSummary = async () => {
-    if (isGenerating) return
+    if (isGenerating || !hasParagraphText) return
+    onBeforeAction?.()
 
-    // Primary local check for freshest state
     if (summary && summary.trim().length > 0) {
-      setConfirmAction('summarize')
-      setIsConfirming(true)
+      showGenericConfirmModal({
+        title: t('confirm'),
+        message: t('schema_panel_overwrite_existing_content'),
+        confirmLabel: 'Summarize',
+        onConfirm: () =>
+          generateSummary({
+            paragraphId,
+            text: paragraphText,
+            language: 'en',
+            sectionTitle,
+            currentSummaryText: summary,
+            force: true,
+          }),
+      })
       return
     }
 
-    await actions.generateSummary(paragraphId, paragraphText, 'en', sectionTitle, summary, true)
+    await generateSummary({
+      paragraphId,
+      text: paragraphText,
+      language: 'en',
+      sectionTitle,
+      currentSummaryText: summary,
+      force: true,
+    })
   }
 
   const handleGenerateDocument = async () => {
     if (isGenerating || !summary) return
-    const text = await actions.generateDocument(paragraphId, summary, onInsertChunk)
+    onBeforeAction?.()
+    const text = await generateDocument(paragraphId, summary, onInsertChunk)
     if (text && onInsertText && !onInsertChunk) {
       onInsertText(text)
     }
@@ -53,19 +90,23 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   const handleRetry = async () => {
     try {
+      onBeforeAction?.()
       if (errorTarget === 'document' && summary) {
-        const text = await actions.generateDocument(paragraphId, summary, onInsertChunk)
+        const text = await generateDocument(paragraphId, summary, onInsertChunk)
         if (text && onInsertText && !onInsertChunk) {
           onInsertText(text)
         }
       } else {
-        // Primary local check for freshest state
         if (summary && summary.trim().length > 0) {
-          setConfirmAction('retry')
-          setIsConfirming(true)
+          showGenericConfirmModal({
+            title: t('confirm'),
+            message: t('schema_panel_overwrite_existing_content'),
+            confirmLabel: 'Retry Summarize',
+            onConfirm: () => retrySummary(paragraphId, paragraphText, summary, true),
+          })
           return
         }
-        await actions.retry(paragraphId, paragraphText, summary, true)
+        await retrySummary(paragraphId, paragraphText, summary, true)
       }
     } catch (error) {
       console.error('[SchemaPanelAiButtons] Retry failed:', error)
@@ -74,97 +115,72 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   // Always render the buttons with the same layout as empty state
   return (
-    <div className="schema-panel-summary__empty-state-actions">
-      {isConfirming ? (
-        <div className="schema-panel-summary__confirmation">
-          <span className="schema-panel-summary__confirmation-label">
-            <span className="material-symbols">warning</span>
-            Overwrite current content?
-          </span>
-          <div className="schema-panel-summary__confirmation-buttons">
-            <OLButton
-              variant="primary"
-              size="sm"
-              leadingIcon="check"
-              onClick={async () => {
-                const action = confirmAction
-                setIsConfirming(false)
-                setConfirmAction(null)
-                if (action === 'summarize') {
-                  await actions.generateSummary(paragraphId, paragraphText, 'en', sectionTitle, summary, true)
-                } else if (action === 'retry') {
-                  await actions.retry(paragraphId, paragraphText, summary, true)
-                }
-              }}
-            >
-              Confirm
-            </OLButton>
-            <OLButton
-              variant="secondary"
-              size="sm"
-              leadingIcon="close"
-              onClick={() => {
-                setIsConfirming(false)
-                setConfirmAction(null)
-              }}
-            >
-              Cancel
-            </OLButton>
-          </div>
-        </div>
-      ) : isGenerating ? (
-        <OLButton
-          variant="secondary"
-          size="sm"
-          leadingIcon="close"
-          onClick={() => actions.cancelGeneration(paragraphId)}
-        >
-          Cancel
-        </OLButton>
-      ) : (
-        <>
-          {hasError && errorTarget === 'summary' ? (
-            <OLButton
-              variant="danger-ghost"
-              size="sm"
-              onClick={handleRetry}
-              disabled={disabled}
-            >
-              Retry Summarize
-            </OLButton>
-          ) : (
-            <OLButton
-              variant="secondary"
-              size="sm"
-              leadingIcon="arrow_back"
-              onClick={handleGenerateSummary}
-              disabled={disabled}
-            >
-              Summarize
-            </OLButton>
-          )}
-          {hasError && errorTarget === 'document' ? (
-            <OLButton
-              variant="danger-ghost"
-              size="sm"
-              onClick={handleRetry}
-              disabled={disabled}
-            >
-              Retry Generate
-            </OLButton>
-          ) : (
-            <OLButton
-              variant="primary"
-              size="sm"
-              trailingIcon="arrow_forward"
-              onClick={handleGenerateDocument}
-              disabled={disabled || !summary}
-            >
-              Generate
-            </OLButton>
-          )}
-        </>
-      )}
+    <div className="schema-panel-summary__ai-actions">
+      <div className="schema-panel-summary__action-row schema-panel-summary__action-row--compact">
+        {isGenerating ? (
+          <OLButton
+            variant="ghost"
+            size="sm"
+            leadingIcon="stop"
+            className="schema-panel-summary__action-btn schema-panel-summary__ai-actions-single"
+            onMouseDown={preventBlurOnMouseDown}
+            onClick={() => cancelGeneration(paragraphId)}
+          >
+            Stop
+          </OLButton>
+        ) : (
+          <>
+            {hasError && errorTarget === 'summary' ? (
+              <OLButton
+                variant="danger"
+                size="sm"
+                className="schema-panel-summary__action-btn"
+                onMouseDown={preventBlurOnMouseDown}
+                onClick={handleRetry}
+                disabled={disabled || !hasParagraphText}
+              >
+                Retry Summarize
+              </OLButton>
+            ) : (
+              <OLButton
+                variant="ghost"
+                size="sm"
+                leadingIcon="arrow_back"
+                className="schema-panel-summary__action-btn"
+                onMouseDown={preventBlurOnMouseDown}
+                onClick={handleGenerateSummary}
+                disabled={disabled || !hasParagraphText}
+              >
+                Summarize
+              </OLButton>
+            )}
+            {hasError && errorTarget === 'document' ? (
+              <OLButton
+                variant="danger"
+                size="sm"
+                className="schema-panel-summary__action-btn"
+                onMouseDown={preventBlurOnMouseDown}
+                onClick={handleRetry}
+                disabled={disabled}
+              >
+                Retry Generate
+              </OLButton>
+            ) : (
+              <OLButton
+                variant="ghost"
+                size="sm"
+                trailingIcon="arrow_forward"
+                className="schema-panel-summary__action-btn schema-panel-summary__action-btn--primary"
+                onMouseDown={preventBlurOnMouseDown}
+                onClick={handleGenerateDocument}
+                disabled={disabled || !summary}
+              >
+                Generate
+              </OLButton>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

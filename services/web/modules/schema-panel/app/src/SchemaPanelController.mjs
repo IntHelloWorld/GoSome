@@ -29,7 +29,20 @@ async function getProjectSummaries(req, res, next) {
 async function updateSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    const { summary, sectionTitle, sectionLevel, language, from, to, isVirtual, insertAfter, insertPosition, position, anchorParagraphId } = req.body
+    const {
+      summary,
+      sectionTitle,
+      sectionLevel,
+      language,
+      from,
+      to,
+      isVirtual,
+      insertAfter,
+      insertPosition,
+      position,
+      anchorParagraphId,
+      syncStatus,
+    } = req.body
 
     console.log('[SchemaPanelController] updateSummary:', {
       project_id,
@@ -49,6 +62,7 @@ async function updateSummary(req, res, next) {
       from: from || 0,
       to: to || 0,
       status: 'completed',
+      syncStatus: syncStatus || (summary ? 'summary_unsynced' : 'empty'),
     }
     if (isVirtual !== undefined) data.isVirtual = isVirtual
     if (insertAfter !== undefined) data.insertAfter = insertAfter
@@ -227,20 +241,20 @@ async function generateDocumentStream(req, res, next) {
   }
 }
 
-async function updateSyncStatusOverride(req, res, next) {
+async function updateSyncStatus(req, res, next) {
   try {
     const { doc_id, paragraph_id } = req.params
-    const { syncStatusOverride } = req.body
+    const { syncStatus } = req.body
 
-    const allowedValues = ['synced', 'summary_unsynced', 'text_unsynced', null]
-    if (!allowedValues.includes(syncStatusOverride)) {
-      return res.status(400).json({ error: 'Invalid syncStatusOverride value' })
+    const allowedValues = ['synced', 'summary_unsynced', 'text_unsynced']
+    if (!allowedValues.includes(syncStatus)) {
+      return res.status(400).json({ error: 'Invalid syncStatus value' })
     }
 
-    const result = await SchemaSummaryHandler.promises.updateSyncStatusOverride(
+    const result = await SchemaSummaryHandler.promises.updateSyncStatus(
       doc_id,
       paragraph_id,
-      syncStatusOverride
+      syncStatus
     )
 
     if (!result) {
@@ -430,7 +444,7 @@ export default {
   getProjectSummaries: expressify(getProjectSummaries),
   getDocStructures: expressify(getDocStructures),
   updateSummary: expressify(updateSummary),
-  updateSyncStatusOverride: expressify(updateSyncStatusOverride),
+  updateSyncStatus: expressify(updateSyncStatus),
   deleteSummary: expressify(deleteSummary),
   deleteProjectSummaries: expressify(deleteProjectSummaries),
   generateSummary: expressify(generateSummary),

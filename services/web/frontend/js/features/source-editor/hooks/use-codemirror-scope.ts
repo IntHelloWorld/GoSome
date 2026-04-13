@@ -62,7 +62,6 @@ import { beforeChangeDocEffect } from '@/features/source-editor/extensions/befor
 import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
 import { useEditorSelectionContext } from '@/shared/context/editor-selection-context'
 import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
-import { isVisualEditorAvailable } from '../utils/visual-editor'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 
 function useCodeMirrorScope(view: EditorView) {
@@ -109,7 +108,7 @@ function useCodeMirrorScope(view: EditorView) {
 
   const hunspellManager = useHunspell(spellCheckLanguage)
 
-  const { showVisual: visual, trackChanges } = useEditorPropertiesContext()
+  const { trackChanges } = useEditorPropertiesContext()
 
   const { referenceKeys, searchLocalReferences } = useReferencesContext()
 
@@ -279,8 +278,9 @@ function useCodeMirrorScope(view: EditorView) {
 
   const { previewByPath } = useFileTreePathContext()
 
-  const showVisual =
-    visual && !!openDocName && isVisualEditorAvailable(openDocName)
+  // Composer mode now reuses the mode toggle but should leave the underlying
+  // CodeMirror instance in source mode.
+  const showVisual = false
 
   const visualRef = useRef({
     previewByPath,

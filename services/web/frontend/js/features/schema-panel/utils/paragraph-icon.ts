@@ -1,4 +1,4 @@
-import type { ExtractedParagraph } from '../types/schema-summary'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
 
 /**
  * Get icon for paragraph type
@@ -6,15 +6,15 @@ import type { ExtractedParagraph } from '../types/schema-summary'
 export function getParagraphIcon(paragraph: ExtractedParagraph): string {
   if (paragraph.type === 'environment') {
     const envType = paragraph.environmentType?.toLowerCase() || ''
-    
-    if (envType === 'figure') return '🖼️'
-    if (envType === 'table') return '📊'
-    if (envType === 'algorithm' || envType === 'algorithmic') return '🔢'
-    
+
+    if (envType === 'figure') return 'image'
+    if (envType === 'table') return 'table_chart'
+    if (envType === 'algorithm' || envType === 'algorithmic') return 'functions'
+
     // Other environments
-    return '📋'
+    return 'inventory_2'
   }
-  
+
   // Regular paragraphs
-  return '📄'
+  return 'description'
 }

@@ -2,20 +2,12 @@ import { ChangeEvent, FC, memo, useCallback } from 'react'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { sendMB } from '../../../infrastructure/event-tracking'
 import { useTranslation } from 'react-i18next'
-import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
-import { isVisualEditorAvailable } from '../utils/visual-editor'
 
 function EditorSwitch() {
   const { t } = useTranslation()
   const { showVisual: visual, setShowVisual: setVisual } =
     useEditorPropertiesContext()
-  const { openEntity } = useFileTreeOpenContext()
-  const openDocName = openEntity?.type === 'doc' ? openEntity.entity.name : null
-
-  const richTextAvailable = openDocName
-    ? isVisualEditorAvailable(openDocName)
-    : false
 
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -26,7 +18,7 @@ function EditorSwitch() {
           setVisual(false)
           break
 
-        case 'rich-text':
+        case 'composer':
           setVisual(true)
           break
       }
@@ -50,7 +42,7 @@ function EditorSwitch() {
           value="cm6"
           id="editor-switch-cm6"
           className="toggle-switch-input"
-          checked={!richTextAvailable || !visual}
+          checked={!visual}
           onChange={handleChange}
         />
         <label htmlFor="editor-switch-cm6" className="toggle-switch-label">
@@ -58,8 +50,7 @@ function EditorSwitch() {
         </label>
 
         <RichTextToggle
-          checked={richTextAvailable && visual}
-          disabled={!richTextAvailable}
+          checked={visual}
           handleChange={handleChange}
         />
       </fieldset>
@@ -69,41 +60,9 @@ function EditorSwitch() {
 
 const RichTextToggle: FC<{
   checked: boolean
-  disabled: boolean
   handleChange: (event: ChangeEvent<HTMLInputElement>) => void
-}> = ({ checked, disabled, handleChange }) => {
+}> = ({ checked, handleChange }) => {
   const { t } = useTranslation()
-
-  const toggle = (
-    <span>
-      <input
-        type="radio"
-        name="editor"
-        value="rich-text"
-        id="editor-switch-rich-text"
-        className="toggle-switch-input"
-        checked={checked}
-        onChange={handleChange}
-        disabled={disabled}
-      />
-      <label htmlFor="editor-switch-rich-text" className="toggle-switch-label">
-        <span>{t('visual_editor')}</span>
-      </label>
-    </span>
-  )
-
-  if (disabled) {
-    return (
-      <OLTooltip
-        description={t('visual_editor_is_only_available_for_tex_files')}
-        id="rich-text-toggle-tooltip"
-        overlayProps={{ placement: 'bottom' }}
-        tooltipProps={{ className: 'tooltip-wide' }}
-      >
-        {toggle}
-      </OLTooltip>
-    )
-  }
 
   return (
     <OLTooltip
@@ -112,7 +71,20 @@ const RichTextToggle: FC<{
       overlayProps={{ placement: 'bottom' }}
       tooltipProps={{ className: 'tooltip-wide' }}
     >
-      {toggle}
+      <span>
+        <input
+          type="radio"
+          name="editor"
+          value="composer"
+          id="editor-switch-composer"
+          className="toggle-switch-input"
+          checked={checked}
+          onChange={handleChange}
+        />
+        <label htmlFor="editor-switch-composer" className="toggle-switch-label">
+          <span>{t('visual_editor')}</span>
+        </label>
+      </span>
     </OLTooltip>
   )
 }

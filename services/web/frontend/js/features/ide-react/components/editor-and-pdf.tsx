@@ -14,6 +14,7 @@ import classNames from 'classnames'
 import { fileViewFile } from '@/features/ide-react/util/file-view'
 import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 import { EditorPane } from '@/features/ide-react/components/editor/editor-pane'
+import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 
 export const EditorAndPdf: FC = () => {
   const [resizing, setResizing] = useState(false)
@@ -32,6 +33,7 @@ export const EditorAndPdf: FC = () => {
   const { view, pdfLayout } = useLayoutContext()
 
   const { selectedEntityCount, openEntity } = useFileTreeOpenContext()
+  const { showVisual } = useEditorPropertiesContext()
 
   const editorIsOpen =
     view === 'editor' || view === 'file' || pdfLayout === 'sideBySide'
@@ -58,14 +60,14 @@ export const EditorAndPdf: FC = () => {
         tagName="section"
         aria-label={t('editor')}
       >
-        {selectedEntityCount === 0 && <NoSelectionPane />}
-        {selectedEntityCount === 1 && openEntity?.type === 'fileRef' && (
+        {!showVisual && selectedEntityCount === 0 && <NoSelectionPane />}
+        {!showVisual && selectedEntityCount === 1 && openEntity?.type === 'fileRef' && (
           <FileView
             file={fileViewFile(openEntity.entity)}
             key={openEntity.entity._id}
           />
         )}
-        {selectedEntityCount > 1 && (
+        {!showVisual && selectedEntityCount > 1 && (
           <MultipleSelectionPane selectedEntityCount={selectedEntityCount} />
         )}
         <EditorPane />

@@ -1,0 +1,298 @@
+import { memo, useEffect, useRef, useState } from 'react'
+import { StateEffect } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { useTranslation } from 'react-i18next'
+import OLButton from '@/shared/components/ol/ol-button'
+import OLNotification from '@/shared/components/ol/ol-notification'
+import { FullSizeLoadingSpinner } from '@/shared/components/loading-spinner'
+import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
+import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
+import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
+import { useProjectExtractionContext } from '@/features/schema-panel/context/project-extraction-context'
+import { useProjectContext } from '@/shared/context/project-context'
+import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
+import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
+import type { ComposerBlock } from '../types/composer'
+import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
+import { ComposerBlockTree } from './composer-block-tree'
+
+function ComposerEditor() {
+  const { t } = useTranslation()
+  const view = useCodeMirrorViewContext()
+  const { features } = useProjectContext()
+  const { currentDocumentId } = useEditorOpenDocContext()
+  const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
+  const {
+    updateSection: updateExtractedSection,
+    updateParagraph: updateExtractedParagraph,
+    removeParagraph: removeExtractedParagraph,
+  } =
+    useProjectExtractionContext()
+  const {
+    document: composerDocument,
+    stats,
+    getOrderedChildren,
+    updateBlock,
+    markBlockTextUnsynced,
+    saveParagraphSummary,
+    loading,
+    error: summariesError,
+    reloadSummaries,
+  } = useRuntimeComposerDocument()
+  const { applyMutation } = useComposerSourceSync(composerDocument)
+  const [applyError, setApplyError] = useState<string | null>(null)
+  const composerDocumentRef = useRef(composerDocument)
+  const currentDocumentIdRef = useRef(currentDocumentId)
+  const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
+  const hasVisibleBlocks = composerDocument
+    ? getOrderedChildren(composerDocument.rootId).length > 0
+    : false
+
+  const schemaPanelEnabled = Boolean(features.schemaPanelVisible)
+
+  useEffect(() => {
+    composerDocumentRef.current = composerDocument
+  }, [composerDocument])
+
+  useEffect(() => {
+    currentDocumentIdRef.current = currentDocumentId
+  }, [currentDocumentId])
+
+  useEffect(() => {
+    markBlockTextUnsyncedRef.current = markBlockTextUnsynced
+  }, [markBlockTextUnsynced])
+
+  useEffect(() => {
+    if (!view) {
+      return
+    }
+
+    const extension = EditorView.updateListener.of(update => {
+      const latestComposerDocument = composerDocumentRef.current
+      const latestCurrentDocumentId = currentDocumentIdRef.current
+
+      if (
+        update.transactions.some(transaction =>
+          transaction.annotation(composerGeneratedSourceAnnotation)
+        )
+      ) {
+        return
+      }
+
+      if (!update.docChanged) {
+        return
+      }
+
+      if (!latestComposerDocument || !latestCurrentDocumentId) {
+        return
+      }
+
+      for (const block of Object.values(latestComposerDocument.blocks)) {
+        if (!('syncStatus' in block)) {
+          continue
+        }
+
+        const sourceLink = block.sourceLinks[0]
+        if (
+          !sourceLink ||
+          sourceLink.docId !== latestCurrentDocumentId ||
+          sourceLink.from === undefined ||
+          sourceLink.to === undefined
+        ) {
+          continue
+        }
+
+        let isAffected = false
+        update.changes.iterChanges((fromA, toA) => {
+          if (fromA <= sourceLink.to! && toA >= sourceLink.from!) {
+            isAffected = true
+          }
+        })
+
+        if (!isAffected) {
+          continue
+        }
+
+        if (
+          block.summary.status === 'generating' ||
+          block.summary.status === 'error' ||
+          block.syncStatus === 'text_unsynced'
+        ) {
+          continue
+        }
+
+        void markBlockTextUnsyncedRef.current(block.id)
+      }
+    })
+
+    view.dispatch({ effects: StateEffect.appendConfig.of(extension) })
+  }, [view])
+
+  const handleUpdateBlock = async (
+    id: string,
+    patch: Partial<ComposerBlock>
+  ) => {
+    try {
+      setApplyError(null)
+      if (!composerDocument) return
+      const block = composerDocument.blocks[id]
+      if (!block) return
+
+      if (
+        (block.type === 'section' || block.type === 'subsection') &&
+        typeof patch.title === 'string' &&
+        patch.title.trim() &&
+        patch.title !== block.title
+      ) {
+        await applyMutation(block, {
+          type: 'rename-section',
+          nextTitle: patch.title,
+        })
+        const sourceLink = block.sourceLinks[0]
+        if (
+          sourceLink?.docId &&
+          sourceLink.from !== undefined &&
+          sourceLink.to !== undefined
+        ) {
+          updateExtractedSection({
+            docId: sourceLink.docId,
+            from: sourceLink.from,
+            to: sourceLink.to,
+            title: patch.title,
+          })
+        }
+        updateBlock(id, patch)
+        return
+      }
+
+      if (
+        (block.type === 'figure' || block.type === 'table') &&
+        typeof patch.caption === 'string' &&
+        patch.caption.trim() &&
+        patch.caption !== block.caption
+      ) {
+        await applyMutation(block, {
+          type: 'update-caption',
+          nextCaption: patch.caption,
+        })
+        const sourceLink = block.sourceLinks[0]
+        if (sourceLink?.docId && sourceLink.sourceEntityId) {
+          updateExtractedParagraph({
+            docId: sourceLink.docId,
+            paragraphId: sourceLink.sourceEntityId,
+            patch: {
+              caption: patch.caption,
+              sectionTitle: patch.caption,
+            },
+          })
+        }
+        updateBlock(id, patch)
+        return
+      }
+
+      if (
+        block.type === 'paragraph' &&
+        typeof patch.summary?.text === 'string' &&
+        patch.summary.text.trim() &&
+        patch.summary.text !== block.summary.text
+      ) {
+        await saveParagraphSummary(id, patch.summary.text)
+        return
+      }
+
+      updateBlock(id, patch)
+    } catch (error) {
+      setApplyError(
+        error instanceof Error ? error.message : t('something_went_wrong')
+      )
+    }
+  }
+
+  const handleDeleteBlock = async (block: ComposerBlock) => {
+    try {
+      setApplyError(null)
+      await applyMutation(block, { type: 'delete-block' })
+      const sourceLink = block.sourceLinks[0]
+      if (sourceLink?.docId && sourceLink.sourceEntityId) {
+        removeExtractedParagraph(sourceLink.docId, sourceLink.sourceEntityId)
+      }
+    } catch (error) {
+      setApplyError(
+        error instanceof Error ? error.message : t('something_went_wrong')
+      )
+    }
+  }
+
+  return (
+    <div
+      className="position-absolute start-0 end-0 bottom-0 bg-white overflow-hidden"
+      style={{ top: 'var(--toolbar-height)' }}
+    >
+      <div
+        className={`d-flex h-100 ${showSchemaPanel ? 'ps-0 pe-3 py-3 gap-0' : 'p-3 gap-3'}`}
+      >
+        {schemaPanelEnabled && showSchemaPanel && (
+          <SchemaPanel view={view} />
+        )}
+
+        <div className="flex-grow-1 d-flex flex-column overflow-hidden">
+          {applyError && (
+            <OLNotification
+              type="error"
+              content={applyError}
+              className="mb-3"
+            />
+          )}
+          {loading ? (
+            <div className="flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3">
+              <FullSizeLoadingSpinner />
+              <div className="text-muted">{t('composer_editor_loading')}</div>
+            </div>
+          ) : summariesError ? (
+            <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
+              <div style={{ maxWidth: 720, width: '100%' }}>
+                <OLNotification
+                  type="error"
+                  content={summariesError.message}
+                  className="mb-3"
+                />
+                <OLButton variant="secondary" onClick={reloadSummaries}>
+                  {t('composer_editor_retry')}
+                </OLButton>
+              </div>
+            </div>
+          ) : composerDocument ? (
+            <div className="flex-grow-1 d-flex flex-column overflow-hidden">
+              {hasVisibleBlocks ? (
+                <ComposerBlockTree
+                  document={composerDocument}
+                  stats={stats}
+                  getOrderedChildren={getOrderedChildren}
+                  onUpdateBlock={handleUpdateBlock}
+                  onDeleteBlock={handleDeleteBlock}
+                />
+              ) : (
+                <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
+                  <div
+                    className="border rounded-3 bg-white p-4 w-100"
+                    style={{ maxWidth: 720 }}
+                  >
+                    <h3 className="h5 mb-2">
+                      {t('composer_editor_no_blocks_title')}
+                    </h3>
+                    <p className="text-muted mb-0">
+                      {t('composer_editor_runtime_empty_description')}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default memo(ComposerEditor)

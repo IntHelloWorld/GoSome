@@ -3,105 +3,67 @@ import classnames from 'classnames'
 import { EditorView } from '@codemirror/view'
 import { SchemaPanelSummary } from './schema-panel-summary'
 import { SchemaPanelAddButton } from './schema-panel-add-button'
-import type { ExtractedParagraph, SchemaSummary } from '../types/schema-summary'
-import { useSchemaPanelConnector } from '../context/schema-panel-connector-context'
-import { positionSchemaItems } from '../utils/position-items'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { SummaryView } from '../utils/project-block-views'
+import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 interface SchemaPanelEntryProps {
   paragraph: ExtractedParagraph
-  summary?: SchemaSummary
+  summary?: SummaryView
   view: EditorView
-  containerRef: React.RefObject<HTMLDivElement | null>
-  index: number
+  top?: number
+  isActive?: boolean
   allParagraphs: ExtractedParagraph[]
-  onPositioned: (paragraphId: string) => void
   onHover: (paragraphId: string | null) => void
-  onGenerateSummary: (paragraph: ExtractedParagraph) => void
-  onCreateVirtualEntry?: (paragraphId: string, position: 'above' | 'below') => void
+  onInsertComposerParagraph?: (paragraphId: string, position: 'above' | 'below') => void
   onDeleteEntry?: (paragraph: ExtractedParagraph) => void
-  /** External ref to expose the entry DOM element to parent */
-  entryRef?: React.RefObject<HTMLDivElement | null>
 }
 
 export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   paragraph,
   summary,
   view,
-  containerRef,
-  index,
+  top,
+  isActive = false,
   allParagraphs,
-  onPositioned,
   onHover,
-  onGenerateSummary,
-  onCreateVirtualEntry,
+  onInsertComposerParagraph,
   onDeleteEntry,
-  entryRef: externalRef,
 }) => {
-  const internalRef = useRef<HTMLDivElement>(null)
-
-  // Ref callback to sync internal and external refs
-  const setEntryRef = React.useCallback((node: HTMLDivElement | null) => {
-    (internalRef as React.MutableRefObject<HTMLDivElement | null>).current = node
-    if (externalRef) {
-      (externalRef as React.MutableRefObject<HTMLDivElement | null>).current = node
-    }
-  }, [externalRef])
+  const hasReceivedInitialTopRef = useRef(false)
+  const initialTopAnimationFrameRef = useRef<number | null>(null)
   const [isHovered, setIsHovered] = useState(false)
-  const { updateEntry, registerEntry } = useSchemaPanelConnector()
-  const hasCalledOnPositioned = useRef(false)
+  const [isFocusWithin, setIsFocusWithin] = useState(false)
+  const [enablePositionTransition, setEnablePositionTransition] = useState(false)
+  const [isAppearing, setIsAppearing] = useState(false)
   const insertPosRef = useRef<number>(paragraph.from)
 
-  // Register and set entry ref with connector context (position data flows via props)
   useEffect(() => {
-    registerEntry(paragraph.id)
-    updateEntry(paragraph.id, { entryRef: internalRef })
+    if (top === undefined || hasReceivedInitialTopRef.current) {
+      return
+    }
+
+    hasReceivedInitialTopRef.current = true
+    setIsAppearing(true)
+    setEnablePositionTransition(false)
+
+    initialTopAnimationFrameRef.current = requestAnimationFrame(() => {
+      setEnablePositionTransition(true)
+      initialTopAnimationFrameRef.current = null
+    })
+
+    const timeout = window.setTimeout(() => {
+      setIsAppearing(false)
+    }, 180)
 
     return () => {
-      updateEntry(paragraph.id, { entryRef: null })
+      window.clearTimeout(timeout)
+      if (initialTopAnimationFrameRef.current !== null) {
+        cancelAnimationFrame(initialTopAnimationFrameRef.current)
+        initialTopAnimationFrameRef.current = null
+      }
     }
-  }, [paragraph.id, updateEntry, registerEntry])
-
-  useEffect(() => {
-    const updatePosition = () => {
-      view.requestMeasure({
-        read: () => {
-          if (!containerRef.current) return null
-          // lineBlockAt returns document-relative coordinates (.top)
-          // that work reliably for both visible and off-screen positions.
-          // For off-screen lines, it returns estimates based on average line height.
-          const block = view.lineBlockAt(paragraph.from)
-          const containerStyle = window.getComputedStyle(containerRef.current)
-          const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
-          return block.top - containerPaddingTop
-        },
-        write: (entryTop) => {
-          if (entryTop === null) return
-          // Directly update DOM — bypasses React to avoid style.top conflicts
-          const el = internalRef.current
-          if (el) {
-            el.dataset.top = String(entryTop)
-          }
-          onPositioned(paragraph.id)
-          // Immediately run overlap prevention within this frame
-          if (containerRef.current) {
-            positionSchemaItems(containerRef.current)
-            positionSchemaItems.flush()
-          }
-        },
-      })
-    }
-
-    updatePosition()
-
-    const handleScroll = () => {
-      updatePosition()
-    }
-    view.scrollDOM.addEventListener('scroll', handleScroll)
-
-    return () => {
-      view.scrollDOM.removeEventListener('scroll', handleScroll)
-    }
-  }, [paragraph.from, view, paragraph.id, onPositioned, containerRef])
+  }, [top])
 
   const handleMouseEnter = () => {
     setIsHovered(true)
@@ -109,18 +71,16 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   }
 
   const handleMouseLeave = () => {
+    if (isFocusWithin) {
+      return
+    }
     setIsHovered(false)
     onHover(null)
   }
 
-  const handleGenerateClick = () => {
-    if (!summary) {
-      onGenerateSummary(paragraph)
-    }
-  }
-
   const handleInsertText = (text: string) => {
     view.dispatch({
+      annotations: composerGeneratedSourceAnnotation.of(true),
       changes: {
         from: paragraph.from,
         to: paragraph.to,
@@ -132,6 +92,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   const handleInsertChunk = (chunk: string, isFirstChunk: boolean) => {
     if (isFirstChunk) {
       view.dispatch({
+        annotations: composerGeneratedSourceAnnotation.of(true),
         changes: {
           from: paragraph.from,
           to: paragraph.to,
@@ -141,6 +102,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
       insertPosRef.current = paragraph.from + chunk.length
     } else {
       view.dispatch({
+        annotations: composerGeneratedSourceAnnotation.of(true),
         changes: {
           from: insertPosRef.current,
           insert: chunk
@@ -153,25 +115,47 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   const entryClassName = classnames('schema-panel-entry', {
     'schema-panel-entry--environment': paragraph.type === 'environment',
     'schema-panel-entry--hovered': isHovered,
+    'schema-panel-entry--active': isActive,
+    'schema-panel-entry--appearing': isAppearing,
   })
 
   return (
     <div
-      ref={setEntryRef}
       className={entryClassName}
-      data-pos={index}
+      data-paragraph-id={paragraph.id}
       style={{
         position: 'absolute',
+        visibility: top === undefined ? 'hidden' : 'visible',
+        transition: enablePositionTransition ? 'top .3s, left .1s, right .1s' : 'none',
         left: 0,
         right: 0,
+        top: top ?? 0,
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocusCapture={() => {
+        setIsFocusWithin(true)
+        setIsHovered(true)
+        onHover(paragraph.id)
+      }}
+      onBlurCapture={e => {
+        const nextTarget = e.relatedTarget as Node | null
+        if (nextTarget && e.currentTarget.contains(nextTarget)) {
+          return
+        }
+
+        setIsFocusWithin(false)
+
+        if (!e.currentTarget.matches(':hover')) {
+          setIsHovered(false)
+          onHover(null)
+        }
+      }}
     >
-      {isHovered && onCreateVirtualEntry && (
+      {isHovered && onInsertComposerParagraph && (
         <SchemaPanelAddButton
           position="above"
-          onAdd={() => onCreateVirtualEntry(paragraph.id, 'above')}
+          onAdd={() => onInsertComposerParagraph(paragraph.id, 'above')}
         />
       )}
       <div className="schema-panel-entry-content">
@@ -179,17 +163,15 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           paragraph={paragraph}
           summary={summary}
           allParagraphs={allParagraphs}
-          onGenerate={handleGenerateClick}
           onInsertText={handleInsertText}
           onInsertChunk={handleInsertChunk}
           onDeleteEntry={onDeleteEntry ? () => onDeleteEntry(paragraph) : undefined}
-          isHovered={isHovered}
         />
       </div>
-      {isHovered && onCreateVirtualEntry && (
+      {isHovered && onInsertComposerParagraph && (
         <SchemaPanelAddButton
           position="below"
-          onAdd={() => onCreateVirtualEntry(paragraph.id, 'below')}
+          onAdd={() => onInsertComposerParagraph(paragraph.id, 'below')}
         />
       )}
     </div>

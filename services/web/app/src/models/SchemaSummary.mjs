@@ -22,10 +22,13 @@ const SchemaSummarySchema = new Schema(
       default: 'pending',
     },
     language: { type: String, default: 'en' },
-    syncStatus: { type: String, enum: ['empty', 'unsynced', 'synced', 'edited', 'generating', 'error'], default: 'empty' },
+    syncStatus: {
+      type: String,
+      enum: ['empty', 'text_unsynced', 'summary_unsynced', 'synced'],
+      default: 'empty',
+    },
     paragraphHash: { type: String },
     lastSyncAt: { type: Date },
-    syncStatusOverride: { type: String, enum: ['synced', 'summary_unsynced', 'text_unsynced', null], default: null },
   },
   { timestamps: true }
 )

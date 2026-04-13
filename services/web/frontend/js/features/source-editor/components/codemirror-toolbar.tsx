@@ -169,6 +169,7 @@ const Toolbar = memo(function Toolbar() {
   }, [buildOverflow, insideTable, resizeRef])
 
   const showActions = !state.readOnly && !insideTable
+  const showComposerToolbarActions = !visual
 
   return (
     <>
@@ -187,7 +188,7 @@ const Toolbar = memo(function Toolbar() {
           ref={elementRef}
         >
           {!visualPreviewEnabled && <EditorSwitch />}
-          {showActions && (
+          {showComposerToolbarActions && showActions && (
             <ToolbarItems
               state={state}
               languageName={languageName}
@@ -197,7 +198,7 @@ const Toolbar = memo(function Toolbar() {
           )}
 
           <div className="ol-cm-toolbar-button-group ol-cm-toolbar-stretch">
-            {showActions && (
+            {showComposerToolbarActions && showActions && (
               <ToolbarOverflow
                 overflowed={overflowed}
                 overflowOpen={overflowOpen}
@@ -219,23 +220,28 @@ const Toolbar = memo(function Toolbar() {
             className="ol-cm-toolbar-button-group ol-cm-toolbar-end"
             ref={handleButtons}
           >
-            {sourceEditorToolbarEndButtons.map(
-              ({ import: { default: Component }, path }) => (
-                <Component key={path} />
-              )
+            {showComposerToolbarActions && (
+              <>
+                {sourceEditorToolbarEndButtons.map(
+                  ({ import: { default: Component }, path }) => (
+                    <Component key={path} />
+                  )
+                )}
+                <ToggleSearchButton state={state} />
+                <SwitchToPDFButton />
+                <DetacherSynctexControl />
+                <DetachCompileButtonWrapper />
+              </>
             )}
-            <ToggleSearchButton state={state} />
-            <SwitchToPDFButton />
-            <DetacherSynctexControl />
-            <DetachCompileButtonWrapper />
           </div>
         </div>
-        {sourceEditorToolbarComponents.map(
-          ({ import: { default: Component }, path }) => (
-            <Component key={path} />
-          )
-        )}
-        {newEditor && breadcrumbs && <Breadcrumbs />}
+        {showComposerToolbarActions &&
+          sourceEditorToolbarComponents.map(
+            ({ import: { default: Component }, path }) => (
+              <Component key={path} />
+            )
+          )}
+        {newEditor && breadcrumbs && showComposerToolbarActions && <Breadcrumbs />}
       </div>
     </>
   )

@@ -1,4 +1,4 @@
-import type { ExtractedParagraph } from '../types/schema-summary'
+import type { ExtractedParagraph } from '../types/extracted-paragraph'
 
 export interface ParagraphNumbering {
   prefix: string

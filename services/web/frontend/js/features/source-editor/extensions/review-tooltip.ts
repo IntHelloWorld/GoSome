@@ -186,6 +186,30 @@ const reviewTooltipTheme = EditorView.baseTheme({
     border: 'none',
     zIndex: 0,
   },
+  '.review-tooltip-menu': {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    minWidth: '180px',
+    borderRadius: '8px',
+    overflow: 'hidden',
+    boxShadow: '0 8px 24px rgba(31, 41, 55, 0.14)',
+  },
+  '.review-tooltip-menu-button': {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    width: '100%',
+    padding: '8px 12px',
+    border: '0',
+    background: 'transparent',
+    textAlign: 'left',
+  },
+  '.review-tooltip-menu-divider': {
+    height: '1px',
+    margin: '2px 0',
+    backgroundColor: 'rgba(94, 108, 119, 0.18)',
+  },
 
   '&light': {
     '& .review-tooltip-menu': {

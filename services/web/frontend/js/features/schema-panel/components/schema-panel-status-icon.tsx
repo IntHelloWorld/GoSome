@@ -1,32 +1,35 @@
 import React, { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import classnames from 'classnames'
 import MaterialIcon from '@/shared/components/material-icon'
+import type { ComposerSummarySyncStatus as SyncStatus } from '@/features/composer/types/composer-summary'
 
-export type SyncStatus = 'empty' | 'text_unsynced' | 'summary_unsynced' | 'synced' | 'generating' | 'error'
+type DisplayStatus = SyncStatus | 'generating' | 'error'
 
-export type SyncStatusOverrideValue = 'synced' | 'summary_unsynced' | 'text_unsynced'
+export type SyncStatusValue = Exclude<SyncStatus, 'empty'>
 
 interface SchemaPanelStatusIconProps {
-  status: SyncStatus
+  status: DisplayStatus
   size?: number // default 16
   className?: string
   onClick?: () => void
   /** When set, clicking the icon opens a dropdown to change status */
-  onStatusChange?: (status: SyncStatusOverrideValue) => void
+  onStatusChange?: (status: SyncStatusValue) => void
   /** Whether the dropdown is available */
   canChangeStatus?: boolean
+  /** Restrict which statuses may be chosen from the dropdown */
+  allowedStatuses?: SyncStatusValue[]
 }
 
-const STATUS_CONFIG: Record<SyncStatus, { icon: string; colorClass: string; description: string }> = {
+const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; description: string }> = {
   empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', description: 'No summary yet' },
   synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', description: 'Summary is up to date' },
   text_unsynced: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--text-unsynced', description: 'Source text changed, summary may be outdated' },
   summary_unsynced: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--summary-unsynced', description: 'Summary edited, document not updated' },
-  generating: { icon: 'sync', colorClass: 'schema-panel-status-icon--generating', description: 'Generating summary...' },
+  generating: { icon: 'progress_activity', colorClass: 'schema-panel-status-icon--generating', description: 'Generating summary...' },
   error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', description: 'Error - click to retry' },
 }
 
-const CHANGEABLE_STATUSES: { value: SyncStatusOverrideValue; icon: string; colorClass: string }[] = [
+const CHANGEABLE_STATUSES: { value: SyncStatusValue; icon: string; colorClass: string }[] = [
   { value: 'synced', icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced' },
   { value: 'summary_unsynced', icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--summary-unsynced' },
   { value: 'text_unsynced', icon: 'arrow_back', colorClass: 'schema-panel-status-icon--text-unsynced' },
@@ -39,6 +42,7 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
   onClick,
   onStatusChange,
   canChangeStatus = false,
+  allowedStatuses,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const containerRef = useRef<HTMLSpanElement>(null)
@@ -55,7 +59,7 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
     }
   }, [canChangeStatus, onStatusChange, onClick])
 
-  const handleOptionClick = useCallback((value: SyncStatusOverrideValue) => {
+  const handleOptionClick = useCallback((value: SyncStatusValue) => {
     onStatusChange?.(value)
     setDropdownOpen(false)
   }, [onStatusChange])
@@ -75,10 +79,18 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
   }, [dropdownOpen])
 
   // Reorder so active status is last (at bottom, matching original icon position)
+  const filteredStatuses = useMemo(() => {
+    if (!allowedStatuses?.length) {
+      return CHANGEABLE_STATUSES
+    }
+
+    return CHANGEABLE_STATUSES.filter(({ value }) => allowedStatuses.includes(value))
+  }, [allowedStatuses])
+
   const orderedStatuses = useMemo(() => [
-    ...CHANGEABLE_STATUSES.filter(s => s.value !== status),
-    ...CHANGEABLE_STATUSES.filter(s => s.value === status),
-  ], [status])
+    ...filteredStatuses.filter(s => s.value !== status),
+    ...filteredStatuses.filter(s => s.value === status),
+  ], [filteredStatuses, status])
 
   return (
     <span
