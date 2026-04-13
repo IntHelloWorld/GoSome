@@ -1,14 +1,34 @@
 // Composer Block Tree & Node Styles
-// Reuses schema-panel CSS custom properties for theme consistency
+
+.composer-editor {
+  --composer-editor-bg-color: var(--bg-light-primary);
+  --composer-editor-color: var(--content-primary);
+  --composer-editor-color-secondary: var(--content-secondary);
+  --composer-editor-border-color: var(--border-divider);
+  --composer-editor-hover-bg-color: var(--bg-light-tertiary);
+  --composer-editor-surface-bg-color: var(--bg-light-primary);
+  background-color: var(--composer-editor-bg-color);
+  color: var(--composer-editor-color);
+}
+
+.composer-editor__empty-state {
+  border-color: var(--composer-editor-border-color) !important;
+  background-color: var(--composer-editor-surface-bg-color);
+  color: var(--composer-editor-color);
+}
+
+.composer-editor__muted-text {
+  color: var(--composer-editor-color-secondary);
+}
 
 .composer-block-tree {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--schema-panel-border-color, var(--border-divider));
+  border: 1px solid var(--composer-editor-border-color);
   border-radius: var(--border-radius-base);
-  background-color: var(--schema-panel-bg-color, var(--bg-light-secondary));
+  background-color: var(--composer-editor-surface-bg-color);
 }
 
 // Stats bar (matches schema-panel-overview-stats)
@@ -18,9 +38,9 @@
   gap: var(--spacing-04);
   padding: var(--spacing-02) var(--spacing-03);
   font-size: var(--font-size-00);
-  color: var(--schema-panel-color-secondary, var(--content-secondary));
-  border-bottom: 1px solid var(--schema-panel-border-color, var(--border-divider));
-  background-color: var(--schema-panel-header-bg-color, var(--bg-light-primary));
+  color: var(--composer-editor-color-secondary);
+  border-bottom: 1px solid var(--composer-editor-border-color);
+  background-color: var(--composer-editor-surface-bg-color);
   flex-shrink: 0;
 }
 
@@ -42,21 +62,24 @@
 .composer-block-tree__stat-count {
   font-weight: 500;
   font-size: var(--font-size-00);
-  color: var(--schema-panel-color, var(--content-primary));
+  color: var(--composer-editor-color);
 }
 
 // Status color variants (same as schema-panel)
 .composer-block-tree__stat--synced .composer-block-tree__stat-icon {
   color: #098842;
 }
+
 .composer-block-tree__stat--text-unsynced .composer-block-tree__stat-icon,
 .composer-block-tree__stat--summary-unsynced .composer-block-tree__stat-icon,
 .composer-block-tree__stat--generating .composer-block-tree__stat-icon {
   color: #e67e22;
 }
+
 .composer-block-tree__stat--empty .composer-block-tree__stat-icon {
   color: #888;
 }
+
 .composer-block-tree__stat--error .composer-block-tree__stat-icon {
   color: #e74c3c;
 }
@@ -71,11 +94,13 @@
   &::-webkit-scrollbar {
     width: 6px;
   }
+
   &::-webkit-scrollbar-track {
     background: transparent;
   }
+
   &::-webkit-scrollbar-thumb {
-    background-color: var(--schema-panel-border-color, var(--border-divider));
+    background-color: var(--composer-editor-border-color);
     border-radius: var(--border-radius-full);
   }
 }
@@ -90,16 +115,16 @@
   min-height: 28px;
   cursor: pointer;
   font-size: var(--font-size-01);
-  color: var(--schema-panel-color, var(--content-primary));
+  color: var(--composer-editor-color);
   transition: background-color 0.12s ease;
   border-radius: var(--border-radius-base);
 
   &:hover {
-    background-color: var(--schema-panel-button-hover-bg-color, var(--bg-light-tertiary));
+    background-color: var(--composer-editor-hover-bg-color);
   }
 
   &--editing {
-    background-color: var(--schema-panel-button-hover-bg-color, var(--bg-light-tertiary));
+    background-color: var(--composer-editor-hover-bg-color);
   }
 }
 
@@ -113,7 +138,7 @@
 
 .composer-block-node__type-icon {
   font-size: 16px !important;
-  color: var(--schema-panel-color-secondary, var(--content-secondary));
+  color: var(--composer-editor-color-secondary);
 }
 
 .composer-block-node__text {
@@ -133,7 +158,7 @@
   }
 
   &--empty {
-    color: var(--schema-panel-color-secondary, var(--content-secondary));
+    color: var(--composer-editor-color-secondary);
     font-style: italic;
   }
 
@@ -153,8 +178,8 @@
   border: 1px solid var(--schema-panel-highlight-color, #098842);
   border-radius: 3px;
   padding: 3px 6px;
-  color: var(--schema-panel-color, var(--content-primary));
-  background-color: var(--bg-light-primary);
+  color: var(--composer-editor-color);
+  background-color: var(--composer-editor-surface-bg-color);
 }
 
 .composer-block-node__input {
@@ -174,7 +199,7 @@
   align-items: center;
   border: none;
   background: none;
-  color: var(--schema-panel-color-secondary, var(--content-secondary));
+  color: var(--composer-editor-color-secondary);
   cursor: pointer;
   padding: 1px;
   border-radius: 3px;

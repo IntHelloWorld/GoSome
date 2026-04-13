@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
+import classnames from 'classnames'
 import { StateEffect } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useTranslation } from 'react-i18next'
@@ -11,16 +12,19 @@ import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel
 import { useProjectExtractionContext } from '@/features/schema-panel/context/project-extraction-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
 import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
 import type { ComposerBlock } from '../types/composer'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
+import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockTree } from './composer-block-tree'
 
 function ComposerEditor() {
   const { t } = useTranslation()
   const view = useCodeMirrorViewContext()
   const { features } = useProjectContext()
+  const activeEditorTheme = useActiveEditorTheme()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
   const {
@@ -42,6 +46,7 @@ function ComposerEditor() {
   } = useRuntimeComposerDocument()
   const { applyMutation } = useComposerSourceSync(composerDocument)
   const [applyError, setApplyError] = useState<string | null>(null)
+  const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
   const composerDocumentRef = useRef(composerDocument)
   const currentDocumentIdRef = useRef(currentDocumentId)
   const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
@@ -62,6 +67,24 @@ function ComposerEditor() {
   useEffect(() => {
     markBlockTextUnsyncedRef.current = markBlockTextUnsynced
   }, [markBlockTextUnsynced])
+
+  useEffect(() => {
+    let disposed = false
+
+    const loadThemeStyles = async () => {
+      const theme = await loadComposerTheme(activeEditorTheme)
+
+      if (!disposed) {
+        setThemeStyles(composerThemeToCssVars(theme) as CSSProperties)
+      }
+    }
+
+    void loadThemeStyles()
+
+    return () => {
+      disposed = true
+    }
+  }, [activeEditorTheme])
 
   useEffect(() => {
     if (!view) {
@@ -226,8 +249,10 @@ function ComposerEditor() {
 
   return (
     <div
-      className="position-absolute start-0 end-0 bottom-0 bg-white overflow-hidden"
-      style={{ top: 'var(--toolbar-height)' }}
+      className={classnames(
+        'composer-editor position-absolute start-0 end-0 bottom-0 overflow-hidden'
+      )}
+      style={{ top: 'var(--toolbar-height)', ...themeStyles }}
     >
       <div
         className={`d-flex h-100 ${showSchemaPanel ? 'ps-0 pe-3 py-3 gap-0' : 'p-3 gap-3'}`}
@@ -247,7 +272,9 @@ function ComposerEditor() {
           {loading ? (
             <div className="flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3">
               <FullSizeLoadingSpinner />
-              <div className="text-muted">{t('composer_editor_loading')}</div>
+              <div className="composer-editor__muted-text">
+                {t('composer_editor_loading')}
+              </div>
             </div>
           ) : summariesError ? (
             <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
@@ -275,13 +302,13 @@ function ComposerEditor() {
               ) : (
                 <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
                   <div
-                    className="border rounded-3 bg-white p-4 w-100"
+                    className="composer-editor__empty-state border rounded-3 p-4 w-100"
                     style={{ maxWidth: 720 }}
                   >
                     <h3 className="h5 mb-2">
                       {t('composer_editor_no_blocks_title')}
                     </h3>
-                    <p className="text-muted mb-0">
+                    <p className="composer-editor__muted-text mb-0">
                       {t('composer_editor_runtime_empty_description')}
                     </p>
                   </div>
