@@ -42,6 +42,8 @@
   border-bottom: 1px solid var(--composer-editor-border-color);
   background-color: var(--composer-editor-surface-bg-color);
   flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .composer-block-tree__stat {

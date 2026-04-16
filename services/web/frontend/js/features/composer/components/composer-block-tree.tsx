@@ -8,7 +8,6 @@ import type { BlockStats } from '../hooks/use-composer-document-state'
 
 interface ComposerBlockTreeProps {
   document: ComposerDocument
-  stats: BlockStats
   getOrderedChildren: (blockId: string) => ComposerBlock[]
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
@@ -23,14 +22,36 @@ const STAT_ITEMS = [
   { key: 'error', icon: 'error', field: 'errored' as const },
 ] as const
 
+export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
+  stats,
+}) => {
+  const { t } = useTranslation()
+
+  return (
+    <div className="composer-block-tree__stats">
+      {STAT_ITEMS.map(({ key, icon, field }) => (
+        <div
+          key={key}
+          className={`composer-block-tree__stat composer-block-tree__stat--${key}${stats[field] === 0 ? ' composer-block-tree__stat--zero' : ''}`}
+          title={t(`schema_panel_status_${key}`)}
+        >
+          <MaterialIcon
+            type={icon}
+            className={`composer-block-tree__stat-icon${key === 'generating' && stats[field] > 0 ? ' fa-spin' : ''}`}
+          />
+          <span className="composer-block-tree__stat-count">{stats[field]}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   document,
-  stats,
   getOrderedChildren,
   onUpdateBlock,
   onDeleteBlock,
 }) => {
-  const { t } = useTranslation()
   const { openDocWithId } = useEditorManagerContext()
 
   const handleNavigateToSource = useCallback(
@@ -66,25 +87,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
   return (
     <div className="composer-block-tree">
-      {/* Stats bar */}
-      <div className="composer-block-tree__stats">
-        {STAT_ITEMS.map(({ key, icon, field }) => (
-          <div
-            key={key}
-            className={`composer-block-tree__stat composer-block-tree__stat--${key}${stats[field] === 0 ? ' composer-block-tree__stat--zero' : ''}`}
-            title={t(`schema_panel_status_${key}`)}
-          >
-            <MaterialIcon
-              type={icon}
-              className={`composer-block-tree__stat-icon${key === 'generating' && stats[field] > 0 ? ' fa-spin' : ''}`}
-            />
-            <span className="composer-block-tree__stat-count">
-              {stats[field]}
-            </span>
-          </div>
-        ))}
-      </div>
-
       {/* Scrollable block tree */}
       <div className="composer-block-tree__scroll">
         {renderChildren(document.rootId, 0)}

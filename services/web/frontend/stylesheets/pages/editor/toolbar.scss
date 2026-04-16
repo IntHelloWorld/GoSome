@@ -487,6 +487,46 @@
   }
 }
 
+.composer-mode-toolbar {
+  display: flex;
+  align-items: center;
+  height: var(--toolbar-small-height);
+  padding: 0 5px;
+  background-color: var(--editor-toolbar-bg);
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: 10;
+}
+
+.composer-mode-toolbar-stack {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  flex-direction: column;
+}
+
+.composer-mode-toolbar-portal {
+  align-items: stretch !important;
+  border-bottom: 1px solid var(--toolbar-border-color);
+}
+
+.composer-breadcrumb-stats {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  background-color: var(--editor-toolbar-bg);
+  overflow: hidden;
+
+  .composer-block-tree__stats {
+    width: 100%;
+    height: 100%;
+    padding: 0 var(--spacing-03);
+    border-bottom: 0;
+    background-color: transparent;
+  }
+}
+
 /**************************************
 	Formatting buttons
 ***************************************/

@@ -17,6 +17,7 @@ import {
 import { sendSearchEvent } from '@/features/event-tracking/search-events'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useCommandProvider } from '@/features/ide-react/hooks/use-command-provider'
+import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import RailHelpDropdown from './rail-help-dropdown'
 import RailTab from './rail-tab'
 import RailActionElement, { RailAction } from './rail-action-element'
@@ -61,6 +62,7 @@ export const RailLayout = () => {
   const { isRestrictedTokenMember } = useEditorContext()
   const gitBridgeEnabled = getMeta('ol-gitBridgeEnabled')
   const { isOverleaf } = getMeta('ol-ExposedSettings')
+  const { showVisual } = useEditorPropertiesContext()
 
   const { view, setLeftMenuShown } = useLayoutContext()
 
@@ -103,7 +105,7 @@ export const RailLayout = () => {
         title: t('review_panel'),
         component: null,
         hide: !features.trackChangesVisible,
-        disabled: view !== 'editor',
+        disabled: view !== 'editor' || showVisual,
       },
       {
         key: 'schema-panel',
@@ -130,6 +132,7 @@ export const RailLayout = () => {
       features.trackChangesVisible,
       features.schemaPanelVisible,
       view,
+      showVisual,
       isRestrictedTokenMember,
       isOverleaf,
       gitBridgeEnabled,

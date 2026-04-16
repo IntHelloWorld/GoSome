@@ -82,6 +82,7 @@ $highlight-color: #098842;
   border-left: 1px solid var(--schema-panel-border-color);
   color: var(--schema-panel-color);
   font-family: $font-family-base;
+  font-variant-numeric: slashed-zero;
   line-height: $line-height-base;
   font-size: var(--font-size-01);
   box-sizing: content-box;
@@ -145,6 +146,13 @@ $highlight-color: #098842;
       text-decoration: none;
       color: var(--schema-panel-color);
       background-color: var(--schema-panel-button-hover-bg-color);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      background-color: transparent;
+      color: var(--schema-panel-color-secondary);
     }
 
     &-active {

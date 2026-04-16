@@ -18,7 +18,7 @@ import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
 import type { ComposerBlock } from '../types/composer'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
-import { ComposerBlockTree } from './composer-block-tree'
+import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
 
 function ComposerEditor() {
   const { t } = useTranslation()
@@ -249,14 +249,10 @@ function ComposerEditor() {
 
   return (
     <div
-      className={classnames(
-        'composer-editor position-absolute start-0 end-0 bottom-0 overflow-hidden'
-      )}
-      style={{ top: 'var(--toolbar-height)', ...themeStyles }}
+      className={classnames('composer-editor h-100 overflow-hidden')}
+      style={themeStyles}
     >
-      <div
-        className={`d-flex h-100 ${showSchemaPanel ? 'ps-0 pe-3 py-3 gap-0' : 'p-3 gap-3'}`}
-      >
+      <div className="composer-editor__content d-flex h-100">
         {schemaPanelEnabled && showSchemaPanel && (
           <SchemaPanel view={view} />
         )}
@@ -294,7 +290,6 @@ function ComposerEditor() {
               {hasVisibleBlocks ? (
                 <ComposerBlockTree
                   document={composerDocument}
-                  stats={stats}
                   getOrderedChildren={getOrderedChildren}
                   onUpdateBlock={handleUpdateBlock}
                   onDeleteBlock={handleDeleteBlock}
@@ -321,5 +316,15 @@ function ComposerEditor() {
     </div>
   )
 }
+
+export const ComposerEditorTopBar = memo(function ComposerEditorTopBar() {
+  const { document: composerDocument, stats } = useRuntimeComposerDocument()
+
+  return (
+    <div className="composer-breadcrumb-stats">
+      {composerDocument && <ComposerBlockStats stats={stats} />}
+    </div>
+  )
+})
 
 export default memo(ComposerEditor)

@@ -1,9 +1,11 @@
 import { CSSProperties, useCallback, useEffect, useState } from 'react'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
 import useEventListener from '@/shared/hooks/use-event-listener'
+import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 
 export function useSchemaPanelStyles(): CSSProperties {
   const view = useCodeMirrorViewContext()
+  const { showVisual } = useEditorPropertiesContext()
 
   const [styles, setStyles] = useState<CSSProperties>({
     '--schema-panel-header-height': '36px',
@@ -28,19 +30,79 @@ export function useSchemaPanelStyles(): CSSProperties {
     }))
   }, [])
 
+  const updateComposerVariables = useCallback(() => {
+    const composerElement = document.querySelector(
+      '.composer-editor'
+    ) as HTMLDivElement | null
+    const composerContentElement = document.querySelector(
+      '.composer-editor__content'
+    ) as HTMLDivElement | null
+
+    if (composerElement) {
+      updateScrollDomVariables(composerElement)
+    }
+
+    if (composerContentElement) {
+      updateContentDomVariables(composerContentElement)
+    } else if (composerElement) {
+      updateContentDomVariables(composerElement)
+    }
+  }, [updateContentDomVariables, updateScrollDomVariables])
+
   const updateAllStyles = useCallback(() => {
+    if (showVisual) {
+      updateComposerVariables()
+      return
+    }
+
     if (view?.scrollDOM) {
       updateScrollDomVariables(view.scrollDOM)
     }
     if (view?.contentDOM) {
       updateContentDomVariables(view.contentDOM)
     }
-  }, [view, updateScrollDomVariables, updateContentDomVariables])
+  }, [
+    showVisual,
+    view,
+    updateComposerVariables,
+    updateScrollDomVariables,
+    updateContentDomVariables,
+  ])
 
   useEventListener('editor:geometry-change', updateAllStyles)
 
   useEffect(() => {
     if ('ResizeObserver' in window) {
+      if (showVisual) {
+        updateComposerVariables()
+
+        const composerElement = document.querySelector(
+          '.composer-editor'
+        ) as HTMLDivElement | null
+        const composerContentElement = document.querySelector(
+          '.composer-editor__content'
+        ) as HTMLDivElement | null
+
+        const observedElements = [
+          composerElement,
+          composerContentElement,
+        ].filter(Boolean) as HTMLDivElement[]
+
+        if (observedElements.length === 0) {
+          return
+        }
+
+        const observer = new window.ResizeObserver(() => {
+          updateComposerVariables()
+        })
+
+        observedElements.forEach(element => observer.observe(element))
+
+        return () => {
+          observer.disconnect()
+        }
+      }
+
       updateScrollDomVariables(view.scrollDOM)
       updateContentDomVariables(view.contentDOM)
 
@@ -59,7 +121,13 @@ export function useSchemaPanelStyles(): CSSProperties {
         contentDomObserver.disconnect()
       }
     }
-  }, [view, updateScrollDomVariables, updateContentDomVariables])
+  }, [
+    showVisual,
+    view,
+    updateComposerVariables,
+    updateScrollDomVariables,
+    updateContentDomVariables,
+  ])
 
   return styles
 }

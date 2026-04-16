@@ -649,6 +649,12 @@ del.review-panel-content-highlight {
       color: var(--review-panel-color);
     }
 
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      color: var(--review-panel-color-secondary);
+    }
+
     &-active {
       color: var(--review-panel-color);
       border-top: solid 3px var(--bg-accent-01);
