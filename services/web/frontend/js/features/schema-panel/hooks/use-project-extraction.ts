@@ -40,6 +40,12 @@ interface UpdateParagraphParams {
     patch: Partial<ExtractedParagraph>
 }
 
+interface RemoveSectionParams {
+    docId: string
+    from: number
+    to: number
+}
+
 function rangesOverlap(
     changeFrom: number,
     changeTo: number,
@@ -216,6 +222,18 @@ export function useProjectExtraction(view: EditorView | null) {
         }))
     }, [updateDocExtraction])
 
+    const removeSection = useCallback((params: RemoveSectionParams) => {
+        updateDocExtraction(params.docId, extraction => ({
+            ...extraction,
+            sections: extraction.sections.filter(
+                section => !(section.from >= params.from && section.to <= params.to)
+            ),
+            paragraphs: extraction.paragraphs.filter(
+                paragraph => !(paragraph.from >= params.from && paragraph.to <= params.to)
+            ),
+        }))
+    }, [updateDocExtraction])
+
     // Stable callback — reads docId from ref, never recreated on docId change.
     const doLiveExtract = useCallback((editorView: EditorView) => {
         const docId = getDocIdRef.current()
@@ -377,5 +395,6 @@ export function useProjectExtraction(view: EditorView | null) {
         updateSection,
         updateParagraph,
         removeParagraph,
+        removeSection,
     }
 }

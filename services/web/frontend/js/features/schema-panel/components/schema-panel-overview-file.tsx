@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback } from 'react'
 import { SchemaPanelOverviewEntry } from './schema-panel-overview-entry'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
 import type { ExtractedParagraph } from '../types/extracted-paragraph'
 import type { SectionInfo } from '../hooks/use-paragraph-extraction'
 import type {
@@ -14,12 +15,15 @@ import {
   type ParagraphEntryBlock,
   type SummaryView,
 } from '../utils/project-block-views'
+import {
+  getComposerOverviewEntryTargetId,
+  getComposerOverviewSectionTargetId,
+} from '../utils/composer-overview-sync'
 
 interface SchemaPanelOverviewFileProps {
   doc: ComposerSourceDocument
   blocks: ComposerBlock[]
-  selectedEntryId: string | null
-  onSelectEntry: (entryId: string) => void
+  activeTargetId: string | null
   minLevel: number
 }
 
@@ -123,12 +127,16 @@ function flattenSectionTree(nodes: SectionNode[]): SectionNode[] {
 export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(function SchemaPanelOverviewFile({
   doc,
   blocks,
-  selectedEntryId,
-  onSelectEntry,
+  activeTargetId,
   minLevel,
 }: SchemaPanelOverviewFileProps) {
   const editorManager = useEditorManagerContext()
   const { openDocWithId, getCurrentDocumentId, getCurrentDocValue } = editorManager
+  const {
+    composerSyncAvailable,
+    requestFocusTarget,
+    setActiveTargetId,
+  } = useComposerOverviewSync()
 
   const paragraphBlocks = useMemo(
     () =>
@@ -174,7 +182,14 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
   }, [entries])
 
   const handleEntryClick = useCallback((entry: OverviewEntry) => {
-    onSelectEntry(`${doc.docId}:${entry.paragraph.id}`)
+    const targetId = getComposerOverviewEntryTargetId(doc.docId, entry.paragraph.id)
+    setActiveTargetId(targetId)
+
+    if (composerSyncAvailable) {
+      requestFocusTarget(targetId)
+      return
+    }
+
     let targetOffset = entry.paragraph.from
 
     // Attempt live resolution if editing the same file
@@ -200,7 +215,15 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
       gotoOffset: targetOffset,
       keepCurrentView: true,
     })
-  }, [doc.docId, openDocWithId, getCurrentDocumentId, getCurrentDocValue, onSelectEntry])
+  }, [
+    composerSyncAvailable,
+    doc.docId,
+    getCurrentDocValue,
+    getCurrentDocumentId,
+    openDocWithId,
+    requestFocusTarget,
+    setActiveTargetId,
+  ])
 
   // Show this file if it has sections OR paragraphs
   const hasSections = doc.sections.length > 0
@@ -223,7 +246,14 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
             paragraph={entry.paragraph}
             summary={entry.summary}
             label={entryLabels.get(entry.paragraph.id) || 'P?'}
-            isSelected={selectedEntryId === `${doc.docId}:${entry.paragraph.id}`}
+            isSelected={
+              activeTargetId ===
+              getComposerOverviewEntryTargetId(doc.docId, entry.paragraph.id)
+            }
+            targetId={getComposerOverviewEntryTargetId(
+              doc.docId,
+              entry.paragraph.id
+            )}
             onClick={() => handleEntryClick(entry)}
             indent={16}
           />
@@ -235,13 +265,16 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
             key={`${section.title}-${idx}`}
             section={section}
             entryLabels={entryLabels}
-            selectedEntryId={selectedEntryId}
+            activeTargetId={activeTargetId}
             onEntryClick={handleEntryClick}
             depth={0}
             docId={doc.docId}
             openDocWithId={openDocWithId}
             getCurrentDocumentId={getCurrentDocumentId}
             getCurrentDocValue={getCurrentDocValue}
+            composerSyncAvailable={composerSyncAvailable}
+            requestFocusTarget={requestFocusTarget}
+            setActiveTargetId={setActiveTargetId}
           />
         ))}
       </div>
@@ -256,27 +289,51 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
 const SectionTreeView: React.FC<{
   section: SectionNode
   entryLabels: Map<string, string>
-  selectedEntryId: string | null
+  activeTargetId: string | null
   onEntryClick: (entry: OverviewEntry) => void
   depth: number
   docId: string
   openDocWithId: (id: string, opts?: any) => void
   getCurrentDocumentId?: () => string | null
   getCurrentDocValue?: () => string | null
-}> = ({ section, entryLabels, selectedEntryId, onEntryClick, depth, docId, openDocWithId, getCurrentDocumentId, getCurrentDocValue }) => {
+  composerSyncAvailable: boolean
+  requestFocusTarget: (targetId: string) => void
+  setActiveTargetId: (targetId: string | null) => void
+}> = ({
+  section,
+  entryLabels,
+  activeTargetId,
+  onEntryClick,
+  depth,
+  docId,
+  openDocWithId,
+  getCurrentDocumentId,
+  getCurrentDocValue,
+  composerSyncAvailable,
+  requestFocusTarget,
+  setActiveTargetId,
+}) => {
   const hasChildren = section.entries.length > 0 || section.children.length > 0
   const indentPixels = 10
+  const sectionTargetId = getComposerOverviewSectionTargetId(docId, section.from)
 
   return (
     <div className="schema-panel-overview-section">
       <div
-        className="schema-panel-overview-section-header"
+        className={`schema-panel-overview-section-header${activeTargetId === sectionTargetId ? ' schema-panel-overview-section-header--selected' : ''}`}
+        data-composer-overview-target-id={sectionTargetId}
         style={{
           paddingLeft: `calc(var(--spacing-03) + ${depth * indentPixels}px)`,
           fontWeight: depth === 0 ? 600 : 400, // Only top-level sections are bold
           cursor: 'pointer'
         }}
         onClick={() => {
+          setActiveTargetId(sectionTargetId)
+          if (composerSyncAvailable) {
+            requestFocusTarget(sectionTargetId)
+            return
+          }
+
           let targetOffset = section.from
           // Live resolution if editing same file
           if (getCurrentDocumentId && getCurrentDocValue && docId === getCurrentDocumentId()) {
@@ -316,7 +373,14 @@ const SectionTreeView: React.FC<{
             paragraph={entry.paragraph}
             summary={entry.summary}
             label={entryLabels.get(entry.paragraph.id) || 'P?'}
-            isSelected={selectedEntryId === `${docId}:${entry.paragraph.id}`}
+            isSelected={
+              activeTargetId ===
+              getComposerOverviewEntryTargetId(docId, entry.paragraph.id)
+            }
+            targetId={getComposerOverviewEntryTargetId(
+              docId,
+              entry.paragraph.id
+            )}
             onClick={() => onEntryClick(entry)}
             indent={(depth + 1) * indentPixels} // Pass indent for flat entry styling
           />
@@ -327,13 +391,16 @@ const SectionTreeView: React.FC<{
             key={`${child.title}-${idx}`}
             section={child}
             entryLabels={entryLabels}
-            selectedEntryId={selectedEntryId}
+            activeTargetId={activeTargetId}
             onEntryClick={onEntryClick}
             depth={depth + 1}
             docId={docId}
             openDocWithId={openDocWithId}
             getCurrentDocumentId={getCurrentDocumentId}
             getCurrentDocValue={getCurrentDocValue}
+            composerSyncAvailable={composerSyncAvailable}
+            requestFocusTarget={requestFocusTarget}
+            setActiveTargetId={setActiveTargetId}
           />
         ))}
       </div>

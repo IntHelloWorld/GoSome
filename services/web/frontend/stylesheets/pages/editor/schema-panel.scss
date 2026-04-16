@@ -1062,6 +1062,17 @@ $highlight-color: #098842;
   font-size: var(--font-size-01);
   font-weight: 600;
   color: var(--schema-panel-color);
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--schema-panel-button-hover-bg-color);
+    border-radius: var(--border-radius-base);
+  }
+
+  &--selected {
+    background-color: var(--schema-panel-button-hover-bg-color);
+    border-radius: var(--border-radius-base);
+  }
 
   &--untitled {
     font-style: italic;

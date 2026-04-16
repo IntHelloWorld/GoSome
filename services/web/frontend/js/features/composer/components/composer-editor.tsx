@@ -9,6 +9,7 @@ import { FullSizeLoadingSpinner } from '@/shared/components/loading-spinner'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
 import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
+import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { useProjectExtractionContext } from '@/features/schema-panel/context/project-extraction-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
@@ -27,10 +28,12 @@ function ComposerEditor() {
   const activeEditorTheme = useActiveEditorTheme()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
+  const { setComposerSyncAvailable } = useComposerOverviewSync()
   const {
     updateSection: updateExtractedSection,
     updateParagraph: updateExtractedParagraph,
     removeParagraph: removeExtractedParagraph,
+    removeSection: removeExtractedSection,
   } =
     useProjectExtractionContext()
   const {
@@ -38,6 +41,7 @@ function ComposerEditor() {
     stats,
     getOrderedChildren,
     updateBlock,
+    clearBlockPatch,
     markBlockTextUnsynced,
     saveParagraphSummary,
     loading,
@@ -67,6 +71,14 @@ function ComposerEditor() {
   useEffect(() => {
     markBlockTextUnsyncedRef.current = markBlockTextUnsynced
   }, [markBlockTextUnsynced])
+
+  useEffect(() => {
+    setComposerSyncAvailable(true)
+
+    return () => {
+      setComposerSyncAvailable(false)
+    }
+  }, [setComposerSyncAvailable])
 
   useEffect(() => {
     let disposed = false
@@ -185,7 +197,7 @@ function ComposerEditor() {
             title: patch.title,
           })
         }
-        updateBlock(id, patch)
+        clearBlockPatch(id, ['title'])
         return
       }
 
@@ -210,7 +222,7 @@ function ComposerEditor() {
             },
           })
         }
-        updateBlock(id, patch)
+        clearBlockPatch(id, ['caption'])
         return
       }
 
@@ -235,9 +247,18 @@ function ComposerEditor() {
   const handleDeleteBlock = async (block: ComposerBlock) => {
     try {
       setApplyError(null)
-      await applyMutation(block, { type: 'delete-block' })
+      const mutationResult = await applyMutation(block, { type: 'delete-block' })
       const sourceLink = block.sourceLinks[0]
-      if (sourceLink?.docId && sourceLink.sourceEntityId) {
+      if (
+        (block.type === 'section' || block.type === 'subsection') &&
+        mutationResult.deletedRange
+      ) {
+        removeExtractedSection({
+          docId: mutationResult.deletedRange.docId,
+          from: mutationResult.deletedRange.from,
+          to: mutationResult.deletedRange.to,
+        })
+      } else if (sourceLink?.docId && sourceLink.sourceEntityId) {
         removeExtractedParagraph(sourceLink.docId, sourceLink.sourceEntityId)
       }
     } catch (error) {

@@ -202,8 +202,7 @@ export function buildComposerDocument(params: {
           type,
           docExtraction.docId,
           section.level,
-          section.from,
-          section.title
+          section.from
         )
 
         while (

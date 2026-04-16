@@ -1,8 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
+import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
+import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
 import type { ComposerBlock, ComposerSyncStatus } from '../types/composer'
 
 interface ComposerBlockNodeProps {
@@ -22,6 +30,7 @@ const TYPE_ICON: Record<string, string> = {
 }
 
 const INDENT_PX = 16
+const AUTOSAVE_DELAY_MS = 800
 
 function hasStatus(
   block: ComposerBlock
@@ -77,42 +86,51 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   onNavigateToSource,
 }) => {
   const { t } = useTranslation()
-  const [editing, setEditing] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
   const [draftValue, setDraftValue] = useState('')
   const textInputRef = useRef<HTMLInputElement>(null)
   const paragraphInputRef = useRef<HTMLTextAreaElement>(null)
+  const autosaveTimerRef = useRef<number | null>(null)
+  const { activeTargetId, setActiveTargetId, focusRequest } =
+    useComposerOverviewSync()
   const isSection = block.type === 'section' || block.type === 'subsection'
   const isCaptionBlock = block.type === 'figure' || block.type === 'table'
   const showStatus = hasStatus(block)
   const displayText = getDisplayText(block)
   const icon = TYPE_ICON[block.type] || 'notes'
   const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
-  const canDelete = block.type !== 'document' && !isSection
+  const canDelete = block.type !== 'document'
+  const syncTargetId = getComposerOverviewBlockTargetId(block)
 
   useEffect(() => {
-    if (!editing) {
+    if (!isFocused) {
       setDraftValue(getEditableValue(block))
     }
-  }, [block, editing])
+  }, [block, isFocused])
 
-  const handleDoubleClick = useCallback(() => {
-    if (!canEditInline) return
-    setDraftValue(getEditableValue(block))
-    setEditing(true)
-    requestAnimationFrame(() => {
-      if (isSection || isCaptionBlock) {
-        textInputRef.current?.focus()
-        textInputRef.current?.select()
-        return
-      }
-      paragraphInputRef.current?.focus()
-      const length = paragraphInputRef.current?.value.length ?? 0
-      paragraphInputRef.current?.setSelectionRange(length, length)
-    })
-  }, [block, canEditInline, isSection])
+  useLayoutEffect(() => {
+    if (block.type !== 'paragraph') {
+      return
+    }
 
-  const commitEdit = useCallback(() => {
-    setEditing(false)
+    const textarea = paragraphInputRef.current
+    if (!textarea) {
+      return
+    }
+
+    textarea.style.height = '0px'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [block.type, draftValue])
+
+  useEffect(() => {
+    if (!isFocused || !syncTargetId || activeTargetId === syncTargetId) {
+      return
+    }
+
+    setActiveTargetId(syncTargetId)
+  }, [activeTargetId, isFocused, setActiveTargetId, syncTargetId])
+
+  const persistDraft = useCallback(() => {
     const nextValue = draftValue.trim()
     if (!nextValue) return
 
@@ -143,22 +161,95 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     }
   }, [block, draftValue, onUpdateBlock])
 
+  useEffect(() => {
+    if (!isFocused || !canEditInline) {
+      return
+    }
+
+    const nextValue = draftValue.trim()
+    const currentValue = getEditableValue(block).trim()
+
+    if (!nextValue || nextValue === currentValue) {
+      return
+    }
+
+    autosaveTimerRef.current = window.setTimeout(() => {
+      autosaveTimerRef.current = null
+      persistDraft()
+    }, AUTOSAVE_DELAY_MS)
+
+    return () => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current)
+        autosaveTimerRef.current = null
+      }
+    }
+  }, [block, canEditInline, draftValue, isFocused, persistDraft])
+
   const cancelEdit = useCallback(() => {
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
     setDraftValue(getEditableValue(block))
-    setEditing(false)
+    setIsFocused(false)
   }, [block])
+
+  const flushPendingSave = useCallback(() => {
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
+
+    persistDraft()
+  }, [persistDraft])
+
+  useEffect(() => {
+    return () => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!syncTargetId || focusRequest?.targetId !== syncTargetId) {
+      return
+    }
+
+    const input =
+      isSection || isCaptionBlock ? textInputRef.current : paragraphInputRef.current
+
+    if (!input) {
+      return
+    }
+
+    input.scrollIntoView({ block: 'nearest' })
+    input.focus()
+
+    const length = input.value.length
+    input.setSelectionRange(length, length)
+    setActiveTargetId(syncTargetId)
+  }, [
+    focusRequest,
+    isCaptionBlock,
+    isSection,
+    setActiveTargetId,
+    syncTargetId,
+  ])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (e.key === 'Escape') {
         e.preventDefault()
         cancelEdit()
+        e.currentTarget.blur()
         return
       }
 
       if ((isSection || isCaptionBlock) && e.key === 'Enter') {
         e.preventDefault()
-        commitEdit()
+        flushPendingSave()
         return
       }
 
@@ -168,10 +259,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         (e.metaKey || e.ctrlKey)
       ) {
         e.preventDefault()
-        commitEdit()
+        flushPendingSave()
       }
     },
-    [block.type, cancelEdit, commitEdit, isCaptionBlock, isSection]
+    [block.type, cancelEdit, flushPendingSave, isCaptionBlock, isSection]
   )
 
   const handleSourceClick = useCallback(
@@ -195,7 +286,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       className={classnames('composer-block-node', {
         'composer-block-node--section': isSection,
         'composer-block-node--leaf': !isSection,
-        'composer-block-node--editing': editing,
+        'composer-block-node--editing': isFocused,
       })}
       style={{ paddingLeft: `${depth * INDENT_PX + 8}px` }}
     >
@@ -208,7 +299,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         )}
       </span>
 
-      {editing ? (
+      {canEditInline ? (
         isSection || isCaptionBlock ? (
           <input
             ref={textInputRef}
@@ -221,18 +312,28 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             )}
             value={draftValue}
             onChange={event => setDraftValue(event.target.value)}
-            onBlur={commitEdit}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => {
+              setIsFocused(false)
+              flushPendingSave()
+            }}
             onKeyDown={handleKeyDown}
+            placeholder={t('composer_block_empty')}
           />
         ) : (
           <textarea
             ref={paragraphInputRef}
             className="composer-block-node__textarea"
             value={draftValue}
-            rows={Math.min(8, Math.max(3, draftValue.split('\n').length))}
+            rows={1}
             onChange={event => setDraftValue(event.target.value)}
-            onBlur={commitEdit}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => {
+              setIsFocused(false)
+              flushPendingSave()
+            }}
             onKeyDown={handleKeyDown}
+            placeholder={t('composer_block_empty')}
           />
         )
       ) : (
@@ -241,7 +342,6 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             'composer-block-node__text--section': isSection,
             'composer-block-node__text--empty': !displayText,
           })}
-          onDoubleClick={handleDoubleClick}
         >
           {displayText || t('composer_block_empty')}
         </div>

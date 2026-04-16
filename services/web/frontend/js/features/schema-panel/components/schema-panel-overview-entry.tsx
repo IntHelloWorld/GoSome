@@ -12,6 +12,7 @@ interface SchemaPanelOverviewEntryProps {
     summary?: SummaryView
     label: string // P1, F1, T1 etc.
     isSelected: boolean
+    targetId: string
     onClick: () => void
     /** Left indent in pixels, driven by section depth */
     indent?: number
@@ -37,6 +38,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
     summary,
     label,
     isSelected,
+    targetId,
     onClick,
     indent = 0,
 }) => {
@@ -67,6 +69,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
             className={classnames('schema-panel-overview-entry', {
                 'schema-panel-overview-entry--selected': isSelected,
             })}
+            data-composer-overview-target-id={targetId}
             style={{ paddingLeft: `calc(var(--spacing-03) + ${indent}px)` }}
             onClick={onClick}
         >

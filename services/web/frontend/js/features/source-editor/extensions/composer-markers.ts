@@ -19,6 +19,7 @@ import {
   gutterLineClass,
   keymap,
 } from '@codemirror/view'
+import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 const CONTENT_START_TEXT = '@content-start'
 const CONTENT_END_TEXT = '@content-end'
@@ -597,7 +598,10 @@ export const composerMarkers = () => [
     ])
   ),
   EditorState.transactionFilter.of(tr => {
-    if (tr.annotation(Transaction.remote)) {
+    if (
+      tr.annotation(Transaction.remote) ||
+      tr.annotation(composerGeneratedSourceAnnotation)
+    ) {
       return tr
     }
 

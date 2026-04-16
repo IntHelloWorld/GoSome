@@ -1,11 +1,13 @@
-import React, { useMemo, useState, useCallback } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
 
 export const SchemaPanelOverview: React.FC = () => {
   const { t } = useTranslation()
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
   const {
     document,
     stats,
@@ -14,11 +16,11 @@ export const SchemaPanelOverview: React.FC = () => {
     reloadSummaries,
     getBlocksByDoc,
   } = useProjectBlocks()
+  const { activeTargetId } = useComposerOverviewSync()
   const documents = useMemo(
     () => Object.values(document.sourceDocuments),
     [document.sourceDocuments]
   )
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
 
   // Compute global minLevel for normalizing LaTeX section levels
   const minLevel = useMemo(() => {
@@ -31,9 +33,16 @@ export const SchemaPanelOverview: React.FC = () => {
     return min === Infinity ? 0 : min
   }, [documents])
 
-  const handleSelectEntry = useCallback((entryId: string) => {
-    setSelectedEntryId(entryId)
-  }, [])
+  useEffect(() => {
+    if (!activeTargetId || !scrollContainerRef.current) {
+      return
+    }
+
+    const target = scrollContainerRef.current.querySelector<HTMLElement>(
+      `[data-composer-overview-target-id="${activeTargetId}"]`
+    )
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [activeTargetId])
 
   if (loading) {
     return (
@@ -87,7 +96,7 @@ export const SchemaPanelOverview: React.FC = () => {
       </div>
 
       {/* Scrollable content */}
-      <div className="schema-panel-overview-scroll">
+      <div className="schema-panel-overview-scroll" ref={scrollContainerRef}>
         {documents.length > 0 ? (
           <div className="schema-panel-overview-files">
             {documents.map(doc => (
@@ -95,8 +104,7 @@ export const SchemaPanelOverview: React.FC = () => {
                 key={doc.docId}
                 doc={doc}
                 blocks={getBlocksByDoc(doc.docId)}
-                selectedEntryId={selectedEntryId}
-                onSelectEntry={handleSelectEntry}
+                activeTargetId={activeTargetId}
                 minLevel={minLevel}
               />
             ))}
