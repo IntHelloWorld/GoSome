@@ -1,4 +1,4 @@
-import type { DocExtraction } from '@/features/schema-panel/hooks/use-project-extraction'
+import type { DocExtraction } from '@/features/block-structure'
 import { hashText } from '@/features/schema-panel/utils/hash-text'
 import type {
   ComposerSummary,

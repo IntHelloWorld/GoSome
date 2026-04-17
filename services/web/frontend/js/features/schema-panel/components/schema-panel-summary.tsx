@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { ExtractedParagraph } from '@/features/block-structure'
 import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
 import { calculateParagraphNumbering, formatParagraphNumber } from '../utils/paragraph-numbering'

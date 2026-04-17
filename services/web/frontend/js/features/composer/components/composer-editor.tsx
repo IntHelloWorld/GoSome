@@ -10,7 +10,7 @@ import { useCodeMirrorViewContext } from '@/features/source-editor/components/co
 import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
-import { useProjectExtractionContext } from '@/features/schema-panel/context/project-extraction-context'
+import { useProjectStructureContext } from '@/features/block-structure'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
@@ -35,7 +35,7 @@ function ComposerEditor() {
     removeParagraph: removeExtractedParagraph,
     removeSection: removeExtractedSection,
   } =
-    useProjectExtractionContext()
+    useProjectStructureContext()
   const {
     document: composerDocument,
     stats,

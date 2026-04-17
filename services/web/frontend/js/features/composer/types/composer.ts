@@ -1,4 +1,4 @@
-import type { SectionInfo } from '@/features/schema-panel/hooks/use-paragraph-extraction'
+import type { SectionInfo } from '@/features/block-structure'
 import type {
   ComposerSummary,
   ComposerSummarySyncStatus,

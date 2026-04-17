@@ -3,7 +3,7 @@ import classnames from 'classnames'
 import { EditorView } from '@codemirror/view'
 import { SchemaPanelSummary } from './schema-panel-summary'
 import { SchemaPanelAddButton } from './schema-panel-add-button'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { ExtractedParagraph } from '@/features/block-structure'
 import type { SummaryView } from '../utils/project-block-views'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 

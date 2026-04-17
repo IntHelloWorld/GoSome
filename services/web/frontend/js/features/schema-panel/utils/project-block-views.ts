@@ -8,7 +8,7 @@ import type {
   ComposerSummaryStatus,
   ComposerSummarySyncStatus,
 } from '@/features/composer/types/composer-summary'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { ExtractedParagraph } from '@/features/block-structure'
 
 export type ParagraphEntryBlock = ParagraphBlock | FigureBlock | TableBlock
 

@@ -1,4 +1,4 @@
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { ExtractedParagraph } from '@/features/block-structure'
 
 export interface ParagraphNumbering {
   prefix: string

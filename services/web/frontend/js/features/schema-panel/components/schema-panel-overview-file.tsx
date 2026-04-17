@@ -2,8 +2,7 @@ import React, { useMemo, useCallback } from 'react'
 import { SchemaPanelOverviewEntry } from './schema-panel-overview-entry'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
-import type { SectionInfo } from '../hooks/use-paragraph-extraction'
+import type { ExtractedParagraph, SectionInfo } from '@/features/block-structure'
 import type {
   ComposerBlock,
   ComposerSourceDocument,

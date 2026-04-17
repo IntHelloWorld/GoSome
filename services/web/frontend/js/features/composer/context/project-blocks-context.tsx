@@ -6,7 +6,7 @@ import React, {
   useRef,
 } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
-import { useProjectExtractionContext } from '@/features/schema-panel/context/project-extraction-context'
+import { useProjectStructureContext } from '@/features/block-structure'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
@@ -102,7 +102,7 @@ export const ProjectBlocksProvider: React.FC<{
 }> = ({ children }) => {
   const { projectId } = useProjectContext()
   const { currentDocumentId } = useEditorOpenDocContext()
-  const { extractions, loading: extractionsLoading } = useProjectExtractionContext()
+  const { extractions, loading: extractionsLoading } = useProjectStructureContext()
   const summaryDocId = currentDocumentId || 'default'
   const {
     docId: activeSummaryDocId,

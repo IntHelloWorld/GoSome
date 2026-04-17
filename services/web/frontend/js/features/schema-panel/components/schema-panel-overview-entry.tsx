@@ -3,7 +3,7 @@ import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
+import type { ExtractedParagraph } from '@/features/block-structure'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import type { SummaryView } from '../utils/project-block-views'
 

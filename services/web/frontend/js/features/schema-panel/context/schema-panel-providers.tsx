@@ -2,7 +2,7 @@ import React from 'react'
 import { SchemaPanelViewProvider } from './schema-panel-view-context'
 import { SchemaPanelHoverProvider } from './schema-panel-hover-context'
 import { SchemaPanelWidthProvider } from './schema-panel-width-context'
-import { ProjectExtractionProvider } from './project-extraction-context'
+import { ProjectStructureProvider } from '@/features/block-structure'
 import { ComposerOverviewSyncProvider } from './composer-overview-sync-context'
 import { ProjectBlocksProvider } from '@/features/composer/context/project-blocks-context'
 
@@ -18,9 +18,9 @@ export const SchemaPanelProviders: React.FC<SchemaPanelProvidersProps> = ({
       <SchemaPanelHoverProvider>
         <ComposerOverviewSyncProvider>
           <SchemaPanelViewProvider>
-            <ProjectExtractionProvider>
+            <ProjectStructureProvider>
               <ProjectBlocksProvider>{children}</ProjectBlocksProvider>
-            </ProjectExtractionProvider>
+            </ProjectStructureProvider>
           </SchemaPanelViewProvider>
         </ComposerOverviewSyncProvider>
       </SchemaPanelHoverProvider>

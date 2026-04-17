@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 import {
   extractSectionsFromTree,
   parseLatex,
-} from '@/features/schema-panel/hooks/use-paragraph-extraction'
+} from '@/features/block-structure'
 
 export type ComposerSourceMutation =
   | { type: 'rename-section'; nextTitle: string }
