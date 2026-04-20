@@ -16,9 +16,17 @@ import type { ComposerBlock, ComposerSyncStatus } from '../types/composer'
 interface ComposerBlockNodeProps {
   block: ComposerBlock
   depth: number
+  isDragSource: boolean
+  isDropPendingSource?: boolean
+  isDragActive: boolean
+  dropIndicator: 'before' | 'after' | null
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
   onNavigateToSource: (block: ComposerBlock) => void
+  onDragStart: (block: ComposerBlock, event: React.DragEvent<HTMLButtonElement>) => void
+  onDragEnter: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
+  onDragOver: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
+  onDrop: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
 }
 
 const TYPE_ICON: Record<string, string> = {
@@ -81,9 +89,17 @@ function getBlockDisplayStatus(
 export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   block,
   depth,
+  isDragSource,
+  isDropPendingSource = false,
+  isDragActive,
+  dropIndicator,
   onUpdateBlock,
   onDeleteBlock,
   onNavigateToSource,
+  onDragStart,
+  onDragEnter,
+  onDragOver,
+  onDrop,
 }) => {
   const { t } = useTranslation()
   const [isFocused, setIsFocused] = useState(false)
@@ -281,16 +297,39 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     [block, onDeleteBlock]
   )
 
+  const handleDragHandleClick = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }, [])
+
   return (
     <div
       className={classnames('composer-block-node', {
         'composer-block-node--section': isSection,
         'composer-block-node--leaf': !isSection,
         'composer-block-node--editing': isFocused,
+        'composer-block-node--dragging': isDragSource,
+        'composer-block-node--drop-pending-source': isDropPendingSource,
+        'composer-block-node--drag-active': isDragActive,
+        'composer-block-node--drop-before': dropIndicator === 'before',
+        'composer-block-node--drop-after': dropIndicator === 'after',
       })}
       style={{ paddingLeft: `${depth * INDENT_PX + 8}px` }}
+      onDragEnter={event => onDragEnter(block, event)}
+      onDragOver={event => onDragOver(block, event)}
+      onDrop={event => onDrop(block, event)}
     >
-      {/* Status icon or type icon */}
+      <button
+        type="button"
+        draggable={!isFocused && canDelete}
+        className="composer-block-node__drag-handle"
+        title={t('drag')}
+        onDragStart={event => onDragStart(block, event)}
+        onClick={handleDragHandleClick}
+      >
+        <MaterialIcon type="drag_indicator" />
+      </button>
+
       <span className="composer-block-node__icon">
         {showStatus ? (
           <SchemaPanelStatusIcon status={getBlockDisplayStatus(block)} size={14} />
@@ -304,12 +343,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           <input
             ref={textInputRef}
             type="text"
-            className={classnames(
-              'composer-block-node__input',
-              {
-                'composer-block-node__input--section': isSection,
-              }
-            )}
+            className={classnames('composer-block-node__input', {
+              'composer-block-node__input--section': isSection,
+            })}
             value={draftValue}
             onChange={event => setDraftValue(event.target.value)}
             onFocus={() => setIsFocused(true)}
@@ -358,7 +394,6 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         </button>
       )}
 
-      {/* Source link button */}
       {block.sourceLinks.length > 0 && (
         <button
           type="button"

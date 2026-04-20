@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   ComposerBlock,
   ComposerDocument,
@@ -19,6 +19,12 @@ export interface ComposerDocumentState {
   document: ComposerDocument | null
   getOrderedChildren: (blockId: string) => ComposerBlock[]
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
+  moveBlock: (
+    draggedBlockId: string,
+    targetBlockId: string,
+    placement?: 'before' | 'after'
+  ) => void
+  setChildOrder: (parentId: string, childIds: string[]) => void
   clearBlockPatch: (
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
@@ -98,11 +104,37 @@ export function useComposerDocumentState(
   const [patches, setPatches] = useState<Record<string, Partial<ComposerBlock>>>(
     {}
   )
+  const [childOrderOverrides, setChildOrderOverrides] = useState<
+    Record<string, string[]>
+  >({})
+
+  useEffect(() => {
+    if (!baseDocument) {
+      return
+    }
+
+    setChildOrderOverrides(prev => {
+      let changed = false
+      const next = { ...prev }
+
+      for (const [parentId, overriddenChildIds] of Object.entries(prev)) {
+        const baseChildIds = baseDocument.blocks[parentId]?.childIds ?? []
+
+        if (
+          overriddenChildIds.length === baseChildIds.length &&
+          overriddenChildIds.every((id, index) => id === baseChildIds[index])
+        ) {
+          delete next[parentId]
+          changed = true
+        }
+      }
+
+      return changed ? next : prev
+    })
+  }, [baseDocument])
 
   const document = useMemo<ComposerDocument | null>(() => {
     if (!baseDocument) return null
-    if (Object.keys(patches).length === 0) return baseDocument
-
     const blocks = { ...baseDocument.blocks }
     for (const [id, patch] of Object.entries(patches)) {
       if (blocks[id]) {
@@ -110,8 +142,45 @@ export function useComposerDocumentState(
       }
     }
 
+    for (const [parentId, overriddenChildIds] of Object.entries(
+      childOrderOverrides
+    )) {
+      const parent = blocks[parentId]
+      if (!parent) {
+        continue
+      }
+
+      const baseChildIds = (parent.childIds ?? []).filter(id => {
+        const child = blocks[id]
+        return child && child.parentId === parentId
+      })
+      const nextChildIds = overriddenChildIds
+        .filter(id => {
+          const child = blocks[id]
+          return child && child.parentId === parentId
+        })
+        .concat(baseChildIds.filter(id => !overriddenChildIds.includes(id)))
+
+      blocks[parentId] = {
+        ...parent,
+        childIds: nextChildIds,
+      }
+
+      nextChildIds.forEach((childId, index) => {
+        const child = blocks[childId]
+        if (!child) {
+          return
+        }
+
+        blocks[childId] = {
+          ...child,
+          order: index,
+        }
+      })
+    }
+
     return { ...baseDocument, blocks }
-  }, [baseDocument, patches])
+  }, [baseDocument, childOrderOverrides, patches])
 
   const getOrderedChildren = useCallback(
     (blockId: string): ComposerBlock[] => {
@@ -131,6 +200,83 @@ export function useComposerDocumentState(
       ...prev,
       [id]: { ...(prev[id] || {}), ...patch },
     }))
+  }, [])
+
+  const moveBlock = useCallback(
+    (
+      draggedBlockId: string,
+      targetBlockId: string,
+      placement: 'before' | 'after' = 'before'
+    ) => {
+      if (!document || draggedBlockId === targetBlockId) {
+        return
+      }
+
+      const draggedBlock = document.blocks[draggedBlockId]
+      const targetBlock = document.blocks[targetBlockId]
+
+      if (!draggedBlock || !targetBlock) {
+        return
+      }
+
+      if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
+        return
+      }
+
+      const parentId = draggedBlock.parentId
+      const parent = document.blocks[parentId]
+      if (!parent) {
+        return
+      }
+
+      const siblingIds = [...parent.childIds]
+      const draggedIndex = siblingIds.indexOf(draggedBlockId)
+      const targetIndex = siblingIds.indexOf(targetBlockId)
+
+      if (draggedIndex === -1 || targetIndex === -1) {
+        return
+      }
+
+      const nextSiblingIds = siblingIds.filter(id => id !== draggedBlockId)
+      const filteredTargetIndex = nextSiblingIds.indexOf(targetBlockId)
+      if (filteredTargetIndex === -1) {
+        return
+      }
+
+      const rawInsertIndex =
+        placement === 'after' ? filteredTargetIndex + 1 : filteredTargetIndex
+      const insertIndex = Math.min(rawInsertIndex, nextSiblingIds.length)
+
+      nextSiblingIds.splice(insertIndex, 0, draggedBlockId)
+
+      if (nextSiblingIds.every((id, index) => id === siblingIds[index])) {
+        return
+      }
+
+      setChildOrderOverrides(prev => ({
+        ...prev,
+        [parentId]: nextSiblingIds,
+      }))
+    },
+    [document]
+  )
+
+  const setChildOrder = useCallback((parentId: string, childIds: string[]) => {
+    setChildOrderOverrides(prev => {
+      const existing = prev[parentId]
+      if (
+        existing &&
+        existing.length === childIds.length &&
+        existing.every((id, index) => id === childIds[index])
+      ) {
+        return prev
+      }
+
+      return {
+        ...prev,
+        [parentId]: childIds,
+      }
+    })
   }, [])
 
   const clearBlockPatch = useCallback((
@@ -172,5 +318,13 @@ export function useComposerDocumentState(
     [document]
   )
 
-  return { document, getOrderedChildren, updateBlock, clearBlockPatch, stats }
+  return {
+    document,
+    getOrderedChildren,
+    updateBlock,
+    moveBlock,
+    setChildOrder,
+    clearBlockPatch,
+    stats,
+  }
 }

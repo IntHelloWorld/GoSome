@@ -268,6 +268,40 @@ function ComposerEditor() {
     }
   }
 
+  const handleMoveBlock = async (
+    draggedBlockId: string,
+    targetBlockId: string,
+    placement: 'before' | 'after' = 'before'
+  ): Promise<boolean> => {
+    try {
+      setApplyError(null)
+      if (!composerDocument) return false
+
+      const draggedBlock = composerDocument.blocks[draggedBlockId]
+      const targetBlock = composerDocument.blocks[targetBlockId]
+
+      if (!draggedBlock || !targetBlock || draggedBlockId === targetBlockId) {
+        return false
+      }
+
+      if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
+        return false
+      }
+
+      await applyMutation(draggedBlock, {
+        type: 'move-block',
+        targetBlock,
+        placement,
+      })
+      return true
+    } catch (error) {
+      setApplyError(
+        error instanceof Error ? error.message : t('something_went_wrong')
+      )
+      return false
+    }
+  }
+
   return (
     <div
       className={classnames('composer-editor h-100 overflow-hidden')}
@@ -313,6 +347,7 @@ function ComposerEditor() {
                   document={composerDocument}
                   getOrderedChildren={getOrderedChildren}
                   onUpdateBlock={handleUpdateBlock}
+                  onMoveBlock={handleMoveBlock}
                   onDeleteBlock={handleDeleteBlock}
                 />
               ) : (

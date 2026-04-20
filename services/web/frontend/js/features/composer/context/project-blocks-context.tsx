@@ -36,6 +36,12 @@ interface ProjectBlocksContextValue {
   getBlocksByDoc: (docId: string) => ComposerBlock[]
   getBlockByParagraphId: (paragraphId: string) => ComposerBlock | null
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
+  moveBlock: (
+    draggedBlockId: string,
+    targetBlockId: string,
+    placement?: 'before' | 'after'
+  ) => void
+  setChildOrder: (parentId: string, childIds: string[]) => void
   markBlockTextUnsynced: (blockId: string) => Promise<void>
   generateSummary: (
     paragraphId: string,
@@ -147,6 +153,8 @@ export const ProjectBlocksProvider: React.FC<{
     document: runtimeDocument,
     getOrderedChildren,
     updateBlock,
+    moveBlock,
+    setChildOrder,
     clearBlockPatch,
     stats,
   } =
@@ -529,6 +537,8 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
+      moveBlock,
+      setChildOrder,
       clearBlockPatch,
       markBlockTextUnsynced,
       generateSummary,
@@ -557,6 +567,8 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
+      moveBlock,
+      setChildOrder,
       clearBlockPatch,
       markBlockTextUnsynced,
       generateSummary,

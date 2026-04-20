@@ -15,6 +15,11 @@ import {
 export type ComposerSourceMutation =
   | { type: 'rename-section'; nextTitle: string }
   | { type: 'update-caption'; nextCaption: string }
+  | {
+      type: 'move-block'
+      targetBlock: ComposerBlock
+      placement: 'before' | 'after'
+    }
   | { type: 'delete-block' }
 
 interface ComposerMutationResult {
@@ -335,6 +340,145 @@ function dispatchSourceChange(
   }
 }
 
+function hasMeaningfulContent(text: string) {
+  return /\S/.test(text)
+}
+
+function buildInterBlockGap(beforeText: string, afterText: string) {
+  const requiredGap = 3
+  if (!hasMeaningfulContent(beforeText) || !hasMeaningfulContent(afterText)) {
+    return ''
+  }
+
+  return '\n'.repeat(requiredGap)
+}
+
+function buildMovedBlockInsertText(beforeText: string, afterText: string, movedSource: string) {
+  const normalizedSource = movedSource.replace(/^\n+|\n+$/g, '')
+  if (!normalizedSource) {
+    throw new Error('Unable to move an empty block in source.')
+  }
+
+  const prefix = hasMeaningfulContent(beforeText) ? '\n\n\n' : ''
+  const suffix = hasMeaningfulContent(afterText) ? '\n\n\n' : ''
+
+  return `${prefix}${normalizedSource}${suffix}`
+}
+
+function expandRangeToAdjacentNewlines(
+  docText: string,
+  range: { from: number; to: number }
+) {
+  let from = range.from
+  let to = range.to
+
+  while (from > 0 && docText[from - 1] === '\n') {
+    from -= 1
+  }
+
+  while (to < docText.length && docText[to] === '\n') {
+    to += 1
+  }
+
+  return { from, to }
+}
+
+function expandInsertionPointToAdjacentNewlines(docText: string, insertAt: number) {
+  let from = insertAt
+  let to = insertAt
+
+  while (from > 0 && docText[from - 1] === '\n') {
+    from -= 1
+  }
+
+  while (to < docText.length && docText[to] === '\n') {
+    to += 1
+  }
+
+  return { from, to }
+}
+
+function dispatchBlockMove(
+  activeView: EditorView,
+  moveRange: { from: number; to: number },
+  insertAt: number
+) {
+  const docText = activeView.state.doc.toString()
+  const expandedMoveRange = expandRangeToAdjacentNewlines(docText, moveRange)
+  const movedSource = docText.slice(expandedMoveRange.from, expandedMoveRange.to)
+
+  if (!movedSource) {
+    throw new Error('Unable to move an empty block in source.')
+  }
+
+  const collapsedGapText = buildInterBlockGap(
+    docText.slice(0, expandedMoveRange.from),
+    docText.slice(expandedMoveRange.to)
+  )
+  const docAfterRemoval =
+    docText.slice(0, expandedMoveRange.from) +
+    collapsedGapText +
+    docText.slice(expandedMoveRange.to)
+
+  const adjustedInsertAt =
+    insertAt > expandedMoveRange.from
+      ? insertAt - (expandedMoveRange.to - expandedMoveRange.from) + collapsedGapText.length
+      : insertAt
+
+  const insertionRange = expandInsertionPointToAdjacentNewlines(
+    docAfterRemoval,
+    adjustedInsertAt
+  )
+  const insertText = buildMovedBlockInsertText(
+    docAfterRemoval.slice(0, insertionRange.from),
+    docAfterRemoval.slice(insertionRange.to),
+    movedSource
+  )
+
+  const finalDocText =
+    docAfterRemoval.slice(0, insertionRange.from) +
+    insertText +
+    docAfterRemoval.slice(insertionRange.to)
+
+  activeView.dispatch({
+    annotations: composerGeneratedSourceAnnotation.of(true),
+    changes: {
+      from: 0,
+      to: docText.length,
+      insert: finalDocText,
+    },
+  })
+}
+
+function getExpandedBlockRange(docText: string, block: ComposerBlock) {
+  const sourceRange = getBlockSourceRange(block)
+  if (!sourceRange) {
+    return null
+  }
+
+  if (block.type === 'paragraph' || block.type === 'figure' || block.type === 'table') {
+    const markerRange = expandParagraphMarkerDeletionRange(
+      docText,
+      sourceRange.from,
+      sourceRange.to
+    )
+
+    if (markerRange) {
+      return {
+        docId: sourceRange.docId,
+        from: markerRange.from,
+        to: markerRange.to,
+      }
+    }
+  }
+
+  if (block.type === 'section' || block.type === 'subsection') {
+    return findSectionDeletionRange(docText, block, sourceRange)
+  }
+
+  return sourceRange
+}
+
 export function useComposerSourceSync(document: ComposerDocument | null) {
   const view = useCodeMirrorViewContext()
   const { openDocWithId, getCurrentDocumentId } = useEditorManagerContext()
@@ -428,6 +572,48 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
         const replacement = replaceCaptionText(currentSource, mutation.nextCaption)
 
         dispatchSourceChange(activeView, range.from, range.to, replacement)
+        return {}
+      }
+
+      if (mutation.type === 'move-block') {
+        const { targetBlock, placement } = mutation
+
+        if (block.id === targetBlock.id) {
+          return {}
+        }
+
+        if (!block.parentId || block.parentId !== targetBlock.parentId) {
+          throw new Error('Composer can only move blocks within the same parent.')
+        }
+
+        const targetRange = getBlockSourceRange(targetBlock)
+        if (!targetRange || targetRange.docId !== range.docId) {
+          throw new Error('Composer can only move blocks within the same source document.')
+        }
+
+        const docText = activeView.state.doc.toString()
+        const dragRange = getExpandedBlockRange(docText, block)
+        const expandedTargetRange = getExpandedBlockRange(docText, targetBlock)
+
+        if (!dragRange || !expandedTargetRange) {
+          throw new Error('Unable to determine block ranges for source reordering.')
+        }
+
+        if (
+          dragRange.from === expandedTargetRange.from &&
+          dragRange.to === expandedTargetRange.to
+        ) {
+          return {}
+        }
+
+        const insertAt =
+          placement === 'before' ? expandedTargetRange.from : expandedTargetRange.to
+
+        if (insertAt >= dragRange.from && insertAt <= dragRange.to) {
+          return {}
+        }
+
+        dispatchBlockMove(activeView, dragRange, insertAt)
         return {}
       }
 
