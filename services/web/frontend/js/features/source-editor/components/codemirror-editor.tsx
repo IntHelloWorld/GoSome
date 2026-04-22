@@ -111,7 +111,9 @@ function CodeMirrorEditorContent() {
   const { selectedTab, isOpen, openTab, setIsOpen } = useRailContext()
   const { setView: setSchemaPanelView } = useSchemaPanelView()
   const { showHeader: showReviewPanelHeader } = useReviewPanelLayout()
-  const { showHeader: showSchemaPanelHeader } = useSchemaPanelLayout()
+  const { showHeader: showSchemaPanelHeader, showPanel: showSchemaPanel } =
+    useSchemaPanelLayout()
+  const previousShowVisualRef = useRef(showVisual)
 
   useCodeMirrorScope(view)
 
@@ -145,6 +147,15 @@ function CodeMirrorEditorContent() {
     setSchemaPanelView,
     showVisual,
   ])
+
+  useEffect(() => {
+    const wasShowingComposer = previousShowVisualRef.current
+    previousShowVisualRef.current = showVisual
+
+    if (wasShowingComposer && !showVisual && showSchemaPanel) {
+      setSchemaPanelView('cur_file')
+    }
+  }, [setSchemaPanelView, showSchemaPanel, showVisual])
 
   const showComposer = showVisual
 

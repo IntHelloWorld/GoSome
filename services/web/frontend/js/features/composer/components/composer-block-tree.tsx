@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
+import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
+import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import { ComposerBlockDragLayer } from './composer-block-drag-layer'
 import { ComposerBlockNode } from './composer-block-node'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
@@ -262,6 +265,9 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   onDeleteBlock,
 }) => {
   const { openDocWithId } = useEditorManagerContext()
+  const { setShowVisual } = useEditorPropertiesContext()
+  const { openSchemaPanel } = useSchemaPanelLayout()
+  const { setView: setSchemaPanelView } = useSchemaPanelView()
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [pendingMoveState, setPendingMoveState] = useState<PendingMoveState | null>(
     null
@@ -340,6 +346,10 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
   const handleNavigateToSource = useCallback(
     (block: ComposerBlock) => {
+      setShowVisual(false)
+      openSchemaPanel()
+      setSchemaPanelView('cur_file')
+
       if (block.type === 'file' && block.docId) {
         openDocWithId(block.docId, {
           gotoOffset: 0,
@@ -355,7 +365,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         keepCurrentView: true,
       })
     },
-    [openDocWithId]
+    [openDocWithId, openSchemaPanel, setSchemaPanelView, setShowVisual]
   )
 
   const handleDragStart = useCallback(
