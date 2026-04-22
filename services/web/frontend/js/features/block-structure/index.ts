@@ -22,6 +22,7 @@ export {
 export {
   createBlockParagraphId,
   findContentRegions,
+  getParagraphMarkerIdChanges,
   getLegacyMarkerIdChanges,
   isContentEndMarker,
   isContentStartMarker,

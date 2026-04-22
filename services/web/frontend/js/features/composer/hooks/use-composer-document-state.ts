@@ -98,6 +98,128 @@ function computeStats(doc: ComposerDocument): BlockStats {
   return stats
 }
 
+function getFileHostDocId(block: ComposerBlock | null | undefined) {
+  if (!block || block.type !== 'file') {
+    return null
+  }
+
+  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
+}
+
+function getFileDepthById(
+  blocks: Record<string, ComposerBlock>,
+  fileBlockId: string,
+  depthCache: Map<string, number>
+): number {
+  const cached = depthCache.get(fileBlockId)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const fileBlock = blocks[fileBlockId]
+  if (!fileBlock || fileBlock.type !== 'file') {
+    depthCache.set(fileBlockId, 0)
+    return 0
+  }
+
+  const hostDocId = getFileHostDocId(fileBlock)
+  if (!hostDocId) {
+    depthCache.set(fileBlockId, 0)
+    return 0
+  }
+
+  const hostBlock = Object.values(blocks).find(
+    block => block.type === 'file' && block.docId === hostDocId
+  )
+  const depth = hostBlock
+    ? getFileDepthById(blocks, hostBlock.id, depthCache) + 1
+    : 0
+  depthCache.set(fileBlockId, depth)
+  return depth
+}
+
+function getFileSubtreeRange(
+  siblingIds: string[],
+  blocks: Record<string, ComposerBlock>,
+  fileBlockId: string
+) {
+  const start = siblingIds.indexOf(fileBlockId)
+  if (start === -1) {
+    return null
+  }
+
+  const fileBlock = blocks[fileBlockId]
+  if (!fileBlock || fileBlock.type !== 'file') {
+    return null
+  }
+
+  const depthCache = new Map<string, number>()
+  const currentDepth = getFileDepthById(blocks, fileBlockId, depthCache)
+  let end = start + 1
+
+  while (end < siblingIds.length) {
+    const nextBlock = blocks[siblingIds[end]]
+    if (!nextBlock || nextBlock.type !== 'file') {
+      end += 1
+      continue
+    }
+
+    if (getFileDepthById(blocks, nextBlock.id, depthCache) <= currentDepth) {
+      break
+    }
+
+    end += 1
+  }
+
+  return { start, end }
+}
+
+function moveFileSubtreeInFlatList(
+  siblingIds: string[],
+  blocks: Record<string, ComposerBlock>,
+  draggedBlockId: string,
+  targetBlockId: string,
+  placement: 'before' | 'after'
+) {
+  const draggedBlock = blocks[draggedBlockId]
+  const targetBlock = blocks[targetBlockId]
+  if (
+    !draggedBlock ||
+    !targetBlock ||
+    draggedBlock.type !== 'file' ||
+    targetBlock.type !== 'file'
+  ) {
+    return null
+  }
+
+  if (getFileHostDocId(draggedBlock) !== getFileHostDocId(targetBlock)) {
+    return null
+  }
+
+  const draggedRange = getFileSubtreeRange(siblingIds, blocks, draggedBlockId)
+  const targetRange = getFileSubtreeRange(siblingIds, blocks, targetBlockId)
+  if (!draggedRange || !targetRange) {
+    return null
+  }
+
+  const draggedIds = siblingIds.slice(draggedRange.start, draggedRange.end)
+  const remainingIds = siblingIds.filter(id => !draggedIds.includes(id))
+  const adjustedTargetStart =
+    targetRange.start > draggedRange.start
+      ? targetRange.start - draggedIds.length
+      : targetRange.start
+  const adjustedTargetEnd =
+    targetRange.end > draggedRange.end
+      ? targetRange.end - draggedIds.length
+      : targetRange.end
+
+  const insertIndex =
+    placement === 'before' ? adjustedTargetStart : adjustedTargetEnd
+
+  remainingIds.splice(insertIndex, 0, ...draggedIds)
+  return remainingIds
+}
+
 export function useComposerDocumentState(
   baseDocument: ComposerDocument | null
 ): ComposerDocumentState {
@@ -219,35 +341,64 @@ export function useComposerDocumentState(
         return
       }
 
-      if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
+      const isFileMove =
+        draggedBlock.type === 'file' && targetBlock.type === 'file'
+      if (
+        !isFileMove &&
+        (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId)
+      ) {
         return
       }
 
       const parentId = draggedBlock.parentId
+      if (!parentId) {
+        return
+      }
+
       const parent = document.blocks[parentId]
       if (!parent) {
         return
       }
 
       const siblingIds = [...parent.childIds]
-      const draggedIndex = siblingIds.indexOf(draggedBlockId)
-      const targetIndex = siblingIds.indexOf(targetBlockId)
+      const nextSiblingIds = isFileMove
+        ? moveFileSubtreeInFlatList(
+            siblingIds,
+            document.blocks,
+            draggedBlockId,
+            targetBlockId,
+            placement
+          )
+        : (() => {
+            const draggedIndex = siblingIds.indexOf(draggedBlockId)
+            const targetIndex = siblingIds.indexOf(targetBlockId)
 
-      if (draggedIndex === -1 || targetIndex === -1) {
+            if (draggedIndex === -1 || targetIndex === -1) {
+              return null
+            }
+
+            const reorderedSiblingIds = siblingIds.filter(id => id !== draggedBlockId)
+            const filteredTargetIndex = reorderedSiblingIds.indexOf(targetBlockId)
+            if (filteredTargetIndex === -1) {
+              return null
+            }
+
+            const rawInsertIndex =
+              placement === 'after'
+                ? filteredTargetIndex + 1
+                : filteredTargetIndex
+            const insertIndex = Math.min(
+              rawInsertIndex,
+              reorderedSiblingIds.length
+            )
+
+            reorderedSiblingIds.splice(insertIndex, 0, draggedBlockId)
+            return reorderedSiblingIds
+          })()
+
+      if (!nextSiblingIds) {
         return
       }
-
-      const nextSiblingIds = siblingIds.filter(id => id !== draggedBlockId)
-      const filteredTargetIndex = nextSiblingIds.indexOf(targetBlockId)
-      if (filteredTargetIndex === -1) {
-        return
-      }
-
-      const rawInsertIndex =
-        placement === 'after' ? filteredTargetIndex + 1 : filteredTargetIndex
-      const insertIndex = Math.min(rawInsertIndex, nextSiblingIds.length)
-
-      nextSiblingIds.splice(insertIndex, 0, draggedBlockId)
 
       if (nextSiblingIds.every((id, index) => id === siblingIds[index])) {
         return

@@ -6,6 +6,7 @@ import type {
 
 export type ComposerBlockType =
   | 'document'
+  | 'file'
   | 'section'
   | 'subsection'
   | 'paragraph'
@@ -52,6 +53,14 @@ export interface ComposerDocumentBlock extends ComposerBlockBase {
   type: 'document'
 }
 
+export interface ComposerFileBlock extends ComposerBlockBase {
+  type: 'file'
+  path?: string
+  hostDocId?: string | null
+  includeCommandFrom?: number
+  includeCommandTo?: number
+}
+
 export interface ComposerSourceDocument {
   docId: string
   name: string
@@ -88,6 +97,7 @@ export interface TableBlock extends ComposerBlockBase {
 
 export type ComposerBlock =
   | ComposerDocumentBlock
+  | ComposerFileBlock
   | SectionBlock
   | ParagraphBlock
   | FigureBlock

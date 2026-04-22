@@ -10,6 +10,14 @@ interface ContentRegion {
 
 export const LEGACY_CONTENT_START_MARKER = /^(\s*%\s*@content-start)(\s*)$/
 
+interface ContentStartMarkerLine {
+  from: number
+  to: number
+  text: string
+  id: string | null
+  prefixLength: number | null
+}
+
 export function createBlockParagraphId() {
   const randomPart =
     typeof globalThis.crypto?.randomUUID === 'function'
@@ -29,21 +37,24 @@ export function parseContentStartMarker(lineText: string) {
   return { id }
 }
 
-export function getLegacyMarkerIdChanges(text: string) {
-  const changes: Array<{ from: number; to: number; insert: string }> = []
+function scanContentStartMarkerLines(text: string) {
+  const markerLines: ContentStartMarkerLine[] = []
   let lineStart = 0
 
   while (lineStart <= text.length) {
     const lineEndIndex = text.indexOf('\n', lineStart)
     const lineEnd = lineEndIndex === -1 ? text.length : lineEndIndex
     const lineText = text.slice(lineStart, lineEnd)
+    const marker = parseContentStartMarker(lineText)
     const legacyMatch = lineText.match(LEGACY_CONTENT_START_MARKER)
 
-    if (legacyMatch) {
-      changes.push({
-        from: lineStart + legacyMatch[1].length,
-        to: lineStart + legacyMatch[1].length,
-        insert: ` wf:id=${createBlockParagraphId()}`,
+    if (marker || legacyMatch) {
+      markerLines.push({
+        from: lineStart,
+        to: lineEnd,
+        text: lineText,
+        id: marker?.id ?? null,
+        prefixLength: legacyMatch ? legacyMatch[1].length : null,
       })
     }
 
@@ -54,8 +65,44 @@ export function getLegacyMarkerIdChanges(text: string) {
     lineStart = lineEndIndex + 1
   }
 
+  return markerLines
+}
+
+export function getParagraphMarkerIdChanges(text: string) {
+  const changes: Array<{ from: number; to: number; insert: string }> = []
+  const markerLines = scanContentStartMarkerLines(text)
+  const usedIds = new Set<string>()
+
+  for (const marker of markerLines) {
+    if (marker.prefixLength !== null) {
+      changes.push({
+        from: marker.from + marker.prefixLength,
+        to: marker.from + marker.prefixLength,
+        insert: ` wf:id=${createBlockParagraphId()}`,
+      })
+      continue
+    }
+
+    if (!marker.id) {
+      continue
+    }
+
+    if (usedIds.has(marker.id)) {
+      changes.push({
+        from: marker.from,
+        to: marker.to,
+        insert: `% @content-start wf:id=${createBlockParagraphId()}`,
+      })
+      continue
+    }
+
+    usedIds.add(marker.id)
+  }
+
   return changes
 }
+
+export const getLegacyMarkerIdChanges = getParagraphMarkerIdChanges
 
 export function findContentRegions(text: string): ContentRegion[] {
   const regions: ContentRegion[] = []

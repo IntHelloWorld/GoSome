@@ -24,6 +24,7 @@ import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/com
 const CONTENT_START_TEXT = '@content-start'
 const CONTENT_END_TEXT = '@content-end'
 const WF_ID_MATCHER = /\bwf:id=([A-Za-z0-9_-]+)\b/
+const SECTION_MARKER_MATCHER = /^%\s*@wf-section-id\b/
 
 const composerMarkerMutation = Annotation.define<boolean>()
 
@@ -43,6 +44,10 @@ interface ComposerParagraphRange {
   contentTo: number
   deleteFrom: number
   deleteTo: number
+}
+
+interface SectionMarkerRange {
+  markerLine: MarkerLineRange
 }
 
 class ComposerParagraphControlsWidget extends WidgetType {
@@ -187,6 +192,28 @@ function getComposerParagraphRanges(
   return paragraphs
 }
 
+function getSectionMarkerRanges(state: EditorState): SectionMarkerRange[] {
+  const markers: SectionMarkerRange[] = []
+
+  for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber++) {
+    const line = state.doc.line(lineNumber)
+    const lineText = line.text.trim()
+
+    if (!SECTION_MARKER_MATCHER.test(lineText)) {
+      continue
+    }
+
+    markers.push({
+      markerLine: {
+        from: line.from,
+        to: getProtectedLineEnd(state, line.to),
+      },
+    })
+  }
+
+  return markers
+}
+
 function buildDecorationSet(state: EditorState): DecorationSet {
   const ranges = []
 
@@ -238,6 +265,22 @@ function buildDecorationSet(state: EditorState): DecorationSet {
     })
   }
 
+  for (const sectionMarker of getSectionMarkerRanges(state)) {
+    ranges.push({
+      from: sectionMarker.markerLine.from,
+      to: sectionMarker.markerLine.from,
+      value: Decoration.line({ class: 'ol-cm-composer-marker-line' }),
+    })
+
+    ranges.push({
+      from: sectionMarker.markerLine.from,
+      to:
+        sectionMarker.markerLine.to -
+        (sectionMarker.markerLine.to > sectionMarker.markerLine.from ? 1 : 0),
+      value: Decoration.mark({ class: 'ol-cm-composer-marker-text' }),
+    })
+  }
+
   return Decoration.set(
     ranges.map(range => range.value.range(range.from, range.to)),
     true
@@ -246,11 +289,28 @@ function buildDecorationSet(state: EditorState): DecorationSet {
 
 function buildProtectedRangeSet(state: EditorState): RangeSet<Decoration> {
   const builder = new RangeSetBuilder<Decoration>()
+  const ranges: MarkerLineRange[] = []
 
   for (const paragraph of getComposerParagraphRanges(state)) {
     for (const markerLine of paragraph.markerLines) {
-      builder.add(markerLine.from, markerLine.to, Decoration.mark({}))
+      ranges.push(markerLine)
     }
+  }
+
+  for (const sectionMarker of getSectionMarkerRanges(state)) {
+    ranges.push(sectionMarker.markerLine)
+  }
+
+  ranges.sort((left, right) => {
+    if (left.from !== right.from) {
+      return left.from - right.from
+    }
+
+    return left.to - right.to
+  })
+
+  for (const range of ranges) {
+    builder.add(range.from, range.to, Decoration.mark({}))
   }
 
   return builder.finish()
@@ -265,11 +325,19 @@ function buildHiddenGutterRanges(state: EditorState): RangeSet<GutterMarker> {
     }
   }
 
+  for (const sectionMarker of getSectionMarkerRanges(state)) {
+    markers.push(hiddenGutterMarker.range(sectionMarker.markerLine.from))
+  }
+
   return RangeSet.of(markers, true)
 }
 
 function getBoundaryBeforeParagraph(paragraph: ComposerParagraphRange) {
   return Math.max(0, paragraph.deleteFrom - 1)
+}
+
+function getBoundaryBeforeSectionMarker(sectionMarker: SectionMarkerRange) {
+  return Math.max(0, sectionMarker.markerLine.from - 1)
 }
 
 function isControlsAnchorPosition(
@@ -281,7 +349,8 @@ function isControlsAnchorPosition(
 
 function changeTouchesProtectedRange(
   tr: Transaction,
-  protectedRanges: ComposerParagraphRange[]
+  protectedParagraphRanges: ComposerParagraphRange[],
+  protectedSectionMarkers: SectionMarkerRange[]
 ) {
   let blocked = false
 
@@ -290,7 +359,7 @@ function changeTouchesProtectedRange(
       return
     }
 
-    for (const paragraph of protectedRanges) {
+    for (const paragraph of protectedParagraphRanges) {
       for (const range of paragraph.markerLines) {
         const overlapsDeletion = fromA < range.to && toA > range.from
         const insertsInsideProtectedRange =
@@ -312,6 +381,18 @@ function changeTouchesProtectedRange(
         toA > paragraph.contentTo
 
       if (overlapsEndBoundary) {
+        blocked = true
+        return
+      }
+    }
+
+    for (const sectionMarker of protectedSectionMarkers) {
+      const range = sectionMarker.markerLine
+      const overlapsDeletion = fromA < range.to && toA > range.from
+      const insertsInsideProtectedRange =
+        fromA === toA && fromA >= range.from && fromA < range.to
+
+      if (overlapsDeletion || insertsInsideProtectedRange) {
         blocked = true
         return
       }
@@ -343,7 +424,8 @@ function resolveProtectedCursorPosition(
 
 function getBoundaryDeletionSelection(
   tr: Transaction,
-  protectedRanges: ComposerParagraphRange[]
+  protectedParagraphRanges: ComposerParagraphRange[],
+  protectedSectionMarkers: SectionMarkerRange[]
 ) {
   const selection = tr.startState.selection.main
   if (!selection.empty) {
@@ -370,7 +452,7 @@ function getBoundaryDeletionSelection(
     return null
   }
 
-  for (const paragraph of protectedRanges) {
+  for (const paragraph of protectedParagraphRanges) {
     const beforeParagraph = getBoundaryBeforeParagraph(paragraph)
     const endMarker = paragraph.markerLines[1]
 
@@ -396,6 +478,27 @@ function getBoundaryDeletionSelection(
       change.to === endMarker.from
     ) {
       return EditorSelection.cursor(paragraph.contentTo)
+    }
+  }
+
+  for (const sectionMarker of protectedSectionMarkers) {
+    const beforeSectionMarker = getBoundaryBeforeSectionMarker(sectionMarker)
+    const afterSectionMarker = sectionMarker.markerLine.to
+
+    if (
+      selection.head === afterSectionMarker &&
+      change.from === afterSectionMarker - 1 &&
+      change.to === afterSectionMarker
+    ) {
+      return EditorSelection.cursor(beforeSectionMarker)
+    }
+
+    if (
+      selection.head === beforeSectionMarker &&
+      change.from === beforeSectionMarker &&
+      change.to === beforeSectionMarker + 1
+    ) {
+      return EditorSelection.cursor(afterSectionMarker)
     }
   }
 
@@ -451,6 +554,27 @@ function moveCursorAcrossComposerBoundary(
     }
   }
 
+  for (const sectionMarker of getSectionMarkerRanges(view.state)) {
+    const beforeSectionMarker = getBoundaryBeforeSectionMarker(sectionMarker)
+    const afterSectionMarker = sectionMarker.markerLine.to
+
+    if (direction === 'backward' && selection.head === afterSectionMarker) {
+      view.dispatch({
+        selection: EditorSelection.cursor(beforeSectionMarker),
+        scrollIntoView: true,
+      })
+      return true
+    }
+
+    if (direction === 'forward' && selection.head === beforeSectionMarker) {
+      view.dispatch({
+        selection: EditorSelection.cursor(afterSectionMarker),
+        scrollIntoView: true,
+      })
+      return true
+    }
+  }
+
   return false
 }
 
@@ -482,6 +606,7 @@ function insertBlankLineBeforeComposerParagraph(view: EditorView) {
 
 function remapPositionAwayFromProtectedRanges(
   paragraphs: ComposerParagraphRange[],
+  sectionMarkers: SectionMarkerRange[],
   previousPos: number,
   nextPos: number
 ) {
@@ -504,12 +629,22 @@ function remapPositionAwayFromProtectedRanges(
     }
   }
 
+  for (const sectionMarker of sectionMarkers) {
+    const markerLine = sectionMarker.markerLine
+    if (nextPos >= markerLine.from && nextPos < markerLine.to) {
+      return nextPos >= previousPos
+        ? markerLine.to
+        : getBoundaryBeforeSectionMarker(sectionMarker)
+    }
+  }
+
   return nextPos
 }
 
 function remapSelectionAwayFromProtectedRanges(tr: Transaction) {
   const paragraphs = getComposerParagraphRanges(tr.state)
-  if (paragraphs.length === 0) {
+  const sectionMarkers = getSectionMarkerRanges(tr.state)
+  if (paragraphs.length === 0 && sectionMarkers.length === 0) {
     return null
   }
 
@@ -520,11 +655,13 @@ function remapSelectionAwayFromProtectedRanges(tr: Transaction) {
     const previousRange = previousRanges[index] ?? tr.startState.selection.main
     const anchor = remapPositionAwayFromProtectedRanges(
       paragraphs,
+      sectionMarkers,
       previousRange.anchor,
       range.anchor
     )
     const head = remapPositionAwayFromProtectedRanges(
       paragraphs,
+      sectionMarkers,
       previousRange.head,
       range.head
     )
@@ -605,14 +742,23 @@ export const composerMarkers = () => [
       return tr
     }
 
-    const protectedRanges = getComposerParagraphRanges(tr.startState)
+    const protectedParagraphRanges = getComposerParagraphRanges(tr.startState)
+    const protectedSectionMarkers = getSectionMarkerRanges(tr.startState)
 
     if (
       tr.docChanged &&
       !tr.annotation(composerMarkerMutation) &&
-      changeTouchesProtectedRange(tr, protectedRanges)
+      changeTouchesProtectedRange(
+        tr,
+        protectedParagraphRanges,
+        protectedSectionMarkers
+      )
     ) {
-      const boundarySelection = getBoundaryDeletionSelection(tr, protectedRanges)
+      const boundarySelection = getBoundaryDeletionSelection(
+        tr,
+        protectedParagraphRanges,
+        protectedSectionMarkers
+      )
 
       if (boundarySelection) {
         return {
@@ -682,6 +828,12 @@ const composerMarkerTheme = EditorView.baseTheme({
   '.ol-cm-composer-marker-text': {
     fontSize: '0',
     color: 'transparent',
+  },
+  '.cm-line.ol-cm-composer-marker-line .tok-comment': {
+    display: 'none',
+  },
+  '.cm-line.ol-cm-composer-controls-line .tok-comment': {
+    display: 'none',
   },
   '.cm-line.ol-cm-composer-paragraph-line': {
     backgroundColor: 'rgba(88, 160, 99, 0.06)',

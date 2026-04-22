@@ -331,6 +331,15 @@ function extractSectionsFromLines(lines) {
  * Parse \input{} and \include{} commands to determine compilation order.
  * Returns ordered list of file paths relative to root doc directory.
  */
+function getLineStart(text, index) {
+  return text.lastIndexOf('\n', Math.max(0, index - 1)) + 1
+}
+
+function getLineEnd(text, index) {
+  const nextLineBreak = text.indexOf('\n', index)
+  return nextLineBreak === -1 ? text.length : nextLineBreak
+}
+
 function parseInputOrder(lines) {
   const inputs = []
   const inputRegex = /\\(?:input|include)\s*\{([^}]+)\}/g
@@ -338,12 +347,12 @@ function parseInputOrder(lines) {
 
   let match
   while ((match = inputRegex.exec(fullText)) !== null) {
-    let filePath = match[1].trim()
-    // Add .tex if no extension
-    if (!path.extname(filePath)) {
-      filePath += '.tex'
-    }
-    inputs.push(filePath)
+    const filePath = match[1].trim()
+    inputs.push({
+      filePath,
+      from: getLineStart(fullText, match.index),
+      to: getLineEnd(fullText, match.index + match[0].length),
+    })
   }
 
   return inputs
@@ -355,23 +364,60 @@ function parseInputOrder(lines) {
 function buildCompilationOrder(allDocs, rootDocPath) {
   const ordered = []
   const visited = new Set()
+  const allDocPaths = Object.keys(allDocs)
 
-  function visit(docPath) {
-    if (visited.has(docPath)) return
-    const doc = allDocs[docPath]
+  function resolveDocPathKey(candidatePath) {
+    const normalizedCandidate = path.posix.normalize(candidatePath)
+    const variants = new Set([
+      normalizedCandidate,
+      normalizedCandidate.startsWith('/')
+        ? normalizedCandidate.slice(1)
+        : normalizedCandidate,
+      normalizedCandidate.startsWith('/')
+        ? normalizedCandidate
+        : `/${normalizedCandidate}`,
+    ])
+
+    for (const variant of variants) {
+      if (allDocs[variant]) {
+        return variant
+      }
+    }
+
+    return (
+      allDocPaths.find(docPath => path.posix.normalize(docPath) === normalizedCandidate) ??
+      null
+    )
+  }
+
+  function visit(docPath, inclusion = null) {
+    const resolvedDocPath = resolveDocPathKey(docPath)
+    if (!resolvedDocPath || visited.has(resolvedDocPath)) return
+    const doc = allDocs[resolvedDocPath]
     if (!doc) return
-    visited.add(docPath)
-    ordered.push({ path: docPath, ...doc })
+    visited.add(resolvedDocPath)
+    ordered.push({ path: resolvedDocPath, ...doc, inclusion })
 
     // Parse \input/\include from this doc
-    const dirName = path.dirname(docPath)
+    const dirName = path.posix.dirname(resolvedDocPath)
     const inputs = parseInputOrder(doc.lines)
-    for (const inputPath of inputs) {
+    for (const input of inputs) {
       // Resolve relative to current doc's directory
-      const resolvedPath = path.join(dirName, inputPath)
-      // Normalize: remove leading /
-      const normalizedPath = resolvedPath.startsWith('/') ? resolvedPath : '/' + resolvedPath
-      visit(normalizedPath)
+      const resolvedPath = path.posix.normalize(path.posix.join(dirName, input.filePath))
+      const inclusion = {
+        parentPath: resolvedDocPath,
+        from: input.from,
+        to: input.to,
+      }
+
+      if (resolveDocPathKey(resolvedPath)) {
+        visit(resolvedPath, inclusion)
+        continue
+      }
+
+      if (!resolvedPath.toLowerCase().endsWith('.tex')) {
+        visit(`${resolvedPath}.tex`, inclusion)
+      }
     }
   }
 
@@ -430,6 +476,11 @@ async function getDocStructures(req, res, next) {
         name: doc.name,
         path: doc.path,
         content: doc.lines.join('\n'),
+        includedByDocId: doc.inclusion
+          ? allDocs[doc.inclusion.parentPath]?._id?.toString() ?? null
+          : null,
+        includeCommandFrom: doc.inclusion?.from,
+        includeCommandTo: doc.inclusion?.to,
       }))
 
     res.json({ docs })

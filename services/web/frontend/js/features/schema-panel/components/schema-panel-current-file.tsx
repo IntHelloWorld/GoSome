@@ -62,11 +62,11 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   const { hoveredParagraphId, setHoveredParagraphId } = useSchemaPanelHover()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { editorSelection } = useEditorSelectionContext()
-  const docId = currentDocumentId || 'default'
+  const docId = currentDocumentId
 
   const paragraphBlocks = useMemo(
     () =>
-      getBlocksByDoc(docId)
+      (docId ? getBlocksByDoc(docId) : [])
         .filter(isRenderableParagraphBlock)
         .sort((left, right) => (left.from ?? 0) - (right.from ?? 0)),
     [docId, getBlocksByDoc]
@@ -109,6 +109,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   // for any newly detected paragraphs (including figures/tables) so that
   // the Overview tab can display them even before summaries are generated.
   useEffect(() => {
+    if (!docId) return
     if (!paragraphs.length) return
 
     const newParagraphs = paragraphs.filter(
@@ -139,7 +140,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
         console.error('[SchemaPanelCurrentFile] Failed to auto-sync entry:', para.id, error)
       })
     }
-  }, [paragraphs, paragraphBlocksById, createEmptySummary])
+  }, [createEmptySummary, docId, paragraphBlocksById, paragraphs])
 
   // Backfill paragraphHash for existing summaries that have content but no hash.
   // This preserves a baseline for refresh-time status restoration.

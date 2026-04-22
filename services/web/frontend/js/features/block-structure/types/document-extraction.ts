@@ -5,6 +5,9 @@ export interface DocExtraction {
   docId: string
   name: string
   path: string
+  includedByDocId?: string | null
+  includeCommandFrom?: number
+  includeCommandTo?: number
   sections: SectionInfo[]
   paragraphs: ExtractedParagraph[]
 }

@@ -109,7 +109,7 @@ export const ProjectBlocksProvider: React.FC<{
   const { projectId } = useProjectContext()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { extractions, loading: extractionsLoading } = useProjectStructureContext()
-  const summaryDocId = currentDocumentId || 'default'
+  const summaryDocId = currentDocumentId
   const {
     docId: activeSummaryDocId,
     actions: summaryActions,

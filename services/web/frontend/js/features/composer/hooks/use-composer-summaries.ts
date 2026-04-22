@@ -43,7 +43,7 @@ export interface ComposerSummariesActions {
   setSyncStatus: (paragraphId: string, status: Exclude<ComposerSummarySyncStatus, 'empty'>) => Promise<void>
 }
 
-export function useComposerSummaries(docId: string) {
+export function useComposerSummaries(docId: string | null) {
   const { projectId } = useProjectContext()
   const [state, setState] = useState<ComposerSummariesState>({
     summaries: {},
@@ -53,6 +53,16 @@ export function useComposerSummaries(docId: string) {
   })
 
   const getSummariesForDoc = useCallback(async () => {
+    if (!docId) {
+      setState(prev => ({
+        ...prev,
+        summaries: {},
+        loading: false,
+        error: null,
+      }))
+      return
+    }
+
     setState(prev => ({ ...prev, loading: true, error: null }))
     try {
       const summariesMap: ComposerSummaries = {}
@@ -92,6 +102,8 @@ export function useComposerSummaries(docId: string) {
     getSummariesForDoc()
   }, [getSummariesForDoc])
 
+  const activeDocId = docId ?? ''
+
   const {
     generateSummary,
     generateDocument,
@@ -99,7 +111,7 @@ export function useComposerSummaries(docId: string) {
     cancelGeneration,
   } = useComposerSummaryGeneration({
     projectId,
-    docId,
+    docId: activeDocId,
     summaries: state.summaries,
     setState,
     refreshSummaries: getSummariesForDoc,
@@ -115,7 +127,7 @@ export function useComposerSummaries(docId: string) {
     setSyncStatus,
   } = useComposerSummaryMutations({
     projectId,
-    docId,
+    docId: activeDocId,
     summaries: state.summaries,
     setState,
     refreshSummaries: getSummariesForDoc,
@@ -137,7 +149,7 @@ export function useComposerSummaries(docId: string) {
   }
 
   return {
-    docId,
+    docId: activeDocId,
     summaries: state.summaries,
     loading: state.loading,
     error: state.error,

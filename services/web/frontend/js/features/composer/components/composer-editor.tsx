@@ -40,6 +40,7 @@ function ComposerEditor() {
     document: composerDocument,
     stats,
     getOrderedChildren,
+    moveBlock,
     updateBlock,
     clearBlockPatch,
     markBlockTextUnsynced,
@@ -293,6 +294,7 @@ function ComposerEditor() {
         targetBlock,
         placement,
       })
+      moveBlock(draggedBlockId, targetBlockId, placement)
       return true
     } catch (error) {
       setApplyError(

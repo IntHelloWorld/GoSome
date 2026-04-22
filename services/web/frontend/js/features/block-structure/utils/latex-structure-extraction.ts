@@ -4,6 +4,7 @@ import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
 import type { ExtractedParagraph } from '../types/extracted-paragraph'
 import type { SectionInfo } from '../types/extracted-section'
 import { findContentRegions } from './paragraph-markers'
+import { parseSectionMarker } from './section-markers'
 
 function hashText(text: string): string {
   let hash = 0
@@ -186,6 +187,39 @@ function extractSectionTitle(text: string, node: SyntaxNode): string | undefined
   return title || undefined
 }
 
+function createGeneratedSectionId(seed: string) {
+  return `wf_unstable_sec_${hashText(`section:${seed}`)}`
+}
+
+function getLineEnd(text: string, index: number) {
+  const lineEnd = text.indexOf('\n', index)
+  return lineEnd === -1 ? text.length : lineEnd
+}
+
+function extractSectionMarker(
+  text: string,
+  sectionTo: number
+): Pick<SectionInfo, 'id' | 'markerFrom' | 'markerTo'> | null {
+  const sectionLineEnd = getLineEnd(text, sectionTo)
+  if (sectionLineEnd === text.length) {
+    return null
+  }
+
+  const markerFrom = sectionLineEnd + 1
+  const markerTo = getLineEnd(text, markerFrom)
+  const markerText = text.slice(markerFrom, markerTo)
+  const marker = parseSectionMarker(markerText)
+  if (!marker) {
+    return null
+  }
+
+  return {
+    id: marker.id,
+    markerFrom,
+    markerTo,
+  }
+}
+
 function findSectionForPosition(
   position: number,
   sections: SectionInfo[]
@@ -210,13 +244,24 @@ export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[]
   tree.iterate({
     enter: nodeRef => {
       if (SECTION_NODE_NAMES.has(nodeRef.node.type.name)) {
+        const sectionCommandNode =
+          nodeRef.node.getChild('SectioningCommand') ?? nodeRef.node
         const title = extractSectionTitle(text, nodeRef.node)
         if (title) {
+          const sectionCommandTo = sectionCommandNode.to
+          const marker = extractSectionMarker(text, sectionCommandTo)
           sections.push({
+            id:
+              marker?.id ??
+              createGeneratedSectionId(
+                `${nodeRef.node.type.name}:${nodeRef.from}:${title}`
+              ),
             title,
             level: SECTION_LEVEL_MAP[nodeRef.node.type.name] ?? 99,
             from: nodeRef.from,
-            to: nodeRef.to,
+            to: sectionCommandTo,
+            markerFrom: marker?.markerFrom,
+            markerTo: marker?.markerTo,
           })
         }
       }

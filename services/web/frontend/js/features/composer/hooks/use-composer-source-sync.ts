@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import { EditorView } from '@codemirror/view'
-import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useProjectBlocks } from '../context/project-blocks-context'
@@ -41,6 +40,19 @@ function getPrimarySourceLink(block: ComposerBlock) {
 }
 
 function getBlockSourceRange(block: ComposerBlock) {
+  if (
+    block.type === 'file' &&
+    block.hostDocId &&
+    block.includeCommandFrom !== undefined &&
+    block.includeCommandTo !== undefined
+  ) {
+    return {
+      docId: block.hostDocId,
+      from: block.includeCommandFrom,
+      to: block.includeCommandTo,
+    }
+  }
+
   const link = getPrimarySourceLink(block)
   if (!link || link.from === undefined || link.to === undefined) {
     return null
@@ -53,28 +65,18 @@ function getBlockSourceRange(block: ComposerBlock) {
 }
 
 async function waitForDocInView(
-  getCurrentDocumentId: () => string | null,
   getAttachedDocument: () => {
     docId: string | null
-    value: string | null
-    attachedToView: boolean
+    viewReady: boolean
   },
-  getViewText: () => string,
   expectedDocId: string,
   timeoutMs = SOURCE_DOC_READY_TIMEOUT_MS
 ) {
   const startedAt = Date.now()
   while (true) {
-    const currentDocId = getCurrentDocumentId()
     const attachedDocument = getAttachedDocument()
 
-    if (
-      currentDocId === expectedDocId &&
-      attachedDocument.docId === expectedDocId &&
-      attachedDocument.attachedToView &&
-      attachedDocument.value !== null &&
-      getViewText() === attachedDocument.value
-    ) {
+    if (attachedDocument.docId === expectedDocId && attachedDocument.viewReady) {
       break
     }
 
@@ -278,7 +280,13 @@ function findSectionDeletionRange(
     return fallbackRange
   }
 
+  const sourceEntityId =
+    block.sourceLinks[0]?.sourceEntityId ?? block.sourceEntityId
+
   const currentSection =
+    (sourceEntityId
+      ? sections.find(section => section.id === sourceEntityId)
+      : null) ??
     sections.find(
       section =>
         section.from === fallbackRange.from &&
@@ -450,6 +458,58 @@ function dispatchBlockMove(
   })
 }
 
+function getLineMoveRange(
+  docText: string,
+  range: { from: number; to: number }
+) {
+  const lineStart = getLineStart(docText, range.from)
+  let lineEnd = getLineEnd(docText, range.to)
+  if (lineEnd < docText.length && docText[lineEnd] === '\n') {
+    lineEnd += 1
+  }
+
+  return {
+    from: lineStart,
+    to: lineEnd,
+  }
+}
+
+function dispatchFileIncludeMove(
+  activeView: EditorView,
+  moveRange: { from: number; to: number },
+  insertAt: number
+) {
+  const docText = activeView.state.doc.toString()
+  const lineMoveRange = getLineMoveRange(docText, moveRange)
+  const movedLine = docText.slice(lineMoveRange.from, lineMoveRange.to)
+
+  if (!movedLine.trim()) {
+    throw new Error('Unable to move an empty include line in source.')
+  }
+
+  const docAfterRemoval =
+    docText.slice(0, lineMoveRange.from) + docText.slice(lineMoveRange.to)
+
+  const adjustedInsertAt =
+    insertAt > lineMoveRange.from
+      ? insertAt - (lineMoveRange.to - lineMoveRange.from)
+      : insertAt
+
+  const finalDocText =
+    docAfterRemoval.slice(0, adjustedInsertAt) +
+    movedLine +
+    docAfterRemoval.slice(adjustedInsertAt)
+
+  activeView.dispatch({
+    annotations: composerGeneratedSourceAnnotation.of(true),
+    changes: {
+      from: 0,
+      to: docText.length,
+      insert: finalDocText,
+    },
+  })
+}
+
 function getExpandedBlockRange(docText: string, block: ComposerBlock) {
   const sourceRange = getBlockSourceRange(block)
   if (!sourceRange) {
@@ -479,50 +539,83 @@ function getExpandedBlockRange(docText: string, block: ComposerBlock) {
   return sourceRange
 }
 
+function getFileHostDocId(block: ComposerBlock | null | undefined) {
+  if (!block || block.type !== 'file') {
+    return null
+  }
+
+  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
+}
+
+function getFileMoveInsertionPoint(
+  docText: string,
+  block: ComposerBlock,
+  targetBlock: ComposerBlock,
+  placement: 'before' | 'after'
+) {
+  const blockRange = getBlockSourceRange(block)
+  const blockHostDocId = getFileHostDocId(block)
+  if (
+    block.type !== 'file' ||
+    targetBlock.type !== 'file' ||
+    !blockRange ||
+    !blockHostDocId
+  ) {
+    return null
+  }
+
+  const targetRange = getBlockSourceRange(targetBlock)
+  if (!targetRange || targetRange.docId !== blockHostDocId) {
+    return null
+  }
+
+  const targetLineRange = getLineMoveRange(docText, targetRange)
+
+  return {
+    docId: targetRange.docId,
+    insertAt:
+      placement === 'before' ? targetLineRange.from : targetLineRange.to,
+  }
+}
+
 export function useComposerSourceSync(document: ComposerDocument | null) {
-  const view = useCodeMirrorViewContext()
-  const { openDocWithId, getCurrentDocumentId } = useEditorManagerContext()
-  const { currentDocument, currentDocumentId } = useEditorOpenDocContext()
+  const { openDocWithId } = useEditorManagerContext()
+  const { currentDocument } = useEditorOpenDocContext()
   const { deleteSummaryInDoc } = useProjectBlocks()
   const currentDocumentRef = useRef(currentDocument)
-  const currentDocumentIdRef = useRef(currentDocumentId)
 
   useEffect(() => {
     currentDocumentRef.current = currentDocument
   }, [currentDocument])
 
-  useEffect(() => {
-    currentDocumentIdRef.current = currentDocumentId
-  }, [currentDocumentId])
-
   const ensureDocReady = useCallback(
     async (docId: string, offset?: number) => {
-      if (currentDocumentIdRef.current !== docId) {
+      const activeDocument = currentDocumentRef.current
+      const isExpectedDocAttached =
+        activeDocument?.doc_id === docId && Boolean(activeDocument?.cm6?.view)
+
+      if (!isExpectedDocAttached) {
         await openDocWithId(docId, {
-          keepCurrentView: true,
           gotoOffset: offset ?? 0,
         })
       }
       await waitForDocInView(
-        getCurrentDocumentId,
         () => {
           const activeDocument = currentDocumentRef.current
           return {
             docId: activeDocument?.doc_id ?? null,
-            value: activeDocument?.getSnapshot() ?? null,
-            attachedToView: activeDocument?.cm6?.view === view,
+            viewReady: Boolean(activeDocument?.cm6?.view),
           }
         },
-        () => view.state.doc.toString(),
         docId
       )
 
       const activeView = currentDocumentRef.current?.cm6?.view
-      if (!activeView || activeView !== view) {
+      if (!activeView) {
         throw new Error('The source document is not attached to the active editor yet.')
       }
     },
-    [getCurrentDocumentId, openDocWithId, view]
+    [openDocWithId]
   )
 
   const applyMutation = useCallback(
@@ -538,7 +631,7 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
       await ensureDocReady(range.docId, range.from)
       const activeView = currentDocumentRef.current?.cm6?.view
 
-      if (!activeView || activeView !== view) {
+      if (!activeView) {
         throw new Error('The source document is not attached to the active editor.')
       }
 
@@ -582,38 +675,61 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
           return {}
         }
 
-        if (!block.parentId || block.parentId !== targetBlock.parentId) {
+        if (
+          (block.type !== 'file' || targetBlock.type !== 'file') &&
+          (!block.parentId || block.parentId !== targetBlock.parentId)
+        ) {
           throw new Error('Composer can only move blocks within the same parent.')
         }
 
+        const docText = activeView.state.doc.toString()
+        const fileInsertionPoint =
+          document &&
+          block.type === 'file' &&
+          targetBlock.type === 'file'
+            ? getFileMoveInsertionPoint(docText, block, targetBlock, placement)
+            : null
         const targetRange = getBlockSourceRange(targetBlock)
-        if (!targetRange || targetRange.docId !== range.docId) {
+
+        if (
+          !fileInsertionPoint &&
+          (!targetRange || targetRange.docId !== range.docId)
+        ) {
           throw new Error('Composer can only move blocks within the same source document.')
         }
 
-        const docText = activeView.state.doc.toString()
         const dragRange = getExpandedBlockRange(docText, block)
-        const expandedTargetRange = getExpandedBlockRange(docText, targetBlock)
+        const expandedTargetRange = fileInsertionPoint
+          ? null
+          : getExpandedBlockRange(docText, targetBlock)
 
-        if (!dragRange || !expandedTargetRange) {
+        if (!dragRange || (!expandedTargetRange && !fileInsertionPoint)) {
           throw new Error('Unable to determine block ranges for source reordering.')
         }
 
         if (
+          expandedTargetRange &&
           dragRange.from === expandedTargetRange.from &&
           dragRange.to === expandedTargetRange.to
         ) {
           return {}
         }
 
-        const insertAt =
-          placement === 'before' ? expandedTargetRange.from : expandedTargetRange.to
+        const insertAt = fileInsertionPoint
+          ? fileInsertionPoint.insertAt
+          : placement === 'before'
+            ? expandedTargetRange!.from
+            : expandedTargetRange!.to
 
         if (insertAt >= dragRange.from && insertAt <= dragRange.to) {
           return {}
         }
 
-        dispatchBlockMove(activeView, dragRange, insertAt)
+        if (block.type === 'file' && targetBlock.type === 'file') {
+          dispatchFileIncludeMove(activeView, dragRange, insertAt)
+        } else {
+          dispatchBlockMove(activeView, dragRange, insertAt)
+        }
         return {}
       }
 
@@ -657,7 +773,7 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
         deletedRange: deletionRange,
       }
     },
-    [deleteSummaryInDoc, document, ensureDocReady, view]
+    [deleteSummaryInDoc, document, ensureDocReady]
   )
 
   return {

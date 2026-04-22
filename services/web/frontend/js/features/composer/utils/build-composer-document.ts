@@ -9,6 +9,7 @@ import type {
   ComposerBlockType,
   ComposerDocument,
   ComposerDocumentBlock,
+  ComposerFileBlock,
   ComposerSourceDocument,
   ComposerSourceLink,
   FigureBlock,
@@ -168,6 +169,47 @@ export function buildComposerDocument(params: {
       sections: docExtraction.sections ?? [],
     }
 
+    const fileBlockId = createStableId('file', docExtraction.docId)
+    const fileBlock: ComposerFileBlock = {
+      id: fileBlockId,
+      type: 'file',
+      parentId: ROOT_BLOCK_ID,
+      childIds: [],
+      order: getChildCount(blocks, ROOT_BLOCK_ID),
+      docId: docExtraction.docId,
+      title: docExtraction.name,
+      content: docExtraction.path,
+      hostDocId: docExtraction.includedByDocId ?? null,
+      includeCommandFrom: docExtraction.includeCommandFrom,
+      includeCommandTo: docExtraction.includeCommandTo,
+      summary: createEmptySummary(),
+      sourceLinks:
+        docExtraction.includedByDocId !== undefined &&
+        docExtraction.includedByDocId !== null &&
+        docExtraction.includeCommandFrom !== undefined &&
+        docExtraction.includeCommandTo !== undefined
+          ? [
+              createSourceLink({
+                projectId,
+                docId: docExtraction.includedByDocId,
+                sourceEntityId: `include:${docExtraction.docId}`,
+                from: docExtraction.includeCommandFrom,
+                to: docExtraction.includeCommandTo,
+                sourceText: docExtraction.path,
+                importedAt,
+              }),
+            ]
+          : [],
+      lastImportedAt: importedAt,
+    }
+
+    blocks[fileBlockId] = fileBlock
+    appendChild(blocks, ROOT_BLOCK_ID, fileBlockId)
+  })
+
+  ;(extractions ?? []).forEach(docExtraction => {
+    const fileBlockId = createStableId('file', docExtraction.docId)
+
     const sections = docExtraction.sections ?? []
     const paragraphs = docExtraction.paragraphs ?? []
     const sectionStack: Array<{ id: string; level: number }> = []
@@ -198,11 +240,12 @@ export function buildComposerDocument(params: {
       if (item.kind === 'section') {
         const { section } = item
         const type = getSectionBlockType(section.level)
+        const sectionEntityId =
+          section.id || `${section.level}:${section.from}:${section.title || ''}`
         const sectionId = createStableId(
-          type,
+          'section',
           docExtraction.docId,
-          section.level,
-          section.from
+          sectionEntityId
         )
 
         while (
@@ -215,7 +258,7 @@ export function buildComposerDocument(params: {
         const parentId =
           sectionStack.length > 0
             ? sectionStack[sectionStack.length - 1].id
-            : ROOT_BLOCK_ID
+            : fileBlockId
 
         const block: SectionBlock = {
           id: sectionId,
@@ -224,7 +267,8 @@ export function buildComposerDocument(params: {
           childIds: [],
           order: getChildCount(blocks, parentId),
           docId: docExtraction.docId,
-          sourceEntityId: sectionId,
+          paragraphId: sectionEntityId,
+          sourceEntityId: sectionEntityId,
           sectionTitle: section.title,
           sectionLevel: section.level,
           from: section.from,
@@ -235,7 +279,7 @@ export function buildComposerDocument(params: {
             createSourceLink({
               projectId,
               docId: docExtraction.docId,
-              sourceEntityId: sectionId,
+              sourceEntityId: sectionEntityId,
               from: section.from,
               to: section.to,
               sourceText: section.title,
@@ -256,14 +300,12 @@ export function buildComposerDocument(params: {
       const parentId =
         sectionStack.length > 0
           ? sectionStack[sectionStack.length - 1].id
-          : ROOT_BLOCK_ID
+          : fileBlockId
       const blockType = getParagraphBlockType(paragraph.environmentType)
       const blockId = createStableId(
         blockType,
         docExtraction.docId,
-        paragraph.id,
-        paragraph.from,
-        paragraph.to
+        paragraph.id
       )
       const baseBlock = {
         id: blockId,

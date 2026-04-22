@@ -9,9 +9,9 @@ export function getComposerOverviewEntryTargetId(
 
 export function getComposerOverviewSectionTargetId(
   docId: string,
-  from: number
+  sectionId: string
 ) {
-  return `${docId}:section:${from}`
+  return `${docId}:section:${sectionId}`
 }
 
 export function getComposerOverviewBlockTargetId(
@@ -20,9 +20,9 @@ export function getComposerOverviewBlockTargetId(
   if (
     (block.type === 'section' || block.type === 'subsection') &&
     block.docId &&
-    typeof block.from === 'number'
+    block.sourceEntityId
   ) {
-    return getComposerOverviewSectionTargetId(block.docId, block.from)
+    return getComposerOverviewSectionTargetId(block.docId, block.sourceEntityId)
   }
 
   const sourceLink = block.sourceLinks[0]

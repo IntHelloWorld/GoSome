@@ -165,6 +165,7 @@
     left: 8px;
     right: var(--spacing-03);
     height: 2px;
+    z-index: 1;
     border-radius: var(--border-radius-full);
     background-color: var(--schema-panel-highlight-color, #098842);
   }
@@ -175,6 +176,11 @@
 
   &--drop-after::after {
     bottom: 0;
+  }
+
+  &--drop-before,
+  &--drop-after {
+    background-color: var(--composer-editor-hover-bg-color);
   }
 }
 

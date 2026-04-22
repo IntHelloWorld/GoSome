@@ -16,7 +16,9 @@ import {
   extractSectionsFromTree,
   parseLatex,
 } from '../utils/latex-structure-extraction'
-import { getLegacyMarkerIdChanges } from '../utils/paragraph-markers'
+import { getParagraphMarkerIdChanges } from '../utils/paragraph-markers'
+import { getSectionMarkerFixChanges } from '../utils/section-markers'
+import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 interface ProjectStructureState {
   extractions: DocExtraction[]
@@ -34,22 +36,40 @@ function rangesOverlap(
 }
 
 const projectStructureCache = new Map<string, DocExtraction[]>()
+const EMPTY_EXTRACTIONS: DocExtraction[] = []
 
 export function useProjectStructure(view: EditorView | null) {
   const { projectId } = useProjectContext()
   const { getCurrentDocumentId } = useEditorManagerContext()
-  const cachedExtractions = projectStructureCache.get(projectId) ?? []
+  const cachedExtractions =
+    projectStructureCache.get(projectId) ?? EMPTY_EXTRACTIONS
   const [state, setState] = useState<ProjectStructureState>({
     extractions: cachedExtractions,
     loading: cachedExtractions.length === 0,
     error: null,
   })
+  const extractionsRef = useRef(cachedExtractions)
 
   useEffect(() => {
-    setState({
-      extractions: cachedExtractions,
-      loading: cachedExtractions.length === 0,
-      error: null,
+    extractionsRef.current = state.extractions
+  }, [state.extractions])
+
+  useEffect(() => {
+    setState(prev => {
+      const nextLoading = cachedExtractions.length === 0
+      if (
+        prev.extractions === cachedExtractions &&
+        prev.loading === nextLoading &&
+        prev.error === null
+      ) {
+        return prev
+      }
+
+      return {
+        extractions: cachedExtractions,
+        loading: nextLoading,
+        error: null,
+      }
     })
   }, [projectId, cachedExtractions])
 
@@ -58,10 +78,24 @@ export function useProjectStructure(view: EditorView | null) {
     docObj: any
     text: string
     extraction: DocExtraction | null
-  }>({ docId: null, docObj: null, text: '', extraction: null })
+    includeCommandRanges: Map<
+      string,
+      {
+        from?: number
+        to?: number
+      }
+    >
+  }>({
+    docId: null,
+    docObj: null,
+    text: '',
+    extraction: null,
+    includeCommandRanges: new Map(),
+  })
   const dirtyParagraphIdsRef = useRef(new Set<string>())
   const [liveTick, setLiveTick] = useState(0)
   const legacyMarkerFixTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sectionMarkerFixTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const getDocIdRef = useRef(getCurrentDocumentId)
   useEffect(() => {
@@ -76,7 +110,15 @@ export function useProjectStructure(view: EditorView | null) {
     }))
     try {
       const response = await getJSON<{
-        docs: { docId: string; name: string; path: string; content: string }[]
+        docs: {
+          docId: string
+          name: string
+          path: string
+          content: string
+          includedByDocId?: string | null
+          includeCommandFrom?: number
+          includeCommandTo?: number
+        }[]
       }>(`/project/${projectId}/doc-structures`)
 
       const newExtractions: DocExtraction[] = response.docs.map(doc => {
@@ -88,6 +130,9 @@ export function useProjectStructure(view: EditorView | null) {
           docId: doc.docId,
           name: doc.name,
           path: doc.path,
+          includedByDocId: doc.includedByDocId,
+          includeCommandFrom: doc.includeCommandFrom,
+          includeCommandTo: doc.includeCommandTo,
           sections,
           paragraphs,
         }
@@ -102,10 +147,8 @@ export function useProjectStructure(view: EditorView | null) {
   }, [projectId])
 
   useEffect(() => {
-    if (cachedExtractions.length === 0) {
-      fetchStructures()
-    }
-  }, [cachedExtractions.length, fetchStructures])
+    fetchStructures()
+  }, [fetchStructures])
 
   const updateDocExtraction = useCallback(
     (docId: string, updater: (extraction: DocExtraction) => DocExtraction) => {
@@ -209,12 +252,24 @@ export function useProjectStructure(view: EditorView | null) {
           ? { ...paragraph, isTextUnsynced: true }
           : paragraph
     )
+    const includeCommandRanges = new Map(
+      extractionsRef.current
+        .filter(extraction => extraction.includedByDocId === docId)
+        .map(extraction => [
+          extraction.docId,
+          {
+            from: extraction.includeCommandFrom,
+            to: extraction.includeCommandTo,
+          },
+        ])
+    )
 
     liveStateRef.current = {
       docId,
       docObj: cmDoc,
       text,
       extraction: { docId, name: '', path: '', sections, paragraphs },
+      includeCommandRanges,
     }
     setLiveTick(t => t + 1)
   }, [])
@@ -229,7 +284,7 @@ export function useProjectStructure(view: EditorView | null) {
 
       legacyMarkerFixTimerRef.current = setTimeout(() => {
         legacyMarkerFixTimerRef.current = null
-        const changes = getLegacyMarkerIdChanges(view.state.doc.toString())
+        const changes = getParagraphMarkerIdChanges(view.state.doc.toString())
         if (changes.length === 0) {
           return
         }
@@ -238,7 +293,31 @@ export function useProjectStructure(view: EditorView | null) {
       }, 0)
     }
 
+    const scheduleSectionMarkerFix = () => {
+      if (sectionMarkerFixTimerRef.current) {
+        clearTimeout(sectionMarkerFixTimerRef.current)
+      }
+
+      sectionMarkerFixTimerRef.current = setTimeout(() => {
+        sectionMarkerFixTimerRef.current = null
+        const text = view.state.doc.toString()
+        const tree =
+          ensureSyntaxTree(view.state, view.state.doc.length, 200) || parseLatex(text)
+        const sections = extractSectionsFromTree(text, tree)
+        const changes = getSectionMarkerFixChanges(text, sections)
+        if (changes.length === 0) {
+          return
+        }
+
+        view.dispatch({
+          annotations: composerGeneratedSourceAnnotation.of(true),
+          changes,
+        })
+      }, 0)
+    }
+
     scheduleLegacyMarkerFix()
+    scheduleSectionMarkerFix()
 
     if (view.state.doc !== liveStateRef.current.docObj) {
       doLiveExtract(view)
@@ -250,6 +329,30 @@ export function useProjectStructure(view: EditorView | null) {
       if (!update.docChanged) return
 
       scheduleLegacyMarkerFix()
+      scheduleSectionMarkerFix()
+
+      const isComposerGeneratedChange = update.transactions.some(transaction =>
+        Boolean(transaction.annotation(composerGeneratedSourceAnnotation))
+      )
+
+      if (isComposerGeneratedChange) {
+        const live = liveStateRef.current
+        if (live.extraction) {
+          liveStateRef.current = {
+            ...live,
+            docObj: update.state.doc,
+            text: update.state.doc.toString(),
+          }
+        }
+
+        if (debounceTimer) {
+          clearTimeout(debounceTimer)
+          debounceTimer = null
+        }
+
+        doLiveExtract(update.view)
+        return
+      }
 
       const live = liveStateRef.current
       if (live.extraction) {
@@ -277,11 +380,25 @@ export function useProjectStructure(view: EditorView | null) {
             isTextUnsynced: p.isTextUnsynced || affectedParagraphIds.has(p.id),
           })),
         }
+        const includeCommandRanges = new Map(live.includeCommandRanges)
+        includeCommandRanges.forEach((range, includedDocId) => {
+          includeCommandRanges.set(includedDocId, {
+            from:
+              range.from === undefined
+                ? undefined
+                : update.changes.mapPos(range.from, 1),
+            to:
+              range.to === undefined
+                ? undefined
+                : update.changes.mapPos(range.to, -1),
+          })
+        })
         liveStateRef.current = {
           ...live,
           docObj: update.state.doc,
           text: nextText,
           extraction: mapped,
+          includeCommandRanges,
         }
         setLiveTick(t => t + 1)
       }
@@ -305,11 +422,16 @@ export function useProjectStructure(view: EditorView | null) {
         clearTimeout(legacyMarkerFixTimerRef.current)
         legacyMarkerFixTimerRef.current = null
       }
+      if (sectionMarkerFixTimerRef.current) {
+        clearTimeout(sectionMarkerFixTimerRef.current)
+        sectionMarkerFixTimerRef.current = null
+      }
     }
   }, [doLiveExtract, view])
 
   const extractions = useMemo(() => {
-    const live = liveStateRef.current.extraction
+    const liveState = liveStateRef.current
+    const live = liveState.extraction
     if (!live) {
       return state.extractions
     }
@@ -317,7 +439,22 @@ export function useProjectStructure(view: EditorView | null) {
     let foundLiveDoc = false
     const merged = state.extractions.map(extraction => {
       if (extraction.docId !== live.docId) {
-        return extraction
+        if (extraction.includedByDocId !== live.docId) {
+          return extraction
+        }
+
+        const includeCommandRange = liveState.includeCommandRanges.get(
+          extraction.docId
+        )
+        if (!includeCommandRange) {
+          return extraction
+        }
+
+        return {
+          ...extraction,
+          includeCommandFrom: includeCommandRange.from,
+          includeCommandTo: includeCommandRange.to,
+        }
       }
       foundLiveDoc = true
       return {

@@ -30,6 +30,7 @@ interface ComposerBlockNodeProps {
 }
 
 const TYPE_ICON: Record<string, string> = {
+  file: 'description',
   section: 'article',
   subsection: 'segment',
   paragraph: 'notes',
@@ -47,6 +48,9 @@ function hasStatus(
 }
 
 function getDisplayText(block: ComposerBlock): string {
+  if (block.type === 'file') {
+    return block.title || block.content || 'Untitled File'
+  }
   if (block.type === 'section' || block.type === 'subsection') {
     return block.title || 'Untitled Section'
   }
@@ -60,6 +64,9 @@ function getDisplayText(block: ComposerBlock): string {
 }
 
 function getEditableValue(block: ComposerBlock): string {
+  if (block.type === 'file') {
+    return ''
+  }
   if (block.type === 'section' || block.type === 'subsection') {
     return block.title || ''
   }
@@ -109,13 +116,21 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const autosaveTimerRef = useRef<number | null>(null)
   const { activeTargetId, setActiveTargetId, focusRequest } =
     useComposerOverviewSync()
+  const isFile = block.type === 'file'
   const isSection = block.type === 'section' || block.type === 'subsection'
   const isCaptionBlock = block.type === 'figure' || block.type === 'table'
   const showStatus = hasStatus(block)
   const displayText = getDisplayText(block)
   const icon = TYPE_ICON[block.type] || 'notes'
   const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
-  const canDelete = block.type !== 'document'
+  const canDrag =
+    block.type !== 'document' &&
+    (block.type !== 'file' || Boolean(block.hostDocId || block.sourceLinks[0]?.docId))
+  const showDragHandle = canDrag
+  const canDelete = block.type !== 'document' && block.type !== 'file'
+  const canNavigateToSource = Boolean(
+    block.docId && (block.type === 'file' || block.sourceLinks.length > 0)
+  )
   const syncTargetId = getComposerOverviewBlockTargetId(block)
 
   useEffect(() => {
@@ -305,8 +320,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   return (
     <div
       className={classnames('composer-block-node', {
+        'composer-block-node--file': isFile,
         'composer-block-node--section': isSection,
-        'composer-block-node--leaf': !isSection,
+        'composer-block-node--leaf': !isSection && !isFile,
         'composer-block-node--editing': isFocused,
         'composer-block-node--dragging': isDragSource,
         'composer-block-node--drop-pending-source': isDropPendingSource,
@@ -319,16 +335,18 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       onDragOver={event => onDragOver(block, event)}
       onDrop={event => onDrop(block, event)}
     >
-      <button
-        type="button"
-        draggable={!isFocused && canDelete}
-        className="composer-block-node__drag-handle"
-        title={t('drag')}
-        onDragStart={event => onDragStart(block, event)}
-        onClick={handleDragHandleClick}
-      >
-        <MaterialIcon type="drag_indicator" />
-      </button>
+      {showDragHandle && (
+        <button
+          type="button"
+          draggable={!isFocused && canDrag}
+          className="composer-block-node__drag-handle"
+          title={t('drag')}
+          onDragStart={event => onDragStart(block, event)}
+          onClick={handleDragHandleClick}
+        >
+          <MaterialIcon type="drag_indicator" />
+        </button>
+      )}
 
       <span className="composer-block-node__icon">
         {showStatus ? (
@@ -394,7 +412,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         </button>
       )}
 
-      {block.sourceLinks.length > 0 && (
+      {canNavigateToSource && (
         <button
           type="button"
           className="composer-block-node__source-link"

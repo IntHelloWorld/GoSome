@@ -29,40 +29,196 @@ interface DragState {
 }
 
 interface PendingMoveState {
-  blockKey: string
+  paragraphId: string
   parentId: string
-  expectedChildKeys: string[]
+  expectedParagraphIds: string[]
 }
 
-function getBlockStableKey(block: ComposerBlock) {
-  return block.paragraphId ?? block.sourceEntityId ?? block.id
+function getBlockIdentity(block: ComposerBlock) {
+  return block.paragraphId ?? block.id
+}
+
+function getFileHostDocId(block: ComposerBlock | null | undefined) {
+  if (!block || block.type !== 'file') {
+    return null
+  }
+
+  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
+}
+
+function getFileDepthById(
+  blocks: Record<string, ComposerBlock>,
+  fileBlockId: string,
+  depthCache: Map<string, number>
+) {
+  const cached = depthCache.get(fileBlockId)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const fileBlock = blocks[fileBlockId]
+  if (!fileBlock || fileBlock.type !== 'file') {
+    depthCache.set(fileBlockId, 0)
+    return 0
+  }
+
+  const hostDocId = getFileHostDocId(fileBlock)
+  if (!hostDocId) {
+    depthCache.set(fileBlockId, 0)
+    return 0
+  }
+
+  const hostBlock = Object.values(blocks).find(
+    block => block.type === 'file' && block.docId === hostDocId
+  )
+  const depth = hostBlock
+    ? getFileDepthById(blocks, hostBlock.id, depthCache) + 1
+    : 0
+  depthCache.set(fileBlockId, depth)
+  return depth
+}
+
+function getFileSubtreeRange(
+  siblingIds: string[],
+  blocks: Record<string, ComposerBlock>,
+  fileBlockId: string
+) {
+  const start = siblingIds.indexOf(fileBlockId)
+  if (start === -1) {
+    return null
+  }
+
+  const currentBlock = blocks[fileBlockId]
+  if (!currentBlock || currentBlock.type !== 'file') {
+    return null
+  }
+
+  const depthCache = new Map<string, number>()
+  const currentDepth = getFileDepthById(blocks, fileBlockId, depthCache)
+  let end = start + 1
+
+  while (end < siblingIds.length) {
+    const nextBlock = blocks[siblingIds[end]]
+    if (!nextBlock || nextBlock.type !== 'file') {
+      end += 1
+      continue
+    }
+
+    if (getFileDepthById(blocks, nextBlock.id, depthCache) <= currentDepth) {
+      break
+    }
+
+    end += 1
+  }
+
+  return { start, end }
+}
+
+function getExpectedFileOrder(
+  siblingIds: string[],
+  blocks: Record<string, ComposerBlock>,
+  draggedBlockId: string,
+  targetBlockId: string,
+  placement: 'before' | 'after'
+) {
+  const draggedBlock = blocks[draggedBlockId]
+  const targetBlock = blocks[targetBlockId]
+  if (
+    !draggedBlock ||
+    !targetBlock ||
+    draggedBlock.type !== 'file' ||
+    targetBlock.type !== 'file'
+  ) {
+    return null
+  }
+
+  if (getFileHostDocId(draggedBlock) !== getFileHostDocId(targetBlock)) {
+    return null
+  }
+
+  const draggedRange = getFileSubtreeRange(siblingIds, blocks, draggedBlockId)
+  const targetRange = getFileSubtreeRange(siblingIds, blocks, targetBlockId)
+  if (!draggedRange || !targetRange) {
+    return null
+  }
+
+  const draggedIds = siblingIds.slice(draggedRange.start, draggedRange.end)
+  const remainingIds = siblingIds.filter(id => !draggedIds.includes(id))
+  const adjustedTargetStart =
+    targetRange.start > draggedRange.start
+      ? targetRange.start - draggedIds.length
+      : targetRange.start
+  const adjustedTargetEnd =
+    targetRange.end > draggedRange.end
+      ? targetRange.end - draggedIds.length
+      : targetRange.end
+  const insertIndex =
+    placement === 'before' ? adjustedTargetStart : adjustedTargetEnd
+
+  remainingIds.splice(insertIndex, 0, ...draggedIds)
+  return remainingIds
+}
+
+function canReorderBlocks(
+  draggedBlock: ComposerBlock | null | undefined,
+  targetBlock: ComposerBlock | null | undefined,
+  placement?: 'before' | 'after'
+) {
+  if (!draggedBlock || !targetBlock || draggedBlock.id === targetBlock.id) {
+    return false
+  }
+
+  const involvesFile =
+    draggedBlock.type === 'file' || targetBlock.type === 'file'
+
+  if (!involvesFile) {
+    if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
+      return false
+    }
+
+    return true
+  }
+
+  if (draggedBlock.type !== 'file' || targetBlock.type !== 'file') {
+    return false
+  }
+
+  const draggedHostDocId = getFileHostDocId(draggedBlock)
+  if (!draggedHostDocId) {
+    return false
+  }
+
+  const targetHostDocId = getFileHostDocId(targetBlock)
+  return Boolean(targetHostDocId && draggedHostDocId === targetHostDocId)
 }
 
 function getReorderedKeys(
-  childKeys: string[],
-  draggedBlockKey: string,
-  targetBlockKey: string,
+  childParagraphIds: string[],
+  draggedParagraphId: string,
+  targetParagraphId: string,
   placement: 'before' | 'after'
 ) {
-  const draggedIndex = childKeys.indexOf(draggedBlockKey)
-  const targetIndex = childKeys.indexOf(targetBlockKey)
+  const draggedIndex = childParagraphIds.indexOf(draggedParagraphId)
+  const targetIndex = childParagraphIds.indexOf(targetParagraphId)
 
   if (draggedIndex === -1 || targetIndex === -1) {
     return null
   }
 
-  const nextChildKeys = childKeys.filter(key => key !== draggedBlockKey)
-  const filteredTargetIndex = nextChildKeys.indexOf(targetBlockKey)
+  const nextChildParagraphIds = childParagraphIds.filter(
+    paragraphId => paragraphId !== draggedParagraphId
+  )
+  const filteredTargetIndex = nextChildParagraphIds.indexOf(targetParagraphId)
   if (filteredTargetIndex === -1) {
     return null
   }
 
   const rawInsertIndex =
     placement === 'after' ? filteredTargetIndex + 1 : filteredTargetIndex
-  const insertIndex = Math.min(rawInsertIndex, nextChildKeys.length)
-  nextChildKeys.splice(insertIndex, 0, draggedBlockKey)
+  const insertIndex = Math.min(rawInsertIndex, nextChildParagraphIds.length)
+  nextChildParagraphIds.splice(insertIndex, 0, draggedParagraphId)
 
-  return nextChildKeys
+  return nextChildParagraphIds
 }
 
 const STAT_ITEMS = [
@@ -123,17 +279,18 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       return
     }
 
-    const currentChildKeys =
+    const currentChildParagraphIds =
       (composerDocument.blocks[pendingMoveState.parentId]?.childIds ?? [])
         .map(childId => composerDocument.blocks[childId])
         .filter(Boolean)
-        .map(getBlockStableKey)
+        .map(getBlockIdentity)
 
     if (
-      currentChildKeys.length === pendingMoveState.expectedChildKeys.length &&
-      currentChildKeys.every(
-        (childKey, index) =>
-          childKey === pendingMoveState.expectedChildKeys[index]
+      currentChildParagraphIds.length ===
+        pendingMoveState.expectedParagraphIds.length &&
+      currentChildParagraphIds.every(
+        (paragraphId, index) =>
+          paragraphId === pendingMoveState.expectedParagraphIds[index]
       )
     ) {
       setPendingMoveState(null)
@@ -183,6 +340,14 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
   const handleNavigateToSource = useCallback(
     (block: ComposerBlock) => {
+      if (block.type === 'file' && block.docId) {
+        openDocWithId(block.docId, {
+          gotoOffset: 0,
+          keepCurrentView: true,
+        })
+        return
+      }
+
       const link = block.sourceLinks[0]
       if (!link) return
       openDocWithId(link.docId, {
@@ -244,19 +409,17 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         return
       }
 
-      if (
-        currentDragState.blockId === block.id ||
-        !currentDragState.parentId ||
-        currentDragState.parentId !== block.parentId
-      ) {
+      const draggedBlock = composerDocument.blocks[currentDragState.blockId]
+      const rect = event.currentTarget.getBoundingClientRect()
+      const placement =
+        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+      const isAllowed = canReorderBlocks(draggedBlock, block, placement)
+
+      if (!isAllowed) {
         return
       }
 
       event.preventDefault()
-
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement =
-        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
 
       setDragState(prev => {
         if (!prev) {
@@ -274,7 +437,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         }
       })
     },
-    []
+    [composerDocument.blocks]
   )
 
   const handleDragEnter = useCallback(
@@ -291,35 +454,43 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         return
       }
 
-      if (
-        currentDragState.blockId === block.id ||
-        !currentDragState.parentId ||
-        currentDragState.parentId !== block.parentId
-      ) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const placement =
+        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+      const draggedBlock = composerDocument.blocks[currentDragState.blockId]
+
+      const isAllowed = canReorderBlocks(draggedBlock, block, placement)
+
+      if (!isAllowed) {
         setDragState(null)
         return
       }
 
       event.preventDefault()
 
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement =
-        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-
       const parent = composerDocument.blocks[currentDragState.parentId]
-      const expectedChildKeys = parent
-        ? getReorderedKeys(
-            parent.childIds
-              .map(childId => composerDocument.blocks[childId])
-              .filter(Boolean)
-              .map(getBlockStableKey),
-            getBlockStableKey(composerDocument.blocks[currentDragState.blockId]),
-            getBlockStableKey(block),
-            placement
-          )
+      const expectedParagraphIds = parent
+        ? block.type === 'file' &&
+          draggedBlock?.type === 'file'
+          ? getExpectedFileOrder(
+              parent.childIds,
+              composerDocument.blocks,
+              currentDragState.blockId,
+              block.id,
+              placement
+            )?.map(id => getBlockIdentity(composerDocument.blocks[id]))
+          : getReorderedKeys(
+              parent.childIds
+                .map(childId => composerDocument.blocks[childId])
+                .filter(Boolean)
+                .map(getBlockIdentity),
+              getBlockIdentity(composerDocument.blocks[currentDragState.blockId]),
+              getBlockIdentity(block),
+              placement
+            )
         : null
 
-      if (!currentDragState.parentId || !expectedChildKeys) {
+      if (!currentDragState.parentId || !expectedParagraphIds) {
         setDragState(current =>
           current?.sessionId === currentDragState.sessionId ? null : current
         )
@@ -327,9 +498,11 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       }
 
       setPendingMoveState({
-        blockKey: getBlockStableKey(composerDocument.blocks[currentDragState.blockId]),
+        paragraphId: getBlockIdentity(
+          composerDocument.blocks[currentDragState.blockId]
+        ),
         parentId: currentDragState.parentId,
-        expectedChildKeys,
+        expectedParagraphIds,
       })
 
       setDragState(current =>
@@ -344,7 +517,10 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
       if (!didMove) {
         setPendingMoveState(current =>
-          current?.blockId === currentDragState.blockId ? null : current
+          current?.paragraphId ===
+            getBlockIdentity(composerDocument.blocks[currentDragState.blockId])
+            ? null
+            : current
         )
       }
     },
@@ -361,17 +537,19 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     (parentId: string, depth: number) => {
       const children = getOrderedChildren(parentId)
       return children.map(child => {
-        const childKey = getBlockStableKey(child)
+        const childParagraphId = getBlockIdentity(child)
         const dropIndicator =
           dragState?.targetBlockId === child.id ? dragState.placement : null
 
         return (
-          <React.Fragment key={childKey}>
+          <React.Fragment key={childParagraphId}>
             <ComposerBlockNode
               block={child}
               depth={depth}
               isDragSource={dragState?.blockId === child.id}
-              isDropPendingSource={pendingMoveState?.blockKey === childKey}
+              isDropPendingSource={
+                pendingMoveState?.paragraphId === childParagraphId
+              }
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
               onUpdateBlock={onUpdateBlock}
@@ -396,6 +574,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       handleNavigateToSource,
       onDeleteBlock,
       onUpdateBlock,
+      pendingMoveState,
     ]
   )
 

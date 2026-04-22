@@ -33,6 +33,7 @@ interface OverviewEntry {
 }
 
 interface SectionNode {
+  id: string
   title: string
   level: number  // normalized (1-based)
   from: number   // character offset in document
@@ -63,6 +64,7 @@ function buildStructureTree(
     const normalizedLevel = section.level - minLevel + 1
 
     const node: SectionNode = {
+      id: section.id,
       title: section.title || '',
       level: normalizedLevel,
       from: section.from,
@@ -261,7 +263,7 @@ export const SchemaPanelOverviewFile = React.memo<SchemaPanelOverviewFileProps>(
         {/* Section tree */}
         {sectionTree.map((section, idx) => (
           <SectionTreeView
-            key={`${section.title}-${idx}`}
+            key={section.id || `${section.title}-${idx}`}
             section={section}
             entryLabels={entryLabels}
             activeTargetId={activeTargetId}
@@ -314,7 +316,7 @@ const SectionTreeView: React.FC<{
 }) => {
   const hasChildren = section.entries.length > 0 || section.children.length > 0
   const indentPixels = 10
-  const sectionTargetId = getComposerOverviewSectionTargetId(docId, section.from)
+  const sectionTargetId = getComposerOverviewSectionTargetId(docId, section.id)
 
   return (
     <div className="schema-panel-overview-section">
