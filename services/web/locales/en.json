@@ -419,6 +419,8 @@
   "composer_editor_retry": "Retry",
   "composer_editor_textarea_label": "Composer document",
   "composer_block_empty": "(empty)",
+  "composer_confirm_delete_block": "Delete this block and its source content? This action cannot be undone.",
+  "composer_delete_block": "Delete block",
   "composer_go_to_source": "Go to source",
   "collaborate_easily_on_your_projects": "Collaborate easily on your projects. Work on longer or more complex docs.",
   "collaborate_online_and_offline": "Collaborate online and offline, using your own workflow",

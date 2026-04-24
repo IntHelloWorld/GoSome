@@ -377,6 +377,8 @@
   "composer_editor_retry": "重试",
   "composer_editor_textarea_label": "Composer 文档",
   "composer_block_empty": "（空）",
+  "composer_confirm_delete_block": "删除此 block 及其源内容？此操作无法撤销。",
+  "composer_delete_block": "删除 block",
   "composer_go_to_source": "跳转到源位置",
   "collaborate_easily_on_your_projects": "轻松协作您的项目。处理更长或更复杂的文档。",
   "collaborate_online_and_offline": "使用自己的工作流进行在线和离线协作",

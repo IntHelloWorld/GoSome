@@ -303,6 +303,8 @@
   "composer_editor_retry": "",
   "composer_editor_textarea_label": "",
   "composer_block_empty": "",
+  "composer_confirm_delete_block": "",
+  "composer_delete_block": "",
   "composer_go_to_source": "",
   "collaborate_online_and_offline": "",
   "collaborator_chat": "",

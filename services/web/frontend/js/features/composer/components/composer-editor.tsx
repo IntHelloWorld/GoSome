@@ -12,6 +12,7 @@ import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
 import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
@@ -28,6 +29,7 @@ function ComposerEditor() {
   const { features } = useProjectContext()
   const activeEditorTheme = useActiveEditorTheme()
   const { currentDocumentId } = useEditorOpenDocContext()
+  const { showGenericConfirmModal } = useModalsContext()
   const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
   const { setComposerSyncAvailable } = useComposerOverviewSync()
   const {
@@ -245,10 +247,18 @@ function ComposerEditor() {
     })
   }
 
-  const handleDeleteBlock = async (block: ComposerBlock) => {
-    await dispatchComposerCommand({
-      type: 'delete-block',
-      blockId: block.id,
+  const handleDeleteBlock = (block: ComposerBlock) => {
+    showGenericConfirmModal({
+      title: t('composer_delete_block'),
+      message: t('composer_confirm_delete_block'),
+      confirmLabel: t('delete'),
+      primaryVariant: 'danger',
+      onConfirm: () => {
+        void dispatchComposerCommand({
+          type: 'delete-block',
+          blockId: block.id,
+        })
+      },
     })
   }
 
