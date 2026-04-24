@@ -11,6 +11,7 @@ import { hashText } from '../utils/hash-text'
 import { insertComposerParagraphRelativeToSource } from '@/features/source-editor/utils/composer-paragraphs'
 import { debounce } from 'lodash'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import { getComposerIdentityId } from '@/features/composer/types/composer'
 import type { ParagraphEntryBlock } from '../utils/project-block-views'
 import {
   isRenderableParagraphBlock,
@@ -78,8 +79,9 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   const paragraphBlocksById = useMemo(() => {
     const map = new Map<string, ParagraphEntryBlock>()
     for (const block of paragraphBlocks) {
-      if (block.paragraphId) {
-        map.set(block.paragraphId, block)
+      const paragraphId = getComposerIdentityId(block, 'paragraph')
+      if (paragraphId) {
+        map.set(paragraphId, block)
       }
     }
     return map

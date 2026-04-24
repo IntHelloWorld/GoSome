@@ -9,6 +9,11 @@ import { ComposerBlockDragLayer } from './composer-block-drag-layer'
 import { ComposerBlockNode } from './composer-block-node'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import type { BlockStats } from '../hooks/use-composer-document-state'
+import {
+  canDragBlock,
+  canMoveBlock,
+  type ComposerBlockMoveSlot,
+} from '../utils/composer-block-move'
 
 interface ComposerBlockTreeProps {
   document: ComposerDocument
@@ -17,7 +22,7 @@ interface ComposerBlockTreeProps {
   onMoveBlock: (
     draggedBlockId: string,
     targetBlockId: string,
-    placement?: 'before' | 'after'
+    slot?: ComposerBlockMoveSlot
   ) => Promise<boolean>
   onDeleteBlock: (block: ComposerBlock) => void
 }
@@ -25,203 +30,15 @@ interface ComposerBlockTreeProps {
 interface DragState {
   sessionId: number
   blockId: string
-  parentId: string | null
   targetBlockId: string | null
-  placement: 'before' | 'after' | null
+  slot: ComposerBlockMoveSlot | null
   initialCursor: { x: number; y: number } | null
 }
 
 interface PendingMoveState {
-  paragraphId: string
-  parentId: string
-  expectedParagraphIds: string[]
-}
-
-function getBlockIdentity(block: ComposerBlock) {
-  return block.paragraphId ?? block.id
-}
-
-function getFileHostDocId(block: ComposerBlock | null | undefined) {
-  if (!block || block.type !== 'file') {
-    return null
-  }
-
-  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
-}
-
-function getFileDepthById(
-  blocks: Record<string, ComposerBlock>,
-  fileBlockId: string,
-  depthCache: Map<string, number>
-) {
-  const cached = depthCache.get(fileBlockId)
-  if (cached !== undefined) {
-    return cached
-  }
-
-  const fileBlock = blocks[fileBlockId]
-  if (!fileBlock || fileBlock.type !== 'file') {
-    depthCache.set(fileBlockId, 0)
-    return 0
-  }
-
-  const hostDocId = getFileHostDocId(fileBlock)
-  if (!hostDocId) {
-    depthCache.set(fileBlockId, 0)
-    return 0
-  }
-
-  const hostBlock = Object.values(blocks).find(
-    block => block.type === 'file' && block.docId === hostDocId
-  )
-  const depth = hostBlock
-    ? getFileDepthById(blocks, hostBlock.id, depthCache) + 1
-    : 0
-  depthCache.set(fileBlockId, depth)
-  return depth
-}
-
-function getFileSubtreeRange(
-  siblingIds: string[],
-  blocks: Record<string, ComposerBlock>,
-  fileBlockId: string
-) {
-  const start = siblingIds.indexOf(fileBlockId)
-  if (start === -1) {
-    return null
-  }
-
-  const currentBlock = blocks[fileBlockId]
-  if (!currentBlock || currentBlock.type !== 'file') {
-    return null
-  }
-
-  const depthCache = new Map<string, number>()
-  const currentDepth = getFileDepthById(blocks, fileBlockId, depthCache)
-  let end = start + 1
-
-  while (end < siblingIds.length) {
-    const nextBlock = blocks[siblingIds[end]]
-    if (!nextBlock || nextBlock.type !== 'file') {
-      end += 1
-      continue
-    }
-
-    if (getFileDepthById(blocks, nextBlock.id, depthCache) <= currentDepth) {
-      break
-    }
-
-    end += 1
-  }
-
-  return { start, end }
-}
-
-function getExpectedFileOrder(
-  siblingIds: string[],
-  blocks: Record<string, ComposerBlock>,
-  draggedBlockId: string,
-  targetBlockId: string,
-  placement: 'before' | 'after'
-) {
-  const draggedBlock = blocks[draggedBlockId]
-  const targetBlock = blocks[targetBlockId]
-  if (
-    !draggedBlock ||
-    !targetBlock ||
-    draggedBlock.type !== 'file' ||
-    targetBlock.type !== 'file'
-  ) {
-    return null
-  }
-
-  if (getFileHostDocId(draggedBlock) !== getFileHostDocId(targetBlock)) {
-    return null
-  }
-
-  const draggedRange = getFileSubtreeRange(siblingIds, blocks, draggedBlockId)
-  const targetRange = getFileSubtreeRange(siblingIds, blocks, targetBlockId)
-  if (!draggedRange || !targetRange) {
-    return null
-  }
-
-  const draggedIds = siblingIds.slice(draggedRange.start, draggedRange.end)
-  const remainingIds = siblingIds.filter(id => !draggedIds.includes(id))
-  const adjustedTargetStart =
-    targetRange.start > draggedRange.start
-      ? targetRange.start - draggedIds.length
-      : targetRange.start
-  const adjustedTargetEnd =
-    targetRange.end > draggedRange.end
-      ? targetRange.end - draggedIds.length
-      : targetRange.end
-  const insertIndex =
-    placement === 'before' ? adjustedTargetStart : adjustedTargetEnd
-
-  remainingIds.splice(insertIndex, 0, ...draggedIds)
-  return remainingIds
-}
-
-function canReorderBlocks(
-  draggedBlock: ComposerBlock | null | undefined,
-  targetBlock: ComposerBlock | null | undefined,
-  placement?: 'before' | 'after'
-) {
-  if (!draggedBlock || !targetBlock || draggedBlock.id === targetBlock.id) {
-    return false
-  }
-
-  const involvesFile =
-    draggedBlock.type === 'file' || targetBlock.type === 'file'
-
-  if (!involvesFile) {
-    if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
-      return false
-    }
-
-    return true
-  }
-
-  if (draggedBlock.type !== 'file' || targetBlock.type !== 'file') {
-    return false
-  }
-
-  const draggedHostDocId = getFileHostDocId(draggedBlock)
-  if (!draggedHostDocId) {
-    return false
-  }
-
-  const targetHostDocId = getFileHostDocId(targetBlock)
-  return Boolean(targetHostDocId && draggedHostDocId === targetHostDocId)
-}
-
-function getReorderedKeys(
-  childParagraphIds: string[],
-  draggedParagraphId: string,
-  targetParagraphId: string,
-  placement: 'before' | 'after'
-) {
-  const draggedIndex = childParagraphIds.indexOf(draggedParagraphId)
-  const targetIndex = childParagraphIds.indexOf(targetParagraphId)
-
-  if (draggedIndex === -1 || targetIndex === -1) {
-    return null
-  }
-
-  const nextChildParagraphIds = childParagraphIds.filter(
-    paragraphId => paragraphId !== draggedParagraphId
-  )
-  const filteredTargetIndex = nextChildParagraphIds.indexOf(targetParagraphId)
-  if (filteredTargetIndex === -1) {
-    return null
-  }
-
-  const rawInsertIndex =
-    placement === 'after' ? filteredTargetIndex + 1 : filteredTargetIndex
-  const insertIndex = Math.min(rawInsertIndex, nextChildParagraphIds.length)
-  nextChildParagraphIds.splice(insertIndex, 0, draggedParagraphId)
-
-  return nextChildParagraphIds
+  blockId: string
+  parentId: string | null
+  order: number
 }
 
 const STAT_ITEMS = [
@@ -232,6 +49,14 @@ const STAT_ITEMS = [
   { key: 'generating', icon: 'sync', field: 'generating' as const },
   { key: 'error', icon: 'error', field: 'errored' as const },
 ] as const
+
+function canTargetAcceptFirstChild(block: ComposerBlock) {
+  return (
+    block.type === 'file' ||
+    block.type === 'section' ||
+    block.type === 'subsection'
+  )
+}
 
 export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
   stats,
@@ -281,29 +106,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   }, [dragState])
 
   useEffect(() => {
-    if (!pendingMoveState) {
-      return
-    }
-
-    const currentChildParagraphIds =
-      (composerDocument.blocks[pendingMoveState.parentId]?.childIds ?? [])
-        .map(childId => composerDocument.blocks[childId])
-        .filter(Boolean)
-        .map(getBlockIdentity)
-
-    if (
-      currentChildParagraphIds.length ===
-        pendingMoveState.expectedParagraphIds.length &&
-      currentChildParagraphIds.every(
-        (paragraphId, index) =>
-          paragraphId === pendingMoveState.expectedParagraphIds[index]
-      )
-    ) {
-      setPendingMoveState(null)
-    }
-  }, [composerDocument.blocks, pendingMoveState])
-
-  useEffect(() => {
     if (!dragState) {
       return
     }
@@ -350,20 +152,21 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       openSchemaPanel()
       setSchemaPanelView('cur_file')
 
-      if (block.type === 'file' && block.docId) {
-        openDocWithId(block.docId, {
-          gotoOffset: 0,
+      const link = block.sourceLinks[0]
+      if (link) {
+        openDocWithId(link.docId, {
+          gotoOffset: link.from ?? 0,
           keepCurrentView: true,
         })
         return
       }
 
-      const link = block.sourceLinks[0]
-      if (!link) return
-      openDocWithId(link.docId, {
-        gotoOffset: link.from ?? 0,
-        keepCurrentView: true,
-      })
+      if (block.type === 'file' && block.docId) {
+        openDocWithId(block.docId, {
+          gotoOffset: 0,
+          keepCurrentView: true,
+        })
+      }
     },
     [openDocWithId, openSchemaPanel, setSchemaPanelView, setShowVisual]
   )
@@ -400,14 +203,30 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       setDragState({
         sessionId: dragSessionIdRef.current,
         blockId: block.id,
-        parentId: block.parentId,
         initialCursor: {
           x: event.clientX,
           y: event.clientY,
         },
         targetBlockId: null,
-        placement: null,
+        slot: null,
       })
+    },
+    []
+  )
+
+  const getDropSlot = useCallback(
+    (block: ComposerBlock, element: HTMLDivElement, clientX: number) => {
+      if (!canTargetAcceptFirstChild(block)) {
+        return 'after-sibling' as const
+      }
+
+      const rect = element.getBoundingClientRect()
+      const paddingLeft = Number.parseFloat(
+        window.getComputedStyle(element).paddingLeft || '0'
+      )
+      const firstChildThreshold = rect.left + paddingLeft + 12
+
+      return clientX >= firstChildThreshold ? 'first-child' : 'after-sibling'
     },
     []
   )
@@ -420,12 +239,30 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       }
 
       const draggedBlock = composerDocument.blocks[currentDragState.blockId]
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement =
-        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-      const isAllowed = canReorderBlocks(draggedBlock, block, placement)
+      const slot = getDropSlot(block, event.currentTarget, event.clientX)
+      const isAllowed = canMoveBlock(
+        composerDocument,
+        draggedBlock,
+        block,
+        slot
+      )
 
       if (!isAllowed) {
+        setDragState(prev => {
+          if (
+            !prev ||
+            prev.sessionId !== currentDragState.sessionId ||
+            (!prev.targetBlockId && !prev.slot)
+          ) {
+            return prev
+          }
+
+          return {
+            ...prev,
+            targetBlockId: null,
+            slot: null,
+          }
+        })
         return
       }
 
@@ -436,18 +273,18 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
           return prev
         }
 
-        if (prev.targetBlockId === block.id && prev.placement === placement) {
+        if (prev.targetBlockId === block.id && prev.slot === slot) {
           return prev
         }
 
         return {
           ...prev,
           targetBlockId: block.id,
-          placement,
+          slot,
         }
       })
     },
-    [composerDocument.blocks]
+    [composerDocument, composerDocument.blocks, getDropSlot]
   )
 
   const handleDragEnter = useCallback(
@@ -464,12 +301,15 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         return
       }
 
-      const rect = event.currentTarget.getBoundingClientRect()
-      const placement =
-        event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
       const draggedBlock = composerDocument.blocks[currentDragState.blockId]
+      const slot = getDropSlot(block, event.currentTarget, event.clientX)
 
-      const isAllowed = canReorderBlocks(draggedBlock, block, placement)
+      const isAllowed = canMoveBlock(
+        composerDocument,
+        draggedBlock,
+        block,
+        slot
+      )
 
       if (!isAllowed) {
         setDragState(null)
@@ -478,63 +318,115 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
       event.preventDefault()
 
-      const parent = composerDocument.blocks[currentDragState.parentId]
-      const expectedParagraphIds = parent
-        ? block.type === 'file' &&
-          draggedBlock?.type === 'file'
-          ? getExpectedFileOrder(
-              parent.childIds,
-              composerDocument.blocks,
-              currentDragState.blockId,
-              block.id,
-              placement
-            )?.map(id => getBlockIdentity(composerDocument.blocks[id]))
-          : getReorderedKeys(
-              parent.childIds
-                .map(childId => composerDocument.blocks[childId])
-                .filter(Boolean)
-                .map(getBlockIdentity),
-              getBlockIdentity(composerDocument.blocks[currentDragState.blockId]),
-              getBlockIdentity(block),
-              placement
-            )
-        : null
-
-      if (!currentDragState.parentId || !expectedParagraphIds) {
-        setDragState(current =>
-          current?.sessionId === currentDragState.sessionId ? null : current
-        )
-        return
-      }
-
       setPendingMoveState({
-        paragraphId: getBlockIdentity(
-          composerDocument.blocks[currentDragState.blockId]
-        ),
-        parentId: currentDragState.parentId,
-        expectedParagraphIds,
+        blockId: currentDragState.blockId,
+        parentId: draggedBlock?.parentId ?? null,
+        order: draggedBlock?.order ?? 0,
       })
 
       setDragState(current =>
         current?.sessionId === currentDragState.sessionId ? null : current
       )
 
-      const didMove = await onMoveBlock(
-        currentDragState.blockId,
-        block.id,
-        placement
-      )
-
-      if (!didMove) {
+      try {
+        await onMoveBlock(
+          currentDragState.blockId,
+          block.id,
+          slot
+        )
+      } finally {
         setPendingMoveState(current =>
-          current?.paragraphId ===
-            getBlockIdentity(composerDocument.blocks[currentDragState.blockId])
-            ? null
-            : current
+          current?.blockId === currentDragState.blockId ? null : current
         )
       }
     },
-    [composerDocument.blocks, onMoveBlock]
+    [composerDocument, composerDocument.blocks, getDropSlot, onMoveBlock]
+  )
+
+  const handleRootDragOver = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const currentDragState = dragStateRef.current
+      if (!currentDragState) {
+        return
+      }
+
+      const draggedBlock = composerDocument.blocks[currentDragState.blockId]
+      const rootBlock = composerDocument.blocks[composerDocument.rootId]
+      if (
+        !canMoveBlock(composerDocument, draggedBlock, rootBlock, 'first-child')
+      ) {
+        setDragState(prev => {
+          if (
+            !prev ||
+            prev.sessionId !== currentDragState.sessionId ||
+            (!prev.targetBlockId && !prev.slot)
+          ) {
+            return prev
+          }
+
+          return {
+            ...prev,
+            targetBlockId: null,
+            slot: null,
+          }
+        })
+        return
+      }
+
+      event.preventDefault()
+
+      setDragState(prev =>
+        prev
+          ? {
+              ...prev,
+              targetBlockId: rootBlock.id,
+              slot: 'first-child',
+            }
+          : prev
+      )
+    },
+    [composerDocument]
+  )
+
+  const handleRootDrop = useCallback(
+    async (event: React.DragEvent<HTMLDivElement>) => {
+      const currentDragState = dragStateRef.current
+      if (!currentDragState) {
+        return
+      }
+
+      const draggedBlock = composerDocument.blocks[currentDragState.blockId]
+      const rootBlock = composerDocument.blocks[composerDocument.rootId]
+      if (
+        !canMoveBlock(composerDocument, draggedBlock, rootBlock, 'first-child')
+      ) {
+        setDragState(null)
+        return
+      }
+
+      event.preventDefault()
+      setPendingMoveState({
+        blockId: currentDragState.blockId,
+        parentId: draggedBlock?.parentId ?? null,
+        order: draggedBlock?.order ?? 0,
+      })
+      setDragState(current =>
+        current?.sessionId === currentDragState.sessionId ? null : current
+      )
+
+      try {
+        await onMoveBlock(
+          currentDragState.blockId,
+          rootBlock.id,
+          'first-child'
+        )
+      } finally {
+        setPendingMoveState(current =>
+          current?.blockId === currentDragState.blockId ? null : current
+        )
+      }
+    },
+    [composerDocument, onMoveBlock]
   )
 
   const draggedBlock = useMemo(
@@ -547,18 +439,20 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     (parentId: string, depth: number) => {
       const children = getOrderedChildren(parentId)
       return children.map(child => {
-        const childParagraphId = getBlockIdentity(child)
         const dropIndicator =
-          dragState?.targetBlockId === child.id ? dragState.placement : null
+          dragState?.targetBlockId === child.id ? dragState.slot : null
 
         return (
-          <React.Fragment key={childParagraphId}>
+          <React.Fragment key={child.id}>
             <ComposerBlockNode
               block={child}
               depth={depth}
+              canDrag={canDragBlock(composerDocument, child)}
               isDragSource={dragState?.blockId === child.id}
               isDropPendingSource={
-                pendingMoveState?.paragraphId === childParagraphId
+                pendingMoveState?.blockId === child.id &&
+                pendingMoveState.parentId === child.parentId &&
+                pendingMoveState.order === child.order
               }
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
@@ -577,6 +471,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     },
     [
       dragState,
+      composerDocument,
       getOrderedChildren,
       handleDragOver,
       handleDragStart,
@@ -597,6 +492,17 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         initialCursor={dragState?.initialCursor ?? null}
       />
       <div className="composer-block-tree__scroll">
+        <div
+          className={`composer-block-tree__root-drop-zone${
+            dragState?.targetBlockId === composerDocument.rootId &&
+            dragState.slot === 'first-child'
+              ? ' composer-block-tree__root-drop-zone--active'
+              : ''
+          }`}
+          onDragEnter={handleRootDragOver}
+          onDragOver={handleRootDragOver}
+          onDrop={handleRootDrop}
+        />
         {renderChildren(composerDocument.rootId, 0)}
       </div>
     </div>

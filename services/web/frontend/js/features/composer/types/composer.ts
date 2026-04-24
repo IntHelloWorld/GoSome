@@ -25,15 +25,37 @@ export interface ComposerSourceLink {
   lastSourceSyncAt?: string
 }
 
+export type ComposerBlockIdentity =
+  | {
+      kind: 'document'
+      id: 'doc_root'
+    }
+  | {
+      kind: 'include'
+      id: string
+    }
+  | {
+      kind: 'section'
+      id: string
+    }
+  | {
+      kind: 'paragraph'
+      id: string
+    }
+
+export type ComposerSourceIdentity = Exclude<
+  ComposerBlockIdentity,
+  { kind: 'document' }
+>
+
 export interface ComposerBlockBase {
   id: string
   type: ComposerBlockType
+  identity: ComposerBlockIdentity
   parentId: string | null
   childIds: string[]
   order: number
   docId?: string
-  paragraphId?: string
-  sourceEntityId?: string
   sectionTitle?: string
   sectionLevel?: number
   from?: number
@@ -57,8 +79,6 @@ export interface ComposerFileBlock extends ComposerBlockBase {
   type: 'file'
   path?: string
   hostDocId?: string | null
-  includeCommandFrom?: number
-  includeCommandTo?: number
 }
 
 export interface ComposerSourceDocument {
@@ -108,4 +128,124 @@ export interface ComposerDocument {
   rootId: string
   blocks: Record<string, ComposerBlock>
   sourceDocuments: Record<string, ComposerSourceDocument>
+}
+
+export function getComposerIdentityId(
+  block: Pick<ComposerBlock, 'identity'>,
+  kind?: ComposerBlockIdentity['kind']
+): string | null {
+  if (kind && block.identity.kind !== kind) {
+    return null
+  }
+
+  return block.identity.id
+}
+
+export function getComposerSourceIdentity(
+  block: Pick<ComposerBlock, 'type' | 'identity'>
+): ComposerSourceIdentity | null {
+  if (block.type === 'file') {
+    const id = getComposerIdentityId(block, 'include')
+    return id
+      ? {
+          kind: 'include',
+          id,
+        }
+      : null
+  }
+
+  if (block.type === 'section' || block.type === 'subsection') {
+    const id = getComposerIdentityId(block, 'section')
+    return id
+      ? {
+          kind: 'section',
+          id,
+        }
+      : null
+  }
+
+  const id = getComposerIdentityId(block, 'paragraph')
+  return id
+    ? {
+        kind: 'paragraph',
+        id,
+      }
+    : null
+}
+
+export function createComposerBlockIdentity(
+  block: {
+    kind: ComposerBlockIdentity['kind']
+    id: string
+  }
+): ComposerBlockIdentity {
+  if (block.kind === 'document') {
+    return {
+      kind: 'document',
+      id: 'doc_root',
+    }
+  }
+
+  if (block.kind === 'include') {
+    return {
+      kind: 'include',
+      id: block.id,
+    }
+  }
+
+  if (block.kind === 'section') {
+    return {
+      kind: 'section',
+      id: block.id,
+    }
+  }
+
+  return {
+    kind: 'paragraph',
+    id: block.id,
+  }
+}
+
+export function ensureComposerBlockIdentity(block: ComposerBlock): ComposerBlock {
+  const expectedIdentity = createComposerBlockIdentity({
+    kind:
+      block.type === 'document'
+        ? 'document'
+        : block.type === 'file'
+          ? 'include'
+          : block.type === 'section' || block.type === 'subsection'
+            ? 'section'
+            : 'paragraph',
+    id: block.identity.id,
+  })
+  if (
+    block.identity &&
+    block.identity.kind === expectedIdentity.kind &&
+    block.identity.id === expectedIdentity.id
+  ) {
+    return block
+  }
+
+  return {
+    ...block,
+    identity: expectedIdentity,
+  }
+}
+
+export function normalizeComposerDocument(
+  document: ComposerDocument
+): ComposerDocument {
+  let changed = false
+  const blocks = Object.fromEntries(
+    Object.entries(document.blocks).map(([blockId, block]) => {
+      const normalizedBlock = ensureComposerBlockIdentity(block)
+      if (normalizedBlock !== block) {
+        changed = true
+      }
+
+      return [blockId, normalizedBlock]
+    })
+  )
+
+  return changed ? { ...document, blocks } : document
 }

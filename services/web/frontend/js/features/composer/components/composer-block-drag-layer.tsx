@@ -3,6 +3,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import type { ComposerBlock } from '../types/composer'
 
 const TYPE_ICON: Record<string, string> = {
+  file: 'description',
   section: 'article',
   subsection: 'segment',
   paragraph: 'notes',
@@ -11,6 +12,9 @@ const TYPE_ICON: Record<string, string> = {
 }
 
 function getDisplayText(block: ComposerBlock): string {
+  if (block.type === 'file') {
+    return block.title || block.content || 'Untitled File'
+  }
   if (block.type === 'section' || block.type === 'subsection') {
     return block.title || 'Untitled Section'
   }

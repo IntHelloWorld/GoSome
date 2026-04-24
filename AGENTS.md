@@ -20,6 +20,8 @@ Run the above commands in the host terminal, then restart the services to apply 
 
 ## Test
 
+- Do not run static type checking or linting
+
 - Do not run any test file, give user instructions on how to run manual test in the browser
 
 ## Tips for docker commands

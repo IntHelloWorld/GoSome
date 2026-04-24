@@ -68,6 +68,10 @@ function getChildCount(blocks: Record<string, ComposerBlock>, blockId: string) {
   return blocks[blockId]?.childIds?.length ?? 0
 }
 
+function getFileBlockId(docId: string) {
+  return createStableId('file', docId)
+}
+
 function createSourceLink(params: {
   projectId: string
   docId: string
@@ -134,6 +138,73 @@ function getInitialSyncStatus(
   return 'synced' as const
 }
 
+function getBlockSourceOrderPosition(block: ComposerBlock) {
+  return block.from ?? block.sourceLinks[0]?.from ?? Number.MAX_SAFE_INTEGER
+}
+
+function reorderChildrenBySourcePosition(blocks: Record<string, ComposerBlock>) {
+  for (const parent of Object.values(blocks)) {
+    if (!parent.childIds?.length) {
+      continue
+    }
+
+    const nextChildIds = [...parent.childIds].sort((leftId, rightId) => {
+      const left = blocks[leftId]
+      const right = blocks[rightId]
+
+      if (!left || !right) {
+        return 0
+      }
+
+      const leftPosition = getBlockSourceOrderPosition(left)
+      const rightPosition = getBlockSourceOrderPosition(right)
+
+      if (leftPosition !== rightPosition) {
+        return leftPosition - rightPosition
+      }
+
+      return left.order - right.order
+    })
+
+    blocks[parent.id] = {
+      ...parent,
+      childIds: nextChildIds,
+    }
+
+    nextChildIds.forEach((childId, index) => {
+      const child = blocks[childId]
+      if (!child) {
+        return
+      }
+
+      blocks[childId] = {
+        ...child,
+        order: index,
+      }
+    })
+  }
+}
+
+function getIncludedFileParentId(params: {
+  blocks: Record<string, ComposerBlock>
+  sectionStack: Array<{ id: string; level: number }>
+  fileBlockId: string
+}) {
+  const { blocks, sectionStack, fileBlockId } = params
+  const currentSectionId = sectionStack[sectionStack.length - 1]?.id
+
+  if (!currentSectionId) {
+    return fileBlockId
+  }
+
+  const currentSection = blocks[currentSectionId]
+  if (!currentSection) {
+    return fileBlockId
+  }
+
+  return currentSectionId
+}
+
 export function buildComposerDocument(params: {
   projectId: string
   extractions: DocExtraction[]
@@ -144,6 +215,10 @@ export function buildComposerDocument(params: {
   const rootBlock: ComposerDocumentBlock = {
     id: ROOT_BLOCK_ID,
     type: 'document',
+    identity: {
+      kind: 'document',
+      id: ROOT_BLOCK_ID,
+    },
     parentId: null,
     childIds: [],
     order: 0,
@@ -168,31 +243,41 @@ export function buildComposerDocument(params: {
       path: docExtraction.path,
       sections: docExtraction.sections ?? [],
     }
+  })
 
-    const fileBlockId = createStableId('file', docExtraction.docId)
+  ;(extractions ?? []).forEach(docExtraction => {
+    const fileBlockId = getFileBlockId(docExtraction.docId)
     const fileBlock: ComposerFileBlock = {
       id: fileBlockId,
       type: 'file',
-      parentId: ROOT_BLOCK_ID,
+      identity: docExtraction.includeMarkerId
+        ? {
+            kind: 'include',
+            id: docExtraction.includeMarkerId,
+          }
+        : {
+            kind: 'include',
+            id: docExtraction.docId,
+          },
+      parentId: null,
       childIds: [],
-      order: getChildCount(blocks, ROOT_BLOCK_ID),
+      order: 0,
       docId: docExtraction.docId,
+      from: docExtraction.includeCommandFrom,
+      to: docExtraction.includeCommandTo,
       title: docExtraction.name,
       content: docExtraction.path,
       hostDocId: docExtraction.includedByDocId ?? null,
-      includeCommandFrom: docExtraction.includeCommandFrom,
-      includeCommandTo: docExtraction.includeCommandTo,
       summary: createEmptySummary(),
       sourceLinks:
         docExtraction.includedByDocId !== undefined &&
         docExtraction.includedByDocId !== null &&
-        docExtraction.includeCommandFrom !== undefined &&
-        docExtraction.includeCommandTo !== undefined
+        docExtraction.includeMarkerId
           ? [
               createSourceLink({
                 projectId,
                 docId: docExtraction.includedByDocId,
-                sourceEntityId: `include:${docExtraction.docId}`,
+                sourceEntityId: docExtraction.includeMarkerId,
                 from: docExtraction.includeCommandFrom,
                 to: docExtraction.includeCommandTo,
                 sourceText: docExtraction.path,
@@ -204,11 +289,31 @@ export function buildComposerDocument(params: {
     }
 
     blocks[fileBlockId] = fileBlock
+  })
+
+  ;(extractions ?? []).forEach(docExtraction => {
+    if (docExtraction.includedByDocId) {
+      return
+    }
+
+    const fileBlockId = getFileBlockId(docExtraction.docId)
+    const fileBlock = blocks[fileBlockId]
+
+    if (!fileBlock || fileBlock.type !== 'file') {
+      return
+    }
+
+    blocks[fileBlockId] = {
+      ...fileBlock,
+      parentId: ROOT_BLOCK_ID,
+      order: getChildCount(blocks, ROOT_BLOCK_ID),
+    }
     appendChild(blocks, ROOT_BLOCK_ID, fileBlockId)
   })
 
   ;(extractions ?? []).forEach(docExtraction => {
-    const fileBlockId = createStableId('file', docExtraction.docId)
+    const fileBlockId = getFileBlockId(docExtraction.docId)
+    const includedFiles = docExtraction.includedFiles ?? []
 
     const sections = docExtraction.sections ?? []
     const paragraphs = docExtraction.paragraphs ?? []
@@ -224,6 +329,11 @@ export function buildComposerDocument(params: {
         from: paragraph.from,
         paragraph,
       })),
+      ...includedFiles.map(includedFile => ({
+        kind: 'file' as const,
+        from: includedFile.from,
+        includedFile,
+      })),
     ].sort((left, right) => {
       if (left.from !== right.from) {
         return left.from - right.from
@@ -233,7 +343,13 @@ export function buildComposerDocument(params: {
         return 0
       }
 
-      return left.kind === 'section' ? -1 : 1
+      const priority = {
+        section: 0,
+        file: 1,
+        paragraph: 2,
+      }
+
+      return priority[left.kind] - priority[right.kind]
     })
 
     items.forEach(item => {
@@ -263,12 +379,14 @@ export function buildComposerDocument(params: {
         const block: SectionBlock = {
           id: sectionId,
           type,
+          identity: {
+            kind: 'section',
+            id: sectionEntityId,
+          },
           parentId,
           childIds: [],
           order: getChildCount(blocks, parentId),
           docId: docExtraction.docId,
-          paragraphId: sectionEntityId,
-          sourceEntityId: sectionEntityId,
           sectionTitle: section.title,
           sectionLevel: section.level,
           from: section.from,
@@ -295,6 +413,29 @@ export function buildComposerDocument(params: {
         return
       }
 
+      if (item.kind === 'file') {
+        const includedFileBlockId = getFileBlockId(item.includedFile.docId)
+        const includedFileBlock = blocks[includedFileBlockId]
+        const parentId = getIncludedFileParentId({
+          blocks,
+          sectionStack,
+          fileBlockId,
+        })
+
+        if (!includedFileBlock || includedFileBlock.type !== 'file') {
+          return
+        }
+
+        blocks[includedFileBlockId] = {
+          ...includedFileBlock,
+          parentId,
+          from: item.includedFile.from,
+          order: getChildCount(blocks, parentId),
+        }
+        appendChild(blocks, parentId, includedFileBlockId)
+        return
+      }
+
       const { paragraph } = item
       const summary = summariesByParagraphId.get(paragraph.id)
       const parentId =
@@ -310,12 +451,14 @@ export function buildComposerDocument(params: {
       const baseBlock = {
         id: blockId,
         type: blockType,
+        identity: {
+          kind: 'paragraph',
+          id: paragraph.id,
+        },
         parentId,
         childIds: [],
         order: getChildCount(blocks, parentId),
         docId: docExtraction.docId,
-        paragraphId: paragraph.id,
-        sourceEntityId: paragraph.id,
         sectionTitle: paragraph.sectionTitle,
         sectionLevel: paragraph.sectionLevel,
         from: paragraph.from,
@@ -385,6 +528,8 @@ export function buildComposerDocument(params: {
       appendChild(blocks, parentId, blockId)
     })
   })
+
+  reorderChildrenBySourcePosition(blocks)
 
   return {
     version: 1,

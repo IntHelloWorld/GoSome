@@ -12,14 +12,16 @@ import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-pan
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
 import type { ComposerBlock, ComposerSyncStatus } from '../types/composer'
+import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 
 interface ComposerBlockNodeProps {
   block: ComposerBlock
   depth: number
+  canDrag: boolean
   isDragSource: boolean
   isDropPendingSource?: boolean
   isDragActive: boolean
-  dropIndicator: 'before' | 'after' | null
+  dropIndicator: ComposerBlockMoveSlot | null
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
   onNavigateToSource: (block: ComposerBlock) => void
@@ -96,6 +98,7 @@ function getBlockDisplayStatus(
 export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   block,
   depth,
+  canDrag,
   isDragSource,
   isDropPendingSource = false,
   isDragActive,
@@ -123,9 +126,6 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const displayText = getDisplayText(block)
   const icon = TYPE_ICON[block.type] || 'notes'
   const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
-  const canDrag =
-    block.type !== 'document' &&
-    (block.type !== 'file' || Boolean(block.hostDocId || block.sourceLinks[0]?.docId))
   const showDragHandle = canDrag
   const canDelete = block.type !== 'document' && block.type !== 'file'
   const canNavigateToSource = Boolean(
@@ -316,6 +316,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     e.preventDefault()
     e.stopPropagation()
   }, [])
+  const indentGuides = Array.from({ length: depth }, (_, index) => index)
 
   return (
     <div
@@ -327,14 +328,37 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         'composer-block-node--dragging': isDragSource,
         'composer-block-node--drop-pending-source': isDropPendingSource,
         'composer-block-node--drag-active': isDragActive,
-        'composer-block-node--drop-before': dropIndicator === 'before',
-        'composer-block-node--drop-after': dropIndicator === 'after',
+        'composer-block-node--drop-after-sibling':
+          dropIndicator === 'after-sibling',
+        'composer-block-node--drop-first-child': dropIndicator === 'first-child',
       })}
-      style={{ paddingLeft: `${depth * INDENT_PX + 8}px` }}
+      style={
+        {
+          paddingLeft: `${depth * INDENT_PX + 8}px`,
+          '--composer-drop-line-left': `${depth * INDENT_PX + 8}px`,
+          '--composer-drop-child-line-left': `${(depth + 1) * INDENT_PX + 8}px`,
+        } as React.CSSProperties
+      }
       onDragEnter={event => onDragEnter(block, event)}
       onDragOver={event => onDragOver(block, event)}
       onDrop={event => onDrop(block, event)}
     >
+      {indentGuides.length > 0 && (
+        <span className="composer-block-node__indent-guides" aria-hidden="true">
+          {indentGuides.map(index => (
+            <span
+              key={index}
+              className="composer-block-node__indent-guide"
+              style={
+                {
+                  left: `${index * INDENT_PX + INDENT_PX}px`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </span>
+      )}
+
       {showDragHandle && (
         <button
           type="button"
@@ -349,12 +373,16 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       )}
 
       <span className="composer-block-node__icon">
-        {showStatus ? (
-          <SchemaPanelStatusIcon status={getBlockDisplayStatus(block)} size={14} />
-        ) : (
-          <MaterialIcon type={icon} className="composer-block-node__type-icon" />
-        )}
+        <MaterialIcon type={icon} className="composer-block-node__type-icon" />
       </span>
+      {showStatus && (
+        <span className="composer-block-node__status-icon">
+          <SchemaPanelStatusIcon
+            status={getBlockDisplayStatus(block)}
+            size={13}
+          />
+        </span>
+      )}
 
       {canEditInline ? (
         isSection || isCaptionBlock ? (

@@ -1,0 +1,364 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useProjectStructureContext } from '@/features/block-structure'
+import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import type { ComposerMovePlan } from '../types/composer-move'
+import { getComposerSourceIdentity } from '../types/composer'
+import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
+import type {
+  ComposerMutationErrorCode,
+  ComposerMutationResult,
+  ComposerSourceMutation,
+  ComposerMutationError,
+} from './use-composer-source-sync'
+
+export type ComposerCommand =
+  | {
+      type: 'rename-section'
+      blockId: string
+      nextTitle: string
+    }
+  | {
+      type: 'update-caption'
+      blockId: string
+      nextCaption: string
+    }
+  | {
+      type: 'update-summary'
+      blockId: string
+      nextSummary: string
+    }
+  | {
+      type: 'patch-block'
+      blockId: string
+      patch: Partial<ComposerBlock>
+    }
+  | {
+      type: 'delete-block'
+      blockId: string
+    }
+  | {
+      type: 'move-block'
+      draggedBlockId: string
+      targetBlockId: string
+      slot: ComposerBlockMoveSlot
+      expectedDraggedParentId: string | null
+      expectedTargetParentId: string | null
+    }
+
+export type ComposerCommandResult =
+  | {
+      ok: true
+    }
+  | {
+      ok: false
+    }
+
+type ApplyComposerSourceMutation = (
+  block: ComposerBlock,
+  mutation: ComposerSourceMutation
+) => Promise<ComposerMutationResult>
+type PrepareComposerMovePlan = (
+  draggedBlock: ComposerBlock,
+  targetBlock: ComposerBlock,
+  slot: ComposerBlockMoveSlot
+) => Promise<ComposerMovePlan>
+type ApplyComposerMovePlan = (
+  plan: ComposerMovePlan
+) => Promise<ComposerMutationResult>
+
+function getCommandErrorMessage(
+  code: ComposerMutationErrorCode,
+  fallback: string
+) {
+  switch (code) {
+    case 'document-not-ready':
+      return 'Composer document is still loading.'
+    case 'block-missing':
+      return 'This block was changed or removed by another collaborator.'
+    case 'block-identity-changed':
+      return 'This block changed while your command was pending.'
+    case 'block-source-missing':
+      return 'The source marker for this block is no longer valid.'
+    case 'target-missing':
+      return 'The move target was changed or removed by another collaborator.'
+    case 'target-identity-changed':
+      return 'The move target changed while your command was pending.'
+    case 'invalid-move-destination':
+      return 'This move is no longer valid because the document structure changed.'
+    case 'target-insert-invalid':
+      return 'The target insertion point is no longer valid.'
+    case 'move-in-flight':
+      return 'A previous move is still syncing.'
+    case 'root-delete-forbidden':
+      return 'The root composer document cannot be deleted.'
+    default:
+      return fallback
+  }
+}
+
+interface UseComposerCommandsOptions {
+  document: ComposerDocument | null
+  applyMutation: ApplyComposerSourceMutation
+  prepareMovePlan: PrepareComposerMovePlan
+  applyMovePlan: ApplyComposerMovePlan
+  updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
+  applyOptimisticMove: (
+    plan: ComposerMovePlan
+  ) => {
+    commit: () => void
+    rollback: () => void
+  }
+  clearBlockPatch: (
+    id: string,
+    keys?: Array<keyof ComposerBlock | 'summary'>
+  ) => void
+  saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+}
+
+export function useComposerCommands({
+  document,
+  applyMutation,
+  prepareMovePlan,
+  applyMovePlan,
+  updateBlock,
+  applyOptimisticMove,
+  clearBlockPatch,
+  saveParagraphSummary,
+}: UseComposerCommandsOptions) {
+  const { t } = useTranslation()
+  const {
+    updateSection: updateExtractedSection,
+    updateParagraph: updateExtractedParagraph,
+    removeParagraph: removeExtractedParagraph,
+    removeSection: removeExtractedSection,
+    refetch: refetchProjectStructure,
+  } = useProjectStructureContext()
+  const [commandError, setCommandError] = useState<string | null>(null)
+  const [commandErrorVersion, setCommandErrorVersion] = useState(0)
+  const documentRef = useRef(document)
+  const moveInFlightRef = useRef(false)
+
+  useEffect(() => {
+    documentRef.current = document
+  }, [document])
+
+  const showCommandError = useCallback((message: string) => {
+    setCommandError(message)
+    setCommandErrorVersion(version => version + 1)
+  }, [])
+
+  const dispatchComposerCommand = useCallback(
+    async (command: ComposerCommand): Promise<ComposerCommandResult> => {
+      try {
+        setCommandError(null)
+        const latestDocument = documentRef.current
+
+        if (!latestDocument) {
+          showCommandError('Composer document is still loading.')
+          return { ok: false }
+        }
+
+        if (command.type === 'move-block') {
+          if (moveInFlightRef.current) {
+            showCommandError(
+              getCommandErrorMessage(
+                'move-in-flight',
+                t('something_went_wrong')
+              )
+            )
+            return { ok: false }
+          }
+
+          const draggedBlock = latestDocument.blocks[command.draggedBlockId]
+          const targetBlock = latestDocument.blocks[command.targetBlockId]
+
+          if (
+            !draggedBlock ||
+            !targetBlock ||
+            command.draggedBlockId === command.targetBlockId
+          ) {
+            showCommandError(
+              !draggedBlock || !targetBlock
+                ? 'The move source or target was changed by another collaborator.'
+                : 'This move is no longer valid.'
+            )
+            return { ok: false }
+          }
+
+          if (draggedBlock.parentId !== command.expectedDraggedParentId) {
+            throw new Error(
+              'The dragged block moved while your command was pending.'
+            )
+          }
+
+          if (targetBlock.parentId !== command.expectedTargetParentId) {
+            throw new Error(
+              'The move target moved while your command was pending.'
+            )
+          }
+
+          moveInFlightRef.current = true
+
+          try {
+            const movePlan = await prepareMovePlan(
+              draggedBlock,
+              targetBlock,
+              command.slot
+            )
+            const optimisticMove = applyOptimisticMove(movePlan)
+
+            try {
+              await applyMovePlan(movePlan)
+            } catch (error) {
+              optimisticMove.rollback()
+              throw error
+            }
+
+            optimisticMove.commit()
+
+            try {
+              await refetchProjectStructure()
+            } catch (error) {
+              console.error('[ComposerCommands] Failed to refetch structure after move:', error)
+            }
+
+            return { ok: true }
+          } finally {
+            moveInFlightRef.current = false
+          }
+        }
+
+        const block = latestDocument.blocks[command.blockId]
+        if (!block) {
+          showCommandError(
+            'This block was changed or removed by another collaborator.'
+          )
+          return { ok: false }
+        }
+
+        if (command.type === 'rename-section') {
+          await applyMutation(block, {
+            type: 'rename-section',
+            nextTitle: command.nextTitle,
+          })
+          const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
+          const sourceLink = currentBlock.sourceLinks[0]
+          if (
+            sourceLink?.docId &&
+            sourceLink.from !== undefined &&
+            sourceLink.to !== undefined
+          ) {
+            updateExtractedSection({
+              docId: sourceLink.docId,
+              from: sourceLink.from,
+              to: sourceLink.to,
+              title: command.nextTitle,
+            })
+          }
+          clearBlockPatch(command.blockId, ['title'])
+          return { ok: true }
+        }
+
+        if (command.type === 'update-caption') {
+          await applyMutation(block, {
+            type: 'update-caption',
+            nextCaption: command.nextCaption,
+          })
+          const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
+          const sourceLink = currentBlock.sourceLinks[0]
+          const paragraphId = getComposerSourceIdentity(currentBlock)?.id ?? null
+          if (sourceLink?.docId && paragraphId) {
+            updateExtractedParagraph({
+              docId: sourceLink.docId,
+              paragraphId,
+              patch: {
+                caption: command.nextCaption,
+                sectionTitle: command.nextCaption,
+              },
+            })
+          }
+          clearBlockPatch(command.blockId, ['caption'])
+          return { ok: true }
+        }
+
+        if (command.type === 'update-summary') {
+          await saveParagraphSummary(command.blockId, command.nextSummary)
+          return { ok: true }
+        }
+
+        if (command.type === 'patch-block') {
+          updateBlock(command.blockId, command.patch)
+          return { ok: true }
+        }
+
+        const mutationResult = await applyMutation(block, { type: 'delete-block' })
+        const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
+        const sourceLink = currentBlock.sourceLinks[0]
+        if (
+          (currentBlock.type === 'section' || currentBlock.type === 'subsection') &&
+          mutationResult.deletedRange
+        ) {
+          removeExtractedSection({
+            docId: mutationResult.deletedRange.docId,
+            from: mutationResult.deletedRange.from,
+            to: mutationResult.deletedRange.to,
+          })
+        } else {
+          const paragraphId = getComposerSourceIdentity(currentBlock)?.id ?? null
+          if (sourceLink?.docId && paragraphId) {
+            removeExtractedParagraph(sourceLink.docId, paragraphId)
+          }
+        }
+
+        return { ok: true }
+      } catch (error) {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'name' in error &&
+          error.name === 'ComposerMutationError'
+        ) {
+          console.warn('[ComposerCommands] Composer mutation failed', {
+            command,
+            code: (error as ComposerMutationError).code,
+            message: error instanceof Error ? error.message : String(error),
+          })
+          showCommandError(
+            getCommandErrorMessage(
+              (error as ComposerMutationError).code,
+              t('something_went_wrong')
+            )
+          )
+        } else {
+          showCommandError(
+            error instanceof Error ? error.message : t('something_went_wrong')
+          )
+        }
+        return { ok: false }
+      }
+    },
+    [
+      applyMutation,
+      applyMovePlan,
+      applyOptimisticMove,
+      clearBlockPatch,
+      prepareMovePlan,
+      refetchProjectStructure,
+      removeExtractedParagraph,
+      removeExtractedSection,
+      saveParagraphSummary,
+      showCommandError,
+      t,
+      updateBlock,
+      updateExtractedParagraph,
+      updateExtractedSection,
+    ]
+  )
+
+  return {
+    commandError,
+    commandErrorVersion,
+    dispatchComposerCommand,
+  }
+}

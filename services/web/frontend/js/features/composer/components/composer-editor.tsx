@@ -10,13 +10,14 @@ import { useCodeMirrorViewContext } from '@/features/source-editor/components/co
 import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
-import { useProjectStructureContext } from '@/features/block-structure'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
 import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
+import { useComposerCommands } from '../hooks/use-composer-commands'
 import type { ComposerBlock } from '../types/composer'
+import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
@@ -30,18 +31,11 @@ function ComposerEditor() {
   const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
   const { setComposerSyncAvailable } = useComposerOverviewSync()
   const {
-    updateSection: updateExtractedSection,
-    updateParagraph: updateExtractedParagraph,
-    removeParagraph: removeExtractedParagraph,
-    removeSection: removeExtractedSection,
-  } =
-    useProjectStructureContext()
-  const {
     document: composerDocument,
     stats,
     getOrderedChildren,
-    moveBlock,
     updateBlock,
+    applyOptimisticMove,
     clearBlockPatch,
     markBlockTextUnsynced,
     saveParagraphSummary,
@@ -49,9 +43,21 @@ function ComposerEditor() {
     error: summariesError,
     reloadSummaries,
   } = useRuntimeComposerDocument()
-  const { applyMutation } = useComposerSourceSync(composerDocument)
-  const [applyError, setApplyError] = useState<string | null>(null)
+  const { applyMutation, prepareMovePlan, applyMovePlan } =
+    useComposerSourceSync(composerDocument)
+  const { commandError, commandErrorVersion, dispatchComposerCommand } =
+    useComposerCommands({
+      document: composerDocument,
+      applyMutation,
+      prepareMovePlan,
+      applyMovePlan,
+      updateBlock,
+      applyOptimisticMove,
+      clearBlockPatch,
+      saveParagraphSummary,
+    })
   const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
+  const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
   const composerDocumentRef = useRef(composerDocument)
   const currentDocumentIdRef = useRef(currentDocumentId)
   const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
@@ -72,6 +78,23 @@ function ComposerEditor() {
   useEffect(() => {
     markBlockTextUnsyncedRef.current = markBlockTextUnsynced
   }, [markBlockTextUnsynced])
+
+  useEffect(() => {
+    if (!commandError) {
+      setIsCommandErrorVisible(false)
+      return
+    }
+
+    setIsCommandErrorVisible(true)
+
+    const timeout = window.setTimeout(() => {
+      setIsCommandErrorVisible(false)
+    }, 2000)
+
+    return () => {
+      window.clearTimeout(timeout)
+    }
+  }, [commandError, commandErrorVersion])
 
   useEffect(() => {
     setComposerSyncAvailable(true)
@@ -169,139 +192,91 @@ function ComposerEditor() {
     id: string,
     patch: Partial<ComposerBlock>
   ) => {
-    try {
-      setApplyError(null)
-      if (!composerDocument) return
-      const block = composerDocument.blocks[id]
-      if (!block) return
+    if (!composerDocument) return
+    const block = composerDocument.blocks[id]
+    if (!block) return
 
-      if (
-        (block.type === 'section' || block.type === 'subsection') &&
-        typeof patch.title === 'string' &&
-        patch.title.trim() &&
-        patch.title !== block.title
-      ) {
-        await applyMutation(block, {
-          type: 'rename-section',
-          nextTitle: patch.title,
-        })
-        const sourceLink = block.sourceLinks[0]
-        if (
-          sourceLink?.docId &&
-          sourceLink.from !== undefined &&
-          sourceLink.to !== undefined
-        ) {
-          updateExtractedSection({
-            docId: sourceLink.docId,
-            from: sourceLink.from,
-            to: sourceLink.to,
-            title: patch.title,
-          })
-        }
-        clearBlockPatch(id, ['title'])
-        return
-      }
-
-      if (
-        (block.type === 'figure' || block.type === 'table') &&
-        typeof patch.caption === 'string' &&
-        patch.caption.trim() &&
-        patch.caption !== block.caption
-      ) {
-        await applyMutation(block, {
-          type: 'update-caption',
-          nextCaption: patch.caption,
-        })
-        const sourceLink = block.sourceLinks[0]
-        if (sourceLink?.docId && sourceLink.sourceEntityId) {
-          updateExtractedParagraph({
-            docId: sourceLink.docId,
-            paragraphId: sourceLink.sourceEntityId,
-            patch: {
-              caption: patch.caption,
-              sectionTitle: patch.caption,
-            },
-          })
-        }
-        clearBlockPatch(id, ['caption'])
-        return
-      }
-
-      if (
-        block.type === 'paragraph' &&
-        typeof patch.summary?.text === 'string' &&
-        patch.summary.text.trim() &&
-        patch.summary.text !== block.summary.text
-      ) {
-        await saveParagraphSummary(id, patch.summary.text)
-        return
-      }
-
-      updateBlock(id, patch)
-    } catch (error) {
-      setApplyError(
-        error instanceof Error ? error.message : t('something_went_wrong')
-      )
+    if (
+      (block.type === 'section' || block.type === 'subsection') &&
+      typeof patch.title === 'string' &&
+      patch.title.trim() &&
+      patch.title !== block.title
+    ) {
+      await dispatchComposerCommand({
+        type: 'rename-section',
+        blockId: id,
+        nextTitle: patch.title,
+      })
+      return
     }
+
+    if (
+      (block.type === 'figure' || block.type === 'table') &&
+      typeof patch.caption === 'string' &&
+      patch.caption.trim() &&
+      patch.caption !== block.caption
+    ) {
+      await dispatchComposerCommand({
+        type: 'update-caption',
+        blockId: id,
+        nextCaption: patch.caption,
+      })
+      return
+    }
+
+    if (
+      block.type === 'paragraph' &&
+      typeof patch.summary?.text === 'string' &&
+      patch.summary.text.trim() &&
+      patch.summary.text !== block.summary.text
+    ) {
+      await dispatchComposerCommand({
+        type: 'update-summary',
+        blockId: id,
+        nextSummary: patch.summary.text,
+      })
+      return
+    }
+
+    await dispatchComposerCommand({
+      type: 'patch-block',
+      blockId: id,
+      patch,
+    })
   }
 
   const handleDeleteBlock = async (block: ComposerBlock) => {
-    try {
-      setApplyError(null)
-      const mutationResult = await applyMutation(block, { type: 'delete-block' })
-      const sourceLink = block.sourceLinks[0]
-      if (
-        (block.type === 'section' || block.type === 'subsection') &&
-        mutationResult.deletedRange
-      ) {
-        removeExtractedSection({
-          docId: mutationResult.deletedRange.docId,
-          from: mutationResult.deletedRange.from,
-          to: mutationResult.deletedRange.to,
-        })
-      } else if (sourceLink?.docId && sourceLink.sourceEntityId) {
-        removeExtractedParagraph(sourceLink.docId, sourceLink.sourceEntityId)
-      }
-    } catch (error) {
-      setApplyError(
-        error instanceof Error ? error.message : t('something_went_wrong')
-      )
-    }
+    await dispatchComposerCommand({
+      type: 'delete-block',
+      blockId: block.id,
+    })
   }
 
   const handleMoveBlock = async (
     draggedBlockId: string,
     targetBlockId: string,
-    placement: 'before' | 'after' = 'before'
+    slot: ComposerBlockMoveSlot = 'after-sibling'
   ): Promise<boolean> => {
-    try {
-      setApplyError(null)
-      if (!composerDocument) return false
-
-      const draggedBlock = composerDocument.blocks[draggedBlockId]
-      const targetBlock = composerDocument.blocks[targetBlockId]
-
-      if (!draggedBlock || !targetBlock || draggedBlockId === targetBlockId) {
-        return false
-      }
-
-      if (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId) {
-        return false
-      }
-
-      await applyMutation(draggedBlock, {
-        type: 'move-block',
-        targetBlock,
-        placement,
-      })
-      moveBlock(draggedBlockId, targetBlockId, placement)
-      return true
-    } catch (error) {
-      setApplyError(
-        error instanceof Error ? error.message : t('something_went_wrong')
-      )
+    if (!composerDocument) {
       return false
     }
+
+    const draggedBlock = composerDocument.blocks[draggedBlockId]
+    const targetBlock = composerDocument.blocks[targetBlockId]
+
+    if (!draggedBlock || !targetBlock) {
+      return false
+    }
+
+    const result = await dispatchComposerCommand({
+      type: 'move-block',
+      draggedBlockId,
+      targetBlockId,
+      slot,
+      expectedDraggedParentId: draggedBlock.parentId,
+      expectedTargetParentId: targetBlock.parentId,
+    })
+    return result.ok
   }
 
   return (
@@ -309,19 +284,24 @@ function ComposerEditor() {
       className={classnames('composer-editor h-100 overflow-hidden')}
       style={themeStyles}
     >
+      {commandError && (
+        <div
+          key={commandErrorVersion}
+          className={classnames('composer-editor__command-toast', {
+            'composer-editor__command-toast--visible': isCommandErrorVisible,
+          })}
+          aria-live="polite"
+          role="status"
+        >
+          {commandError}
+        </div>
+      )}
       <div className="composer-editor__content d-flex h-100">
         {schemaPanelEnabled && showSchemaPanel && (
           <SchemaPanel view={view} />
         )}
 
         <div className="flex-grow-1 d-flex flex-column overflow-hidden">
-          {applyError && (
-            <OLNotification
-              type="error"
-              content={applyError}
-              className="mb-3"
-            />
-          )}
           {loading ? (
             <div className="flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3">
               <FullSizeLoadingSpinner />

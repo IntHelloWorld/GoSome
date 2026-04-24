@@ -4,6 +4,7 @@ import type {
   ParagraphBlock,
   TableBlock,
 } from '@/features/composer/types/composer'
+import { getComposerIdentityId } from '@/features/composer/types/composer'
 import type {
   ComposerSummaryStatus,
   ComposerSummarySyncStatus,
@@ -43,12 +44,13 @@ export function isRenderableParagraphBlock(
 }
 
 export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParagraph {
-  if (!block.paragraphId) {
+  const paragraphId = getComposerIdentityId(block, 'paragraph')
+  if (!paragraphId) {
     throw new Error('Expected paragraph-compatible block.')
   }
 
   return {
-    id: block.paragraphId,
+    id: paragraphId,
     from: block.from ?? 0,
     to: block.to ?? 0,
     text: block.content ?? '',
@@ -74,10 +76,12 @@ export function toSummaryView(block: ParagraphEntryBlock): SummaryView | undefin
     return undefined
   }
 
+  const paragraphId = getComposerIdentityId(block, 'paragraph')
+
   return {
-    id: block.paragraphId ?? block.id,
+    id: paragraphId ?? block.id,
     docId: block.docId ?? 'default',
-    paragraphId: block.paragraphId ?? block.id,
+    paragraphId: paragraphId ?? block.id,
     from: block.from ?? 0,
     to: block.to ?? 0,
     summary: block.summary.text,

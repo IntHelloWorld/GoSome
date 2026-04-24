@@ -340,19 +340,50 @@ function getLineEnd(text, index) {
   return nextLineBreak === -1 ? text.length : nextLineBreak
 }
 
+function stripLatexComment(line) {
+  for (let index = 0; index < line.length; index++) {
+    if (line[index] !== '%') {
+      continue
+    }
+
+    let backslashCount = 0
+    for (let cursor = index - 1; cursor >= 0 && line[cursor] === '\\'; cursor--) {
+      backslashCount += 1
+    }
+
+    if (backslashCount % 2 === 0) {
+      return line.slice(0, index)
+    }
+  }
+
+  return line
+}
+
 function parseInputOrder(lines) {
   const inputs = []
-  const inputRegex = /\\(?:input|include)\s*\{([^}]+)\}/g
-  const fullText = lines.join('\n')
+  const inputRegex =
+    /\\(?:input|include)(?![A-Za-z@])\s*(?:\{([^}\n]+)\}|([^\s%]+))/g
 
-  let match
-  while ((match = inputRegex.exec(fullText)) !== null) {
-    const filePath = match[1].trim()
-    inputs.push({
-      filePath,
-      from: getLineStart(fullText, match.index),
-      to: getLineEnd(fullText, match.index + match[0].length),
-    })
+  let offset = 0
+  for (const line of lines) {
+    const searchableLine = stripLatexComment(line)
+    inputRegex.lastIndex = 0
+
+    let match
+    while ((match = inputRegex.exec(searchableLine)) !== null) {
+      const filePath = (match[1] ?? match[2] ?? '').trim()
+      if (!filePath) {
+        continue
+      }
+
+      inputs.push({
+        filePath,
+        from: offset,
+        to: offset + line.length,
+      })
+    }
+
+    offset += line.length + 1
   }
 
   return inputs
@@ -409,13 +440,18 @@ function buildCompilationOrder(allDocs, rootDocPath) {
         from: input.from,
         to: input.to,
       }
+      const matchedPath =
+        resolveDocPathKey(resolvedPath) ??
+        (!resolvedPath.toLowerCase().endsWith('.tex')
+          ? resolveDocPathKey(`${resolvedPath}.tex`)
+          : null)
 
-      if (resolveDocPathKey(resolvedPath)) {
+      if (matchedPath && matchedPath === resolveDocPathKey(resolvedPath)) {
         visit(resolvedPath, inclusion)
         continue
       }
 
-      if (!resolvedPath.toLowerCase().endsWith('.tex')) {
+      if (matchedPath && !resolvedPath.toLowerCase().endsWith('.tex')) {
         visit(`${resolvedPath}.tex`, inclusion)
       }
     }
@@ -470,7 +506,12 @@ async function getDocStructures(req, res, next) {
 
     // Return docs with content for frontend Lezer parsing
     const docs = orderedDocs
-      .filter(doc => doc.path.endsWith('.tex'))
+      .filter(
+        doc =>
+          doc.path.endsWith('.tex') ||
+          Boolean(doc.inclusion) ||
+          doc.path === rootDocPath
+      )
       .map(doc => ({
         docId: doc._id.toString(),
         name: doc.name,

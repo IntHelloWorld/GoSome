@@ -1,9 +1,12 @@
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-
-const CONTENT_START_TEXT = '% @content-start'
-const CONTENT_END_TEXT = '% @content-end'
-const WF_ID_MATCHER = /\bwf:id=([A-Za-z0-9_-]+)\b/
+import { createBlockParagraphId } from '@/features/block-structure/utils/paragraph-markers'
+import {
+  formatContentEndMarker,
+  formatContentStartMarker,
+  isContentEndMarker,
+  parseContentStartMarker,
+} from '@/features/block-structure/utils/composer-marker-lines'
 
 export interface ComposerParagraphBlock {
   id: string
@@ -18,12 +21,7 @@ export interface ComposerParagraphBlock {
 }
 
 export function createComposerParagraphId() {
-  const randomPart =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-
-  return `wf-${randomPart}`
+  return createBlockParagraphId()
 }
 
 function getProtectedLineEnd(state: EditorState, lineTo: number) {
@@ -44,21 +42,18 @@ export function getComposerParagraphBlocks(
 
   for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber++) {
     const line = state.doc.line(lineNumber)
-    const lineText = line.text.trim()
-    const startMatch = lineText.includes('@content-start')
-      ? lineText.match(WF_ID_MATCHER)
-      : null
+    const startMarker = parseContentStartMarker(line.text)
 
-    if (lineText.includes('@content-start') && startMatch?.[1]) {
+    if (startMarker) {
       currentStart = {
-        id: startMatch[1],
+        id: startMarker.id,
         markerStartFrom: line.from,
         markerStartTo: getProtectedLineEnd(state, line.to),
       }
       continue
     }
 
-    if (!currentStart || !lineText.includes('@content-end')) {
+    if (!currentStart || !isContentEndMarker(line.text)) {
       continue
     }
 
@@ -154,8 +149,8 @@ export function convertSelectionToComposerParagraph(view: EditorView) {
   }
 
   const id = createComposerParagraphId()
-  const startLine = `${blockRange.indent}${CONTENT_START_TEXT} wf:id=${id}`
-  const endLine = `${blockRange.indent}${CONTENT_END_TEXT}`
+  const startLine = `${blockRange.indent}${formatContentStartMarker(id)}`
+  const endLine = `${blockRange.indent}${formatContentEndMarker()}`
   const insert = `${startLine}\n${selectedText}\n${endLine}`
   const contentFrom = blockRange.from + startLine.length + 1
   const contentTo = contentFrom + selectedText.length
@@ -276,8 +271,8 @@ export function insertComposerParagraphRelativeToSource(
 
   const affixes = getInsertionAffixes(view.state, pos)
   const id = createComposerParagraphId()
-  const startLine = `${affixes.indent}${CONTENT_START_TEXT} wf:id=${id}`
-  const endLine = `${affixes.indent}${CONTENT_END_TEXT}`
+  const startLine = `${affixes.indent}${formatContentStartMarker(id)}`
+  const endLine = `${affixes.indent}${formatContentEndMarker()}`
   const insert = `${affixes.prefix}${startLine}\n\n${endLine}${affixes.suffix}`
   const contentPos = pos + affixes.prefix.length + startLine.length + 1
 
@@ -301,8 +296,8 @@ export function insertComposerParagraphRelativeToSource(
 export function insertComposerParagraph(view: EditorView) {
   const insertion = getNewParagraphInsertion(view.state)
   const id = createComposerParagraphId()
-  const startLine = `${insertion.indent}${CONTENT_START_TEXT} wf:id=${id}`
-  const endLine = `${insertion.indent}${CONTENT_END_TEXT}`
+  const startLine = `${insertion.indent}${formatContentStartMarker(id)}`
+  const endLine = `${insertion.indent}${formatContentEndMarker()}`
   const insert = `${insertion.prefix}${startLine}\n\n${endLine}${insertion.suffix}`
   const contentPos =
     insertion.pos + insertion.prefix.length + startLine.length + 1

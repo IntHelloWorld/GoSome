@@ -10,6 +10,11 @@ import { useProjectStructureContext } from '@/features/block-structure'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import type { ComposerMovePlan } from '../types/composer-move'
+import {
+  getComposerIdentityId,
+  getComposerSourceIdentity,
+} from '../types/composer'
 import type { ComposerSummarySyncStatus } from '../types/composer-summary'
 import { useProjectSummaries } from '../hooks/use-project-summaries'
 import { useComposerSummaries } from '../hooks/use-composer-summaries'
@@ -36,12 +41,12 @@ interface ProjectBlocksContextValue {
   getBlocksByDoc: (docId: string) => ComposerBlock[]
   getBlockByParagraphId: (paragraphId: string) => ComposerBlock | null
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
-  moveBlock: (
-    draggedBlockId: string,
-    targetBlockId: string,
-    placement?: 'before' | 'after'
-  ) => void
-  setChildOrder: (parentId: string, childIds: string[]) => void
+  applyOptimisticMove: (
+    plan: ComposerMovePlan
+  ) => {
+    commit: () => void
+    rollback: () => void
+  }
   markBlockTextUnsynced: (blockId: string) => Promise<void>
   generateSummary: (
     paragraphId: string,
@@ -153,8 +158,7 @@ export const ProjectBlocksProvider: React.FC<{
     document: runtimeDocument,
     getOrderedChildren,
     updateBlock,
-    moveBlock,
-    setChildOrder,
+    applyOptimisticMove,
     clearBlockPatch,
     stats,
   } =
@@ -165,8 +169,9 @@ export const ProjectBlocksProvider: React.FC<{
     const index = new Map<string, string>()
 
     for (const block of Object.values(document.blocks)) {
-      if (block.paragraphId) {
-        index.set(block.paragraphId, block.id)
+      const paragraphIdentityId = getComposerIdentityId(block, 'paragraph')
+      if (paragraphIdentityId) {
+        index.set(paragraphIdentityId, block.id)
       }
     }
 
@@ -282,7 +287,7 @@ export const ProjectBlocksProvider: React.FC<{
   const markBlockTextUnsynced = useCallback(
     async (blockId: string) => {
       const block = document.blocks[blockId]
-      const paragraphId = block?.paragraphId ?? block?.sourceEntityId
+      const paragraphId = block ? getComposerIdentityId(block, 'paragraph') : null
       if (!paragraphId) {
         return
       }
@@ -299,12 +304,11 @@ export const ProjectBlocksProvider: React.FC<{
       }
 
       const sourceLink = block.sourceLinks[0] ?? null
-      if (!sourceLink?.docId || !sourceLink.sourceEntityId) {
+      const summaryId = getComposerSourceIdentity(block)?.id ?? null
+      const docId = sourceLink?.docId ?? block.docId ?? null
+      if (!docId || !summaryId) {
         throw new Error('This paragraph has no summary identity to update.')
       }
-
-      const summaryId = sourceLink.sourceEntityId
-      const docId = sourceLink.docId
       const trimmedSummary = nextSummary.trim()
 
       if (docId === currentDocumentId) {
@@ -537,8 +541,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
-      moveBlock,
-      setChildOrder,
+      applyOptimisticMove,
       clearBlockPatch,
       markBlockTextUnsynced,
       generateSummary,
@@ -567,8 +570,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
-      moveBlock,
-      setChildOrder,
+      applyOptimisticMove,
       clearBlockPatch,
       markBlockTextUnsynced,
       generateSummary,

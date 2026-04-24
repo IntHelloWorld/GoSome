@@ -1,27 +1,45 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { EditorView } from '@codemirror/view'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { useProjectStructureContext } from '@/features/block-structure'
 import { useProjectBlocks } from '../context/project-blocks-context'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
-import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
-import { useEffect, useRef } from 'react'
+import { getComposerSourceIdentity } from '../types/composer'
+import type { ComposerMovePlan } from '../types/composer-move'
 import {
-  extractSectionsFromTree,
-  parseLatex,
-} from '@/features/block-structure'
+  canMoveBlock,
+  type ComposerBlockMoveSlot,
+  resolveMoveDestination,
+} from '../utils/composer-block-move'
+import { createComposerMovePlan } from '../utils/composer-move-plan'
+import {
+  dispatchFullDocumentChange,
+  dispatchSourceChange,
+  findSectionTitleRange,
+  insertSourceRange,
+  moveSourceRangeInDocument,
+  removeSourceRange,
+  replaceCaptionText,
+} from '../utils/composer-source-edits'
+import {
+  expandParagraphMarkerDeletionRange,
+  findSectionDeletionRange,
+  getBlockSourceIdentity,
+  getMovableBlockRange,
+  getStoredSourceRange,
+  resolveCurrentBlockSourceRange,
+  resolveMoveTargetContext,
+  resolveTargetInsertAt,
+  type ComposerSourceRange,
+} from '../utils/composer-source-ranges'
 
 export type ComposerSourceMutation =
   | { type: 'rename-section'; nextTitle: string }
   | { type: 'update-caption'; nextCaption: string }
-  | {
-      type: 'move-block'
-      targetBlock: ComposerBlock
-      placement: 'before' | 'after'
-    }
   | { type: 'delete-block' }
 
-interface ComposerMutationResult {
+export interface ComposerMutationResult {
   deletedRange?: {
     docId: string
     from: number
@@ -29,39 +47,78 @@ interface ComposerMutationResult {
   }
 }
 
+export type ComposerMutationErrorCode =
+  | 'document-not-ready'
+  | 'block-missing'
+  | 'block-identity-changed'
+  | 'block-source-missing'
+  | 'target-missing'
+  | 'target-identity-changed'
+  | 'invalid-move-destination'
+  | 'target-insert-invalid'
+  | 'move-in-flight'
+  | 'root-delete-forbidden'
+
+export class ComposerMutationError extends Error {
+  code: ComposerMutationErrorCode
+
+  constructor(code: ComposerMutationErrorCode, message: string) {
+    super(message)
+    this.name = 'ComposerMutationError'
+    this.code = code
+  }
+}
+
+function createMutationError(
+  code: ComposerMutationErrorCode,
+  message: string
+) {
+  return new ComposerMutationError(code, message)
+}
+
 function sleep(ms: number) {
   return new Promise(resolve => window.setTimeout(resolve, ms))
 }
 
 const SOURCE_DOC_READY_TIMEOUT_MS = 5000
+const SOURCE_DOC_SAVE_TIMEOUT_MS = 10000
 
-function getPrimarySourceLink(block: ComposerBlock) {
-  return block.sourceLinks[0] ?? null
+interface ResolvedBlockSourceContext {
+  view: EditorView
+  docText: string
+  range: ComposerSourceRange
 }
 
-function getBlockSourceRange(block: ComposerBlock) {
-  if (
-    block.type === 'file' &&
-    block.hostDocId &&
-    block.includeCommandFrom !== undefined &&
-    block.includeCommandTo !== undefined
-  ) {
-    return {
-      docId: block.hostDocId,
-      from: block.includeCommandFrom,
-      to: block.includeCommandTo,
-    }
-  }
+function logMoveSourceRangeMismatch(params: {
+  phase: string
+  plan: ComposerMovePlan
+  block: ComposerBlock
+  currentDocument: ComposerDocument
+  docId: string
+  docLength: number
+  latestRange: ComposerSourceRange | null
+}) {
+  const { phase, plan, block, currentDocument, docId, docLength, latestRange } =
+    params
 
-  const link = getPrimarySourceLink(block)
-  if (!link || link.from === undefined || link.to === undefined) {
-    return null
-  }
-  return {
-    docId: link.docId,
-    from: link.from,
-    to: link.to,
-  }
+  console.warn('[ComposerSourceSync] Move source marker mismatch', {
+    phase,
+    moveId: plan.moveId,
+    draggedBlockId: plan.draggedBlockId,
+    draggedBlockType: block.type,
+    draggedBlockIdentity: block.identity,
+    draggedBlockDocId: block.docId,
+    draggedBlockParentId: block.parentId,
+    draggedBlockSourceLinks: block.sourceLinks,
+    targetBlockId: plan.targetBlockId,
+    slot: plan.slot,
+    planSourceDocId: plan.source.docId,
+    planSourceRange: plan.source.range,
+    latestDocId: docId,
+    latestDocLength: docLength,
+    latestRange,
+    documentVersion: currentDocument.version,
+  })
 }
 
 async function waitForDocInView(
@@ -86,507 +143,23 @@ async function waitForDocInView(
     await sleep(25)
   }
 
-  await sleep(0)
-}
-
-const CONTENT_START_MARKER =
-  /^\s*%\s*@content-start\s+wf:id=[A-Za-z0-9_-]+\s*$/
-const CONTENT_END_MARKER = /^\s*%\s*@content-end\s*$/
-
-function getLineStart(text: string, index: number) {
-  return text.lastIndexOf('\n', Math.max(0, index - 1)) + 1
-}
-
-function getLineEnd(text: string, index: number) {
-  const nextLineBreak = text.indexOf('\n', index)
-  return nextLineBreak === -1 ? text.length : nextLineBreak
-}
-
-function expandParagraphMarkerDeletionRange(
-  docText: string,
-  from: number,
-  to: number
-) {
-  const markerLineEnd = Math.max(0, from - 1)
-  const markerLineStart = getLineStart(docText, markerLineEnd)
-  const markerLine = docText.slice(markerLineStart, markerLineEnd)
-
-  const endMarkerLineStart = Math.min(docText.length, to + 1)
-  const endMarkerLineEnd = getLineEnd(docText, endMarkerLineStart)
-  const endMarkerLine = docText.slice(endMarkerLineStart, endMarkerLineEnd)
-
-  if (
-    !CONTENT_START_MARKER.test(markerLine) ||
-    !CONTENT_END_MARKER.test(endMarkerLine)
-  ) {
-    return null
-  }
-
-  let deleteFrom = markerLineStart
-  let deleteTo = endMarkerLineEnd
-
-  if (docText[deleteTo] === '\n') {
-    deleteTo += 1
-  }
-
-  return {
-    from: deleteFrom,
-    to: deleteTo,
-  }
-}
-
-function findMatchingDelimiter(
-  source: string,
-  startIndex: number,
-  openChar: string,
-  closeChar: string
-) {
-  let depth = 0
-  for (let index = startIndex; index < source.length; index++) {
-    const char = source[index]
-    if (char === '\\') {
-      index += 1
-      continue
-    }
-    if (char === openChar) {
-      depth += 1
-      continue
-    }
-    if (char === closeChar) {
-      depth -= 1
-      if (depth === 0) {
-        return index
-      }
-    }
-  }
-  return -1
-}
-
-function findSectionTitleRange(source: string) {
-  const commandMatch = source.match(
-    /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?/
-  )
-  if (!commandMatch || commandMatch.index === undefined) {
-    return null
-  }
-
-  let index = commandMatch.index + commandMatch[0].length
-
-  while (index < source.length) {
-    const char = source[index]
-
-    if (char === '%') {
-      const commentEnd = source.indexOf('\n', index)
-      index = commentEnd === -1 ? source.length : commentEnd + 1
-      continue
-    }
-
-    if (!/\s/.test(char)) {
-      break
-    }
-
-    index += 1
-  }
-
-  if (source[index] === '[') {
-    const optionalEnd = findMatchingDelimiter(source, index, '[', ']')
-    if (optionalEnd === -1) {
-      throw new Error('Unable to parse the section optional argument.')
-    }
-    index = optionalEnd + 1
-  }
-
-  while (index < source.length) {
-    const char = source[index]
-
-    if (char === '%') {
-      const commentEnd = source.indexOf('\n', index)
-      index = commentEnd === -1 ? source.length : commentEnd + 1
-      continue
-    }
-
-    if (!/\s/.test(char)) {
-      break
-    }
-
-    index += 1
-  }
-
-  if (source[index] !== '{') {
-    return null
-  }
-
-  const titleEnd = findMatchingDelimiter(source, index, '{', '}')
-  if (titleEnd === -1) {
-    throw new Error('Unable to parse the section title in source.')
-  }
-
-  return {
-    from: index + 1,
-    to: titleEnd,
-  }
-}
-
-function replaceCaptionText(source: string, nextCaption: string) {
-  const captionIndex = source.search(/\\caption\s*\*?/)
-  if (captionIndex === -1) {
-    throw new Error('Unable to locate the caption command in source.')
-  }
-
-  let index = captionIndex
-  while (index < source.length && source[index] !== '{' && source[index] !== '[') {
-    index += 1
-  }
-
-  if (source[index] === '[') {
-    const optionalEnd = findMatchingDelimiter(source, index, '[', ']')
-    if (optionalEnd === -1) {
-      throw new Error('Unable to parse the caption optional argument.')
-    }
-    index = optionalEnd + 1
-  }
-
-  while (index < source.length && source[index] !== '{') {
-    index += 1
-  }
-
-  if (source[index] !== '{') {
-    throw new Error('Unable to locate the caption text argument.')
-  }
-
-  const argumentEnd = findMatchingDelimiter(source, index, '{', '}')
-  if (argumentEnd === -1) {
-    throw new Error('Unable to parse the caption text argument.')
-  }
-
-  return `${source.slice(0, index + 1)}${nextCaption}${source.slice(argumentEnd)}`
-}
-
-function findSectionDeletionRange(
-  docText: string,
-  block: ComposerBlock,
-  fallbackRange: {
-    docId: string
-    from: number
-    to: number
-  }
-) {
-  if (block.type !== 'section' && block.type !== 'subsection') {
-    return fallbackRange
-  }
-
-  const sections = extractSectionsFromTree(docText, parseLatex(docText))
-  if (sections.length === 0) {
-    return fallbackRange
-  }
-
-  const sourceEntityId =
-    block.sourceLinks[0]?.sourceEntityId ?? block.sourceEntityId
-
-  const currentSection =
-    (sourceEntityId
-      ? sections.find(section => section.id === sourceEntityId)
-      : null) ??
-    sections.find(
-      section =>
-        section.from === fallbackRange.from &&
-        section.level === block.sectionLevel
-    ) ??
-    sections.find(
-      section =>
-        section.from >= fallbackRange.from &&
-        section.level === block.sectionLevel &&
-        section.title === block.title
-    ) ??
-    sections.find(
-      section =>
-        section.from <= fallbackRange.from &&
-        section.level === block.sectionLevel &&
-        section.title === block.title
-    )
-
-  const currentFrom = currentSection?.from ?? fallbackRange.from
-  const currentLevel = currentSection?.level ?? block.sectionLevel
-
-  if (currentLevel === undefined) {
-    return fallbackRange
-  }
-
-  const nextSection = sections.find(
-    section => section.from > currentFrom && section.level <= currentLevel
-  )
-
-  return {
-    docId: fallbackRange.docId,
-    from: currentFrom,
-    to: nextSection?.from ?? docText.length,
-  }
-}
-
-function dispatchSourceChange(
-  activeView: EditorView,
-  from: number,
-  to: number,
-  replacement: string
-) {
-  activeView.dispatch({
-    annotations: composerGeneratedSourceAnnotation.of(true),
-    changes: {
-      from,
-      to,
-      insert: replacement,
-    },
-  })
-
-  const appliedSource = activeView.state.doc.sliceString(
-    from,
-    from + replacement.length
-  )
-
-  if (appliedSource !== replacement) {
-    throw new Error('Failed to apply the source update to the active document.')
-  }
-}
-
-function hasMeaningfulContent(text: string) {
-  return /\S/.test(text)
-}
-
-function buildInterBlockGap(beforeText: string, afterText: string) {
-  const requiredGap = 3
-  if (!hasMeaningfulContent(beforeText) || !hasMeaningfulContent(afterText)) {
-    return ''
-  }
-
-  return '\n'.repeat(requiredGap)
-}
-
-function buildMovedBlockInsertText(beforeText: string, afterText: string, movedSource: string) {
-  const normalizedSource = movedSource.replace(/^\n+|\n+$/g, '')
-  if (!normalizedSource) {
-    throw new Error('Unable to move an empty block in source.')
-  }
-
-  const prefix = hasMeaningfulContent(beforeText) ? '\n\n\n' : ''
-  const suffix = hasMeaningfulContent(afterText) ? '\n\n\n' : ''
-
-  return `${prefix}${normalizedSource}${suffix}`
-}
-
-function expandRangeToAdjacentNewlines(
-  docText: string,
-  range: { from: number; to: number }
-) {
-  let from = range.from
-  let to = range.to
-
-  while (from > 0 && docText[from - 1] === '\n') {
-    from -= 1
-  }
-
-  while (to < docText.length && docText[to] === '\n') {
-    to += 1
-  }
-
-  return { from, to }
-}
-
-function expandInsertionPointToAdjacentNewlines(docText: string, insertAt: number) {
-  let from = insertAt
-  let to = insertAt
-
-  while (from > 0 && docText[from - 1] === '\n') {
-    from -= 1
-  }
-
-  while (to < docText.length && docText[to] === '\n') {
-    to += 1
-  }
-
-  return { from, to }
-}
-
-function dispatchBlockMove(
-  activeView: EditorView,
-  moveRange: { from: number; to: number },
-  insertAt: number
-) {
-  const docText = activeView.state.doc.toString()
-  const expandedMoveRange = expandRangeToAdjacentNewlines(docText, moveRange)
-  const movedSource = docText.slice(expandedMoveRange.from, expandedMoveRange.to)
-
-  if (!movedSource) {
-    throw new Error('Unable to move an empty block in source.')
-  }
-
-  const collapsedGapText = buildInterBlockGap(
-    docText.slice(0, expandedMoveRange.from),
-    docText.slice(expandedMoveRange.to)
-  )
-  const docAfterRemoval =
-    docText.slice(0, expandedMoveRange.from) +
-    collapsedGapText +
-    docText.slice(expandedMoveRange.to)
-
-  const adjustedInsertAt =
-    insertAt > expandedMoveRange.from
-      ? insertAt - (expandedMoveRange.to - expandedMoveRange.from) + collapsedGapText.length
-      : insertAt
-
-  const insertionRange = expandInsertionPointToAdjacentNewlines(
-    docAfterRemoval,
-    adjustedInsertAt
-  )
-  const insertText = buildMovedBlockInsertText(
-    docAfterRemoval.slice(0, insertionRange.from),
-    docAfterRemoval.slice(insertionRange.to),
-    movedSource
-  )
-
-  const finalDocText =
-    docAfterRemoval.slice(0, insertionRange.from) +
-    insertText +
-    docAfterRemoval.slice(insertionRange.to)
-
-  activeView.dispatch({
-    annotations: composerGeneratedSourceAnnotation.of(true),
-    changes: {
-      from: 0,
-      to: docText.length,
-      insert: finalDocText,
-    },
-  })
-}
-
-function getLineMoveRange(
-  docText: string,
-  range: { from: number; to: number }
-) {
-  const lineStart = getLineStart(docText, range.from)
-  let lineEnd = getLineEnd(docText, range.to)
-  if (lineEnd < docText.length && docText[lineEnd] === '\n') {
-    lineEnd += 1
-  }
-
-  return {
-    from: lineStart,
-    to: lineEnd,
-  }
-}
-
-function dispatchFileIncludeMove(
-  activeView: EditorView,
-  moveRange: { from: number; to: number },
-  insertAt: number
-) {
-  const docText = activeView.state.doc.toString()
-  const lineMoveRange = getLineMoveRange(docText, moveRange)
-  const movedLine = docText.slice(lineMoveRange.from, lineMoveRange.to)
-
-  if (!movedLine.trim()) {
-    throw new Error('Unable to move an empty include line in source.')
-  }
-
-  const docAfterRemoval =
-    docText.slice(0, lineMoveRange.from) + docText.slice(lineMoveRange.to)
-
-  const adjustedInsertAt =
-    insertAt > lineMoveRange.from
-      ? insertAt - (lineMoveRange.to - lineMoveRange.from)
-      : insertAt
-
-  const finalDocText =
-    docAfterRemoval.slice(0, adjustedInsertAt) +
-    movedLine +
-    docAfterRemoval.slice(adjustedInsertAt)
-
-  activeView.dispatch({
-    annotations: composerGeneratedSourceAnnotation.of(true),
-    changes: {
-      from: 0,
-      to: docText.length,
-      insert: finalDocText,
-    },
-  })
-}
-
-function getExpandedBlockRange(docText: string, block: ComposerBlock) {
-  const sourceRange = getBlockSourceRange(block)
-  if (!sourceRange) {
-    return null
-  }
-
-  if (block.type === 'paragraph' || block.type === 'figure' || block.type === 'table') {
-    const markerRange = expandParagraphMarkerDeletionRange(
-      docText,
-      sourceRange.from,
-      sourceRange.to
-    )
-
-    if (markerRange) {
-      return {
-        docId: sourceRange.docId,
-        from: markerRange.from,
-        to: markerRange.to,
-      }
-    }
-  }
-
-  if (block.type === 'section' || block.type === 'subsection') {
-    return findSectionDeletionRange(docText, block, sourceRange)
-  }
-
-  return sourceRange
-}
-
-function getFileHostDocId(block: ComposerBlock | null | undefined) {
-  if (!block || block.type !== 'file') {
-    return null
-  }
-
-  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
-}
-
-function getFileMoveInsertionPoint(
-  docText: string,
-  block: ComposerBlock,
-  targetBlock: ComposerBlock,
-  placement: 'before' | 'after'
-) {
-  const blockRange = getBlockSourceRange(block)
-  const blockHostDocId = getFileHostDocId(block)
-  if (
-    block.type !== 'file' ||
-    targetBlock.type !== 'file' ||
-    !blockRange ||
-    !blockHostDocId
-  ) {
-    return null
-  }
-
-  const targetRange = getBlockSourceRange(targetBlock)
-  if (!targetRange || targetRange.docId !== blockHostDocId) {
-    return null
-  }
-
-  const targetLineRange = getLineMoveRange(docText, targetRange)
-
-  return {
-    docId: targetRange.docId,
-    insertAt:
-      placement === 'before' ? targetLineRange.from : targetLineRange.to,
-  }
 }
 
 export function useComposerSourceSync(document: ComposerDocument | null) {
-  const { openDocWithId } = useEditorManagerContext()
+  const { openDocWithId, openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
+  const { normalizeDocumentMarkers } = useProjectStructureContext()
   const { deleteSummaryInDoc } = useProjectBlocks()
   const currentDocumentRef = useRef(currentDocument)
+  const composerDocumentRef = useRef(document)
 
   useEffect(() => {
     currentDocumentRef.current = currentDocument
   }, [currentDocument])
+
+  useEffect(() => {
+    composerDocumentRef.current = document
+  }, [document])
 
   const ensureDocReady = useCallback(
     async (docId: string, offset?: number) => {
@@ -614,8 +187,151 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
       if (!activeView) {
         throw new Error('The source document is not attached to the active editor yet.')
       }
+
+      normalizeDocumentMarkers(activeView)
+      return activeView
     },
-    [openDocWithId]
+    [normalizeDocumentMarkers, openDocWithId]
+  )
+
+  const resolveLatestBlockSourceContext = useCallback(
+    async (block: ComposerBlock): Promise<ResolvedBlockSourceContext> => {
+      const identity = getBlockSourceIdentity(block)
+      if (!identity) {
+        console.warn('[ComposerSourceSync] Block has no source identity', {
+          blockId: block.id,
+          blockType: block.type,
+          blockIdentity: block.identity,
+          blockDocId: block.docId,
+          blockParentId: block.parentId,
+          blockHostDocId: block.type === 'file' ? block.hostDocId : undefined,
+          blockSourceLinks: block.sourceLinks,
+        })
+        throw createMutationError(
+          'block-source-missing',
+          'This block has no source document to update.'
+        )
+      }
+
+      const fallbackRange = getStoredSourceRange(block)
+      const preferredOffset =
+        fallbackRange?.docId === identity.docId ? fallbackRange.from : block.from
+      const view = await ensureDocReady(identity.docId, preferredOffset)
+      const docText = view.state.doc.toString()
+      const range = resolveCurrentBlockSourceRange(docText, block)
+
+      if (!range) {
+        console.warn('[ComposerSourceSync] Block source range not found', {
+          blockId: block.id,
+          blockType: block.type,
+          blockIdentity: block.identity,
+          blockDocId: block.docId,
+          blockParentId: block.parentId,
+          blockHostDocId: block.type === 'file' ? block.hostDocId : undefined,
+          blockSourceLinks: block.sourceLinks,
+          resolvedIdentity: identity,
+          fallbackRange,
+          preferredOffset,
+          openedDocId: identity.docId,
+          docTextLength: docText.length,
+        })
+        throw createMutationError(
+          'block-source-missing',
+          'This block has no source range to update.'
+        )
+      }
+
+      return {
+        view,
+        docText,
+        range,
+      }
+    },
+    [ensureDocReady]
+  )
+
+  const resolveLatestTargetInsertAt = useCallback(
+    async (
+      latestDocument: ComposerDocument,
+      draggedBlock: ComposerBlock,
+      targetBlock: ComposerBlock,
+      slot: ComposerBlockMoveSlot
+    ) => {
+      const moveTargetContext = resolveMoveTargetContext(
+        latestDocument,
+        draggedBlock,
+        targetBlock,
+        slot
+      )
+      if (!moveTargetContext) {
+        throw createMutationError(
+          'invalid-move-destination',
+          'Unable to determine the target source document.'
+        )
+      }
+      const { targetDocId } = moveTargetContext
+
+      const fallbackRange = getStoredSourceRange(targetBlock)
+      const targetOffset =
+        fallbackRange?.docId === targetDocId ? fallbackRange.from : targetBlock.from
+      const targetView = await ensureDocReady(targetDocId, targetOffset)
+      const targetDocText = targetView.state.doc.toString()
+      const insertAt = resolveTargetInsertAt(
+        latestDocument,
+        targetDocText,
+        draggedBlock,
+        targetBlock,
+        slot
+      )
+
+      if (insertAt === null) {
+        throw createMutationError(
+          'target-insert-invalid',
+          'Unable to determine the target insertion point.'
+        )
+      }
+
+      return {
+        targetDocId,
+        targetView,
+        targetDocText,
+        insertAt,
+      }
+    },
+    [ensureDocReady]
+  )
+
+  const waitForDocsSaved = useCallback(
+    async (docIds: string[], timeoutMs = SOURCE_DOC_SAVE_TIMEOUT_MS) => {
+      const pendingDocIds = new Set(docIds.filter(Boolean))
+      if (pendingDocIds.size === 0) {
+        return
+      }
+
+      const isDocUnsaved = (docId: string) =>
+        openDocs.unsavedDocs().some(doc => doc.doc_id === docId)
+
+      const startedAt = Date.now()
+
+      while (pendingDocIds.size > 0) {
+        for (const docId of Array.from(pendingDocIds)) {
+          if (!isDocUnsaved(docId)) {
+            pendingDocIds.delete(docId)
+          }
+        }
+
+        if (pendingDocIds.size === 0) {
+          return
+        }
+
+        if (Date.now() - startedAt > timeoutMs) {
+          throw new Error('Timed out while waiting for the source document to save.')
+        }
+
+        await sleep(50)
+      }
+    },
+    [openDocs]
   )
 
   const applyMutation = useCallback(
@@ -623,20 +339,38 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
       block: ComposerBlock,
       mutation: ComposerSourceMutation
     ): Promise<ComposerMutationResult> => {
-      const range = getBlockSourceRange(block)
-      if (!range) {
-        throw new Error('This block has no source range to update.')
+      const latestDocument = composerDocumentRef.current
+      if (!latestDocument) {
+        throw createMutationError(
+          'document-not-ready',
+          'Composer document is not ready.'
+        )
       }
 
-      await ensureDocReady(range.docId, range.from)
-      const activeView = currentDocumentRef.current?.cm6?.view
-
-      if (!activeView) {
-        throw new Error('The source document is not attached to the active editor.')
+      const latestBlock = latestDocument.blocks[block.id]
+      if (!latestBlock) {
+        throw createMutationError(
+          'block-missing',
+          'This block no longer exists in the composer document.'
+        )
       }
+
+      if (
+        latestBlock.type !== block.type ||
+        latestBlock.identity.kind !== block.identity.kind ||
+        latestBlock.identity.id !== block.identity.id
+      ) {
+        throw createMutationError(
+          'block-identity-changed',
+          'This block changed while the command was pending.'
+        )
+      }
+
+      const { view: activeView, docText: currentDocText, range } =
+        await resolveLatestBlockSourceContext(latestBlock)
 
       if (mutation.type === 'rename-section') {
-        if (block.type !== 'section' && block.type !== 'subsection') {
+        if (latestBlock.type !== 'section' && latestBlock.type !== 'subsection') {
           throw new Error('This block cannot be renamed in source yet.')
         }
 
@@ -653,11 +387,12 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
           range.from + titleRange.to,
           mutation.nextTitle
         )
+        await waitForDocsSaved([range.docId])
         return {}
       }
 
       if (mutation.type === 'update-caption') {
-        if (block.type !== 'figure' && block.type !== 'table') {
+        if (latestBlock.type !== 'figure' && latestBlock.type !== 'table') {
           throw new Error('Only figure and table captions can be updated right now.')
         }
 
@@ -665,85 +400,20 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
         const replacement = replaceCaptionText(currentSource, mutation.nextCaption)
 
         dispatchSourceChange(activeView, range.from, range.to, replacement)
+        await waitForDocsSaved([range.docId])
         return {}
       }
 
-      if (mutation.type === 'move-block') {
-        const { targetBlock, placement } = mutation
-
-        if (block.id === targetBlock.id) {
-          return {}
-        }
-
-        if (
-          (block.type !== 'file' || targetBlock.type !== 'file') &&
-          (!block.parentId || block.parentId !== targetBlock.parentId)
-        ) {
-          throw new Error('Composer can only move blocks within the same parent.')
-        }
-
-        const docText = activeView.state.doc.toString()
-        const fileInsertionPoint =
-          document &&
-          block.type === 'file' &&
-          targetBlock.type === 'file'
-            ? getFileMoveInsertionPoint(docText, block, targetBlock, placement)
-            : null
-        const targetRange = getBlockSourceRange(targetBlock)
-
-        if (
-          !fileInsertionPoint &&
-          (!targetRange || targetRange.docId !== range.docId)
-        ) {
-          throw new Error('Composer can only move blocks within the same source document.')
-        }
-
-        const dragRange = getExpandedBlockRange(docText, block)
-        const expandedTargetRange = fileInsertionPoint
-          ? null
-          : getExpandedBlockRange(docText, targetBlock)
-
-        if (!dragRange || (!expandedTargetRange && !fileInsertionPoint)) {
-          throw new Error('Unable to determine block ranges for source reordering.')
-        }
-
-        if (
-          expandedTargetRange &&
-          dragRange.from === expandedTargetRange.from &&
-          dragRange.to === expandedTargetRange.to
-        ) {
-          return {}
-        }
-
-        const insertAt = fileInsertionPoint
-          ? fileInsertionPoint.insertAt
-          : placement === 'before'
-            ? expandedTargetRange!.from
-            : expandedTargetRange!.to
-
-        if (insertAt >= dragRange.from && insertAt <= dragRange.to) {
-          return {}
-        }
-
-        if (block.type === 'file' && targetBlock.type === 'file') {
-          dispatchFileIncludeMove(activeView, dragRange, insertAt)
-        } else {
-          dispatchBlockMove(activeView, dragRange, insertAt)
-        }
-        return {}
-      }
-
-      if (!document) {
-        throw new Error('Composer document is not ready.')
-      }
-
-      if (block.type === 'document') {
-        throw new Error('The root composer document cannot be deleted.')
+      if (latestBlock.type === 'document') {
+        throw createMutationError(
+          'root-delete-forbidden',
+          'The root composer document cannot be deleted.'
+        )
       }
 
       const docText = activeView.state.doc.toString()
       const markerDeletionRange =
-        block.type === 'paragraph'
+        latestBlock.type === 'paragraph'
           ? expandParagraphMarkerDeletionRange(docText, range.from, range.to)
           : null
       const baseDeletionRange = {
@@ -751,15 +421,25 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
         from: range.from,
         to: range.to,
       }
-      const deletionRange =
-        markerDeletionRange
-          ? {
-              ...baseDeletionRange,
-              ...markerDeletionRange,
-            }
-          : findSectionDeletionRange(docText, block, baseDeletionRange)
+      let deletionRange = baseDeletionRange
 
-      const sourceEntityId = getPrimarySourceLink(block)?.sourceEntityId
+      if (markerDeletionRange) {
+        deletionRange = {
+          ...baseDeletionRange,
+          ...markerDeletionRange,
+        }
+      } else if (
+        latestBlock.type === 'section' ||
+        latestBlock.type === 'subsection'
+      ) {
+        const sectionDeletionRange = findSectionDeletionRange(docText, latestBlock)
+        if (!sectionDeletionRange) {
+          throw new Error('Unable to determine the section deletion range in source.')
+        }
+        deletionRange = sectionDeletionRange
+      }
+
+      const sourceEntityId = getComposerSourceIdentity(latestBlock)?.id ?? null
       if (sourceEntityId) {
         try {
           await deleteSummaryInDoc(range.docId, sourceEntityId)
@@ -769,14 +449,382 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
       }
 
       dispatchSourceChange(activeView, deletionRange.from, deletionRange.to, '')
+      await waitForDocsSaved([deletionRange.docId])
       return {
         deletedRange: deletionRange,
       }
     },
-    [deleteSummaryInDoc, document, ensureDocReady]
+    [
+      deleteSummaryInDoc,
+      resolveLatestBlockSourceContext,
+      waitForDocsSaved,
+    ]
+  )
+
+  const prepareMovePlan = useCallback(
+    async (
+      draggedBlock: ComposerBlock,
+      targetBlock: ComposerBlock,
+      slot: ComposerBlockMoveSlot
+    ): Promise<ComposerMovePlan> => {
+      const latestDocument = composerDocumentRef.current
+      if (!latestDocument) {
+        throw createMutationError(
+          'document-not-ready',
+          'Composer document is not ready.'
+        )
+      }
+
+      const latestDraggedBlock = latestDocument.blocks[draggedBlock.id]
+      const latestTargetBlock = latestDocument.blocks[targetBlock.id]
+
+      if (!latestDraggedBlock) {
+        throw createMutationError(
+          'block-missing',
+          'This block no longer exists in the composer document.'
+        )
+      }
+
+      if (!latestTargetBlock) {
+        throw createMutationError(
+          'target-missing',
+          'The target block no longer exists in the composer document.'
+        )
+      }
+
+      if (
+        latestDraggedBlock.type !== draggedBlock.type ||
+        latestDraggedBlock.identity.kind !== draggedBlock.identity.kind ||
+        latestDraggedBlock.identity.id !== draggedBlock.identity.id
+      ) {
+        throw createMutationError(
+          'block-identity-changed',
+          'This block changed while the command was pending.'
+        )
+      }
+
+      if (
+        latestTargetBlock.type !== targetBlock.type ||
+        latestTargetBlock.identity.kind !== targetBlock.identity.kind ||
+        latestTargetBlock.identity.id !== targetBlock.identity.id
+      ) {
+        throw createMutationError(
+          'target-identity-changed',
+          'The target block changed while the command was pending.'
+        )
+      }
+
+      if (!canMoveBlock(latestDocument, latestDraggedBlock, latestTargetBlock, slot)) {
+        throw createMutationError(
+          'invalid-move-destination',
+          'This block cannot be moved to the requested target.'
+        )
+      }
+
+      const { docText } = await resolveLatestBlockSourceContext(latestDraggedBlock)
+      const dragRange = getMovableBlockRange(docText, latestDraggedBlock)
+
+      if (!dragRange) {
+        console.warn('[ComposerSourceSync] Unable to prepare move source range', {
+          draggedBlockId: latestDraggedBlock.id,
+          draggedBlockType: latestDraggedBlock.type,
+          draggedBlockIdentity: latestDraggedBlock.identity,
+          draggedBlockDocId: latestDraggedBlock.docId,
+          draggedBlockParentId: latestDraggedBlock.parentId,
+          draggedBlockSourceLinks: latestDraggedBlock.sourceLinks,
+          targetBlockId: latestTargetBlock.id,
+          targetBlockType: latestTargetBlock.type,
+          slot,
+          documentVersion: latestDocument.version,
+          docTextLength: docText.length,
+        })
+        throw createMutationError(
+          'block-source-missing',
+          'Unable to determine the dragged block range in source.'
+        )
+      }
+
+      const { targetDocId, insertAt } = await resolveLatestTargetInsertAt(
+        latestDocument,
+        latestDraggedBlock,
+        latestTargetBlock,
+        slot
+      )
+
+      const movePlan = createComposerMovePlan({
+        document: latestDocument,
+        draggedBlock: latestDraggedBlock,
+        targetBlock: latestTargetBlock,
+        slot,
+        sourceRange: dragRange,
+        targetDocId,
+        insertAt,
+      })
+
+      if (!movePlan) {
+        throw createMutationError(
+          'invalid-move-destination',
+          'This move is no longer valid because the document structure changed.'
+        )
+      }
+
+      return movePlan
+    },
+    [
+      resolveLatestBlockSourceContext,
+      resolveLatestTargetInsertAt,
+    ]
+  )
+
+  const applyMovePlan = useCallback(
+    async (plan: ComposerMovePlan): Promise<ComposerMutationResult> => {
+      const latestDocument = composerDocumentRef.current
+      if (!latestDocument) {
+        throw createMutationError(
+          'document-not-ready',
+          'Composer document is not ready.'
+        )
+      }
+
+      const latestDraggedBlock = latestDocument.blocks[plan.draggedBlockId]
+      const latestTargetBlock = latestDocument.blocks[plan.targetBlockId]
+
+      if (!latestDraggedBlock) {
+        throw createMutationError(
+          'block-missing',
+          'This block no longer exists in the composer document.'
+        )
+      }
+
+      if (!latestTargetBlock) {
+        throw createMutationError(
+          'target-missing',
+          'The target block no longer exists in the composer document.'
+        )
+      }
+
+      if (
+        latestDraggedBlock.type !== plan.source.blockIdentity.type ||
+        latestDraggedBlock.identity.kind !== plan.source.blockIdentity.kind ||
+        latestDraggedBlock.identity.id !== plan.source.blockIdentity.id
+      ) {
+        throw createMutationError(
+          'block-identity-changed',
+          'This block changed while the command was pending.'
+        )
+      }
+
+      if (
+        latestTargetBlock.type !== plan.target.blockIdentity.type ||
+        latestTargetBlock.identity.kind !== plan.target.blockIdentity.kind ||
+        latestTargetBlock.identity.id !== plan.target.blockIdentity.id
+      ) {
+        throw createMutationError(
+          'target-identity-changed',
+          'The target block changed while the command was pending.'
+        )
+      }
+
+      const latestDestination = resolveMoveDestination(
+        latestDocument,
+        latestDraggedBlock,
+        latestTargetBlock,
+        plan.slot
+      )
+
+      if (
+        !latestDestination ||
+        latestDestination.parentId !== plan.target.parentId ||
+        latestDestination.insertIndex !== plan.target.insertIndex ||
+        latestDestination.previousSiblingId !== plan.target.previousSiblingId ||
+        latestDestination.nextSiblingId !== plan.target.nextSiblingId
+      ) {
+        throw createMutationError(
+          'invalid-move-destination',
+          'This move is no longer valid because the document structure changed.'
+        )
+      }
+
+      const originalDocs = new Map<string, string>()
+      const changedDocIds = new Set<string>()
+
+      try {
+        if (plan.source.docId === plan.target.docId) {
+          const sourceView = await ensureDocReady(
+            plan.source.docId,
+            plan.source.range.from
+          )
+          const sourceDocText = sourceView.state.doc.toString()
+          originalDocs.set(plan.source.docId, sourceDocText)
+
+          const latestSourceRange = getMovableBlockRange(
+            sourceDocText,
+            latestDraggedBlock
+          )
+
+          if (
+            !latestSourceRange ||
+            latestSourceRange.docId !== plan.source.docId ||
+            latestSourceRange.from !== plan.source.range.from ||
+            latestSourceRange.to !== plan.source.range.to
+          ) {
+            logMoveSourceRangeMismatch({
+              phase: 'apply:same-doc',
+              plan,
+              block: latestDraggedBlock,
+              currentDocument: latestDocument,
+              docId: plan.source.docId,
+              docLength: sourceDocText.length,
+              latestRange: latestSourceRange,
+            })
+            throw createMutationError(
+              'block-source-missing',
+              'The dragged block source range changed while the move was pending.'
+            )
+          }
+
+          const latestInsertAt = resolveTargetInsertAt(
+            latestDocument,
+            sourceDocText,
+            latestDraggedBlock,
+            latestTargetBlock,
+            plan.slot
+          )
+
+          if (latestInsertAt === null || latestInsertAt !== plan.target.insertAt) {
+            throw createMutationError(
+              'target-insert-invalid',
+              'The target insertion point changed while the move was pending.'
+            )
+          }
+
+          const finalDocText = moveSourceRangeInDocument(
+            sourceDocText,
+            {
+              from: plan.source.range.from,
+              to: plan.source.range.to,
+            },
+            plan.target.insertAt
+          )
+
+          if (finalDocText !== sourceDocText) {
+            dispatchFullDocumentChange(sourceView, finalDocText)
+            changedDocIds.add(plan.source.docId)
+            await waitForDocsSaved([plan.source.docId])
+          }
+
+          return {}
+        }
+
+        const sourceView = await ensureDocReady(
+          plan.source.docId,
+          plan.source.range.from
+        )
+        const sourceDocText = sourceView.state.doc.toString()
+        originalDocs.set(plan.source.docId, sourceDocText)
+
+        const latestSourceRange = getMovableBlockRange(
+          sourceDocText,
+          latestDraggedBlock
+        )
+
+        if (
+          !latestSourceRange ||
+          latestSourceRange.docId !== plan.source.docId ||
+          latestSourceRange.from !== plan.source.range.from ||
+          latestSourceRange.to !== plan.source.range.to
+        ) {
+          logMoveSourceRangeMismatch({
+            phase: 'apply:cross-doc-source',
+            plan,
+            block: latestDraggedBlock,
+            currentDocument: latestDocument,
+            docId: plan.source.docId,
+            docLength: sourceDocText.length,
+            latestRange: latestSourceRange,
+          })
+          throw createMutationError(
+            'block-source-missing',
+            'The dragged block source range changed while the move was pending.'
+          )
+        }
+
+        const removal = removeSourceRange(sourceDocText, {
+          from: plan.source.range.from,
+          to: plan.source.range.to,
+        })
+
+        if (removal.nextDocText !== sourceDocText) {
+          dispatchFullDocumentChange(sourceView, removal.nextDocText)
+          changedDocIds.add(plan.source.docId)
+        }
+
+        if (changedDocIds.has(plan.source.docId)) {
+          await waitForDocsSaved([plan.source.docId])
+        }
+
+        const targetView = await ensureDocReady(
+          plan.target.docId,
+          plan.target.insertAt
+        )
+        const targetDocText = targetView.state.doc.toString()
+        originalDocs.set(plan.target.docId, targetDocText)
+
+        const latestInsertAt = resolveTargetInsertAt(
+          latestDocument,
+          targetDocText,
+          latestDraggedBlock,
+          latestTargetBlock,
+          plan.slot
+        )
+
+        if (latestInsertAt === null || latestInsertAt !== plan.target.insertAt) {
+          throw createMutationError(
+            'target-insert-invalid',
+            'The target insertion point changed while the move was pending.'
+          )
+        }
+
+        const finalTargetDocText = insertSourceRange(
+          targetDocText,
+          plan.target.insertAt,
+          removal.movedSource
+        )
+
+        if (finalTargetDocText !== targetDocText) {
+          dispatchFullDocumentChange(targetView, finalTargetDocText)
+          changedDocIds.add(plan.target.docId)
+        }
+
+        await waitForDocsSaved([plan.target.docId])
+
+        return {}
+      } catch (error) {
+        if (changedDocIds.size > 0) {
+          try {
+            for (const docId of changedDocIds) {
+              const originalText = originalDocs.get(docId)
+              if (originalText === undefined) {
+                continue
+              }
+              const restoreView = await ensureDocReady(docId)
+              dispatchFullDocumentChange(restoreView, originalText)
+            }
+            await waitForDocsSaved(Array.from(changedDocIds))
+          } catch (restoreError) {
+            console.error('[ComposerSourceSync] Failed to restore move source:', restoreError)
+          }
+        }
+
+        throw error
+      }
+    },
+    [ensureDocReady, waitForDocsSaved]
   )
 
   return {
     applyMutation,
+    prepareMovePlan,
+    applyMovePlan,
   }
 }

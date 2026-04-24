@@ -1,14 +1,46 @@
 // Composer Block Tree & Node Styles
 
 .composer-editor {
+  position: relative;
   --composer-editor-bg-color: var(--bg-light-primary);
   --composer-editor-color: var(--content-primary);
   --composer-editor-color-secondary: var(--content-secondary);
   --composer-editor-border-color: var(--border-divider);
   --composer-editor-hover-bg-color: var(--bg-light-tertiary);
   --composer-editor-surface-bg-color: var(--bg-light-primary);
+  --composer-editor-indent-guide-color: var(--content-secondary);
   background-color: var(--composer-editor-bg-color);
   color: var(--composer-editor-color);
+}
+
+.composer-editor__command-toast {
+  position: absolute;
+  top: var(--spacing-04);
+  left: 50%;
+  z-index: 20;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 8px 14px;
+  border: 1px solid var(--composer-editor-border-color);
+  border-radius: 999px;
+  background-color: var(--composer-editor-surface-bg-color);
+  box-shadow:
+    0 10px 26px rgba(15, 23, 42, 0.16),
+    0 2px 8px rgba(15, 23, 42, 0.1);
+  color: var(--composer-editor-color);
+  font-size: var(--font-size-01);
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-align: center;
+  transform: translate(-50%, -10px);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.composer-editor__command-toast--visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
 }
 
 .composer-editor__empty-state {
@@ -158,11 +190,10 @@
     background-color: var(--composer-editor-hover-bg-color);
   }
 
-  &--drop-before::before,
-  &--drop-after::after {
+  &--drop-after-sibling::after,
+  &--drop-first-child::after {
     content: '';
     position: absolute;
-    left: 8px;
     right: var(--spacing-03);
     height: 2px;
     z-index: 1;
@@ -170,17 +201,57 @@
     background-color: var(--schema-panel-highlight-color, #098842);
   }
 
-  &--drop-before::before {
-    top: 0;
-  }
-
-  &--drop-after::after {
+  &--drop-after-sibling::after {
+    left: var(--composer-drop-line-left, 8px);
     bottom: 0;
   }
 
-  &--drop-before,
-  &--drop-after {
+  &--drop-first-child::after {
+    left: var(--composer-drop-child-line-left, 24px);
+    bottom: 0;
+  }
+
+  &--drop-after-sibling,
+  &--drop-first-child {
     background-color: var(--composer-editor-hover-bg-color);
+  }
+}
+
+.composer-block-node__indent-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.composer-block-node__indent-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--composer-editor-indent-guide-color);
+  opacity: 0.56;
+}
+
+.composer-block-node:hover .composer-block-node__indent-guide,
+.composer-block-node--editing .composer-block-node__indent-guide,
+.composer-block-node--drag-over .composer-block-node__indent-guide {
+  opacity: 0.84;
+}
+
+.composer-block-tree__root-drop-zone {
+  position: relative;
+  height: 12px;
+  margin: 0 var(--spacing-03);
+
+  &--active::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: var(--border-radius-full);
+    background-color: var(--schema-panel-highlight-color, #098842);
   }
 }
 
@@ -199,6 +270,7 @@
   color: var(--composer-editor-color-secondary);
   cursor: grab;
   opacity: 0.55;
+  user-select: none;
   transition: opacity 0.15s ease, color 0.15s ease,
     background-color 0.15s ease;
 
@@ -252,6 +324,7 @@
   justify-content: center;
   width: 18px;
   color: var(--composer-editor-color-secondary);
+  user-select: none;
 
   .material-symbols {
     font-size: 16px;
@@ -279,11 +352,29 @@
   width: 18px;
   min-height: 22px;
   justify-content: center;
+  user-select: none;
+}
+
+.composer-block-node__status-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: center;
+  width: 14px;
+  min-height: 22px;
+  margin-left: calc(var(--spacing-02) * -0.5);
+  user-select: none;
 }
 
 .composer-block-node__type-icon {
   font-size: 16px !important;
   color: var(--composer-editor-color-secondary);
+  user-select: none;
+}
+
+.composer-block-node__status-icon .schema-panel-status-icon {
+  user-select: none;
 }
 
 .composer-block-node__text {

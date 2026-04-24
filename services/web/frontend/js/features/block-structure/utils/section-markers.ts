@@ -1,11 +1,14 @@
 import type { SectionInfo } from '../types/extracted-section'
 import { createBlockParagraphId } from './paragraph-markers'
+import {
+  formatSectionMarker,
+  getLineEnd,
+  isSectionMarkerLine,
+  parseSectionMarker,
+  parseStrictSectionMarker,
+  scanLines,
+} from './composer-marker-lines'
 
-const SECTION_MARKER =
-  /^\s*%\s*@wf-section-id\s+wf:id=(?<id>[A-Za-z0-9_-]+)\s*$/
-const LOOSE_SECTION_MARKER = /^\s*%\s*@wf-section-id\b.*$/
-const LEGACY_SECTION_MARKER =
-  /^\s*%\s*@wf-section-id\s+(?<id>[A-Za-z0-9_-]+)\s*$/
 const MANAGED_SECTION_ID = /^wf-[A-Za-z0-9_-]+$/
 
 interface SectionMarkerLine {
@@ -13,15 +16,6 @@ interface SectionMarkerLine {
   to: number
   text: string
   id: string | null
-}
-
-function getLineEnd(text: string, index: number) {
-  const lineEnd = text.indexOf('\n', index)
-  return lineEnd === -1 ? text.length : lineEnd
-}
-
-function formatSectionMarker(id: string) {
-  return `% @wf-section-id wf:id=${id}`
 }
 
 function isManagedSectionId(id: string) {
@@ -49,30 +43,36 @@ function createUniqueSectionId(usedIds: Set<string>, preferredId?: string) {
 
 function scanSectionMarkerLines(text: string) {
   const markerLines: SectionMarkerLine[] = []
-  let lineStart = 0
-
-  while (lineStart <= text.length) {
-    const lineEnd = getLineEnd(text, lineStart)
-    const lineText = text.slice(lineStart, lineEnd)
-
-    if (LOOSE_SECTION_MARKER.test(lineText)) {
-      const strictMatch = lineText.match(SECTION_MARKER)
+  for (const line of scanLines(text)) {
+    if (isSectionMarkerLine(line.text)) {
       markerLines.push({
-        from: lineStart,
-        to: lineEnd,
-        text: lineText,
-        id: strictMatch?.groups?.id ?? null,
+        from: line.from,
+        to: line.to,
+        text: line.text,
+        id: parseStrictSectionMarker(line.text)?.id ?? null,
       })
     }
-
-    if (lineEnd === text.length) {
-      break
-    }
-
-    lineStart = lineEnd + 1
   }
 
   return markerLines
+}
+
+export function findSectionMarkerById(text: string, markerId: string) {
+  const marker = scanSectionMarkerLines(text).find(line => line.id === markerId)
+  if (!marker) {
+    return null
+  }
+
+  let to = marker.to
+  if (text[to] === '\n') {
+    to += 1
+  }
+
+  return {
+    id: markerId,
+    from: marker.from,
+    to,
+  }
 }
 
 function getSectionMarkerInsertionPoint(text: string, sectionTo: number) {
@@ -103,17 +103,6 @@ function getMarkerInsertionText(text: string, insertionPoint: number, id: string
     return `\n${markerLine}`
   }
   return markerLine
-}
-
-export function parseSectionMarker(lineText: string) {
-  const id =
-    lineText.match(SECTION_MARKER)?.groups?.id ??
-    lineText.match(LEGACY_SECTION_MARKER)?.groups?.id
-  if (!id) {
-    return null
-  }
-
-  return { id }
 }
 
 export function getSectionMarkerFixChanges(
@@ -162,3 +151,5 @@ export function getSectionMarkerFixChanges(
   changes.sort((left, right) => right.from - left.from)
   return changes
 }
+
+export { parseSectionMarker }

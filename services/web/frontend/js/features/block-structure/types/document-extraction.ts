@@ -1,13 +1,22 @@
 import type { ExtractedParagraph } from './extracted-paragraph'
 import type { SectionInfo } from './extracted-section'
 
+export interface IncludedFileInfo {
+  docId: string
+  markerId: string
+  from: number
+  to?: number
+}
+
 export interface DocExtraction {
   docId: string
   name: string
   path: string
   includedByDocId?: string | null
+  includeMarkerId?: string | null
   includeCommandFrom?: number
   includeCommandTo?: number
+  includedFiles?: IncludedFileInfo[]
   sections: SectionInfo[]
   paragraphs: ExtractedParagraph[]
 }

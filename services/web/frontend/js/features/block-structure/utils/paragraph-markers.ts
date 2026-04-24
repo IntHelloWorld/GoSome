@@ -1,6 +1,10 @@
-const CONTENT_START_MARKER =
-  /^\s*%\s*@content-start\s+wf:id=(?<id>[A-Za-z0-9_-]+)\s*$/
-const CONTENT_END_MARKER = /^\s*%\s*@content-end\s*$/
+import {
+  formatContentStartMarker,
+  isContentEndMarker,
+  isContentStartMarker,
+  parseContentStartMarker,
+  scanLines,
+} from './composer-marker-lines'
 
 interface ContentRegion {
   id: string
@@ -27,42 +31,22 @@ export function createBlockParagraphId() {
   return `wf-${randomPart}`
 }
 
-export function parseContentStartMarker(lineText: string) {
-  const match = lineText.match(CONTENT_START_MARKER)
-  const id = match?.groups?.id
-  if (!id) {
-    return null
-  }
-
-  return { id }
-}
-
 function scanContentStartMarkerLines(text: string) {
   const markerLines: ContentStartMarkerLine[] = []
-  let lineStart = 0
-
-  while (lineStart <= text.length) {
-    const lineEndIndex = text.indexOf('\n', lineStart)
-    const lineEnd = lineEndIndex === -1 ? text.length : lineEndIndex
-    const lineText = text.slice(lineStart, lineEnd)
+  for (const line of scanLines(text)) {
+    const lineText = line.text
     const marker = parseContentStartMarker(lineText)
     const legacyMatch = lineText.match(LEGACY_CONTENT_START_MARKER)
 
     if (marker || legacyMatch) {
       markerLines.push({
-        from: lineStart,
-        to: lineEnd,
+        from: line.from,
+        to: line.to,
         text: lineText,
         id: marker?.id ?? null,
         prefixLength: legacyMatch ? legacyMatch[1].length : null,
       })
     }
-
-    if (lineEndIndex === -1) {
-      break
-    }
-
-    lineStart = lineEndIndex + 1
   }
 
   return markerLines
@@ -91,7 +75,7 @@ export function getParagraphMarkerIdChanges(text: string) {
       changes.push({
         from: marker.from,
         to: marker.to,
-        insert: `% @content-start wf:id=${createBlockParagraphId()}`,
+        insert: formatContentStartMarker(createBlockParagraphId()),
       })
       continue
     }
@@ -107,52 +91,29 @@ export const getLegacyMarkerIdChanges = getParagraphMarkerIdChanges
 export function findContentRegions(text: string): ContentRegion[] {
   const regions: ContentRegion[] = []
   let currentRegion: { id: string; from: number } | null = null
-  const lineEnds: number[] = []
-  let offset = 0
-
-  while (offset < text.length) {
-    const nextLineBreak = text.indexOf('\n', offset)
-    if (nextLineBreak === -1) {
-      lineEnds.push(text.length)
-      break
-    }
-    lineEnds.push(nextLineBreak)
-    offset = nextLineBreak + 1
-  }
-
-  let lineStart = 0
-  for (let i = 0; i < lineEnds.length; i++) {
-    const lineEnd = lineEnds[i]
-    const lineText = text.slice(lineStart, lineEnd)
-
+  const lines = scanLines(text)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const lineText = line.text
     const startMarker = parseContentStartMarker(lineText)
     if (startMarker) {
-      if (i + 1 < lineEnds.length) {
+      if (i + 1 < lines.length) {
         currentRegion = {
           id: startMarker.id,
-          from: lineEnds[i] + 1,
+          from: line.to + 1,
         }
       }
-    } else if (CONTENT_END_MARKER.test(lineText)) {
+    } else if (isContentEndMarker(lineText)) {
       if (currentRegion !== null) {
-        const regionEnd = lineStart > 0 ? lineStart - 1 : lineStart
+        const regionEnd = line.from > 0 ? line.from - 1 : line.from
         if (regionEnd >= currentRegion.from) {
           regions.push({ ...currentRegion, to: regionEnd })
         }
         currentRegion = null
       }
     }
-
-    lineStart = lineEnd + 1
   }
 
   return regions
 }
-
-export function isContentStartMarker(lineText: string) {
-  return CONTENT_START_MARKER.test(lineText)
-}
-
-export function isContentEndMarker(lineText: string) {
-  return CONTENT_END_MARKER.test(lineText)
-}
+export { isContentEndMarker, isContentStartMarker, parseContentStartMarker }

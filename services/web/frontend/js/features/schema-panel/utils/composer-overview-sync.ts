@@ -1,4 +1,7 @@
 import type { ComposerBlock } from '@/features/composer/types/composer'
+import {
+  getComposerSourceIdentity,
+} from '@/features/composer/types/composer'
 
 export function getComposerOverviewEntryTargetId(
   docId: string,
@@ -17,21 +20,15 @@ export function getComposerOverviewSectionTargetId(
 export function getComposerOverviewBlockTargetId(
   block: ComposerBlock
 ): string | null {
-  if (
-    (block.type === 'section' || block.type === 'subsection') &&
-    block.docId &&
-    block.sourceEntityId
-  ) {
-    return getComposerOverviewSectionTargetId(block.docId, block.sourceEntityId)
-  }
-
-  const sourceLink = block.sourceLinks[0]
-  if (!sourceLink?.docId || !sourceLink.sourceEntityId) {
+  const identity = getComposerSourceIdentity(block)
+  const docId = block.docId ?? null
+  if (!docId || !identity) {
     return null
   }
 
-  return getComposerOverviewEntryTargetId(
-    sourceLink.docId,
-    sourceLink.sourceEntityId
-  )
+  if (identity.kind === 'section') {
+    return getComposerOverviewSectionTargetId(docId, identity.id)
+  }
+
+  return getComposerOverviewEntryTargetId(docId, identity.id)
 }

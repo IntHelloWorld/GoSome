@@ -4,6 +4,8 @@ import type {
   ComposerDocument,
 } from '../types/composer'
 import type { ComposerSyncStatus } from '../types/composer'
+import type { ComposerMovePlan, ComposerProjectedMove } from '../types/composer-move'
+import { isComposerMovePlanApplied } from '../utils/composer-move-plan'
 
 export interface BlockStats {
   total: number
@@ -19,12 +21,12 @@ export interface ComposerDocumentState {
   document: ComposerDocument | null
   getOrderedChildren: (blockId: string) => ComposerBlock[]
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
-  moveBlock: (
-    draggedBlockId: string,
-    targetBlockId: string,
-    placement?: 'before' | 'after'
-  ) => void
-  setChildOrder: (parentId: string, childIds: string[]) => void
+  applyOptimisticMove: (
+    plan: ComposerMovePlan
+  ) => {
+    commit: () => void
+    rollback: () => void
+  }
   clearBlockPatch: (
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
@@ -98,126 +100,126 @@ function computeStats(doc: ComposerDocument): BlockStats {
   return stats
 }
 
-function getFileHostDocId(block: ComposerBlock | null | undefined) {
-  if (!block || block.type !== 'file') {
-    return null
-  }
-
-  return block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
-}
-
-function getFileDepthById(
-  blocks: Record<string, ComposerBlock>,
-  fileBlockId: string,
-  depthCache: Map<string, number>
-): number {
-  const cached = depthCache.get(fileBlockId)
-  if (cached !== undefined) {
-    return cached
-  }
-
-  const fileBlock = blocks[fileBlockId]
-  if (!fileBlock || fileBlock.type !== 'file') {
-    depthCache.set(fileBlockId, 0)
-    return 0
-  }
-
-  const hostDocId = getFileHostDocId(fileBlock)
-  if (!hostDocId) {
-    depthCache.set(fileBlockId, 0)
-    return 0
-  }
-
-  const hostBlock = Object.values(blocks).find(
-    block => block.type === 'file' && block.docId === hostDocId
-  )
-  const depth = hostBlock
-    ? getFileDepthById(blocks, hostBlock.id, depthCache) + 1
-    : 0
-  depthCache.set(fileBlockId, depth)
-  return depth
-}
-
-function getFileSubtreeRange(
-  siblingIds: string[],
-  blocks: Record<string, ComposerBlock>,
-  fileBlockId: string
+function pruneResolvedPatch(
+  baseBlock: ComposerBlock | undefined,
+  patch: Partial<ComposerBlock>
 ) {
-  const start = siblingIds.indexOf(fileBlockId)
-  if (start === -1) {
-    return null
+  if (!baseBlock) {
+    return patch
   }
 
-  const fileBlock = blocks[fileBlockId]
-  if (!fileBlock || fileBlock.type !== 'file') {
-    return null
-  }
+  let changed = false
+  const nextPatch: Partial<ComposerBlock> = { ...patch }
 
-  const depthCache = new Map<string, number>()
-  const currentDepth = getFileDepthById(blocks, fileBlockId, depthCache)
-  let end = start + 1
+  for (const [rawKey, patchValue] of Object.entries(patch)) {
+    const key = rawKey as keyof ComposerBlock
 
-  while (end < siblingIds.length) {
-    const nextBlock = blocks[siblingIds[end]]
-    if (!nextBlock || nextBlock.type !== 'file') {
-      end += 1
+    if (key === 'summary' && patchValue && baseBlock.summary) {
+      const summaryPatch = patchValue as ComposerBlock['summary']
+      const nextSummaryPatch = { ...summaryPatch }
+
+      for (const [summaryKey, summaryValue] of Object.entries(summaryPatch)) {
+        if (
+          baseBlock.summary?.[summaryKey as keyof typeof baseBlock.summary] ===
+          summaryValue
+        ) {
+          delete nextSummaryPatch[summaryKey as keyof typeof nextSummaryPatch]
+          changed = true
+        }
+      }
+
+      if (Object.keys(nextSummaryPatch).length === 0) {
+        delete nextPatch.summary
+        changed = true
+      } else {
+        nextPatch.summary = nextSummaryPatch
+      }
+
       continue
     }
 
-    if (getFileDepthById(blocks, nextBlock.id, depthCache) <= currentDepth) {
-      break
+    if (baseBlock[key] === patchValue) {
+      delete nextPatch[key]
+      changed = true
     }
-
-    end += 1
   }
 
-  return { start, end }
+  return changed ? nextPatch : patch
 }
 
-function moveFileSubtreeInFlatList(
-  siblingIds: string[],
+function updateChildOrder(
   blocks: Record<string, ComposerBlock>,
-  draggedBlockId: string,
-  targetBlockId: string,
-  placement: 'before' | 'after'
+  parentId: string,
+  childIds: string[]
 ) {
-  const draggedBlock = blocks[draggedBlockId]
-  const targetBlock = blocks[targetBlockId]
-  if (
-    !draggedBlock ||
-    !targetBlock ||
-    draggedBlock.type !== 'file' ||
-    targetBlock.type !== 'file'
-  ) {
-    return null
+  const parent = blocks[parentId]
+  if (!parent) {
+    return
   }
 
-  if (getFileHostDocId(draggedBlock) !== getFileHostDocId(targetBlock)) {
-    return null
+  blocks[parentId] = {
+    ...parent,
+    childIds,
   }
 
-  const draggedRange = getFileSubtreeRange(siblingIds, blocks, draggedBlockId)
-  const targetRange = getFileSubtreeRange(siblingIds, blocks, targetBlockId)
-  if (!draggedRange || !targetRange) {
-    return null
+  childIds.forEach((childId, index) => {
+    const child = blocks[childId]
+    if (!child) {
+      return
+    }
+
+    blocks[childId] = {
+      ...child,
+      order: index,
+    }
+  })
+}
+
+function applyOptimisticMoveToDocument(
+  document: ComposerDocument,
+  projectedMove: ComposerProjectedMove
+) {
+  const { plan } = projectedMove
+  const draggedBlock = document.blocks[plan.draggedBlockId]
+  if (!draggedBlock) {
+    return document
   }
 
-  const draggedIds = siblingIds.slice(draggedRange.start, draggedRange.end)
-  const remainingIds = siblingIds.filter(id => !draggedIds.includes(id))
-  const adjustedTargetStart =
-    targetRange.start > draggedRange.start
-      ? targetRange.start - draggedIds.length
-      : targetRange.start
-  const adjustedTargetEnd =
-    targetRange.end > draggedRange.end
-      ? targetRange.end - draggedIds.length
-      : targetRange.end
+  const previousParentId = draggedBlock.parentId
+  const nextParentId = plan.projectedTreePatch.blockParentId
+  const nextParent = document.blocks[nextParentId]
+  if (!nextParent) {
+    return document
+  }
 
-  const insertIndex =
-    placement === 'before' ? adjustedTargetStart : adjustedTargetEnd
+  const blocks = { ...document.blocks }
+  const nextChildIds = nextParent.childIds.filter(childId => childId !== draggedBlock.id)
+  const insertIndex = Math.min(plan.projectedTreePatch.blockOrder, nextChildIds.length)
+  nextChildIds.splice(insertIndex, 0, draggedBlock.id)
 
-  remainingIds.splice(insertIndex, 0, ...draggedIds)
-  return remainingIds
+  blocks[draggedBlock.id] = {
+    ...draggedBlock,
+    parentId: nextParentId,
+    order: insertIndex,
+  }
+
+  if (previousParentId) {
+    const previousParent = blocks[previousParentId]
+    if (previousParent) {
+      updateChildOrder(
+        blocks,
+        previousParentId,
+        previousParent.childIds.filter(childId => childId !== draggedBlock.id)
+      )
+    }
+  }
+
+  updateChildOrder(blocks, nextParentId, nextChildIds)
+
+  return {
+    ...document,
+    blocks,
+  }
 }
 
 export function useComposerDocumentState(
@@ -226,33 +228,49 @@ export function useComposerDocumentState(
   const [patches, setPatches] = useState<Record<string, Partial<ComposerBlock>>>(
     {}
   )
-  const [childOrderOverrides, setChildOrderOverrides] = useState<
-    Record<string, string[]>
-  >({})
+  const [optimisticMoves, setOptimisticMoves] = useState<ComposerProjectedMove[]>(
+    []
+  )
 
   useEffect(() => {
     if (!baseDocument) {
       return
     }
 
-    setChildOrderOverrides(prev => {
+    setPatches(prev => {
       let changed = false
-      const next = { ...prev }
+      const next: Record<string, Partial<ComposerBlock>> = {}
 
-      for (const [parentId, overriddenChildIds] of Object.entries(prev)) {
-        const baseChildIds = baseDocument.blocks[parentId]?.childIds ?? []
+      for (const [blockId, patch] of Object.entries(prev)) {
+        const prunedPatch = pruneResolvedPatch(baseDocument.blocks[blockId], patch)
+        if (Object.keys(prunedPatch).length === 0) {
+          changed = true
+          continue
+        }
 
-        if (
-          overriddenChildIds.length === baseChildIds.length &&
-          overriddenChildIds.every((id, index) => id === baseChildIds[index])
-        ) {
-          delete next[parentId]
+        if (prunedPatch !== patch) {
           changed = true
         }
+
+        next[blockId] = prunedPatch
       }
 
       return changed ? next : prev
     })
+  }, [baseDocument])
+
+  useEffect(() => {
+    if (!baseDocument) {
+      return
+    }
+
+    setOptimisticMoves(prev =>
+      prev.filter(
+        move =>
+          move.status === 'pending' ||
+          !isComposerMovePlanApplied(baseDocument, move.plan)
+      )
+    )
   }, [baseDocument])
 
   const document = useMemo<ComposerDocument | null>(() => {
@@ -264,45 +282,12 @@ export function useComposerDocumentState(
       }
     }
 
-    for (const [parentId, overriddenChildIds] of Object.entries(
-      childOrderOverrides
-    )) {
-      const parent = blocks[parentId]
-      if (!parent) {
-        continue
-      }
-
-      const baseChildIds = (parent.childIds ?? []).filter(id => {
-        const child = blocks[id]
-        return child && child.parentId === parentId
-      })
-      const nextChildIds = overriddenChildIds
-        .filter(id => {
-          const child = blocks[id]
-          return child && child.parentId === parentId
-        })
-        .concat(baseChildIds.filter(id => !overriddenChildIds.includes(id)))
-
-      blocks[parentId] = {
-        ...parent,
-        childIds: nextChildIds,
-      }
-
-      nextChildIds.forEach((childId, index) => {
-        const child = blocks[childId]
-        if (!child) {
-          return
-        }
-
-        blocks[childId] = {
-          ...child,
-          order: index,
-        }
-      })
-    }
-
-    return { ...baseDocument, blocks }
-  }, [baseDocument, childOrderOverrides, patches])
+    return optimisticMoves.reduce(
+      (currentDocument, move) =>
+        applyOptimisticMoveToDocument(currentDocument, move),
+      { ...baseDocument, blocks }
+    )
+  }, [baseDocument, optimisticMoves, patches])
 
   const getOrderedChildren = useCallback(
     (blockId: string): ComposerBlock[] => {
@@ -324,110 +309,32 @@ export function useComposerDocumentState(
     }))
   }, [])
 
-  const moveBlock = useCallback(
-    (
-      draggedBlockId: string,
-      targetBlockId: string,
-      placement: 'before' | 'after' = 'before'
-    ) => {
-      if (!document || draggedBlockId === targetBlockId) {
-        return
-      }
+  const applyOptimisticMove = useCallback((
+    plan: ComposerMovePlan
+  ) => {
+    const id = plan.moveId
+    const operation: ComposerProjectedMove = {
+      id,
+      plan,
+      status: 'pending',
+    }
 
-      const draggedBlock = document.blocks[draggedBlockId]
-      const targetBlock = document.blocks[targetBlockId]
+    setOptimisticMoves(prev => [...prev, operation])
 
-      if (!draggedBlock || !targetBlock) {
-        return
-      }
+    const removeOperation = () => {
+      setOptimisticMoves(prev => prev.filter(move => move.id !== id))
+    }
 
-      const isFileMove =
-        draggedBlock.type === 'file' && targetBlock.type === 'file'
-      if (
-        !isFileMove &&
-        (!draggedBlock.parentId || draggedBlock.parentId !== targetBlock.parentId)
-      ) {
-        return
-      }
-
-      const parentId = draggedBlock.parentId
-      if (!parentId) {
-        return
-      }
-
-      const parent = document.blocks[parentId]
-      if (!parent) {
-        return
-      }
-
-      const siblingIds = [...parent.childIds]
-      const nextSiblingIds = isFileMove
-        ? moveFileSubtreeInFlatList(
-            siblingIds,
-            document.blocks,
-            draggedBlockId,
-            targetBlockId,
-            placement
+    return {
+      commit: () => {
+        setOptimisticMoves(prev =>
+          prev.map(move =>
+            move.id === id ? { ...move, status: 'committed' } : move
           )
-        : (() => {
-            const draggedIndex = siblingIds.indexOf(draggedBlockId)
-            const targetIndex = siblingIds.indexOf(targetBlockId)
-
-            if (draggedIndex === -1 || targetIndex === -1) {
-              return null
-            }
-
-            const reorderedSiblingIds = siblingIds.filter(id => id !== draggedBlockId)
-            const filteredTargetIndex = reorderedSiblingIds.indexOf(targetBlockId)
-            if (filteredTargetIndex === -1) {
-              return null
-            }
-
-            const rawInsertIndex =
-              placement === 'after'
-                ? filteredTargetIndex + 1
-                : filteredTargetIndex
-            const insertIndex = Math.min(
-              rawInsertIndex,
-              reorderedSiblingIds.length
-            )
-
-            reorderedSiblingIds.splice(insertIndex, 0, draggedBlockId)
-            return reorderedSiblingIds
-          })()
-
-      if (!nextSiblingIds) {
-        return
-      }
-
-      if (nextSiblingIds.every((id, index) => id === siblingIds[index])) {
-        return
-      }
-
-      setChildOrderOverrides(prev => ({
-        ...prev,
-        [parentId]: nextSiblingIds,
-      }))
-    },
-    [document]
-  )
-
-  const setChildOrder = useCallback((parentId: string, childIds: string[]) => {
-    setChildOrderOverrides(prev => {
-      const existing = prev[parentId]
-      if (
-        existing &&
-        existing.length === childIds.length &&
-        existing.every((id, index) => id === childIds[index])
-      ) {
-        return prev
-      }
-
-      return {
-        ...prev,
-        [parentId]: childIds,
-      }
-    })
+        )
+      },
+      rollback: removeOperation,
+    }
   }, [])
 
   const clearBlockPatch = useCallback((
@@ -473,8 +380,7 @@ export function useComposerDocumentState(
     document,
     getOrderedChildren,
     updateBlock,
-    moveBlock,
-    setChildOrder,
+    applyOptimisticMove,
     clearBlockPatch,
     stats,
   }

@@ -29,3 +29,9 @@ export {
   LEGACY_CONTENT_START_MARKER,
   parseContentStartMarker,
 } from './utils/paragraph-markers'
+export {
+  extractIncludedFileMarkers,
+  findIncludedFileMarkerById,
+  getIncludeMarkerFixChanges,
+  parseIncludeMarker,
+} from './utils/include-markers'
