@@ -41,6 +41,10 @@ interface SectionNode {
   children: SectionNode[]
 }
 
+type OrderedSectionChild =
+  | { kind: 'entry'; from: number; entry: OverviewEntry }
+  | { kind: 'section'; from: number; section: SectionNode }
+
 /**
  * Build a section tree from backend-provided sections.
  * Paragraphs are placed into the section they belong to
@@ -91,11 +95,11 @@ function buildStructureTree(
   const flatSections = flattenSectionTree(root).sort((a, b) => a.from - b.from)
   const orphanEntries: OverviewEntry[] = []
 
-  // Binary search: find the rightmost section whose `from` <= entry.from + 50.
+  // Binary search: find the rightmost section whose `from` <= entry.from.
   // flatSections is sorted by `from` (ascending), so this is O(log S) per entry.
   for (const entry of sortedEntries) {
     let lo = 0, hi = flatSections.length - 1, best = -1
-    const target = entry.paragraph.from + 50
+    const target = entry.paragraph.from
     while (lo <= hi) {
       const mid = (lo + hi) >>> 1
       if (flatSections[mid].from <= target) {
@@ -317,6 +321,22 @@ const SectionTreeView: React.FC<{
   const hasChildren = section.entries.length > 0 || section.children.length > 0
   const indentPixels = 10
   const sectionTargetId = getComposerOverviewSectionTargetId(docId, section.id)
+  const orderedChildren = useMemo<OrderedSectionChild[]>(
+    () =>
+      [
+        ...section.entries.map(entry => ({
+          kind: 'entry' as const,
+          from: entry.paragraph.from,
+          entry,
+        })),
+        ...section.children.map(child => ({
+          kind: 'section' as const,
+          from: child.from,
+          section: child,
+        })),
+      ].sort((left, right) => left.from - right.from),
+    [section.children, section.entries]
+  )
 
   return (
     <div className="schema-panel-overview-section">
@@ -368,42 +388,47 @@ const SectionTreeView: React.FC<{
           />
         )}
 
-        {section.entries.map(entry => (
-          <SchemaPanelOverviewEntry
-            key={entry.paragraph.id}
-            paragraph={entry.paragraph}
-            summary={entry.summary}
-            label={entryLabels.get(entry.paragraph.id) || 'P?'}
-            isSelected={
-              activeTargetId ===
-              getComposerOverviewEntryTargetId(docId, entry.paragraph.id)
-            }
-            targetId={getComposerOverviewEntryTargetId(
-              docId,
-              entry.paragraph.id
-            )}
-            onClick={() => onEntryClick(entry)}
-            indent={(depth + 1) * indentPixels} // Pass indent for flat entry styling
-          />
-        ))}
+        {orderedChildren.map(child => {
+          if (child.kind === 'entry') {
+            const { entry } = child
+            return (
+              <SchemaPanelOverviewEntry
+                key={entry.paragraph.id}
+                paragraph={entry.paragraph}
+                summary={entry.summary}
+                label={entryLabels.get(entry.paragraph.id) || 'P?'}
+                isSelected={
+                  activeTargetId ===
+                  getComposerOverviewEntryTargetId(docId, entry.paragraph.id)
+                }
+                targetId={getComposerOverviewEntryTargetId(
+                  docId,
+                  entry.paragraph.id
+                )}
+                onClick={() => onEntryClick(entry)}
+                indent={(depth + 1) * indentPixels} // Pass indent for flat entry styling
+              />
+            )
+          }
 
-        {section.children.map((child, idx) => (
-          <SectionTreeView
-            key={`${child.title}-${idx}`}
-            section={child}
-            entryLabels={entryLabels}
-            activeTargetId={activeTargetId}
-            onEntryClick={onEntryClick}
-            depth={depth + 1}
-            docId={docId}
-            openDocWithId={openDocWithId}
-            getCurrentDocumentId={getCurrentDocumentId}
-            getCurrentDocValue={getCurrentDocValue}
-            composerSyncAvailable={composerSyncAvailable}
-            requestFocusTarget={requestFocusTarget}
-            setActiveTargetId={setActiveTargetId}
-          />
-        ))}
+          return (
+            <SectionTreeView
+              key={child.section.id}
+              section={child.section}
+              entryLabels={entryLabels}
+              activeTargetId={activeTargetId}
+              onEntryClick={onEntryClick}
+              depth={depth + 1}
+              docId={docId}
+              openDocWithId={openDocWithId}
+              getCurrentDocumentId={getCurrentDocumentId}
+              getCurrentDocValue={getCurrentDocValue}
+              composerSyncAvailable={composerSyncAvailable}
+              requestFocusTarget={requestFocusTarget}
+              setActiveTargetId={setActiveTargetId}
+            />
+          )
+        })}
       </div>
     </div>
   )

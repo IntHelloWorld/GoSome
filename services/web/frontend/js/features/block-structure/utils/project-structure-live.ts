@@ -104,6 +104,75 @@ function getLiveIncludedFiles(liveState: LiveProjectStructureState) {
   }))
 }
 
+function getLiveIncludeByDocId(liveState: LiveProjectStructureState) {
+  const liveDocId = liveState.extraction?.docId
+  if (!liveDocId) {
+    return new Map<
+      string,
+      {
+        includedByDocId: string
+        includeMarkerId: string
+        includeCommandFrom: number
+        includeCommandTo: number
+      }
+    >()
+  }
+
+  return new Map(
+    Array.from(liveState.includedFiles, ([docId, match]) => [
+      docId,
+      {
+        includedByDocId: liveDocId,
+        includeMarkerId: match.markerId,
+        includeCommandFrom: match.from,
+        includeCommandTo: match.to,
+      },
+    ])
+  )
+}
+
+function orderLiveIncludedExtractions(
+  extractions: DocExtraction[],
+  liveDocId: string,
+  liveIncludedFiles: ReturnType<typeof getLiveIncludedFiles>
+) {
+  if (liveIncludedFiles.length === 0) {
+    return extractions
+  }
+
+  const includedDocIds = new Set(liveIncludedFiles.map(match => match.docId))
+  const includedExtractionsById = new Map(
+    extractions
+      .filter(extraction => includedDocIds.has(extraction.docId))
+      .map(extraction => [extraction.docId, extraction] as const)
+  )
+
+  if (includedExtractionsById.size === 0) {
+    return extractions
+  }
+
+  const orderedIncludedExtractions = [...liveIncludedFiles]
+    .sort((left, right) => left.from - right.from)
+    .map(match => includedExtractionsById.get(match.docId))
+    .filter((extraction): extraction is DocExtraction => Boolean(extraction))
+  const withoutIncludedExtractions = extractions.filter(
+    extraction => !includedDocIds.has(extraction.docId)
+  )
+  const liveDocIndex = withoutIncludedExtractions.findIndex(
+    extraction => extraction.docId === liveDocId
+  )
+
+  if (liveDocIndex === -1) {
+    return extractions
+  }
+
+  return [
+    ...withoutIncludedExtractions.slice(0, liveDocIndex + 1),
+    ...orderedIncludedExtractions,
+    ...withoutIncludedExtractions.slice(liveDocIndex + 1),
+  ]
+}
+
 export function mergeLiveExtractionIntoExtractions(
   extractions: DocExtraction[],
   liveState: LiveProjectStructureState,
@@ -115,9 +184,28 @@ export function mergeLiveExtractionIntoExtractions(
   }
 
   const liveIncludedFiles = getLiveIncludedFiles(liveState)
+  const liveIncludedByDocId = getLiveIncludeByDocId(liveState)
   let foundLiveDoc = false
   const merged = extractions.map(extraction => {
     if (extraction.docId !== live.docId) {
+      const liveInclude = liveIncludedByDocId.get(extraction.docId)
+      if (liveInclude) {
+        return {
+          ...extraction,
+          ...liveInclude,
+        }
+      }
+
+      if (extraction.includedByDocId === live.docId) {
+        return {
+          ...extraction,
+          includedByDocId: null,
+          includeMarkerId: null,
+          includeCommandFrom: undefined,
+          includeCommandTo: undefined,
+        }
+      }
+
       return extraction
     }
 
@@ -137,5 +225,5 @@ export function mergeLiveExtractionIntoExtractions(
     })
   }
 
-  return merged
+  return orderLiveIncludedExtractions(merged, live.docId, liveIncludedFiles)
 }
