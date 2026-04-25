@@ -2,6 +2,7 @@ import { useCallback, type MutableRefObject } from 'react'
 import { EditorView } from '@codemirror/view'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
 import type { Doc } from '../../../../../types/doc'
+import type { AnyOperation } from '../../../../../types/change'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
@@ -11,6 +12,7 @@ import {
   resolveCurrentBlockSourceRange,
   type ComposerSourceRange,
 } from '../utils/composer-source-ranges'
+import { dispatchFullDocumentChange } from '../utils/composer-source-edits'
 import { createMutationError } from './composer-source-sync-errors'
 
 const SOURCE_DOC_READY_TIMEOUT_MS = 5000
@@ -21,6 +23,7 @@ interface OpenDoc {
 }
 
 interface OpenDocs {
+  getDocument: (docId: string) => DocumentContainer | undefined
   unsavedDocs: () => OpenDoc[]
 }
 
@@ -30,8 +33,70 @@ export interface ResolvedBlockSourceContext {
   range: ComposerSourceRange
 }
 
+export interface ComposerSourceDocumentAccess {
+  docId: string
+  text: string
+  isVisible: boolean
+  view?: EditorView
+  document?: DocumentContainer
+  applyFullText: (nextText: string) => void
+}
+
 function sleep(ms: number) {
   return new Promise(resolve => window.setTimeout(resolve, ms))
+}
+
+function buildReplaceOp(oldText: string, nextText: string): AnyOperation[] {
+  if (oldText === nextText) {
+    return []
+  }
+
+  let prefixLength = 0
+  const maxPrefixLength = Math.min(oldText.length, nextText.length)
+  while (
+    prefixLength < maxPrefixLength &&
+    oldText[prefixLength] === nextText[prefixLength]
+  ) {
+    prefixLength += 1
+  }
+
+  let suffixLength = 0
+  const maxSuffixLength = Math.min(
+    oldText.length - prefixLength,
+    nextText.length - prefixLength
+  )
+  while (
+    suffixLength < maxSuffixLength &&
+    oldText[oldText.length - suffixLength - 1] ===
+      nextText[nextText.length - suffixLength - 1]
+  ) {
+    suffixLength += 1
+  }
+
+  const deletedText = oldText.slice(prefixLength, oldText.length - suffixLength)
+  const insertedText = nextText.slice(prefixLength, nextText.length - suffixLength)
+  const ops: AnyOperation[] = []
+
+  if (deletedText) {
+    ops.push({ p: prefixLength, d: deletedText })
+  }
+  if (insertedText) {
+    ops.push({ p: prefixLength, i: insertedText })
+  }
+
+  return ops
+}
+
+function joinDocument(document: DocumentContainer) {
+  return new Promise<void>((resolve, reject) => {
+    document.join(error => {
+      if (error) {
+        reject(error)
+        return
+      }
+      resolve()
+    })
+  })
 }
 
 async function waitForDocInView(
@@ -92,23 +157,10 @@ export function useComposerSourceDocuments(params: {
       const isExpectedDocAttached =
         activeDocument?.doc_id === docId && Boolean(activeDocument?.cm6?.view)
 
-      console.info('[ComposerSourceSync] ensureDocReady:start', {
-        requestedDocId: docId,
-        requestedOffset: offset,
-        activeDocId: activeDocument?.doc_id ?? null,
-        activeViewReady: Boolean(activeDocument?.cm6?.view),
-        isExpectedDocAttached,
-      })
-
       if (!isExpectedDocAttached) {
         const openedDoc = await openDocWithId(docId, {
           gotoOffset: offset ?? 0,
           forceReopen: true,
-        })
-        console.info('[ComposerSourceSync] ensureDocReady:openDocWithId', {
-          requestedDocId: docId,
-          openedDocId: openedDoc?._id ?? null,
-          activeDocId: currentDocumentRef.current?.doc_id ?? null,
         })
 
         if (!openedDoc) {
@@ -119,15 +171,6 @@ export function useComposerSourceDocuments(params: {
             lookupPath && fileTreeData
               ? findEntityByPath(fileTreeData, lookupPath)
               : null
-
-          console.info('[ComposerSourceSync] ensureDocReady:pathFallback', {
-            requestedDocId: docId,
-            sourceDocument,
-            lookupPath,
-            foundType: pathMatch?.type ?? null,
-            foundDocId:
-              pathMatch?.type === 'doc' ? pathMatch.entity._id : null,
-          })
 
           if (pathMatch?.type === 'doc') {
             await openDoc(pathMatch.entity, {
@@ -156,11 +199,6 @@ export function useComposerSourceDocuments(params: {
       }
 
       normalizeDocumentMarkers(activeView)
-      console.info('[ComposerSourceSync] ensureDocReady:ready', {
-        requestedDocId: docId,
-        activeDocId: currentDocumentRef.current?.doc_id ?? null,
-        docLength: activeView.state.doc.length,
-      })
       return activeView
     },
     [
@@ -171,6 +209,62 @@ export function useComposerSourceDocuments(params: {
       openDoc,
       openDocWithId,
     ]
+  )
+
+  const ensureSourceDocumentAccess = useCallback(
+    async (
+      docId: string,
+      offset?: number
+    ): Promise<ComposerSourceDocumentAccess> => {
+      void offset
+      const activeDocument = currentDocumentRef.current
+      const activeView =
+        activeDocument?.doc_id === docId ? activeDocument.cm6?.view : undefined
+
+      if (activeView) {
+        normalizeDocumentMarkers(activeView)
+        return {
+          docId,
+          text: activeView.state.doc.toString(),
+          isVisible: true,
+          view: activeView,
+          document: activeDocument,
+          applyFullText(nextText) {
+            dispatchFullDocumentChange(activeView, nextText)
+          },
+        }
+      }
+
+      const document =
+        activeDocument?.doc_id === docId
+          ? activeDocument
+          : openDocs.getDocument(docId)
+      if (!document) {
+        throw new Error('Unable to open the source document in the background.')
+      }
+
+      await joinDocument(document)
+      const snapshot = document.getSnapshot()
+      if (snapshot === undefined) {
+        throw new Error('The source document snapshot is not available.')
+      }
+
+      return {
+        docId,
+        text: snapshot,
+        isVisible: false,
+        document,
+        applyFullText(nextText) {
+          const ops = buildReplaceOp(document.getSnapshot() ?? snapshot, nextText)
+          if (ops.length === 0) {
+            return
+          }
+          document.submitOp(...ops)
+          document.flush()
+        },
+      }
+    },
+    [currentDocumentRef, normalizeDocumentMarkers, openDocs]
   )
 
   const resolveLatestBlockSourceContext = useCallback(
@@ -266,6 +360,7 @@ export function useComposerSourceDocuments(params: {
 
   return {
     ensureDocReady,
+    ensureSourceDocumentAccess,
     resolveLatestBlockSourceContext,
     waitForDocsSaved,
   }

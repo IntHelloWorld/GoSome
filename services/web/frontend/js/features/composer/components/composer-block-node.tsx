@@ -127,6 +127,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const icon = TYPE_ICON[block.type] || 'notes'
   const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
   const showDragHandle = canDrag
+  const dragHandleTitle = isDropPendingSource
+    ? t('processing')
+    : t('drag')
   const canDelete = block.type !== 'document' && block.type !== 'file'
   const canNavigateToSource = Boolean(
     block.docId && (block.type === 'file' || block.sourceLinks.length > 0)
@@ -362,13 +365,21 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       {showDragHandle && (
         <button
           type="button"
-          draggable={!isFocused && canDrag}
+          draggable={!isFocused && canDrag && !isDropPendingSource}
           className="composer-block-node__drag-handle"
-          title={t('drag')}
+          title={dragHandleTitle}
           onDragStart={event => onDragStart(block, event)}
           onClick={handleDragHandleClick}
+          aria-busy={isDropPendingSource || undefined}
         >
-          <MaterialIcon type="drag_indicator" />
+          <MaterialIcon
+            type={isDropPendingSource ? 'sync' : 'drag_indicator'}
+            className={
+              isDropPendingSource
+                ? 'composer-block-node__processing-icon fa-spin'
+                : undefined
+            }
+          />
         </button>
       )}
 

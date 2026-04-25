@@ -47,7 +47,13 @@ function ComposerEditor() {
   } = useRuntimeComposerDocument()
   const { applyMutation, prepareMovePlan, applyMovePlan } =
     useComposerSourceSync(composerDocument)
-  const { commandError, commandErrorVersion, dispatchComposerCommand } =
+  const {
+    commandError,
+    commandErrorVersion,
+    isMoveSyncing,
+    showMoveBlockedError,
+    dispatchComposerCommand,
+  } =
     useComposerCommands({
       document: composerDocument,
       applyMutation,
@@ -340,6 +346,8 @@ function ComposerEditor() {
                   getOrderedChildren={getOrderedChildren}
                   onUpdateBlock={handleUpdateBlock}
                   onMoveBlock={handleMoveBlock}
+                  moveDisabled={isMoveSyncing}
+                  onMoveBlocked={showMoveBlockedError}
                   onDeleteBlock={handleDeleteBlock}
                 />
               ) : (

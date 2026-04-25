@@ -24,6 +24,8 @@ interface ComposerBlockTreeProps {
     targetBlockId: string,
     slot?: ComposerBlockMoveSlot
   ) => Promise<boolean>
+  moveDisabled?: boolean
+  onMoveBlocked?: () => void
   onDeleteBlock: (block: ComposerBlock) => void
 }
 
@@ -39,6 +41,9 @@ interface PendingMoveState {
   blockId: string
   parentId: string | null
   order: number
+  blockType: ComposerBlock['type']
+  identityKind: ComposerBlock['identity']['kind']
+  identityId: string
 }
 
 const STAT_ITEMS = [
@@ -55,6 +60,22 @@ function canTargetAcceptFirstChild(block: ComposerBlock) {
     block.type === 'file' ||
     block.type === 'section' ||
     block.type === 'subsection'
+  )
+}
+
+function isPendingMoveBlock(
+  block: ComposerBlock,
+  pendingMoveState: PendingMoveState | null
+) {
+  if (!pendingMoveState) {
+    return false
+  }
+
+  return (
+    block.id === pendingMoveState.blockId ||
+    (block.type === pendingMoveState.blockType &&
+      block.identity.kind === pendingMoveState.identityKind &&
+      block.identity.id === pendingMoveState.identityId)
   )
 }
 
@@ -87,6 +108,8 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   getOrderedChildren,
   onUpdateBlock,
   onMoveBlock,
+  moveDisabled = false,
+  onMoveBlocked,
   onDeleteBlock,
 }) => {
   const { openDocWithId } = useEditorManagerContext()
@@ -173,8 +196,12 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
   const handleDragStart = useCallback(
     (block: ComposerBlock, event: React.DragEvent<HTMLButtonElement>) => {
-      if (block.type === 'document') {
+      if (block.type === 'document' || moveDisabled) {
         event.preventDefault()
+        setDragState(null)
+        if (moveDisabled) {
+          onMoveBlocked?.()
+        }
         return
       }
 
@@ -211,7 +238,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         slot: null,
       })
     },
-    []
+    [moveDisabled, onMoveBlocked]
   )
 
   const getDropSlot = useCallback(
@@ -304,6 +331,11 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       const draggedBlock = composerDocument.blocks[currentDragState.blockId]
       const slot = getDropSlot(block, event.currentTarget, event.clientX)
 
+      if (!draggedBlock) {
+        setDragState(null)
+        return
+      }
+
       const isAllowed = canMoveBlock(
         composerDocument,
         draggedBlock,
@@ -322,6 +354,9 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         blockId: currentDragState.blockId,
         parentId: draggedBlock?.parentId ?? null,
         order: draggedBlock?.order ?? 0,
+        blockType: draggedBlock.type,
+        identityKind: draggedBlock.identity.kind,
+        identityId: draggedBlock.identity.id,
       })
 
       setDragState(current =>
@@ -352,6 +387,11 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
       const draggedBlock = composerDocument.blocks[currentDragState.blockId]
       const rootBlock = composerDocument.blocks[composerDocument.rootId]
+      if (!draggedBlock) {
+        setDragState(null)
+        return
+      }
+
       if (
         !canMoveBlock(composerDocument, draggedBlock, rootBlock, 'first-child')
       ) {
@@ -409,6 +449,9 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         blockId: currentDragState.blockId,
         parentId: draggedBlock?.parentId ?? null,
         order: draggedBlock?.order ?? 0,
+        blockType: draggedBlock.type,
+        identityKind: draggedBlock.identity.kind,
+        identityId: draggedBlock.identity.id,
       })
       setDragState(current =>
         current?.sessionId === currentDragState.sessionId ? null : current
@@ -449,11 +492,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
               depth={depth}
               canDrag={canDragBlock(composerDocument, child)}
               isDragSource={dragState?.blockId === child.id}
-              isDropPendingSource={
-                pendingMoveState?.blockId === child.id &&
-                pendingMoveState.parentId === child.parentId &&
-                pendingMoveState.order === child.order
-              }
+              isDropPendingSource={isPendingMoveBlock(child, pendingMoveState)}
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
               onUpdateBlock={onUpdateBlock}

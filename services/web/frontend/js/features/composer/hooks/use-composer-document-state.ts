@@ -5,7 +5,6 @@ import type {
 } from '../types/composer'
 import type { ComposerSyncStatus } from '../types/composer'
 import type { ComposerMovePlan, ComposerProjectedMove } from '../types/composer-move'
-import { isComposerMovePlanApplied } from '../utils/composer-move-plan'
 
 export interface BlockStats {
   total: number
@@ -175,12 +174,147 @@ function updateChildOrder(
   })
 }
 
+function collectSubtreeBlocks(document: ComposerDocument, rootBlockId: string) {
+  const subtreeBlocks: Record<string, ComposerBlock> = {}
+  const visit = (blockId: string) => {
+    const block = document.blocks[blockId]
+    if (!block || subtreeBlocks[blockId]) {
+      return
+    }
+
+    subtreeBlocks[blockId] = block
+    block.childIds.forEach(visit)
+  }
+
+  visit(rootBlockId)
+  return subtreeBlocks
+}
+
+function getFileHostDocId(block: ComposerBlock) {
+  return block.type === 'file'
+    ? block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
+    : null
+}
+
+function isBlockMatchingMoveSource(block: ComposerBlock, plan: ComposerMovePlan) {
+  return (
+    block.type === plan.source.blockIdentity.type &&
+    block.identity.kind === plan.source.blockIdentity.kind &&
+    block.identity.id === plan.source.blockIdentity.id
+  )
+}
+
+function isSameMoveSource(left: ComposerMovePlan, right: ComposerMovePlan) {
+  return (
+    left.source.blockIdentity.type === right.source.blockIdentity.type &&
+    left.source.blockIdentity.kind === right.source.blockIdentity.kind &&
+    left.source.blockIdentity.id === right.source.blockIdentity.id
+  )
+}
+
+function isBlockAtProjectedDestination(
+  block: ComposerBlock,
+  plan: ComposerMovePlan
+) {
+  if (!isBlockMatchingMoveSource(block, plan)) {
+    return false
+  }
+
+  if (
+    block.type === 'file' &&
+    plan.projectedTreePatch.hostDocId &&
+    getFileHostDocId(block) !== plan.projectedTreePatch.hostDocId
+  ) {
+    return false
+  }
+
+  if (
+    block.type !== 'file' &&
+    plan.projectedTreePatch.subtreeDocId &&
+    block.docId !== plan.projectedTreePatch.subtreeDocId
+  ) {
+    return false
+  }
+
+  return block.parentId === plan.projectedTreePatch.blockParentId
+}
+
+function findProjectedDestinationBlock(
+  document: ComposerDocument,
+  plan: ComposerMovePlan
+) {
+  return Object.values(document.blocks).find(block =>
+    isBlockAtProjectedDestination(block, plan)
+  )
+}
+
+function isMoveAppliedInBaseDocument(
+  document: ComposerDocument,
+  plan: ComposerMovePlan
+) {
+  const projectedDestinationBlock = findProjectedDestinationBlock(document, plan)
+  if (!projectedDestinationBlock) {
+    return false
+  }
+
+  const parentBlock = document.blocks[plan.projectedTreePatch.blockParentId]
+  if (!parentBlock) {
+    return false
+  }
+
+  return (
+    projectedDestinationBlock.order === plan.projectedTreePatch.blockOrder &&
+    parentBlock.childIds[plan.projectedTreePatch.blockOrder] ===
+      projectedDestinationBlock.id
+  )
+}
+
+function removeChildFromParent(
+  blocks: Record<string, ComposerBlock>,
+  child: ComposerBlock
+) {
+  if (!child.parentId) {
+    return
+  }
+
+  const parent = blocks[child.parentId]
+  if (!parent) {
+    return
+  }
+
+  updateChildOrder(
+    blocks,
+    parent.id,
+    parent.childIds.filter(childId => childId !== child.id)
+  )
+}
+
 function applyOptimisticMoveToDocument(
   document: ComposerDocument,
   projectedMove: ComposerProjectedMove
 ) {
   const { plan } = projectedMove
-  const draggedBlock = document.blocks[plan.draggedBlockId]
+  const projectedDestinationBlock = findProjectedDestinationBlock(document, plan)
+  if (projectedDestinationBlock) {
+    const blocks = { ...document.blocks }
+    const staleDraggedBlock = blocks[plan.draggedBlockId]
+
+    if (
+      staleDraggedBlock &&
+      staleDraggedBlock.id !== projectedDestinationBlock.id
+    ) {
+      removeChildFromParent(blocks, staleDraggedBlock)
+    }
+
+    return {
+      ...document,
+      blocks,
+    }
+  }
+
+  const draggedBlock =
+    document.blocks[plan.draggedBlockId] ??
+    projectedMove.subtreeBlocks?.[plan.draggedBlockId]
   if (!draggedBlock) {
     return document
   }
@@ -192,7 +326,10 @@ function applyOptimisticMoveToDocument(
     return document
   }
 
-  const blocks = { ...document.blocks }
+  const blocks = {
+    ...(projectedMove.subtreeBlocks ?? {}),
+    ...document.blocks,
+  }
   const nextChildIds = nextParent.childIds.filter(childId => childId !== draggedBlock.id)
   const insertIndex = Math.min(plan.projectedTreePatch.blockOrder, nextChildIds.length)
   nextChildIds.splice(insertIndex, 0, draggedBlock.id)
@@ -201,6 +338,12 @@ function applyOptimisticMoveToDocument(
     ...draggedBlock,
     parentId: nextParentId,
     order: insertIndex,
+    ...(draggedBlock.type === 'file' && plan.projectedTreePatch.hostDocId
+      ? { hostDocId: plan.projectedTreePatch.hostDocId }
+      : {}),
+    ...(draggedBlock.type !== 'file' && plan.projectedTreePatch.subtreeDocId
+      ? { docId: plan.projectedTreePatch.subtreeDocId }
+      : {}),
   }
 
   if (previousParentId) {
@@ -265,11 +408,16 @@ export function useComposerDocumentState(
     }
 
     setOptimisticMoves(prev =>
-      prev.filter(
-        move =>
+      prev.filter(move => {
+        if (move.status === 'failed') {
+          return false
+        }
+
+        return (
           move.status === 'pending' ||
-          !isComposerMovePlanApplied(baseDocument, move.plan)
-      )
+          !isMoveAppliedInBaseDocument(baseDocument, move.plan)
+        )
+      })
     )
   }, [baseDocument])
 
@@ -317,9 +465,15 @@ export function useComposerDocumentState(
       id,
       plan,
       status: 'pending',
+      subtreeBlocks: document
+        ? collectSubtreeBlocks(document, plan.draggedBlockId)
+        : undefined,
     }
 
-    setOptimisticMoves(prev => [...prev, operation])
+    setOptimisticMoves(prev => [
+      ...prev.filter(move => !isSameMoveSource(move.plan, plan)),
+      operation,
+    ])
 
     const removeOperation = () => {
       setOptimisticMoves(prev => prev.filter(move => move.id !== id))
@@ -335,7 +489,7 @@ export function useComposerDocumentState(
       },
       rollback: removeOperation,
     }
-  }, [])
+  }, [document])
 
   const clearBlockPatch = useCallback((
     id: string,

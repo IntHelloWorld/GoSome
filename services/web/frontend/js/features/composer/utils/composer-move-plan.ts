@@ -96,5 +96,13 @@ export function isComposerMovePlanApplied(
     return false
   }
 
+  if (
+    draggedBlock.type === 'file' &&
+    plan.projectedTreePatch.hostDocId &&
+    getFileHostDocId(draggedBlock) !== plan.projectedTreePatch.hostDocId
+  ) {
+    return false
+  }
+
   return parentBlock.childIds[plan.projectedTreePatch.blockOrder] === draggedBlock.id
 }

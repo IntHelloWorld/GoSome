@@ -59,11 +59,12 @@ function groupIncludedFilesByHostDocId(extractions: DocExtraction[]) {
       docId: string
       markerId: string
       from: number
+      to?: number
     }>
   >()
 
   for (const extraction of extractions) {
-    if (!extraction.includedByDocId) {
+    if (!extraction.includedByDocId || !extraction.includeMarkerId) {
       continue
     }
 
@@ -71,8 +72,9 @@ function groupIncludedFilesByHostDocId(extractions: DocExtraction[]) {
       includedFilesByHostDocId.get(extraction.includedByDocId) ?? []
     includedFiles.push({
       docId: extraction.docId,
-      markerId: extraction.includeMarkerId ?? extraction.docId,
+      markerId: extraction.includeMarkerId,
       from: extraction.includeCommandFrom ?? Number.MAX_SAFE_INTEGER,
+      to: extraction.includeCommandTo,
     })
     includedFilesByHostDocId.set(extraction.includedByDocId, includedFiles)
   }
@@ -88,43 +90,13 @@ export function attachIncludeMetadata(
     string,
     ReturnType<typeof extractIncludedFileMarkers>
   >()
-  const includedDocCandidatesByHostDocId = new Map<
-    string,
-    Array<{
-      docId: string
-      path: string
-      includeMarkerId?: string | null
-    }>
-  >()
   const includedFilesByHostDocId = groupIncludedFilesByHostDocId(extractions)
 
   for (const extraction of extractions) {
-    if (!extraction.includedByDocId) {
-      continue
-    }
-
-    const candidates =
-      includedDocCandidatesByHostDocId.get(extraction.includedByDocId) ?? []
-    candidates.push({
-      docId: extraction.docId,
-      path: extraction.path,
-      includeMarkerId: extraction.includeMarkerId,
-    })
-    includedDocCandidatesByHostDocId.set(extraction.includedByDocId, candidates)
-  }
-
-  for (const extraction of extractions) {
-    const includedDocCandidates =
-      includedDocCandidatesByHostDocId.get(extraction.docId) ?? []
-
-    if (includedDocCandidates.length === 0) {
-      continue
-    }
-
     const matches = extractIncludedFileMarkers(
       docContentsById.get(extraction.docId) ?? '',
       extraction.path,
-      includedDocCandidates
+      getIncludeMarkerCandidates(extractions, extraction.docId)
     )
 
     if (matches.length > 0) {
@@ -132,35 +104,45 @@ export function attachIncludeMetadata(
     }
   }
 
-  return extractions.map(extraction => {
-    const hostIncludedFiles = (
-      includedFilesByHostDocId.get(extraction.docId) ?? []
-    ).map(includedFile => {
-      const matchedIncludedFile = (
-        includeMetadataByHostDocId.get(extraction.docId) ?? []
-      ).find(match => match.docId === includedFile.docId)
+  const matchedIncludedDocIds = new Set(
+    Array.from(includeMetadataByHostDocId.values())
+      .flat()
+      .map(match => match.docId)
+  )
 
-      return {
-        docId: includedFile.docId,
-        markerId: matchedIncludedFile?.markerId ?? includedFile.markerId,
-        from: matchedIncludedFile?.from ?? includedFile.from,
+  return extractions.map(extraction => {
+    const matchedIncludedFiles =
+      includeMetadataByHostDocId.get(extraction.docId) ?? []
+    const staleIncludedFiles = (
+      includedFilesByHostDocId.get(extraction.docId) ?? []
+    ).filter(includedFile => !matchedIncludedDocIds.has(includedFile.docId))
+    const hostIncludedFiles = [...matchedIncludedFiles, ...staleIncludedFiles]
+    let matchedIncludeOnHost:
+      | ReturnType<typeof extractIncludedFileMarkers>[number]
+      | null = null
+    let matchedIncludeHostDocId: string | null = null
+
+    for (const [hostDocId, matches] of includeMetadataByHostDocId) {
+      const match = matches.find(match => match.docId === extraction.docId)
+      if (match) {
+        matchedIncludeOnHost = match
+        matchedIncludeHostDocId = hostDocId
+        break
       }
-    })
-    const matchedIncludeOnHost = extraction.includedByDocId
-      ? (
-          includeMetadataByHostDocId.get(extraction.includedByDocId) ?? []
-        ).find(match => match.docId === extraction.docId)
-      : null
+    }
+
     const includeMarkerId =
       matchedIncludeOnHost?.markerId ?? extraction.includeMarkerId ?? null
 
     return {
       ...extraction,
+      includedByDocId: matchedIncludeHostDocId ?? extraction.includedByDocId,
       includeMarkerId,
       includedFiles: hostIncludedFiles.map(match => ({
         docId: match.docId,
         markerId: match.markerId,
         from: match.from,
+        to: match.to,
       })),
     }
   })

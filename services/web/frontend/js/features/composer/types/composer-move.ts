@@ -43,4 +43,5 @@ export interface ComposerProjectedMove {
   id: string
   plan: ComposerMovePlan
   status: 'pending' | 'committed' | 'failed'
+  subtreeBlocks?: Record<string, ComposerBlock>
 }

@@ -35,6 +35,10 @@ export type ComposerBlockIdentity =
       id: string
     }
   | {
+      kind: 'file'
+      id: string
+    }
+  | {
       kind: 'section'
       id: string
     }
@@ -45,7 +49,7 @@ export type ComposerBlockIdentity =
 
 export type ComposerSourceIdentity = Exclude<
   ComposerBlockIdentity,
-  { kind: 'document' }
+  { kind: 'document' } | { kind: 'file' }
 >
 
 export interface ComposerBlockBase {
@@ -145,6 +149,10 @@ export function getComposerSourceIdentity(
   block: Pick<ComposerBlock, 'type' | 'identity'>
 ): ComposerSourceIdentity | null {
   if (block.type === 'file') {
+    if (block.identity.kind !== 'include') {
+      return null
+    }
+
     const id = getComposerIdentityId(block, 'include')
     return id
       ? {
@@ -193,6 +201,13 @@ export function createComposerBlockIdentity(
     }
   }
 
+  if (block.kind === 'file') {
+    return {
+      kind: 'file',
+      id: block.id,
+    }
+  }
+
   if (block.kind === 'section') {
     return {
       kind: 'section',
@@ -212,7 +227,9 @@ export function ensureComposerBlockIdentity(block: ComposerBlock): ComposerBlock
       block.type === 'document'
         ? 'document'
         : block.type === 'file'
-          ? 'include'
+          ? block.identity.kind === 'include'
+            ? 'include'
+            : 'file'
           : block.type === 'section' || block.type === 'subsection'
             ? 'section'
             : 'paragraph',

@@ -122,9 +122,10 @@ export function useProjectStructure(view: EditorView | null) {
         text,
         currentExtraction?.path ?? prev.extraction?.path ?? '',
         getIncludeMarkerCandidates(extractionsRef.current, docId)
-      ).map(match => [
-        match.docId,
+      ).map((match, index) => [
+        `${match.docId}:${match.markerId}:${index}`,
         {
+          docId: match.docId,
           markerId: match.markerId,
           from: match.from,
           to: match.to,
@@ -324,7 +325,8 @@ export function useProjectStructure(view: EditorView | null) {
     }
 
     doLiveExtract(view)
-  }, [doLiveExtract, state.extractions, view])
+    normalizeDocumentMarkers(view)
+  }, [doLiveExtract, normalizeDocumentMarkers, state.extractions, view])
 
   const extractions = useMemo(() => {
     return mergeLiveExtractionIntoExtractions(

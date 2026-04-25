@@ -136,6 +136,7 @@ export function useComposerCommands({
   } = useProjectStructureContext()
   const [commandError, setCommandError] = useState<string | null>(null)
   const [commandErrorVersion, setCommandErrorVersion] = useState(0)
+  const [isMoveSyncing, setIsMoveSyncing] = useState(false)
   const documentRef = useRef(document)
   const moveInFlightRef = useRef(false)
 
@@ -147,6 +148,12 @@ export function useComposerCommands({
     setCommandError(message)
     setCommandErrorVersion(version => version + 1)
   }, [])
+
+  const showMoveBlockedError = useCallback(() => {
+    showCommandError(
+      getCommandErrorMessage('move-in-flight', t('something_went_wrong'))
+    )
+  }, [showCommandError, t])
 
   const dispatchComposerCommand = useCallback(
     async (command: ComposerCommand): Promise<ComposerCommandResult> => {
@@ -199,6 +206,7 @@ export function useComposerCommands({
           }
 
           moveInFlightRef.current = true
+          setIsMoveSyncing(true)
 
           try {
             const movePlan = await prepareMovePlan(
@@ -226,6 +234,7 @@ export function useComposerCommands({
             return { ok: true }
           } finally {
             moveInFlightRef.current = false
+            setIsMoveSyncing(false)
           }
         }
 
@@ -359,6 +368,8 @@ export function useComposerCommands({
   return {
     commandError,
     commandErrorVersion,
+    isMoveSyncing,
+    showMoveBlockedError,
     dispatchComposerCommand,
   }
 }

@@ -10,6 +10,7 @@ export interface LiveProjectStructureState {
   includedFiles: Map<
     string,
     {
+      docId: string
       markerId: string
       from: number
       to: number
@@ -68,8 +69,9 @@ export function mapLiveStateThroughDocumentChange(params: {
   }
 
   const includedFiles = new Map(live.includedFiles)
-  includedFiles.forEach((match, includedDocId) => {
-    includedFiles.set(includedDocId, {
+  includedFiles.forEach((match, key) => {
+    includedFiles.set(key, {
+      docId: match.docId,
       markerId: match.markerId,
       from: changes.mapPos(match.from, 1),
       to: changes.mapPos(match.to, -1),
@@ -96,8 +98,8 @@ export function mapLiveStateThroughDocumentChange(params: {
 }
 
 function getLiveIncludedFiles(liveState: LiveProjectStructureState) {
-  return Array.from(liveState.includedFiles, ([docId, match]) => ({
-    docId,
+  return Array.from(liveState.includedFiles, ([, match]) => ({
+    docId: match.docId,
     markerId: match.markerId,
     from: match.from,
     to: match.to,
@@ -119,8 +121,8 @@ function getLiveIncludeByDocId(liveState: LiveProjectStructureState) {
   }
 
   return new Map(
-    Array.from(liveState.includedFiles, ([docId, match]) => [
-      docId,
+    Array.from(liveState.includedFiles, ([, match]) => [
+      match.docId,
       {
         includedByDocId: liveDocId,
         includeMarkerId: match.markerId,
@@ -185,6 +187,7 @@ export function mergeLiveExtractionIntoExtractions(
 
   const liveIncludedFiles = getLiveIncludedFiles(liveState)
   const liveIncludedByDocId = getLiveIncludeByDocId(liveState)
+  const liveIncludedDocIds = new Set(liveIncludedFiles.map(match => match.docId))
   let foundLiveDoc = false
   const merged = extractions.map(extraction => {
     if (extraction.docId !== live.docId) {
@@ -194,6 +197,10 @@ export function mergeLiveExtractionIntoExtractions(
           ...extraction,
           ...liveInclude,
         }
+      }
+
+      if (liveIncludedDocIds.has(extraction.docId)) {
+        return extraction
       }
 
       if (extraction.includedByDocId === live.docId) {

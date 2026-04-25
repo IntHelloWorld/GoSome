@@ -202,7 +202,11 @@ function isMoveSourceAllowed(
     return true
   }
 
-  return !isTopLevelFileBlock(document, block) && Boolean(getFileHostDocId(block))
+  return (
+    block.identity.kind === 'include' &&
+    !isTopLevelFileBlock(document, block) &&
+    Boolean(getFileHostDocId(block))
+  )
 }
 
 function isMoveWithinDraggedSubtree(

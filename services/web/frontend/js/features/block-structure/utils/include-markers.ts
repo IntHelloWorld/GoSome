@@ -95,10 +95,6 @@ function createIncludeMarkerId() {
   return createBlockParagraphId()
 }
 
-function createFallbackIncludeId(docId: string) {
-  return `wf-include-${docId}`
-}
-
 function createUniqueIncludeId(usedIds: Set<string>, preferredId?: string | null) {
   if (preferredId && isManagedIncludeId(preferredId) && !usedIds.has(preferredId)) {
     usedIds.add(preferredId)
@@ -226,23 +222,18 @@ export function extractIncludedFileMarkers(
       getPathVariants(doc.path).map(variant => [variant, doc] as const)
     )
   )
-  const matchedDocIds = new Set<string>()
   const matches: IncludedFileMarkerMatch[] = []
 
   for (const commandLine of commandLines) {
     const matchedDoc = commandLine.resolvedPath
       ? docsByPath.get(commandLine.resolvedPath)
       : null
-    const markerId =
-      commandLine.marker?.id ??
-      matchedDoc?.includeMarkerId ??
-      (matchedDoc ? createFallbackIncludeId(matchedDoc.docId) : null)
+    const markerId = commandLine.marker?.id ?? null
 
-    if (!matchedDoc || !markerId || matchedDocIds.has(matchedDoc.docId)) {
+    if (!matchedDoc || !markerId) {
       continue
     }
 
-    matchedDocIds.add(matchedDoc.docId)
     matches.push({
       docId: matchedDoc.docId,
       path: matchedDoc.path,
@@ -308,25 +299,18 @@ export function getIncludeMarkerFixChanges(
       getPathVariants(doc.path).map(variant => [variant, doc] as const)
     )
   )
-  const matchedDocIds = new Set<string>()
 
   for (const commandLine of commandLines) {
     const matchedDoc = commandLine.resolvedPath
       ? docsByPath.get(commandLine.resolvedPath)
       : null
 
-    if (!matchedDoc || matchedDocIds.has(matchedDoc.docId)) {
+    if (!matchedDoc) {
       continue
     }
 
-    matchedDocIds.add(matchedDoc.docId)
     const currentId = commandLine.marker?.id
-    const nextId = createUniqueIncludeId(
-      usedIds,
-      currentId ??
-        matchedDoc.includeMarkerId ??
-        createFallbackIncludeId(matchedDoc.docId)
-    )
+    const nextId = createUniqueIncludeId(usedIds, currentId)
     const insertionPoint = commandLine.to === text.length ? text.length : commandLine.to + 1
 
     if (!commandLine.marker) {

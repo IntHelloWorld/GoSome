@@ -37,6 +37,7 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
 
   const {
     ensureDocReady,
+    ensureSourceDocumentAccess,
     resolveLatestBlockSourceContext,
     waitForDocsSaved,
   } = useComposerSourceDocuments({
@@ -58,7 +59,7 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
   const { prepareMovePlan, applyMovePlan } = useComposerSourceMoves({
     composerDocumentRef,
     ensureDocReady,
-    resolveLatestBlockSourceContext,
+    ensureSourceDocumentAccess,
     waitForDocsSaved,
   })
 

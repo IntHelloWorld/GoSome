@@ -108,6 +108,15 @@ function hasBlockSourceContent(block: ComposerBlock) {
   return (block.content ?? '').trim().length > 0
 }
 
+function getBlockSourceRenderKey(block: ComposerBlock) {
+  const identity = getComposerSourceIdentity(block)
+  if (!identity) {
+    return `${block.type}:${block.id}`
+  }
+
+  return `${block.type}:${identity.kind}:${identity.id}`
+}
+
 export const ProjectBlocksProvider: React.FC<{
   children: React.ReactNode
 }> = ({ children }) => {
@@ -198,10 +207,21 @@ export const ProjectBlocksProvider: React.FC<{
   }, [document.blocks])
 
   const getBlocksByDoc = useCallback(
-    (docId: string) =>
-      (indexByDocId.get(docId) ?? [])
+    (docId: string) => {
+      const seenSourceKeys = new Set<string>()
+
+      return (indexByDocId.get(docId) ?? [])
         .map(blockId => document.blocks[blockId])
         .filter(Boolean)
+        .filter(block => {
+          const sourceKey = getBlockSourceRenderKey(block)
+          if (seenSourceKeys.has(sourceKey)) {
+            return false
+          }
+
+          seenSourceKeys.add(sourceKey)
+          return true
+        })
         .sort((left, right) => {
           const leftFrom = left.from ?? Number.MAX_SAFE_INTEGER
           const rightFrom = right.from ?? Number.MAX_SAFE_INTEGER
@@ -211,7 +231,8 @@ export const ProjectBlocksProvider: React.FC<{
           }
 
           return left.order - right.order
-        }),
+        })
+    },
     [document.blocks, indexByDocId]
   )
 
