@@ -1,7 +1,10 @@
 import { useCallback, type MutableRefObject } from 'react'
 import { EditorView } from '@codemirror/view'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
-import type { ComposerBlock } from '../types/composer'
+import type { Doc } from '../../../../../types/doc'
+import { findEntityByPath } from '@/features/file-tree/util/path'
+import { useFileTreeData } from '@/shared/context/file-tree-data-context'
+import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import {
   getBlockSourceIdentity,
   getStoredSourceRange,
@@ -48,6 +51,11 @@ async function waitForDocInView(
     }
 
     if (Date.now() - startedAt > timeoutMs) {
+      console.warn('[ComposerSourceSync] Timed out waiting for source document', {
+        expectedDocId,
+        attachedDocument,
+        elapsedMs: Date.now() - startedAt,
+      })
       throw new Error('Timed out while loading the source document.')
     }
     await sleep(25)
@@ -56,19 +64,27 @@ async function waitForDocInView(
 
 export function useComposerSourceDocuments(params: {
   currentDocumentRef: MutableRefObject<DocumentContainer | null>
+  composerDocumentRef: MutableRefObject<ComposerDocument | null>
   openDocWithId: (
     docId: string,
-    options?: { gotoOffset?: number }
-  ) => Promise<unknown>
+    options?: { gotoOffset?: number; forceReopen?: boolean }
+  ) => Promise<Doc | undefined>
+  openDoc: (
+    document: Doc,
+    options?: { gotoOffset?: number; forceReopen?: boolean }
+  ) => Promise<Doc | undefined>
   openDocs: OpenDocs
   normalizeDocumentMarkers: (view: EditorView) => void
 }) {
   const {
+    composerDocumentRef,
     currentDocumentRef,
     normalizeDocumentMarkers,
+    openDoc,
     openDocWithId,
     openDocs,
   } = params
+  const { fileTreeData } = useFileTreeData()
 
   const ensureDocReady = useCallback(
     async (docId: string, offset?: number) => {
@@ -76,10 +92,50 @@ export function useComposerSourceDocuments(params: {
       const isExpectedDocAttached =
         activeDocument?.doc_id === docId && Boolean(activeDocument?.cm6?.view)
 
+      console.info('[ComposerSourceSync] ensureDocReady:start', {
+        requestedDocId: docId,
+        requestedOffset: offset,
+        activeDocId: activeDocument?.doc_id ?? null,
+        activeViewReady: Boolean(activeDocument?.cm6?.view),
+        isExpectedDocAttached,
+      })
+
       if (!isExpectedDocAttached) {
-        await openDocWithId(docId, {
+        const openedDoc = await openDocWithId(docId, {
           gotoOffset: offset ?? 0,
+          forceReopen: true,
         })
+        console.info('[ComposerSourceSync] ensureDocReady:openDocWithId', {
+          requestedDocId: docId,
+          openedDocId: openedDoc?._id ?? null,
+          activeDocId: currentDocumentRef.current?.doc_id ?? null,
+        })
+
+        if (!openedDoc) {
+          const sourceDocument =
+            composerDocumentRef.current?.sourceDocuments[docId] ?? null
+          const lookupPath = sourceDocument?.path?.replace(/^\/+/, '') ?? null
+          const pathMatch =
+            lookupPath && fileTreeData
+              ? findEntityByPath(fileTreeData, lookupPath)
+              : null
+
+          console.info('[ComposerSourceSync] ensureDocReady:pathFallback', {
+            requestedDocId: docId,
+            sourceDocument,
+            lookupPath,
+            foundType: pathMatch?.type ?? null,
+            foundDocId:
+              pathMatch?.type === 'doc' ? pathMatch.entity._id : null,
+          })
+
+          if (pathMatch?.type === 'doc') {
+            await openDoc(pathMatch.entity, {
+              gotoOffset: offset ?? 0,
+              forceReopen: true,
+            })
+          }
+        }
       }
       await waitForDocInView(
         () => {
@@ -100,9 +156,21 @@ export function useComposerSourceDocuments(params: {
       }
 
       normalizeDocumentMarkers(activeView)
+      console.info('[ComposerSourceSync] ensureDocReady:ready', {
+        requestedDocId: docId,
+        activeDocId: currentDocumentRef.current?.doc_id ?? null,
+        docLength: activeView.state.doc.length,
+      })
       return activeView
     },
-    [currentDocumentRef, normalizeDocumentMarkers, openDocWithId]
+    [
+      composerDocumentRef,
+      currentDocumentRef,
+      fileTreeData,
+      normalizeDocumentMarkers,
+      openDoc,
+      openDocWithId,
+    ]
   )
 
   const resolveLatestBlockSourceContext = useCallback(

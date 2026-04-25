@@ -14,6 +14,7 @@ import {
   removeSourceRange,
 } from '../utils/composer-source-edits'
 import {
+  getBlockSourceIdentity,
   getMovableBlockRange,
   getStoredSourceRange,
   resolveMoveTargetContext,
@@ -86,6 +87,39 @@ function logMoveSourceRangeMismatch(params: {
   })
 }
 
+function describeSourceDocument(
+  document: ComposerDocument,
+  docId: string | null | undefined
+) {
+  if (!docId) {
+    return null
+  }
+
+  const sourceDocument = document.sourceDocuments[docId]
+  return {
+    docId,
+    name: sourceDocument?.name ?? null,
+    path: sourceDocument?.path ?? null,
+  }
+}
+
+function describeMoveBlock(block: ComposerBlock | null | undefined) {
+  if (!block) {
+    return null
+  }
+
+  return {
+    id: block.id,
+    type: block.type,
+    identity: block.identity,
+    parentId: block.parentId,
+    docId: block.docId ?? null,
+    hostDocId: block.type === 'file' ? block.hostDocId ?? null : undefined,
+    path: block.type === 'file' ? block.path ?? null : undefined,
+    sourceLinks: block.sourceLinks,
+  }
+}
+
 export function useComposerSourceMoves(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
   ensureDocReady: (
@@ -127,7 +161,20 @@ export function useComposerSourceMoves(params: {
 
       const fallbackRange = getStoredSourceRange(targetBlock)
       const targetOffset =
-        fallbackRange?.docId === targetDocId ? fallbackRange.from : targetBlock.from
+        fallbackRange?.docId === targetDocId
+          ? fallbackRange.from
+          : targetBlock.from
+      console.info('[ComposerSourceSync] resolve move target document', {
+        targetBlock: describeMoveBlock(targetBlock),
+        draggedBlock: describeMoveBlock(draggedBlock),
+        slot,
+        targetDoc: describeSourceDocument(latestDocument, targetDocId),
+        targetOffset,
+        destination: moveTargetContext.destination,
+        destinationParent: describeMoveBlock(
+          moveTargetContext.destinationParent
+        ),
+      })
       const targetView = await ensureDocReady(targetDocId, targetOffset)
       const targetDocText = targetView.state.doc.toString()
       const insertAt = resolveTargetInsertAt(
@@ -209,6 +256,16 @@ export function useComposerSourceMoves(params: {
         )
       }
 
+      const sourceIdentity = getBlockSourceIdentity(latestDraggedBlock)
+      console.info('[ComposerSourceSync] resolve move source document', {
+        draggedBlock: describeMoveBlock(latestDraggedBlock),
+        targetBlock: describeMoveBlock(latestTargetBlock),
+        slot,
+        sourceIdentity,
+        sourceDoc: describeSourceDocument(latestDocument, sourceIdentity?.docId),
+        documentVersion: latestDocument.version,
+      })
+
       const { docText } = await resolveLatestBlockSourceContext(latestDraggedBlock)
       const dragRange = getMovableBlockRange(docText, latestDraggedBlock)
 
@@ -238,6 +295,17 @@ export function useComposerSourceMoves(params: {
         latestTargetBlock,
         slot
       )
+
+      console.info('[ComposerSourceSync] prepare move plan documents', {
+        draggedBlock: describeMoveBlock(latestDraggedBlock),
+        targetBlock: describeMoveBlock(latestTargetBlock),
+        slot,
+        sourceDoc: describeSourceDocument(latestDocument, dragRange.docId),
+        sourceRange: dragRange,
+        targetDoc: describeSourceDocument(latestDocument, targetDocId),
+        targetInsertAt: insertAt,
+        documentVersion: latestDocument.version,
+      })
 
       const movePlan = createComposerMovePlan({
         document: latestDocument,
@@ -433,6 +501,17 @@ export function useComposerSourceMoves(params: {
         if (changedDocIds.has(plan.source.docId)) {
           await waitForDocsSaved([plan.source.docId])
         }
+
+        console.info('[ComposerSourceSync] apply cross-doc move target', {
+          moveId: plan.moveId,
+          sourceDoc: describeSourceDocument(latestDocument, plan.source.docId),
+          sourceRange: plan.source.range,
+          targetDoc: describeSourceDocument(latestDocument, plan.target.docId),
+          targetInsertAt: plan.target.insertAt,
+          draggedBlock: describeMoveBlock(latestDraggedBlock),
+          targetBlock: describeMoveBlock(latestTargetBlock),
+          changedSourceDoc: changedDocIds.has(plan.source.docId),
+        })
 
         const targetView = await ensureDocReady(
           plan.target.docId,
