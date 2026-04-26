@@ -1,5 +1,8 @@
 import path from 'path-browserify'
+import type { SyntaxNode, Tree } from '@lezer/common'
+import type { LatexStructureExtractor } from './latex-structure-extraction'
 import { createBlockParagraphId } from './paragraph-markers'
+import { parseLatex } from './latex-structure-extraction'
 import {
   formatIncludeMarker,
   getLineEnd,
@@ -9,13 +12,24 @@ import {
 } from './composer-marker-lines'
 
 const MANAGED_INCLUDE_ID = /^wf-[A-Za-z0-9_-]+$/
-const INPUT_REGEX =
-  /\\(?:input|include)(?![A-Za-z@])\s*(?:\{([^}\n]+)\}|([^\s%]+))/g
 
 export interface IncludedFileMarkerMatch {
   docId: string
   path: string
   markerId: string
+  from: number
+  to: number
+}
+
+export interface IncludeExtractorCandidate {
+  docId: string
+  path: string
+  includeMarkerId?: string | null
+}
+
+export interface IncludedFileReference {
+  docId: string
+  path: string
   from: number
   to: number
 }
@@ -32,25 +46,6 @@ interface IncludeCommandLine {
   to: number
   resolvedPath: string | null
   marker: IncludeMarkerLine | null
-}
-
-function stripLatexComment(line: string) {
-  for (let index = 0; index < line.length; index++) {
-    if (line[index] !== '%') {
-      continue
-    }
-
-    let backslashCount = 0
-    for (let cursor = index - 1; cursor >= 0 && line[cursor] === '\\'; cursor--) {
-      backslashCount += 1
-    }
-
-    if (backslashCount % 2 === 0) {
-      return line.slice(0, index)
-    }
-  }
-
-  return line
 }
 
 function getPathVariants(rawPath: string) {
@@ -126,6 +121,51 @@ function scanIncludeMarkerLines(text: string) {
   return markerLines
 }
 
+function getLineStart(text: string, index: number) {
+  const lineStart = text.lastIndexOf('\n', Math.max(0, index - 1))
+  return lineStart === -1 ? 0 : lineStart + 1
+}
+
+function getIncludeArgumentNode(node: SyntaxNode) {
+  if (node.type.name === 'Input') {
+    return node.getChild('InputArgument')
+  }
+
+  if (node.type.name === 'Include') {
+    return node.getChild('IncludeArgument')
+  }
+
+  if (node.type.name === 'Subfile') {
+    return node.getChild('SubfileArgument')
+  }
+
+  return null
+}
+
+function getFilePathArgumentText(text: string, node: SyntaxNode) {
+  const argumentNode = getIncludeArgumentNode(node)
+  const filePathNode =
+    argumentNode?.getChild('FilePathArgument') ??
+    argumentNode?.getChild('BareFilePathArgument')
+
+  if (!filePathNode) {
+    return null
+  }
+
+  const contentNode =
+    filePathNode.getChild('LiteralArgContent') ??
+    filePathNode.getChild('SpaceDelimitedLiteralArgContent')
+
+  if (contentNode) {
+    return text.slice(contentNode.from, contentNode.to).trim()
+  }
+
+  return text
+    .slice(filePathNode.from, filePathNode.to)
+    .replace(/^\{|\}$/g, '')
+    .trim()
+}
+
 function getMarkerDeletionRange(text: string, marker: IncludeMarkerLine) {
   let from = marker.from
   let to = marker.to
@@ -139,7 +179,11 @@ function getMarkerDeletionRange(text: string, marker: IncludeMarkerLine) {
   return { from, to }
 }
 
-function getMarkerInsertionText(text: string, insertionPoint: number, id: string) {
+function getMarkerInsertionText(
+  text: string,
+  insertionPoint: number,
+  id: string
+) {
   const markerLine = `${formatIncludeMarker(id)}\n`
   if (
     insertionPoint === text.length &&
@@ -154,7 +198,8 @@ function getMarkerInsertionText(text: string, insertionPoint: number, id: string
 function scanIncludeCommands(
   text: string,
   hostPath: string,
-  includedDocs: Array<{ docId: string; path: string }>
+  includedDocs: Array<Pick<IncludeExtractorCandidate, 'docId' | 'path'>>,
+  tree: Tree = parseLatex(text)
 ) {
   const knownPaths = new Set(
     includedDocs.flatMap(doc => getPathVariants(doc.path))
@@ -163,46 +208,36 @@ function scanIncludeCommands(
     scanIncludeMarkerLines(text).map(marker => [marker.from, marker])
   )
   const commandLines: IncludeCommandLine[] = []
-  let lineStart = 0
 
-  while (lineStart <= text.length) {
-    const lineEnd = getLineEnd(text, lineStart)
-    const lineText = text.slice(lineStart, lineEnd)
-    const searchableLine = stripLatexComment(lineText)
-    INPUT_REGEX.lastIndex = 0
+  tree.iterate({
+    enter: nodeRef => {
+      if (
+        nodeRef.type.name !== 'Input' &&
+        nodeRef.type.name !== 'Include' &&
+        nodeRef.type.name !== 'Subfile'
+      ) {
+        return true
+      }
 
-    let resolvedPath: string | null = null
-    let match: RegExpExecArray | null
-
-    while ((match = INPUT_REGEX.exec(searchableLine)) !== null) {
-      const filePath = (match[1] ?? match[2] ?? '').trim()
+      const filePath = getFilePathArgumentText(text, nodeRef.node)
       if (!filePath) {
-        continue
+        return false
       }
 
-      resolvedPath = resolveIncludedPath(hostPath, filePath, knownPaths)
-      if (resolvedPath) {
-        break
-      }
-    }
-
-    if (resolvedPath) {
+      const lineStart = getLineStart(text, nodeRef.from)
+      const lineEnd = getLineEnd(text, nodeRef.to)
       const markerLineStart =
         lineEnd < text.length ? lineEnd + 1 : text.length + 1
       commandLines.push({
         from: lineStart,
         to: lineEnd,
-        resolvedPath,
+        resolvedPath: resolveIncludedPath(hostPath, filePath, knownPaths),
         marker: markersByLineStart.get(markerLineStart) ?? null,
       })
-    }
 
-    if (lineEnd === text.length) {
-      break
-    }
-
-    lineStart = lineEnd + 1
-  }
+      return false
+    },
+  })
 
   return commandLines
 }
@@ -210,13 +245,10 @@ function scanIncludeCommands(
 export function extractIncludedFileMarkers(
   text: string,
   hostPath: string,
-  includedDocs: Array<{
-    docId: string
-    path: string
-    includeMarkerId?: string | null
-  }>
+  includedDocs: IncludeExtractorCandidate[],
+  tree?: Tree
 ): IncludedFileMarkerMatch[] {
-  const commandLines = scanIncludeCommands(text, hostPath, includedDocs)
+  const commandLines = scanIncludeCommands(text, hostPath, includedDocs, tree)
   const docsByPath = new Map(
     includedDocs.flatMap(doc =>
       getPathVariants(doc.path).map(variant => [variant, doc] as const)
@@ -246,9 +278,67 @@ export function extractIncludedFileMarkers(
   return matches
 }
 
+export function extractIncludedFileReferences(
+  text: string,
+  hostPath: string,
+  includedDocs: Array<Pick<IncludeExtractorCandidate, 'docId' | 'path'>>,
+  tree?: Tree
+): IncludedFileReference[] {
+  const commandLines = scanIncludeCommands(text, hostPath, includedDocs, tree)
+  const docsByPath = new Map(
+    includedDocs.flatMap(doc =>
+      getPathVariants(doc.path).map(variant => [variant, doc] as const)
+    )
+  )
+  const references: IncludedFileReference[] = []
+
+  for (const commandLine of commandLines) {
+    const matchedDoc = commandLine.resolvedPath
+      ? docsByPath.get(commandLine.resolvedPath)
+      : null
+    if (!matchedDoc) {
+      continue
+    }
+
+    references.push({
+      docId: matchedDoc.docId,
+      path: matchedDoc.path,
+      from: commandLine.from,
+      to: commandLine.to,
+    })
+  }
+
+  return references
+}
+
+export function createIncludeStructureExtractor(params: {
+  hostPath: string
+  candidates: IncludeExtractorCandidate[]
+}): LatexStructureExtractor {
+  return {
+    name: 'includes',
+    extract(context, state) {
+      const includedFiles = extractIncludedFileMarkers(
+        context.text,
+        params.hostPath,
+        params.candidates,
+        context.tree
+      ).map(match => ({
+        docId: match.docId,
+        markerId: match.markerId,
+        from: match.from,
+        to: match.to,
+      }))
+      state.includedFiles = [...state.includedFiles, ...includedFiles]
+    },
+  }
+}
+
 export function findIncludedFileMarkerById(text: string, markerId: string) {
   const markerLines = scanIncludeMarkerLines(text)
-  const markersByLineStart = new Map(markerLines.map(marker => [marker.from, marker]))
+  const markersByLineStart = new Map(
+    markerLines.map(marker => [marker.from, marker])
+  )
   let lineStart = 0
 
   while (lineStart <= text.length) {
@@ -284,34 +374,31 @@ export function findIncludedFileMarkerById(text: string, markerId: string) {
 export function getIncludeMarkerFixChanges(
   text: string,
   hostPath: string,
-  includedDocs: Array<{
-    docId: string
-    path: string
-    includeMarkerId?: string | null
-  }>
+  includedDocs: IncludeExtractorCandidate[],
+  tree?: Tree
 ) {
   const changes: Array<{ from: number; to?: number; insert: string }> = []
-  const commandLines = scanIncludeCommands(text, hostPath, includedDocs)
-  const attachedMarkerStarts = new Set<number>()
-  const usedIds = new Set<string>()
+  const commandLines = scanIncludeCommands(text, hostPath, includedDocs, tree)
   const docsByPath = new Map(
     includedDocs.flatMap(doc =>
       getPathVariants(doc.path).map(variant => [variant, doc] as const)
     )
   )
+  const attachedMarkerStarts = new Set<number>()
+  const usedIds = new Set<string>()
 
   for (const commandLine of commandLines) {
     const matchedDoc = commandLine.resolvedPath
       ? docsByPath.get(commandLine.resolvedPath)
       : null
-
     if (!matchedDoc) {
       continue
     }
 
     const currentId = commandLine.marker?.id
     const nextId = createUniqueIncludeId(usedIds, currentId)
-    const insertionPoint = commandLine.to === text.length ? text.length : commandLine.to + 1
+    const insertionPoint =
+      commandLine.to === text.length ? text.length : commandLine.to + 1
 
     if (!commandLine.marker) {
       changes.push({

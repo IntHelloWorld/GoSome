@@ -4,14 +4,15 @@ import { Annotation, StateEffect } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import type { DocExtraction } from '../types/document-extraction'
 import {
-  extractParagraphsFromMarkers,
-  extractSectionsFromTree,
+  createLatexStructureExtractors,
+  extractLatexStructure,
   parseLatex,
 } from '../utils/latex-structure-extraction'
 import {
-  extractIncludedFileMarkers,
+  createIncludeStructureExtractor,
   getIncludeMarkerFixChanges,
 } from '../utils/include-markers'
 import { getParagraphMarkerIdChanges } from '../utils/paragraph-markers'
@@ -19,6 +20,7 @@ import { getSectionMarkerFixChanges } from '../utils/section-markers'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
 import { getIncludeMarkerCandidates } from '../utils/project-structure-extraction'
+import { clearProjectSourceDocumentCache } from '../utils/project-source-documents'
 import {
   createEmptyLiveProjectStructureState,
   getAffectedParagraphIds,
@@ -28,10 +30,12 @@ import {
 } from '../utils/project-structure-live'
 
 const structureNormalizationAnnotation = Annotation.define<boolean>()
+const STRUCTURE_REFETCH_DEBOUNCE_MS = 1200
 
 export function useProjectStructure(view: EditorView | null) {
   const { projectId } = useProjectContext()
   const { getCurrentDocumentId } = useEditorManagerContext()
+  const { currentDocumentId } = useEditorOpenDocContext()
   const structureGenerationRef = useRef(0)
   const liveStateRef = useRef<LiveProjectStructureState>(
     createEmptyLiveProjectStructureState()
@@ -109,20 +113,28 @@ export function useProjectStructure(view: EditorView | null) {
     const currentExtraction = extractionsRef.current.find(
       extraction => extraction.docId === docId
     )
-    const tree = ensureSyntaxTree(editorView.state, cmDoc.length, 200) || parseLatex(text)
-    const sections = extractSectionsFromTree(text, tree)
-    const paragraphs = extractParagraphsFromMarkers(text, tree, sections, docId).map(
+    const tree =
+      ensureSyntaxTree(editorView.state, cmDoc.length, 200) || parseLatex(text)
+    const extraction = extractLatexStructure({
+      text,
+      tree,
+      docId,
+      extractors: createLatexStructureExtractors([
+        createIncludeStructureExtractor({
+          hostPath: currentExtraction?.path ?? prev.extraction?.path ?? '',
+          candidates: getIncludeMarkerCandidates(extractionsRef.current, docId),
+        }),
+      ]),
+    })
+    const sections = extraction.sections
+    const paragraphs = extraction.paragraphs.map(
       paragraph =>
         dirtyParagraphIdsRef.current.has(paragraph.id)
           ? { ...paragraph, isTextUnsynced: true }
           : paragraph
     )
     const includedFiles = new Map(
-      extractIncludedFileMarkers(
-        text,
-        currentExtraction?.path ?? prev.extraction?.path ?? '',
-        getIncludeMarkerCandidates(extractionsRef.current, docId)
-      ).map((match, index) => [
+      extraction.includedFiles.map((match, index) => [
         `${match.docId}:${match.markerId}:${index}`,
         {
           docId: match.docId,
@@ -162,7 +174,11 @@ export function useProjectStructure(view: EditorView | null) {
     const tree =
       ensureSyntaxTree(editorView.state, editorView.state.doc.length, 200) ||
       parseLatex(text)
-    const sections = extractSectionsFromTree(text, tree)
+    const { sections } = extractLatexStructure({
+      text,
+      tree,
+      docId: currentDocId,
+    })
     const paragraphMarkerChanges = getParagraphMarkerIdChanges(text)
     const sectionMarkerChanges = getSectionMarkerFixChanges(text, sections)
     const hostExtraction = extractionsRef.current.find(
@@ -174,7 +190,8 @@ export function useProjectStructure(view: EditorView | null) {
         ? getIncludeMarkerFixChanges(
             text,
             hostPath,
-            getIncludeMarkerCandidates(extractionsRef.current, currentDocId)
+            getIncludeMarkerCandidates(extractionsRef.current, currentDocId),
+            tree
           )
         : []
     const changes = [
@@ -209,7 +226,7 @@ export function useProjectStructure(view: EditorView | null) {
       structureRefetchTimerRef.current = setTimeout(() => {
         structureRefetchTimerRef.current = null
         void refetchStructures(generation)
-      }, 300)
+      }, STRUCTURE_REFETCH_DEBOUNCE_MS)
     }
 
     const scheduleNormalizationPass = (editorView: EditorView, delayMs = 0) => {
@@ -236,6 +253,10 @@ export function useProjectStructure(view: EditorView | null) {
       if (!update.docChanged) return
 
       const generation = getNextGeneration()
+      const changedDocId = getDocIdRef.current()
+      if (changedDocId) {
+        clearProjectSourceDocumentCache(projectId, changedDocId)
+      }
 
       const isComposerGeneratedChange = update.transactions.some(transaction =>
         Boolean(transaction.annotation(composerGeneratedSourceAnnotation))
@@ -317,7 +338,14 @@ export function useProjectStructure(view: EditorView | null) {
         structureRefetchTimerRef.current = null
       }
     }
-  }, [doLiveExtract, normalizeDocumentMarkers, refetchStructures, view])
+  }, [
+    currentDocumentId,
+    doLiveExtract,
+    normalizeDocumentMarkers,
+    projectId,
+    refetchStructures,
+    view,
+  ])
 
   useEffect(() => {
     if (!view || view.state.doc !== liveStateRef.current.docObj) {

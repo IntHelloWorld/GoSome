@@ -4,9 +4,9 @@ import mongodb from 'mongodb-legacy'
 
 const { ObjectId } = mongodb
 
-const MODULE_PATH = '../../../../../modules/schema-panel/app/src/SchemaPanelController.mjs'
+const MODULE_PATH = '../../../../../modules/schema-panel/app/src/SchemaSummariesController.mjs'
 
-describe('SchemaPanelController', function () {
+describe('SchemaSummariesController', function () {
   beforeEach(async function (ctx) {
     ctx.req = {
       params: {},
@@ -38,14 +38,19 @@ describe('SchemaPanelController', function () {
     ctx.SchemaSummaryHandler = {
       promises: {
         getSummariesForDoc: sinon.stub(),
+        getSummariesForProject: sinon.stub(),
         upsertSummary: sinon.stub(),
         deleteSummary: sinon.stub(),
+        deleteAllSummariesForProject: sinon.stub(),
+        updateSyncStatus: sinon.stub(),
       },
     }
 
     ctx.AiSummaryService = {
       generateSummary: sinon.stub(),
+      generateSummaryStream: sinon.stub(),
       generateDocument: sinon.stub(),
+      generateDocumentStream: sinon.stub(),
     }
 
     vi.doMock('../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs', () => ({
@@ -56,7 +61,7 @@ describe('SchemaPanelController', function () {
       default: ctx.AiSummaryService,
     }))
 
-    ctx.SchemaPanelController = (await import(MODULE_PATH)).default
+    ctx.SchemaSummariesController = (await import(MODULE_PATH)).default
   })
 
   afterEach(function () {
@@ -66,7 +71,7 @@ describe('SchemaPanelController', function () {
   describe('getSummaries', function () {
     beforeEach(function (ctx) {
       ctx.req.params = {
-        docId: new ObjectId().toString(),
+        doc_id: new ObjectId().toString(),
       }
     })
 
@@ -74,10 +79,10 @@ describe('SchemaPanelController', function () {
       const summaries = [ctx.mockSummary]
       ctx.SchemaSummaryHandler.promises.getSummariesForDoc.resolves(summaries)
 
-      await ctx.SchemaPanelController.getSummaries(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.getSummaries(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.SchemaSummaryHandler.promises.getSummariesForDoc).to.have.been.calledWith(
-        ctx.req.params.docId
+        ctx.req.params.doc_id
       )
       expect(ctx.res.json).to.have.been.calledWith({ summaries })
       expect(ctx.next).to.not.have.been.called
@@ -86,7 +91,7 @@ describe('SchemaPanelController', function () {
     it('should return empty array when no summaries exist', async function (ctx) {
       ctx.SchemaSummaryHandler.promises.getSummariesForDoc.resolves([])
 
-      await ctx.SchemaPanelController.getSummaries(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.getSummaries(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.res.json).to.have.been.calledWith({ summaries: [] })
     })
@@ -95,7 +100,7 @@ describe('SchemaPanelController', function () {
       const error = new Error('Database error')
       ctx.SchemaSummaryHandler.promises.getSummariesForDoc.rejects(error)
 
-      await ctx.SchemaPanelController.getSummaries(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.getSummaries(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })
@@ -104,9 +109,9 @@ describe('SchemaPanelController', function () {
   describe('updateSummary', function () {
     beforeEach(function (ctx) {
       ctx.req.params = {
-        projectId: new ObjectId().toString(),
-        docId: new ObjectId().toString(),
-        paragraphId: 'para-123',
+        project_id: new ObjectId().toString(),
+        doc_id: new ObjectId().toString(),
+        paragraph_id: 'para-123',
       }
       ctx.req.body = {
         summary: 'Updated summary',
@@ -121,13 +126,13 @@ describe('SchemaPanelController', function () {
     it('should update a summary', async function (ctx) {
       ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
 
-      await ctx.SchemaPanelController.updateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.updateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.SchemaSummaryHandler.promises.upsertSummary).to.have.been.calledWith(
-        ctx.req.params.projectId,
-        ctx.req.params.docId,
-        ctx.req.params.paragraphId,
-        {
+        ctx.req.params.project_id,
+        ctx.req.params.doc_id,
+        ctx.req.params.paragraph_id,
+        sinon.match({
           summary: ctx.req.body.summary,
           sectionTitle: ctx.req.body.sectionTitle,
           sectionLevel: ctx.req.body.sectionLevel,
@@ -135,7 +140,8 @@ describe('SchemaPanelController', function () {
           from: ctx.req.body.from,
           to: ctx.req.body.to,
           status: 'completed',
-        }
+          syncStatus: 'summary_unsynced',
+        })
       )
       expect(ctx.res.json).to.have.been.calledWith({ summary: ctx.mockSummary })
       expect(ctx.next).to.not.have.been.called
@@ -148,7 +154,7 @@ describe('SchemaPanelController', function () {
       }
       ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
 
-      await ctx.SchemaPanelController.updateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.updateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.SchemaSummaryHandler.promises.upsertSummary).to.have.been.calledWith(
         sinon.match.any,
@@ -169,7 +175,7 @@ describe('SchemaPanelController', function () {
       const error = new Error('Update failed')
       ctx.SchemaSummaryHandler.promises.upsertSummary.rejects(error)
 
-      await ctx.SchemaPanelController.updateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.updateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })
@@ -178,19 +184,20 @@ describe('SchemaPanelController', function () {
   describe('deleteSummary', function () {
     beforeEach(function (ctx) {
       ctx.req.params = {
-        docId: new ObjectId().toString(),
-        paragraphId: 'para-123',
+        project_id: new ObjectId().toString(),
+        doc_id: new ObjectId().toString(),
+        paragraph_id: 'para-123',
       }
     })
 
     it('should delete a summary', async function (ctx) {
       ctx.SchemaSummaryHandler.promises.deleteSummary.resolves()
 
-      await ctx.SchemaPanelController.deleteSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.deleteSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.SchemaSummaryHandler.promises.deleteSummary).to.have.been.calledWith(
-        ctx.req.params.docId,
-        ctx.req.params.paragraphId
+        ctx.req.params.doc_id,
+        ctx.req.params.paragraph_id
       )
       expect(ctx.res.json).to.have.been.calledWith({ success: true })
       expect(ctx.next).to.not.have.been.called
@@ -200,7 +207,7 @@ describe('SchemaPanelController', function () {
       const error = new Error('Delete failed')
       ctx.SchemaSummaryHandler.promises.deleteSummary.rejects(error)
 
-      await ctx.SchemaPanelController.deleteSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.deleteSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })
@@ -209,9 +216,9 @@ describe('SchemaPanelController', function () {
   describe('generateSummary', function () {
     beforeEach(function (ctx) {
       ctx.req.params = {
-        projectId: new ObjectId().toString(),
-        docId: new ObjectId().toString(),
-        paragraphId: 'para-123',
+        project_id: new ObjectId().toString(),
+        doc_id: new ObjectId().toString(),
+        paragraph_id: 'para-123',
       }
       ctx.req.body = {
         paragraphText: 'This is a test paragraph for summarization.',
@@ -225,7 +232,7 @@ describe('SchemaPanelController', function () {
       ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
       ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
 
-      await ctx.SchemaPanelController.generateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.AiSummaryService.generateSummary).to.have.been.calledWith(
         ctx.req.body.paragraphText,
@@ -233,9 +240,9 @@ describe('SchemaPanelController', function () {
         ctx.req.body.language
       )
       expect(ctx.SchemaSummaryHandler.promises.upsertSummary).to.have.been.calledWith(
-        ctx.req.params.projectId,
-        ctx.req.params.docId,
-        ctx.req.params.paragraphId,
+        ctx.req.params.project_id,
+        ctx.req.params.doc_id,
+        ctx.req.params.paragraph_id,
         {
           summary: ctx.generatedSummary,
           sectionTitle: ctx.req.body.sectionTitle,
@@ -258,7 +265,7 @@ describe('SchemaPanelController', function () {
       ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
       ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
 
-      await ctx.SchemaPanelController.generateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.AiSummaryService.generateSummary).to.have.been.calledWith(
         ctx.req.body.paragraphText,
@@ -271,7 +278,7 @@ describe('SchemaPanelController', function () {
       const error = new Error('AI service error')
       ctx.AiSummaryService.generateSummary.rejects(error)
 
-      await ctx.SchemaPanelController.generateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })
@@ -281,7 +288,7 @@ describe('SchemaPanelController', function () {
       ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
       ctx.SchemaSummaryHandler.promises.upsertSummary.rejects(error)
 
-      await ctx.SchemaPanelController.generateSummary(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })
@@ -290,7 +297,7 @@ describe('SchemaPanelController', function () {
   describe('generateDocument', function () {
     beforeEach(function (ctx) {
       ctx.req.params = {
-        paragraphId: 'para-123',
+        paragraph_id: 'para-123',
       }
       ctx.req.body = {
         summary: 'This is a summary to expand.',
@@ -302,7 +309,7 @@ describe('SchemaPanelController', function () {
     it('should generate document content from summary using AI', async function (ctx) {
       ctx.AiSummaryService.generateDocument.resolves(ctx.generatedDocument)
 
-      await ctx.SchemaPanelController.generateDocument(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateDocument(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.AiSummaryService.generateDocument).to.have.been.calledWith(
         ctx.req.body.summary,
@@ -316,7 +323,7 @@ describe('SchemaPanelController', function () {
       const error = new Error('AI generation failed')
       ctx.AiSummaryService.generateDocument.rejects(error)
 
-      await ctx.SchemaPanelController.generateDocument(ctx.req, ctx.res, ctx.next)
+      await ctx.SchemaSummariesController.generateDocument(ctx.req, ctx.res, ctx.next)
 
       expect(ctx.next).to.have.been.calledWith(error)
     })

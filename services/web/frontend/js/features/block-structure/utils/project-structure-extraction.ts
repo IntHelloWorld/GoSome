@@ -1,31 +1,106 @@
-import type { DocExtraction } from '../types/document-extraction'
+import type {
+  DocExtraction,
+  IncludedFileInfo,
+} from '../types/document-extraction'
 import {
-  extractParagraphsFromMarkers,
-  extractSectionsFromTree,
-  parseLatex,
+  createLatexStructureExtractors,
+  extractLatexStructure,
 } from './latex-structure-extraction'
-import { extractIncludedFileMarkers } from './include-markers'
+import {
+  createIncludeStructureExtractor,
+  type IncludeExtractorCandidate,
+} from './include-markers'
+import type { Tree } from '@lezer/common'
 
-export interface ProjectStructureDoc {
+export interface ProjectSourceDocument {
   docId: string
   name: string
   path: string
   content: string
+  tree: Tree
   includedByDocId?: string | null
   includeCommandFrom?: number
   includeCommandTo?: number
 }
 
-export function extractDocStructure(doc: ProjectStructureDoc): DocExtraction {
+interface CachedDocStructure {
+  contentHash: string
+  sections: DocExtraction['sections']
+  paragraphs: DocExtraction['paragraphs']
+}
+
+const docStructureCache = new Map<string, CachedDocStructure>()
+
+function hashText(text: string) {
+  let hash = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash
+  }
+  return hash.toString(16)
+}
+
+export function extractSourceDocumentStructure(
+  doc: ProjectSourceDocument,
+  options: {
+    includeCandidates?: IncludeExtractorCandidate[]
+  } = {}
+): DocExtraction {
   const text = doc.content || ''
-  const tree = parseLatex(text)
-  const sections = extractSectionsFromTree(text, tree)
-  const paragraphs = extractParagraphsFromMarkers(
-    text,
-    tree,
-    sections,
-    doc.docId
-  )
+  const contentHash = hashText(text)
+  const cached = docStructureCache.get(doc.docId)
+  let sections = cached?.sections
+  let paragraphs = cached?.paragraphs
+  const includeExtractor = options.includeCandidates
+    ? createIncludeStructureExtractor({
+        hostPath: doc.path,
+        candidates: options.includeCandidates,
+      })
+    : null
+
+  if (!cached || cached.contentHash !== contentHash) {
+    const extraction = extractLatexStructure({
+      text,
+      docId: doc.docId,
+      tree: doc.tree,
+      extractors: includeExtractor
+        ? createLatexStructureExtractors([includeExtractor])
+        : createLatexStructureExtractors(),
+    })
+    sections = extraction.sections
+    paragraphs = extraction.paragraphs
+    docStructureCache.set(doc.docId, {
+      contentHash,
+      sections,
+      paragraphs,
+    })
+
+    return {
+      docId: doc.docId,
+      name: doc.name,
+      path: doc.path,
+      includedByDocId: doc.includedByDocId,
+      includeCommandFrom: doc.includeCommandFrom,
+      includeCommandTo: doc.includeCommandTo,
+      sections,
+      paragraphs,
+      includedFiles: extraction.includedFiles,
+    }
+  }
+
+  const includeExtraction = includeExtractor
+    ? extractLatexStructure({
+        text,
+        docId: doc.docId,
+        tree: doc.tree,
+        extractors: [includeExtractor],
+        initialState: {
+          sections,
+          paragraphs,
+        },
+      })
+    : null
 
   return {
     docId: doc.docId,
@@ -34,13 +109,23 @@ export function extractDocStructure(doc: ProjectStructureDoc): DocExtraction {
     includedByDocId: doc.includedByDocId,
     includeCommandFrom: doc.includeCommandFrom,
     includeCommandTo: doc.includeCommandTo,
-    sections,
-    paragraphs,
+    sections: sections ?? [],
+    paragraphs: paragraphs ?? [],
+    includedFiles: includeExtraction?.includedFiles ?? [],
   }
 }
 
+export function clearProjectStructureExtractionCache(docId?: string) {
+  if (docId) {
+    docStructureCache.delete(docId)
+    return
+  }
+
+  docStructureCache.clear()
+}
+
 export function getIncludeMarkerCandidates(
-  extractions: DocExtraction[],
+  extractions: Array<Pick<DocExtraction, 'docId' | 'path' | 'includeMarkerId'>>,
   hostDocId: string
 ) {
   return extractions
@@ -82,25 +167,13 @@ function groupIncludedFilesByHostDocId(extractions: DocExtraction[]) {
   return includedFilesByHostDocId
 }
 
-export function attachIncludeMetadata(
-  extractions: DocExtraction[],
-  docContentsById: Map<string, string>
-) {
-  const includeMetadataByHostDocId = new Map<
-    string,
-    ReturnType<typeof extractIncludedFileMarkers>
-  >()
+export function attachIncludeMetadata(extractions: DocExtraction[]) {
+  const includeMetadataByHostDocId = new Map<string, IncludedFileInfo[]>()
   const includedFilesByHostDocId = groupIncludedFilesByHostDocId(extractions)
 
   for (const extraction of extractions) {
-    const matches = extractIncludedFileMarkers(
-      docContentsById.get(extraction.docId) ?? '',
-      extraction.path,
-      getIncludeMarkerCandidates(extractions, extraction.docId)
-    )
-
-    if (matches.length > 0) {
-      includeMetadataByHostDocId.set(extraction.docId, matches)
+    if (extraction.includedFiles?.length) {
+      includeMetadataByHostDocId.set(extraction.docId, extraction.includedFiles)
     }
   }
 
@@ -117,9 +190,7 @@ export function attachIncludeMetadata(
       includedFilesByHostDocId.get(extraction.docId) ?? []
     ).filter(includedFile => !matchedIncludedDocIds.has(includedFile.docId))
     const hostIncludedFiles = [...matchedIncludedFiles, ...staleIncludedFiles]
-    let matchedIncludeOnHost:
-      | ReturnType<typeof extractIncludedFileMarkers>[number]
-      | null = null
+    let matchedIncludeOnHost: IncludedFileInfo | null = null
     let matchedIncludeHostDocId: string | null = null
 
     for (const [hostDocId, matches] of includeMetadataByHostDocId) {
@@ -148,11 +219,12 @@ export function attachIncludeMetadata(
   })
 }
 
-export function buildProjectExtractions(docs: ProjectStructureDoc[]) {
-  const docContentsById = new Map(
-    docs.map(doc => [doc.docId, doc.content || ''] as const)
+export function buildProjectExtractions(docs: ProjectSourceDocument[]) {
+  const rawExtractions = docs.map(doc =>
+    extractSourceDocumentStructure(doc, {
+      includeCandidates: getIncludeMarkerCandidates(docs, doc.docId),
+    })
   )
-  const rawExtractions = docs.map(extractDocStructure)
 
-  return attachIncludeMetadata(rawExtractions, docContentsById)
+  return attachIncludeMetadata(rawExtractions)
 }

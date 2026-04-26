@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getJSON } from '@/infrastructure/fetch-json'
 import type {
   DocExtraction,
   RemoveSectionParams,
   UpdateParagraphParams,
   UpdateSectionParams,
 } from '../types/document-extraction'
-import {
-  buildProjectExtractions,
-  type ProjectStructureDoc,
-} from '../utils/project-structure-extraction'
+import { buildProjectExtractions } from '../utils/project-structure-extraction'
+import { fetchProjectSourceDocuments } from '../utils/project-source-documents'
 
 interface ProjectStructureState {
   extractions: DocExtraction[]
@@ -81,10 +78,8 @@ export function useProjectStructureData(
       }))
 
       try {
-        const response = await getJSON<{ docs: ProjectStructureDoc[] }>(
-          `/project/${projectId}/doc-structures`
-        )
-        const newExtractions = buildProjectExtractions(response.docs)
+        const docs = await fetchProjectSourceDocuments(projectId)
+        const newExtractions = buildProjectExtractions(docs)
 
         if (
           requestId !== latestFetchRequestIdRef.current ||

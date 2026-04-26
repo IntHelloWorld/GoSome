@@ -1,10 +1,31 @@
 import { SyntaxNode, SyntaxNodeRef, Tree } from '@lezer/common'
 import { parser } from '../../source-editor/lezer-latex/latex.mjs'
 import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
+import type { IncludedFileInfo } from '../types/document-extraction'
 import type { ExtractedParagraph } from '../types/extracted-paragraph'
 import type { SectionInfo } from '../types/extracted-section'
 import { findContentRegions } from './paragraph-markers'
 import { parseSectionMarker } from './section-markers'
+
+export interface LatexExtractionContext {
+  text: string
+  tree: Tree
+  docId?: string
+}
+
+export interface LatexExtractionState {
+  sections: SectionInfo[]
+  paragraphs: ExtractedParagraph[]
+  includedFiles: IncludedFileInfo[]
+}
+
+export interface LatexStructureExtractor {
+  name: string
+  extract: (
+    context: LatexExtractionContext,
+    state: LatexExtractionState
+  ) => void
+}
 
 function hashText(text: string): string {
   let hash = 0
@@ -74,6 +95,18 @@ const SECTION_NODE_NAMES = new Set(Object.keys(SECTION_LEVEL_MAP))
 
 export function parseLatex(text: string): Tree {
   return parser.parse(text)
+}
+
+export function createLatexExtractionContext(params: {
+  text: string
+  tree?: Tree
+  docId?: string
+}): LatexExtractionContext {
+  return {
+    text: params.text,
+    tree: params.tree ?? parseLatex(params.text),
+    docId: params.docId,
+  }
 }
 
 function isBlockEnvironment(node: SyntaxNode, text: string): boolean {
@@ -239,7 +272,8 @@ function findSectionForPosition(
   return result
 }
 
-export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[] {
+function extractSections(context: LatexExtractionContext): SectionInfo[] {
+  const { text, tree } = context
   const sections: SectionInfo[] = []
   tree.iterate({
     enter: nodeRef => {
@@ -271,12 +305,16 @@ export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[]
   return sections
 }
 
+export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[] {
+  return extractSections(createLatexExtractionContext({ text, tree }))
+}
+
 function extractBlockEnvironments(
-  text: string,
-  tree: Tree,
+  context: LatexExtractionContext,
   sections: SectionInfo[],
   docId: string
 ): ExtractedParagraph[] {
+  const { text, tree } = context
   const environments: ExtractedParagraph[] = []
   const generatedIdOccurrences = new Map<string, number>()
 
@@ -362,6 +400,17 @@ export function extractParagraphsFromMarkers(
   sections: SectionInfo[],
   docId: string
 ): ExtractedParagraph[] {
+  return extractParagraphs(
+    createLatexExtractionContext({ text, tree, docId }),
+    sections
+  )
+}
+
+function extractParagraphs(
+  context: LatexExtractionContext,
+  sections: SectionInfo[]
+): ExtractedParagraph[] {
+  const { text, docId } = context
   const regions = findContentRegions(text)
   const paragraphs: ExtractedParagraph[] = []
 
@@ -381,8 +430,64 @@ export function extractParagraphsFromMarkers(
     })
   }
 
-  const environments = extractBlockEnvironments(text, tree, sections, docId)
+  const environments = extractBlockEnvironments(
+    context,
+    sections,
+    docId ?? 'document'
+  )
   const result = [...paragraphs, ...environments]
   result.sort((a, b) => a.from - b.from)
   return result
+}
+
+export const sectionStructureExtractor: LatexStructureExtractor = {
+  name: 'sections',
+  extract(context, state) {
+    state.sections = extractSections(context)
+  },
+}
+
+export const paragraphStructureExtractor: LatexStructureExtractor = {
+  name: 'paragraphs',
+  extract(context, state) {
+    state.paragraphs = extractParagraphs(context, state.sections)
+  },
+}
+
+export const coreLatexStructureExtractors: LatexStructureExtractor[] = [
+  sectionStructureExtractor,
+  paragraphStructureExtractor,
+]
+
+export function createLatexStructureExtractors(
+  extraExtractors: LatexStructureExtractor[] = []
+) {
+  return [...coreLatexStructureExtractors, ...extraExtractors]
+}
+
+function createLatexExtractionState(
+  initialState?: Partial<LatexExtractionState>
+): LatexExtractionState {
+  return {
+    sections: initialState?.sections ?? [],
+    paragraphs: initialState?.paragraphs ?? [],
+    includedFiles: initialState?.includedFiles ?? [],
+  }
+}
+
+export function extractLatexStructure(params: {
+  text: string
+  docId?: string
+  tree?: Tree
+  extractors?: LatexStructureExtractor[]
+  initialState?: Partial<LatexExtractionState>
+}): LatexExtractionState {
+  const context = createLatexExtractionContext(params)
+  const state = createLatexExtractionState(params.initialState)
+
+  for (const extractor of params.extractors ?? coreLatexStructureExtractors) {
+    extractor.extract(context, state)
+  }
+
+  return state
 }
