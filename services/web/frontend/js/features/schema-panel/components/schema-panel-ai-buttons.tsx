@@ -12,7 +12,6 @@ interface SchemaPanelAiButtonsProps {
   onInsertText?: (text: string) => void
   onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
   sectionTitle?: string
-  onBeforeAction?: () => void
 }
 
 export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
@@ -23,7 +22,6 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   onInsertText,
   onInsertChunk,
   sectionTitle,
-  onBeforeAction,
 }) => {
   const {
     getSummaryByParagraphId,
@@ -49,7 +47,6 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   const handleGenerateSummary = async () => {
     if (isGenerating || !hasParagraphText) return
-    onBeforeAction?.()
 
     if (summary && summary.trim().length > 0) {
       showGenericConfirmModal({
@@ -81,7 +78,6 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   const handleGenerateDocument = async () => {
     if (isGenerating || !summary) return
-    onBeforeAction?.()
     const text = await generateDocument(paragraphId, summary, onInsertChunk)
     if (text && onInsertText && !onInsertChunk) {
       onInsertText(text)
@@ -90,7 +86,6 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
 
   const handleRetry = async () => {
     try {
-      onBeforeAction?.()
       if (errorTarget === 'document' && summary) {
         const text = await generateDocument(paragraphId, summary, onInsertChunk)
         if (text && onInsertText && !onInsertChunk) {

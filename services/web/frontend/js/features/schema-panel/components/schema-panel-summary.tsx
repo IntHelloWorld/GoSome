@@ -40,7 +40,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   const contentRef = useRef<HTMLDivElement>(null)
   const editableRef = useRef<HTMLTextAreaElement>(null)
   const lastSavedContentRef = useRef<string>('')
-  const suppressNextBlurSaveRef = useRef(false)
+  const pendingAutoSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const {
     getBlockByParagraphId,
     getSummaryByParagraphId,
@@ -90,25 +90,50 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   // Text entries are always editable, environment entries are read-only
   const isEditable = paragraph.type === 'paragraph'
-  const handleBlur = useCallback(async (content: string) => {
+
+  const clearPendingAutoSave = useCallback(() => {
+    if (pendingAutoSaveRef.current) {
+      clearTimeout(pendingAutoSaveRef.current)
+      pendingAutoSaveRef.current = null
+    }
+  }, [])
+
+  const saveSummaryContent = useCallback(async (
+    content: string,
+    options: { allowDeleteEmpty?: boolean } = {}
+  ) => {
     if (!isEditable) return
 
-    if (suppressNextBlurSaveRef.current) {
-      suppressNextBlurSaveRef.current = false
-      return
-    }
-
     const newContent = content.trim()
-    const currentContent = (summary?.summary ?? '').trim()
+    const currentSummary = getSummaryByParagraphId(paragraph.id) || summary
+    const currentContent = (currentSummary?.summary ?? '').trim()
 
-    if (newContent === currentContent) {
+    if (
+      newContent === currentContent ||
+      newContent === lastSavedContentRef.current
+    ) {
       return
     }
 
     if (newContent === '') {
-      if (summary) {
-        await deleteSummary(paragraph.id)
+      if (!options.allowDeleteEmpty) {
+        return
       }
+
+      const shouldKeepEmptySummary =
+        !!currentSummary &&
+        currentSummary.syncStatus === 'empty' &&
+        !currentSummary.summary?.trim()
+
+      if (!shouldKeepEmptySummary && currentSummary) {
+        try {
+          await deleteSummary(paragraph.id)
+        } catch (error) {
+          console.error('[SchemaPanel] Failed to delete summary:', error)
+          return
+        }
+      }
+      lastSavedContentRef.current = ''
       return
     }
 
@@ -117,8 +142,21 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       return
     }
 
-    await saveParagraphSummary(block.id, newContent)
-  }, [summary, isEditable, deleteSummary, paragraph, getBlockByParagraphId, saveParagraphSummary])
+    try {
+      await saveParagraphSummary(block.id, newContent)
+      lastSavedContentRef.current = newContent
+    } catch (error) {
+      console.error('[SchemaPanel] Failed to save summary:', error)
+    }
+  }, [
+    deleteSummary,
+    getBlockByParagraphId,
+    getSummaryByParagraphId,
+    isEditable,
+    paragraph.id,
+    saveParagraphSummary,
+    summary,
+  ])
 
   const handleStatusIconClick = useCallback(() => {
     if (canRetry) {
@@ -126,60 +164,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [canRetry, retrySummary, paragraph.id, paragraph.text])
 
-  const saveEmptyStateSummary = useCallback(async (content: string) => {
-    const currentSummary = getSummaryByParagraphId(paragraph.id) || summary
-    const trimmedContent = content.trim()
-
-    try {
-      if (trimmedContent === '') {
-        // Keep auto-created empty summaries visible so the user can come back and edit later.
-        const shouldKeepEmptySummary =
-          !!currentSummary &&
-          currentSummary.syncStatus === 'empty' &&
-          !currentSummary.summary?.trim()
-
-        if (!shouldKeepEmptySummary && currentSummary) {
-          await deleteSummary(paragraph.id)
-        }
-        lastSavedContentRef.current = ''
-      } else {
-        // Skip if content hasn't changed since last save
-        if (trimmedContent === lastSavedContentRef.current) {
-          return
-        }
-
-        // Create or update summary with content
-        const block = getBlockByParagraphId(paragraph.id)
-        if (!block) {
-          return
-        }
-        await saveParagraphSummary(block.id, trimmedContent)
-        lastSavedContentRef.current = trimmedContent
-      }
-    } catch (error) {
-      console.error('[SchemaPanel] Failed to save summary:', error)
-    }
-  }, [getSummaryByParagraphId, summary, paragraph, deleteSummary, getBlockByParagraphId, saveParagraphSummary])
-
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value
     setSummaryText(newValue)
     if (contentRef.current) {
       contentRef.current.innerText = newValue
     }
-  }, [])
-
-  const handleTextareaBlur = useCallback((e: React.FocusEvent<HTMLTextAreaElement>) => {
-    if (suppressNextBlurSaveRef.current) {
-      suppressNextBlurSaveRef.current = false
-      return
-    }
-
-    saveEmptyStateSummary(e.target.value)
-  }, [saveEmptyStateSummary])
-
-  const suppressNextBlurSave = useCallback(() => {
-    suppressNextBlurSaveRef.current = true
   }, [])
 
   const resetContentScrollToTop = useCallback(() => {
@@ -224,6 +214,37 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       setCurrentText('')
     }
   }, [summary])
+
+  useEffect(() => {
+    if (!isEditable || isStreaming || summary?.status === 'generating') {
+      return
+    }
+
+    const content = showEmptyState ? summaryText : currentText
+    const nextContent = content.trim()
+    if (nextContent === lastSavedContentRef.current) {
+      return
+    }
+
+    clearPendingAutoSave()
+    pendingAutoSaveRef.current = setTimeout(() => {
+      pendingAutoSaveRef.current = null
+      void saveSummaryContent(content, { allowDeleteEmpty: true })
+    }, 1000)
+
+    return clearPendingAutoSave
+  }, [
+    clearPendingAutoSave,
+    currentText,
+    isEditable,
+    isStreaming,
+    saveSummaryContent,
+    showEmptyState,
+    summary?.status,
+    summaryText,
+  ])
+
+  useEffect(() => clearPendingAutoSave, [clearPendingAutoSave])
 
   useEffect(() => {
     if (!summary || !contentRef.current) {
@@ -393,7 +414,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={undefined}
             disabled={true}
-            onBeforeAction={suppressNextBlurSave}
             onInsertText={onInsertText}
             onInsertChunk={onInsertChunk}
           />
@@ -443,7 +463,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             handleTextareaChange(e)
             setCurrentText(e.target.value)
           }}
-          onBlur={handleTextareaBlur}
           onFocus={() => {
             if (isContentOverflowing) {
               setIsContentExpanded(true)
@@ -460,7 +479,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={currentText}
               disabled={!isEditable || !hasParagraphText}
-              onBeforeAction={suppressNextBlurSave}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -492,7 +510,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             )}
             value={currentText}
             onChange={e => setCurrentText(e.target.value)}
-            onBlur={e => void handleBlur(e.target.value)}
             onFocus={() => {
               if (isContentOverflowing) {
                 setIsContentExpanded(true)
@@ -522,7 +539,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={currentText}
               disabled={!isEditable}
-              onBeforeAction={suppressNextBlurSave}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -561,7 +577,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={summary.streamingText || ''}
               disabled={true}
-              onBeforeAction={suppressNextBlurSave}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -592,7 +607,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           )}
           value={currentText}
           onChange={e => setCurrentText(e.target.value)}
-          onBlur={e => void handleBlur(e.target.value)}
           onFocus={() => {
             if (isContentOverflowing) {
               setIsContentExpanded(true)
@@ -622,7 +636,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={currentText}
             disabled={!isEditable}
-            onBeforeAction={suppressNextBlurSave}
             onInsertText={onInsertText}
             onInsertChunk={onInsertChunk}
             sectionTitle={paragraph.sectionTitle}

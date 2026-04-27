@@ -8,10 +8,14 @@ import { positionSchemaItems } from '../utils/position-schema-items'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useEditorSelectionContext } from '@/shared/context/editor-selection-context'
 import { hashText } from '../utils/hash-text'
-import { insertComposerParagraphRelativeToSource } from '@/features/source-editor/utils/composer-paragraphs'
+import {
+  getComposerParagraphBlocks,
+  insertComposerParagraphRelativeToSource,
+} from '@/features/source-editor/utils/composer-paragraphs'
 import { debounce } from 'lodash'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { getComposerIdentityId } from '@/features/composer/types/composer'
+import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import type { ParagraphEntryBlock } from '../utils/project-block-views'
 import {
   isRenderableParagraphBlock,
@@ -49,6 +53,35 @@ function getEntryOuterHeight(element: HTMLDivElement) {
   return rectHeight + marginTop + marginBottom
 }
 
+function getComposerBlockDeletionChange(
+  source: string,
+  from: number,
+  to: number
+) {
+  const hasContentBefore = source.slice(0, from).trim().length > 0
+  const hasContentAfter = source.slice(to).trim().length > 0
+  let deleteFrom = from
+  let deleteTo = to
+
+  if (hasContentBefore) {
+    while (deleteFrom > 0 && /\s/.test(source[deleteFrom - 1])) {
+      deleteFrom -= 1
+    }
+  }
+
+  if (hasContentAfter) {
+    while (deleteTo < source.length && /\s/.test(source[deleteTo])) {
+      deleteTo += 1
+    }
+  }
+
+  return {
+    from: deleteFrom,
+    to: deleteTo,
+    insert: hasContentBefore && hasContentAfter ? '\n\n' : '',
+  }
+}
+
 export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   view,
 }) => {
@@ -59,6 +92,8 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     createEmptySummary,
     deleteSummary,
     updateParagraphHash,
+    loading,
+    error,
   } = useProjectBlocks()
   const { hoveredParagraphId, setHoveredParagraphId } = useSchemaPanelHover()
   const { currentDocumentId } = useEditorOpenDocContext()
@@ -111,6 +146,8 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   // for any newly detected paragraphs (including figures/tables) so that
   // the Overview tab can display them even before summaries are generated.
   useEffect(() => {
+    if (loading) return
+    if (error) return
     if (!docId) return
     if (!paragraphs.length) return
 
@@ -142,7 +179,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
         console.error('[SchemaPanelCurrentFile] Failed to auto-sync entry:', para.id, error)
       })
     }
-  }, [createEmptySummary, docId, paragraphBlocksById, paragraphs])
+  }, [createEmptySummary, docId, error, loading, paragraphBlocksById, paragraphs])
 
   // Backfill paragraphHash for existing summaries that have content but no hash.
   // This preserves a baseline for refresh-time status restoration.
@@ -182,7 +219,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     })
   }, [createEmptySummary, paragraphs, view])
 
-  // Delete a normal entry (summary + editor paragraph text)
+  // Delete a normal entry (summary + editor paragraph block)
   const handleDeleteEntry = useCallback(async (paragraph: ExtractedParagraph) => {
     try {
       // 1. Delete summary from backend
@@ -191,28 +228,45 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       console.error('[SchemaPanelCurrentFile] Failed to delete summary:', error)
     }
 
-    // 2. Delete paragraph text from editor, including appropriate blank line
+    // 2. Delete the complete composer paragraph block from the editor.
+    // For marker-backed paragraphs this includes @content-start/@content-end.
     const docLength = view.state.doc.length
     const docText = view.state.doc.toString()
-    let deleteFrom = paragraph.from
-    let deleteTo = paragraph.to
+    const composerParagraph = getComposerParagraphBlocks(view.state).find(
+      block => block.id === paragraph.id
+    )
+    let deleteFrom: number
+    let deleteTo: number
+    let insert = ''
 
-    const isFirstParagraph = paragraphs[0]?.id === paragraph.id
-    const isLastParagraph = paragraphs[paragraphs.length - 1]?.id === paragraph.id
+    if (composerParagraph) {
+      const deletion = getComposerBlockDeletionChange(
+        docText,
+        composerParagraph.deleteFrom,
+        composerParagraph.deleteTo
+      )
+      deleteFrom = deletion.from
+      deleteTo = deletion.to
+      insert = deletion.insert
+    } else {
+      deleteFrom = paragraph.from
+      deleteTo = paragraph.to
 
-    if (isFirstParagraph && !isLastParagraph) {
-      // First paragraph: remove trailing blank line (\n\n)
-      const afterText = docText.substring(deleteTo)
-      const trailingMatch = afterText.match(/^\n\n/)
-      if (trailingMatch) {
-        deleteTo += trailingMatch[0].length
-      }
-    } else if (!isFirstParagraph) {
-      // Middle or last paragraph: remove leading blank line (\n\n)
-      const beforeText = docText.substring(0, deleteFrom)
-      const leadingMatch = beforeText.match(/\n\n$/)
-      if (leadingMatch) {
-        deleteFrom -= leadingMatch[0].length
+      const isFirstParagraph = paragraphs[0]?.id === paragraph.id
+      const isLastParagraph = paragraphs[paragraphs.length - 1]?.id === paragraph.id
+
+      if (isFirstParagraph && !isLastParagraph) {
+        const afterText = docText.substring(deleteTo)
+        const trailingMatch = afterText.match(/^\n\n/)
+        if (trailingMatch) {
+          deleteTo += trailingMatch[0].length
+        }
+      } else if (!isFirstParagraph) {
+        const beforeText = docText.substring(0, deleteFrom)
+        const leadingMatch = beforeText.match(/\n\n$/)
+        if (leadingMatch) {
+          deleteFrom -= leadingMatch[0].length
+        }
       }
     }
 
@@ -221,10 +275,11 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     deleteTo = Math.min(docLength, deleteTo)
 
     view.dispatch({
+      annotations: composerGeneratedSourceAnnotation.of(true),
       changes: {
         from: deleteFrom,
         to: deleteTo,
-        insert: ''
+        insert,
       }
     })
   }, [view, paragraphs, deleteSummary])
