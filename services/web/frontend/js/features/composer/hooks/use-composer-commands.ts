@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
-import type { ComposerMovePlan } from '../types/composer-move'
+import type { ComposerMoveIntent, ComposerMovePlan } from '../types/composer-move'
 import { getComposerSourceIdentity } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import type {
@@ -59,9 +59,7 @@ type ApplyComposerSourceMutation = (
   mutation: ComposerSourceMutation
 ) => Promise<ComposerMutationResult>
 type PrepareComposerMovePlan = (
-  draggedBlock: ComposerBlock,
-  targetBlock: ComposerBlock,
-  slot: ComposerBlockMoveSlot
+  intent: ComposerMoveIntent
 ) => Promise<ComposerMovePlan>
 type ApplyComposerMovePlan = (
   plan: ComposerMovePlan
@@ -209,27 +207,27 @@ export function useComposerCommands({
           setIsMoveSyncing(true)
 
           try {
-            const movePlan = await prepareMovePlan(
-              draggedBlock,
-              targetBlock,
-              command.slot
-            )
+            const movePlan = await prepareMovePlan(command)
             const optimisticMove = applyOptimisticMove(movePlan)
 
             try {
-              await applyMovePlan(movePlan)
+              const mutationResult = await applyMovePlan(movePlan)
+              if (mutationResult.needsStructureRefetch) {
+                try {
+                  await refetchProjectStructure()
+                } catch (error) {
+                  console.error(
+                    '[ComposerCommands] Failed to refetch structure after move:',
+                    error
+                  )
+                }
+              }
             } catch (error) {
               optimisticMove.rollback()
               throw error
             }
 
             optimisticMove.commit()
-
-            try {
-              await refetchProjectStructure()
-            } catch (error) {
-              console.error('[ComposerCommands] Failed to refetch structure after move:', error)
-            }
 
             return { ok: true }
           } finally {

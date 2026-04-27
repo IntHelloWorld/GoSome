@@ -2,6 +2,14 @@ import type { ComposerBlock } from './composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import type { ComposerSourceRange } from '../utils/composer-source-ranges'
 
+export interface ComposerMoveIntent {
+  draggedBlockId: string
+  targetBlockId: string
+  slot: ComposerBlockMoveSlot
+  expectedDraggedParentId: string | null
+  expectedTargetParentId: string | null
+}
+
 export interface ComposerMovePlan {
   moveId: string
   draggedBlockId: string

@@ -12,7 +12,7 @@ import {
   resolveCurrentBlockSourceRange,
   type ComposerSourceRange,
 } from '../utils/composer-source-ranges'
-import { dispatchFullDocumentChange } from '../utils/composer-source-edits'
+import { dispatchDocumentTextReplacement } from '../utils/composer-source-edits'
 import { createMutationError } from './composer-source-sync-errors'
 
 const SOURCE_DOC_READY_TIMEOUT_MS = 5000
@@ -230,7 +230,7 @@ export function useComposerSourceDocuments(params: {
           view: activeView,
           document: activeDocument,
           applyFullText(nextText) {
-            dispatchFullDocumentChange(activeView, nextText)
+            dispatchDocumentTextReplacement(activeView, nextText)
           },
         }
       }

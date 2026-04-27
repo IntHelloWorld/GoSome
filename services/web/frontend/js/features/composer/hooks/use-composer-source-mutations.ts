@@ -24,6 +24,7 @@ export interface ComposerMutationResult {
     from: number
     to: number
   }
+  needsStructureRefetch?: boolean
 }
 
 function hasSameBlockIdentity(current: ComposerBlock, expected: ComposerBlock) {

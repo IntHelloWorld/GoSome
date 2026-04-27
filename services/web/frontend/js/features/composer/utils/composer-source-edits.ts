@@ -1,6 +1,12 @@
 import { EditorView } from '@codemirror/view'
 import { composerGeneratedSourceAnnotation } from './composer-editor-annotations'
 
+export interface ComposerSourcePatch {
+  from: number
+  to: number
+  insert: string
+}
+
 function findMatchingDelimiter(
   source: string,
   startIndex: number,
@@ -157,11 +163,66 @@ export function dispatchSourceChange(
   }
 }
 
+export function buildMinimalTextReplacementPatch(
+  currentText: string,
+  nextText: string
+): ComposerSourcePatch | null {
+  if (currentText === nextText) {
+    return null
+  }
+
+  let prefixLength = 0
+  const maxPrefixLength = Math.min(currentText.length, nextText.length)
+  while (
+    prefixLength < maxPrefixLength &&
+    currentText[prefixLength] === nextText[prefixLength]
+  ) {
+    prefixLength += 1
+  }
+
+  let suffixLength = 0
+  const maxSuffixLength = Math.min(
+    currentText.length - prefixLength,
+    nextText.length - prefixLength
+  )
+  while (
+    suffixLength < maxSuffixLength &&
+    currentText[currentText.length - suffixLength - 1] ===
+      nextText[nextText.length - suffixLength - 1]
+  ) {
+    suffixLength += 1
+  }
+
+  return {
+    from: prefixLength,
+    to: currentText.length - suffixLength,
+    insert: nextText.slice(prefixLength, nextText.length - suffixLength),
+  }
+}
+
+export function dispatchDocumentTextReplacement(
+  activeView: EditorView,
+  replacement: string
+) {
+  const currentText = activeView.state.doc.toString()
+  const patch = buildMinimalTextReplacementPatch(currentText, replacement)
+
+  if (!patch) {
+    return
+  }
+
+  dispatchSourceChange(activeView, patch.from, patch.to, patch.insert)
+
+  if (activeView.state.doc.toString() !== replacement) {
+    throw new Error('Failed to apply the source update to the active document.')
+  }
+}
+
 export function dispatchFullDocumentChange(
   activeView: EditorView,
   replacement: string
 ) {
-  dispatchSourceChange(activeView, 0, activeView.state.doc.length, replacement)
+  dispatchDocumentTextReplacement(activeView, replacement)
 }
 
 function hasMeaningfulContent(text: string) {
