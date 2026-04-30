@@ -109,8 +109,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     handleDragEnter,
     handleDragOver,
     handleDrop,
-    handleRootDragOver,
-    handleRootDrop,
   } = useComposerBlockDragDrop({
     document: composerDocument,
     moveDisabled,
@@ -172,17 +170,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         initialCursor={dragState?.initialCursor ?? null}
       />
       <div className="composer-block-tree__scroll">
-        <div
-          className={`composer-block-tree__root-drop-zone${
-            dragState?.targetBlockId === composerDocument.rootId &&
-            dragState.slot === 'first-child'
-              ? ' composer-block-tree__root-drop-zone--active'
-              : ''
-          }`}
-          onDragEnter={handleRootDragOver}
-          onDragOver={handleRootDragOver}
-          onDrop={handleRootDrop}
-        />
         {renderChildren(composerDocument.rootId, 0)}
       </div>
     </div>

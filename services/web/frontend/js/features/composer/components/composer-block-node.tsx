@@ -402,6 +402,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             type="text"
             className={classnames('composer-block-node__input', {
               'composer-block-node__input--section': isSection,
+              'composer-block-node__input--caption': isCaptionBlock,
             })}
             value={draftValue}
             onChange={event => setDraftValue(event.target.value)}
@@ -432,6 +433,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       ) : (
         <div
           className={classnames('composer-block-node__text', {
+            'composer-block-node__text--file': isFile,
             'composer-block-node__text--section': isSection,
             'composer-block-node__text--empty': !displayText,
           })}

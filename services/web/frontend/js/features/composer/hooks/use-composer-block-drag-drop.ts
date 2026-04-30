@@ -294,74 +294,6 @@ export function useComposerBlockDragDrop({
     [document, getDropSlot, onMoveBlock]
   )
 
-  const handleRootDragOver = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      const currentDragState = dragStateRef.current
-      if (!currentDragState) {
-        return
-      }
-
-      const draggedBlock = document.blocks[currentDragState.blockId]
-      const rootBlock = document.blocks[document.rootId]
-      if (!draggedBlock) {
-        setDragState(null)
-        return
-      }
-
-      if (!canMoveBlock(document, draggedBlock, rootBlock, 'first-child')) {
-        clearInvalidDropTarget(currentDragState.sessionId)
-        return
-      }
-
-      event.preventDefault()
-
-      setDragState(prev =>
-        prev
-          ? {
-              ...prev,
-              targetBlockId: rootBlock.id,
-              slot: 'first-child',
-            }
-          : prev
-      )
-    },
-    [clearInvalidDropTarget, document]
-  )
-
-  const handleRootDrop = useCallback(
-    async (event: React.DragEvent<HTMLDivElement>) => {
-      const currentDragState = dragStateRef.current
-      if (!currentDragState) {
-        return
-      }
-
-      const draggedBlock = document.blocks[currentDragState.blockId]
-      const rootBlock = document.blocks[document.rootId]
-      if (
-        !draggedBlock ||
-        !canMoveBlock(document, draggedBlock, rootBlock, 'first-child')
-      ) {
-        setDragState(null)
-        return
-      }
-
-      event.preventDefault()
-      setPendingMoveState(getPendingMoveState(draggedBlock))
-      setDragState(current =>
-        current?.sessionId === currentDragState.sessionId ? null : current
-      )
-
-      try {
-        await onMoveBlock(currentDragState.blockId, rootBlock.id, 'first-child')
-      } finally {
-        setPendingMoveState(current =>
-          current?.blockId === currentDragState.blockId ? null : current
-        )
-      }
-    },
-    [document, onMoveBlock]
-  )
-
   const draggedBlock = useMemo(
     () => (dragState ? document.blocks[dragState.blockId] ?? null : null),
     [document.blocks, dragState]
@@ -376,7 +308,5 @@ export function useComposerBlockDragDrop({
     handleDragEnter,
     handleDragOver,
     handleDrop,
-    handleRootDragOver,
-    handleRootDrop,
   }
 }
