@@ -3,6 +3,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { pathInFolder } from '@/features/file-tree/util/path'
+import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import type { AgentContext } from '../types/agent'
 import type { Folder } from '../../../../../types/folder'
 
@@ -42,16 +43,30 @@ export function useAgentContext(): AgentContext {
   const { projectId } = useProjectContext()
   const { currentDocumentId, openDocName } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
+  const { document } = useProjectBlocks()
 
   return useMemo(() => {
     const files = fileTreeData ? collectFiles(fileTreeData, fileTreeData) : []
+    const composerOutline = Object.values(document.blocks).map(block => ({
+      blockId: block.id,
+      type: block.type,
+      title: block.title ?? block.sectionTitle,
+      summary: block.summary.text,
+      docId: block.docId,
+      path: block.docId
+        ? document.sourceDocuments[block.docId]?.path
+        : undefined,
+      from: block.from,
+      to: block.to,
+      childIds: block.childIds,
+    }))
 
     return {
       projectId,
       currentDocId: currentDocumentId ?? undefined,
       currentDocName: openDocName ?? undefined,
       files,
-      composerOutline: [],
+      composerOutline,
     }
-  }, [currentDocumentId, fileTreeData, openDocName, projectId])
+  }, [currentDocumentId, document, fileTreeData, openDocName, projectId])
 }

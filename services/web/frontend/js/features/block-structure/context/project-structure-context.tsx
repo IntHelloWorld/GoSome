@@ -1,24 +1,58 @@
-import React, { createContext, useContext } from 'react'
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
+import type { EditorView } from '@codemirror/view'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
 import { useProjectStructure } from '../hooks/use-project-structure'
 
 type ProjectStructureContextValue = ReturnType<typeof useProjectStructure>
+type ProjectStructureBridgeValue = ProjectStructureContextValue | null
 
 const ProjectStructureContext = createContext<
   ProjectStructureContextValue | undefined
+>(undefined)
+const ProjectStructureBridgeContext = createContext<
+  ((value: ProjectStructureBridgeValue) => void) | undefined
 >(undefined)
 
 export const ProjectStructureProvider: React.FC<{
   children: React.ReactNode
 }> = ({ children }) => {
-  const view = useCodeMirrorViewContext()
-  const value = useProjectStructure(view)
+  const baseValue = useProjectStructure(null)
+  const [bridgeValue, setBridgeValue] =
+    useState<ProjectStructureBridgeValue>(null)
+  const value = bridgeValue ?? baseValue
 
   return (
-    <ProjectStructureContext.Provider value={value}>
-      {children}
-    </ProjectStructureContext.Provider>
+    <ProjectStructureBridgeContext.Provider value={setBridgeValue}>
+      <ProjectStructureContext.Provider value={value}>
+        {children}
+      </ProjectStructureContext.Provider>
+    </ProjectStructureBridgeContext.Provider>
   )
+}
+
+export const ProjectStructureSyncBridge: React.FC<{
+  view?: EditorView | null
+}> = ({ view }) => {
+  const contextView = useCodeMirrorViewContext()
+  const syncBridge = useContext(ProjectStructureBridgeContext)
+  const structure = useProjectStructure(view ?? contextView)
+
+  useEffect(() => {
+    syncBridge?.(structure)
+  }, [syncBridge, structure])
+
+  useEffect(() => {
+    return () => {
+      syncBridge?.(null)
+    }
+  }, [syncBridge])
+
+  return null
 }
 
 export function useProjectStructureContext() {

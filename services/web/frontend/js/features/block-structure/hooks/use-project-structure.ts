@@ -364,17 +364,35 @@ export function useProjectStructure(view: EditorView | null) {
     )
   }, [liveTick, state.extractions, state.generation])
 
-  return {
-    extractions,
-    loading: state.loading,
-    error: state.error,
-    refetch: refetchStructures,
-    updateSection,
-    updateParagraph,
-    removeParagraph,
-    removeSection,
-    normalizeDocumentMarkers,
-    normalizeCurrentDocumentMarkers: () =>
-      view ? normalizeDocumentMarkers(view) : false,
-  }
+  const normalizeCurrentDocumentMarkers = useCallback(
+    () => (view ? normalizeDocumentMarkers(view) : false),
+    [normalizeDocumentMarkers, view]
+  )
+
+  return useMemo(
+    () => ({
+      extractions,
+      loading: state.loading,
+      error: state.error,
+      refetch: refetchStructures,
+      updateSection,
+      updateParagraph,
+      removeParagraph,
+      removeSection,
+      normalizeDocumentMarkers,
+      normalizeCurrentDocumentMarkers,
+    }),
+    [
+      extractions,
+      state.loading,
+      state.error,
+      refetchStructures,
+      updateSection,
+      updateParagraph,
+      removeParagraph,
+      removeSection,
+      normalizeDocumentMarkers,
+      normalizeCurrentDocumentMarkers,
+    ]
+  )
 }

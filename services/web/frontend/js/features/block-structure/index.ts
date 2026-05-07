@@ -1,5 +1,6 @@
 export {
   ProjectStructureProvider,
+  ProjectStructureSyncBridge,
   useProjectStructureContext,
 } from './context/project-structure-context'
 export { useProjectStructure } from './hooks/use-project-structure'

@@ -39,6 +39,7 @@ import { useEditorViewContext } from '@/features/ide-react/context/editor-view-c
 import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import useCodeMirrorScope from '../hooks/use-codemirror-scope'
+import { ProjectStructureSyncBridge } from '@/features/block-structure'
 
 // TODO: remove this when definitely no longer used
 export * from './codemirror-context'
@@ -161,6 +162,7 @@ function CodeMirrorEditorContent() {
 
   return (
     <>
+      <ProjectStructureSyncBridge view={view} />
       <CodemirrorOutline />
       <div className="h-100 d-flex flex-column overflow-hidden">
         {showComposer && (
