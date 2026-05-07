@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 
 export type ButtonProps = {
+  'aria-label'?: string
+  'aria-pressed'?: boolean
   children?: ReactNode
   className?: string
   disabled?: boolean

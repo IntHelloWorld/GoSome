@@ -33,6 +33,7 @@ import EditorTourThemeTooltip from '../editor-tour/editor-tour-theme-tooltip'
 import EditorTourSwitchBackTooltip from '../editor-tour/editor-tour-switch-back-tooltip'
 import { shouldIncludeElement } from '../../utils/rail-utils'
 import { useEditorContext } from '@/shared/context/editor-context'
+import AgentPanelRoot from '@/features/agent/components/agent-panel-root'
 
 const moduleRailEntries = (
   importOverleafModules('railEntries') as {
@@ -113,6 +114,13 @@ export const RailLayout = () => {
         title: t('schema_panel'),
         component: null,
         hide: !features.schemaPanelVisible,
+        disabled: view !== 'editor',
+      },
+      {
+        key: 'agent',
+        icon: 'smart_toy',
+        title: 'Agent',
+        component: <AgentPanelRoot />,
         disabled: view !== 'editor',
       },
       {

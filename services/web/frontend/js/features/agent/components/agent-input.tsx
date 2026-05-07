@@ -1,0 +1,500 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import classnames from 'classnames'
+import OLButton from '@/shared/components/ol/ol-button'
+import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import MaterialIcon from '@/shared/components/material-icon'
+
+type AgentStatusMenu = 'mode' | 'access' | 'model'
+
+const MODE_OPTIONS = ['Ask', 'Composer', 'Writer', 'Agent']
+const ACCESS_OPTIONS = ['Read only', 'Review', 'Auto apply']
+const MODEL_OPTIONS = ['GPT-5', 'GPT-5 Mini', 'GPT-4.1']
+const TEXTAREA_MIN_ROWS = 3
+const TEXTAREA_MAX_ROWS = 10
+const MIN_SCROLL_THUMB_HEIGHT = 24
+
+function AgentStatusMenu({
+  activeValue,
+  options,
+  onSelect,
+}: {
+  activeValue: string
+  options: string[]
+  onSelect: (value: string) => void
+}) {
+  return (
+    <span className="agent-status-menu" role="menu">
+      {options.map(option => (
+        <button
+          className={classnames('agent-status-menu__item', {
+            'agent-status-menu__item--active': option === activeValue,
+          })}
+          key={option}
+          type="button"
+          role="menuitemradio"
+          aria-checked={option === activeValue}
+          onClick={() => onSelect(option)}
+        >
+          <span>{option}</span>
+          {option === activeValue && <MaterialIcon type="check" />}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+function ContextDetails() {
+  return (
+    <span className="agent-status-tooltip-detail">
+      <span className="agent-status-tooltip-detail__title">
+        Context window
+      </span>
+      <span>Used: 42% / 128k tokens</span>
+      <span>Available: 74k tokens</span>
+      <span>Scope: current file, summaries, recent edits</span>
+    </span>
+  )
+}
+
+function QuotaDetails() {
+  return (
+    <span className="agent-status-tooltip-detail">
+      <span className="agent-status-tooltip-detail__title">Model quota</span>
+      <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--week">
+        Weekly: 72% remaining
+      </span>
+      <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--month">
+        Monthly: 46% remaining
+      </span>
+      <span>Resets are workspace-level estimates.</span>
+    </span>
+  )
+}
+
+function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
+  const [mode, setMode] = useState('Agent')
+  const [access, setAccess] = useState('Review')
+  const [model, setModel] = useState('GPT-5')
+  const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  const toggleMenu = useCallback(
+    (menu: AgentStatusMenu) => {
+      if (disabled) return
+      setOpenMenu(current => (current === menu ? null : menu))
+    },
+    [disabled]
+  )
+
+  useEffect(() => {
+    if (!openMenu) return
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        panelRef.current &&
+        !panelRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenu(null)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [openMenu])
+
+  return (
+    <div ref={panelRef} className="agent-status-panel" aria-label="Agent status">
+      <span className="agent-status-panel__slot agent-status-panel__slot--mode">
+        <OLTooltip
+          id="agent-status-mode"
+          description="Switch mode"
+          overlayProps={{ placement: 'top' }}
+          tooltipProps={{ className: 'agent-status-tooltip' }}
+        >
+          <button
+            className="agent-status-panel__item agent-status-panel__item--mode"
+            type="button"
+            disabled={disabled}
+            onClick={() => toggleMenu('mode')}
+            aria-expanded={openMenu === 'mode'}
+          >
+            <MaterialIcon type="smart_toy" />
+            <span className="agent-status-panel__value">{mode}</span>
+          </button>
+        </OLTooltip>
+        {openMenu === 'mode' && (
+          <AgentStatusMenu
+            activeValue={mode}
+            options={MODE_OPTIONS}
+            onSelect={value => {
+              setMode(value)
+              setOpenMenu(null)
+            }}
+          />
+        )}
+      </span>
+
+      <span className="agent-status-panel__slot">
+        <OLTooltip
+          id="agent-status-access"
+          description="Choose access"
+          overlayProps={{ placement: 'top' }}
+          tooltipProps={{ className: 'agent-status-tooltip' }}
+        >
+          <button
+            className="agent-status-panel__item"
+            type="button"
+            disabled={disabled}
+            onClick={() => toggleMenu('access')}
+            aria-expanded={openMenu === 'access'}
+          >
+            <MaterialIcon type="lock_open" />
+            <span className="agent-status-panel__value">{access}</span>
+          </button>
+        </OLTooltip>
+        {openMenu === 'access' && (
+          <AgentStatusMenu
+            activeValue={access}
+            options={ACCESS_OPTIONS}
+            onSelect={value => {
+              setAccess(value)
+              setOpenMenu(null)
+            }}
+          />
+        )}
+      </span>
+
+      <span className="agent-status-panel__slot">
+        <OLTooltip
+          id="agent-status-context"
+          description={<ContextDetails />}
+          overlayProps={{ placement: 'top' }}
+          tooltipProps={{ className: 'agent-status-tooltip' }}
+        >
+          <button
+            className="agent-status-panel__item agent-status-panel__item--context"
+            type="button"
+            disabled={disabled}
+          >
+            <MaterialIcon type="data_object" />
+            <span className="agent-status-panel__value">42%</span>
+            <span
+              className="agent-status-panel__ring agent-status-panel__ring--context"
+              style={{ '--agent-ring-value': '42%' } as CSSProperties}
+              aria-hidden="true"
+            >
+              <span className="agent-status-panel__ring-core" />
+            </span>
+          </button>
+        </OLTooltip>
+      </span>
+
+      <span className="agent-status-panel__slot">
+        <OLTooltip
+          id="agent-status-model"
+          description="Choose LLM"
+          overlayProps={{ placement: 'top' }}
+          tooltipProps={{ className: 'agent-status-tooltip' }}
+        >
+          <button
+            className="agent-status-panel__item"
+            type="button"
+            disabled={disabled}
+            onClick={() => toggleMenu('model')}
+            aria-expanded={openMenu === 'model'}
+          >
+            <MaterialIcon type="memory" />
+            <span className="agent-status-panel__value">{model}</span>
+          </button>
+        </OLTooltip>
+        {openMenu === 'model' && (
+          <AgentStatusMenu
+            activeValue={model}
+            options={MODEL_OPTIONS}
+            onSelect={value => {
+              setModel(value)
+              setOpenMenu(null)
+            }}
+          />
+        )}
+      </span>
+
+      <span className="agent-status-panel__slot">
+        <OLTooltip
+          id="agent-status-quota"
+          description={<QuotaDetails />}
+          overlayProps={{ placement: 'top' }}
+          tooltipProps={{ className: 'agent-status-tooltip' }}
+        >
+          <button
+            className="agent-status-panel__item agent-status-panel__item--quota"
+            type="button"
+            disabled={disabled}
+          >
+            <MaterialIcon type="speed" />
+            <span className="agent-status-panel__quota-values">
+              <span className="agent-status-panel__quota-value agent-status-panel__quota-value--week">
+                72%
+              </span>
+              <span className="agent-status-panel__quota-value agent-status-panel__quota-value--month">
+                46%
+              </span>
+            </span>
+            <span
+              className="agent-status-panel__quota-ring"
+              style={
+                {
+                  '--agent-week-quota': '72%',
+                  '--agent-month-quota': '46%',
+                } as CSSProperties
+              }
+              aria-hidden="true"
+            >
+              <span className="agent-status-panel__quota-ring-inner" />
+            </span>
+          </button>
+        </OLTooltip>
+      </span>
+    </div>
+  )
+}
+
+export function AgentInput({
+  disabled,
+  onSubmit,
+}: {
+  disabled?: boolean
+  onSubmit: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  const [value, setValue] = useState('')
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false)
+  const [scrollbar, setScrollbar] = useState({
+    visible: false,
+    top: 0,
+    height: MIN_SCROLL_THUMB_HEIGHT,
+  })
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const scrollbarTrackRef = useRef<HTMLSpanElement>(null)
+  const dragStateRef = useRef<{
+    pointerId: number
+    startY: number
+    startScrollTop: number
+  } | null>(null)
+
+  const updateScrollbar = useCallback(() => {
+    const textarea = textareaRef.current
+    if (!textarea || textarea.scrollHeight <= textarea.clientHeight) {
+      setScrollbar(previous =>
+        previous.visible
+          ? { visible: false, top: 0, height: MIN_SCROLL_THUMB_HEIGHT }
+          : previous
+      )
+      return
+    }
+
+    const trackHeight =
+      scrollbarTrackRef.current?.clientHeight ?? textarea.clientHeight
+    const thumbHeight = Math.max(
+      (textarea.clientHeight / textarea.scrollHeight) * trackHeight,
+      MIN_SCROLL_THUMB_HEIGHT
+    )
+    const maxScrollTop = textarea.scrollHeight - textarea.clientHeight
+    const maxThumbTop = trackHeight - thumbHeight
+    const thumbTop =
+      maxScrollTop > 0 ? (textarea.scrollTop / maxScrollTop) * maxThumbTop : 0
+
+    setScrollbar({
+      visible: true,
+      top: thumbTop,
+      height: thumbHeight,
+    })
+  }, [])
+
+  const scrollFromThumbDrag = useCallback(
+    (clientY: number) => {
+      const textarea = textareaRef.current
+      const track = scrollbarTrackRef.current
+      const dragState = dragStateRef.current
+      if (!textarea || !track || !dragState) {
+        return
+      }
+
+      const maxScrollTop = textarea.scrollHeight - textarea.clientHeight
+      const maxThumbTop = track.clientHeight - scrollbar.height
+      if (maxScrollTop <= 0 || maxThumbTop <= 0) {
+        return
+      }
+
+      const pointerDelta = clientY - dragState.startY
+      textarea.scrollTop =
+        dragState.startScrollTop + (pointerDelta / maxThumbTop) * maxScrollTop
+      updateScrollbar()
+    },
+    [scrollbar.height, updateScrollbar]
+  )
+
+  const handleScrollbarPointerDown = (
+    event: PointerEvent<HTMLSpanElement>
+  ) => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startScrollTop: textarea.scrollTop,
+    }
+  }
+
+  const handleScrollbarPointerMove = (
+    event: PointerEvent<HTMLSpanElement>
+  ) => {
+    if (dragStateRef.current?.pointerId !== event.pointerId) {
+      return
+    }
+
+    scrollFromThumbDrag(event.clientY)
+  }
+
+  const handleScrollbarPointerUp = (event: PointerEvent<HTMLSpanElement>) => {
+    if (dragStateRef.current?.pointerId !== event.pointerId) {
+      return
+    }
+
+    dragStateRef.current = null
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const resizeTextarea = useCallback(() => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    const style = window.getComputedStyle(textarea)
+    const lineHeight = Number.parseFloat(style.lineHeight)
+    const paddingTop = Number.parseFloat(style.paddingTop)
+    const paddingBottom = Number.parseFloat(style.paddingBottom)
+    const verticalPadding = paddingTop + paddingBottom
+    const minHeight = lineHeight * TEXTAREA_MIN_ROWS + verticalPadding
+    const maxHeight = lineHeight * TEXTAREA_MAX_ROWS + verticalPadding
+
+    textarea.style.height = 'auto'
+    const nextHeight = Math.min(
+      Math.max(textarea.scrollHeight, minHeight),
+      maxHeight
+    )
+    textarea.style.height = `${nextHeight}px`
+    textarea.style.overflowY =
+      textarea.scrollHeight > maxHeight ? 'scroll' : 'hidden'
+    updateScrollbar()
+  }, [updateScrollbar])
+
+  useEffect(() => {
+    resizeTextarea()
+  }, [resizeTextarea, value])
+
+  const submitValue = useCallback(() => {
+    const trimmed = value.trim()
+    if (!trimmed || disabled) {
+      return
+    }
+    onSubmit(trimmed)
+    setValue('')
+  }, [disabled, onSubmit, value])
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    submitValue()
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return
+    }
+
+    event.preventDefault()
+    submitValue()
+  }
+
+  return (
+    <form className="agent-input" onSubmit={handleSubmit}>
+      <AgentStatusPanel disabled={disabled} />
+      <div className="agent-input__box">
+        <textarea
+          ref={textareaRef}
+          className="agent-input__textarea"
+          value={value}
+          onChange={event => setValue(event.currentTarget.value)}
+          onKeyDown={handleKeyDown}
+          onScroll={updateScrollbar}
+          placeholder="Ask Agent..."
+          rows={TEXTAREA_MIN_ROWS}
+          disabled={disabled}
+        />
+        {scrollbar.visible && (
+          <span
+            ref={scrollbarTrackRef}
+            className="agent-input__scrollbar"
+            aria-hidden="true"
+          >
+            <span
+              className="agent-input__scrollbar-thumb"
+              style={{
+                height: `${scrollbar.height}px`,
+                transform: `translateY(${scrollbar.top}px)`,
+              }}
+              onPointerDown={handleScrollbarPointerDown}
+              onPointerMove={handleScrollbarPointerMove}
+              onPointerUp={handleScrollbarPointerUp}
+              onPointerCancel={handleScrollbarPointerUp}
+            />
+          </span>
+        )}
+      </div>
+      <div className="agent-input__actions">
+        <OLButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          leadingIcon="language"
+          className="agent-input__search"
+          active={webSearchEnabled}
+          aria-label={t('agent_web_search')}
+          aria-pressed={webSearchEnabled}
+          onClick={() => setWebSearchEnabled(enabled => !enabled)}
+        >
+          {t('agent_web_search')}
+        </OLButton>
+        <OLButton
+          variant="primary"
+          size="sm"
+          type="submit"
+          disabled={disabled || !value.trim()}
+          leadingIcon="arrow_upward"
+          className="agent-input__send"
+          aria-label="Send message"
+        />
+      </div>
+    </form>
+  )
+}

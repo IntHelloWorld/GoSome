@@ -22,6 +22,7 @@ export type RailTabKey =
   | 'integrations'
   | 'review-panel'
   | 'schema-panel'
+  | 'agent'
   | 'chat'
   | 'full-project-search'
   | 'workbench'
