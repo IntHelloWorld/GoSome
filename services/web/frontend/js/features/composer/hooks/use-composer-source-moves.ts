@@ -52,6 +52,12 @@ function getPreferredSourceOffset(block: ComposerBlock, docId: string) {
   return fallbackRange?.docId === docId ? fallbackRange.from : block.from
 }
 
+function getIncludeBlockHostDocId(block: ComposerBlock) {
+  return block.type === 'file'
+    ? block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
+    : null
+}
+
 function getMoveValidationDebugBlock(block: ComposerBlock | undefined) {
   if (!block) {
     return null
@@ -112,7 +118,6 @@ function validateLatestMovePlanBlocks(
         snapshotVersion: plan.snapshotVersion,
         source: plan.source,
         target: plan.target,
-        projectedTreePatch: plan.projectedTreePatch,
       },
       latestDraggedBlock: getMoveValidationDebugBlock(latestDraggedBlock),
       latestTargetBlock: getMoveValidationDebugBlock(latestTargetBlock),
@@ -133,7 +138,6 @@ function validateLatestMovePlanBlocks(
         snapshotVersion: plan.snapshotVersion,
         source: plan.source,
         target: plan.target,
-        projectedTreePatch: plan.projectedTreePatch,
       },
       latestDraggedBlock: getMoveValidationDebugBlock(latestDraggedBlock),
       latestTargetBlock: getMoveValidationDebugBlock(latestTargetBlock),
@@ -142,6 +146,26 @@ function validateLatestMovePlanBlocks(
       'target-identity-changed',
       'The target block changed while the command was pending.'
     )
+  }
+
+  if (plan.kind === 'include-file') {
+    if (!plan.includeFile || latestDraggedBlock.type !== 'file') {
+      throw createMutationError(
+        'block-source-missing',
+        'This include block has no source document to update.'
+      )
+    }
+
+    if (
+      latestDraggedBlock.docId !== plan.includeFile.includedDocId ||
+      getIncludeBlockHostDocId(latestDraggedBlock) !==
+        plan.includeFile.currentHostDocId
+    ) {
+      throw createMutationError(
+        'block-identity-changed',
+        'This include block changed while the command was pending.'
+      )
+    }
   }
 }
 
@@ -628,11 +652,9 @@ export function useComposerSourceMoves(params: {
   const applyMoveIntent = useCallback(
     async (
       intent: ComposerMoveIntent,
-      onMovePlan?: (plan: ComposerMovePlan) => void,
       documentSnapshot?: ComposerDocument
     ): Promise<{ plan: ComposerMovePlan; mutationResult: ComposerMutationResult }> => {
       const plan = await buildMovePlan(intent, documentSnapshot)
-      onMovePlan?.(plan)
       const mutationResult = await applyBuiltMovePlan(plan, documentSnapshot)
       return { plan, mutationResult }
     },

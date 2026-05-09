@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react'
+import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
@@ -18,7 +19,6 @@ import {
 interface ComposerBlockTreeProps {
   document: ComposerDocument
   getOrderedChildren: (blockId: string) => ComposerBlock[]
-  isBlockPendingMove: (block: ComposerBlock) => boolean
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onMoveBlock: (
     draggedBlockId: string,
@@ -66,7 +66,6 @@ export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
 export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   document: composerDocument,
   getOrderedChildren,
-  isBlockPendingMove,
   onUpdateBlock,
   onMoveBlock,
   moveDisabled = false,
@@ -131,7 +130,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
               depth={depth}
               canDrag={canDragBlock(composerDocument, child)}
               isDragSource={dragState?.blockId === child.id}
-              isDropPendingSource={isBlockPendingMove(child)}
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
               onUpdateBlock={onUpdateBlock}
@@ -150,7 +148,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     [
       dragState,
       composerDocument,
-      isBlockPendingMove,
       getOrderedChildren,
       handleDragEnter,
       handleDragOver,
@@ -164,7 +161,10 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
 
   return (
     <div
-      className={`composer-block-tree${dragState ? ' composer-block-tree--drag-active' : ''}`}
+      className={classnames('composer-block-tree', {
+        'composer-block-tree--drag-active': dragState,
+        'composer-block-tree--syncing': moveDisabled,
+      })}
     >
       <ComposerBlockDragLayer
         block={draggedBlock}

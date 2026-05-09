@@ -78,7 +78,9 @@ export function useProjectStructureData(
       }))
 
       try {
-        const docs = await fetchProjectSourceDocuments(projectId)
+        const docs = await fetchProjectSourceDocuments(projectId, {
+          fresh: true,
+        })
         const newExtractions = buildProjectExtractions(docs)
 
         if (

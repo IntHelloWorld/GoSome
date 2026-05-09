@@ -40,8 +40,23 @@ export function createComposerMovePlan(params: {
     return null
   }
 
+  const isIncludeFileMove =
+    draggedBlock.type === 'file' && draggedBlock.identity.kind === 'include'
+  const includeCurrentHostDocId = isIncludeFileMove
+    ? getFileHostDocId(draggedBlock)
+    : null
+  if (
+    isIncludeFileMove &&
+    (!draggedBlock.docId ||
+      !includeCurrentHostDocId ||
+      sourceRange.docId !== includeCurrentHostDocId)
+  ) {
+    return null
+  }
+
   return {
     moveId: createMoveId(),
+    kind: isIncludeFileMove ? 'include-file' : 'content-block',
     draggedBlockId: draggedBlock.id,
     targetBlockId: targetBlock.id,
     slot,
@@ -69,40 +84,15 @@ export function createComposerMovePlan(params: {
         type: targetBlock.type,
       },
     },
-    projectedTreePatch: {
-      blockParentId: destination.parentId,
-      blockOrder: destination.insertIndex,
-      subtreeDocId: draggedBlock.type === 'file' ? undefined : targetDocId,
-      hostDocId: draggedBlock.type === 'file' ? targetDocId : getFileHostDocId(draggedBlock),
-    },
+    ...(isIncludeFileMove && draggedBlock.docId && includeCurrentHostDocId
+      ? {
+          includeFile: {
+            includedDocId: draggedBlock.docId,
+            currentHostDocId: includeCurrentHostDocId,
+            targetHostDocId: targetDocId,
+            includeCommandRange: sourceRange,
+          },
+        }
+      : {}),
   }
-}
-
-export function isComposerMovePlanApplied(
-  document: ComposerDocument,
-  plan: ComposerMovePlan
-) {
-  const draggedBlock = document.blocks[plan.draggedBlockId]
-  const parentBlock = document.blocks[plan.projectedTreePatch.blockParentId]
-
-  if (!draggedBlock || !parentBlock) {
-    return false
-  }
-
-  if (
-    draggedBlock.parentId !== plan.projectedTreePatch.blockParentId ||
-    draggedBlock.order !== plan.projectedTreePatch.blockOrder
-  ) {
-    return false
-  }
-
-  if (
-    draggedBlock.type === 'file' &&
-    plan.projectedTreePatch.hostDocId &&
-    getFileHostDocId(draggedBlock) !== plan.projectedTreePatch.hostDocId
-  ) {
-    return false
-  }
-
-  return parentBlock.childIds[plan.projectedTreePatch.blockOrder] === draggedBlock.id
 }

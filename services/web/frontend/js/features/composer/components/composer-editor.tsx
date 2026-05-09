@@ -36,9 +36,7 @@ function ComposerEditor() {
     document: composerDocument,
     stats,
     getOrderedChildren,
-    isBlockPendingMove,
     updateBlock,
-    applyOptimisticMove,
     clearBlockPatch,
     markBlockTextUnsynced,
     saveParagraphSummary,
@@ -61,7 +59,6 @@ function ComposerEditor() {
       applyMutation,
       applyMoveIntent,
       updateBlock,
-      applyOptimisticMove,
       clearBlockPatch,
       saveParagraphSummary,
       migrateSummariesToDoc,
@@ -349,7 +346,6 @@ function ComposerEditor() {
                 <ComposerBlockTree
                   document={composerDocument}
                   getOrderedChildren={getOrderedChildren}
-                  isBlockPendingMove={isBlockPendingMove}
                   onUpdateBlock={handleUpdateBlock}
                   onMoveBlock={handleMoveBlock}
                   moveDisabled={isMoveSyncing}

@@ -191,6 +191,7 @@ export function useProjectStructure(view: EditorView | null) {
       path: currentExtraction?.path ?? prev.extraction?.path ?? '',
       includedByDocId: currentExtraction?.includedByDocId ?? null,
       includeMarkerId: currentExtraction?.includeMarkerId ?? null,
+      includedFiles: extraction.includedFiles,
       sections,
       paragraphs,
     }

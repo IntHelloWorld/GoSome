@@ -3,7 +3,6 @@ import {
   isContentEndMarker,
   isContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
-import { findIncludedFileMarkerById } from '@/features/block-structure/utils/include-markers'
 import { findSectionMarkerById } from '@/features/block-structure/utils/section-markers'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import { getComposerSourceIdentity } from '../types/composer'
@@ -214,23 +213,21 @@ function findCurrentFileIncludeRange(
   block: ComposerBlock
 ): ComposerSourceRange | null {
   const identity = getBlockSourceIdentity(block)
-  if (!identity || block.type !== 'file') {
+  const storedRange = getStoredSourceRange(block)
+
+  if (
+    !identity ||
+    block.type !== 'file' ||
+    !storedRange ||
+    storedRange.docId !== identity.docId ||
+    storedRange.from < 0 ||
+    storedRange.to < storedRange.from ||
+    storedRange.to > docText.length
+  ) {
     return null
   }
 
-  const markerRange = identity.sourceEntityId
-    ? findIncludedFileMarkerById(docText, identity.sourceEntityId)
-    : null
-
-  if (markerRange) {
-    return {
-      docId: identity.docId,
-      from: markerRange.from,
-      to: markerRange.to,
-    }
-  }
-
-  return null
+  return storedRange
 }
 
 export function resolveCurrentBlockSourceRange(

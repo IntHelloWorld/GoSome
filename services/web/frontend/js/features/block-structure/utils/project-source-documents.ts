@@ -181,7 +181,14 @@ export function clearProjectSourceDocumentCache(
   }
 }
 
-export async function fetchProjectSourceDocuments(projectId: string) {
+export async function fetchProjectSourceDocuments(
+  projectId: string,
+  options: { fresh?: boolean } = {}
+) {
+  if (options.fresh) {
+    clearProjectSourceDocumentCache(projectId)
+  }
+
   const index = await getJSON<ProjectSourceDocumentsResponse>(
     `/project/${projectId}/source-documents`
   )

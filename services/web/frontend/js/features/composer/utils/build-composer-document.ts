@@ -289,10 +289,13 @@ export function buildComposerDocument(params: {
     }
   }): ComposerFileBlock => {
     const { id, docExtraction, parentId, order, include } = params
-    const blockId = include ? getSourceBackedBlockId(id, 'file') : id
-    if (!blockId) {
+    const sourceBlockId = include ? getSourceBackedBlockId(id, 'file') : id
+    if (!sourceBlockId) {
       throw new Error('Included file block is missing a valid short ID.')
     }
+    const blockId = include
+      ? getUniqueBlockId(blocks, sourceBlockId, include.hostDocId)
+      : sourceBlockId
     const fileBlock: ComposerFileBlock = {
       id: blockId,
       type: 'file',

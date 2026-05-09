@@ -12,6 +12,7 @@ export interface ComposerMoveIntent {
 
 export interface ComposerMovePlan {
   moveId: string
+  kind: 'content-block' | 'include-file'
   draggedBlockId: string
   targetBlockId: string
   slot: ComposerBlockMoveSlot
@@ -39,17 +40,10 @@ export interface ComposerMovePlan {
       type: ComposerBlock['type']
     }
   }
-  projectedTreePatch: {
-    blockParentId: string
-    blockOrder: number
-    subtreeDocId?: string | null
-    hostDocId?: string | null
+  includeFile?: {
+    includedDocId: string
+    currentHostDocId: string
+    targetHostDocId: string
+    includeCommandRange: ComposerSourceRange
   }
-}
-
-export interface ComposerProjectedMove {
-  id: string
-  plan: ComposerMovePlan
-  status: 'pending' | 'committed' | 'failed'
-  subtreeBlocks?: Record<string, ComposerBlock>
 }

@@ -72,6 +72,14 @@
   }
 }
 
+.composer-block-tree--syncing {
+  cursor: progress;
+
+  .composer-block-tree__scroll {
+    pointer-events: none;
+  }
+}
+
 // Stats bar (matches schema-panel-overview-stats)
 .composer-block-tree__stats {
   display: flex;
@@ -176,18 +184,6 @@
     background-color: var(--composer-editor-hover-bg-color);
   }
 
-  &--drop-pending-source {
-    color: var(--composer-editor-color-secondary);
-    background-color: var(--composer-editor-hover-bg-color);
-
-    .composer-block-node__drag-handle {
-      cursor: wait;
-      opacity: 1;
-      color: var(--schema-panel-highlight-color, #098842);
-      background-color: transparent;
-    }
-  }
-
   &--drag-active {
     .composer-block-node__input,
     .composer-block-node__textarea,
@@ -285,20 +281,6 @@
 
   &:active {
     cursor: grabbing;
-  }
-}
-
-.composer-block-node__processing-icon {
-  animation: composer-block-node-spin 1s linear infinite;
-}
-
-@keyframes composer-block-node-spin {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
   }
 }
 

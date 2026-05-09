@@ -10,7 +10,6 @@ import { useProjectStructureContext } from '@/features/block-structure'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
-import type { ComposerMovePlan } from '../types/composer-move'
 import {
   getComposerIdentityId,
   getComposerSourceIdentity,
@@ -41,14 +40,10 @@ interface ProjectBlocksContextValue {
   getBlocksByDoc: (docId: string) => ComposerBlock[]
   getBlockByParagraphId: (paragraphId: string) => ComposerBlock | null
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
-  applyOptimisticMove: (
-    plan: ComposerMovePlan
-  ) => {
-    commit: () => void
-    rollback: () => void
-  }
-  isBlockPendingMove: (block: ComposerBlock) => boolean
-  isMoveProjectionActive: boolean
+  clearBlockPatch: (
+    id: string,
+    keys?: Array<keyof ComposerBlock | 'summary'>
+  ) => void
   markBlockTextUnsynced: (blockId: string) => Promise<void>
   generateSummary: (
     paragraphId: string,
@@ -174,10 +169,7 @@ export const ProjectBlocksProvider: React.FC<{
     document: runtimeDocument,
     getOrderedChildren,
     updateBlock,
-    applyOptimisticMove,
     clearBlockPatch,
-    isBlockPendingMove,
-    isMoveProjectionActive,
     stats,
   } =
     useComposerDocumentState(baseDocument)
@@ -620,10 +612,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
-      applyOptimisticMove,
       clearBlockPatch,
-      isBlockPendingMove,
-      isMoveProjectionActive,
       markBlockTextUnsynced,
       generateSummary,
       generateDocument,
@@ -652,10 +641,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlocksByDoc,
       getBlockByParagraphId,
       updateBlock,
-      applyOptimisticMove,
       clearBlockPatch,
-      isBlockPendingMove,
-      isMoveProjectionActive,
       markBlockTextUnsynced,
       generateSummary,
       generateDocument,

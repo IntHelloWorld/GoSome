@@ -246,7 +246,7 @@ export function extractIncludedFileMarkers(
       path: matchedDoc.path,
       markerId,
       from: commandLine.from,
-      to: commandLine.to,
+      to: commandLine.marker?.to ?? commandLine.to,
     })
   }
 

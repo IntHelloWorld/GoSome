@@ -63,7 +63,6 @@ type ApplyComposerSourceMutation = (
 ) => Promise<ComposerMutationResult>
 type ApplyComposerMoveIntent = (
   intent: ComposerMoveIntent,
-  onMovePlan?: (plan: ComposerMovePlan) => void,
   documentSnapshot?: ComposerDocument
 ) => Promise<{
   plan: ComposerMovePlan
@@ -135,12 +134,6 @@ interface UseComposerCommandsOptions {
   applyMutation: ApplyComposerSourceMutation
   applyMoveIntent: ApplyComposerMoveIntent
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
-  applyOptimisticMove: (
-    plan: ComposerMovePlan
-  ) => {
-    commit: () => void
-    rollback: () => void
-  }
   clearBlockPatch: (
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
@@ -155,7 +148,6 @@ export function useComposerCommands({
   applyMutation,
   applyMoveIntent,
   updateBlock,
-  applyOptimisticMove,
   clearBlockPatch,
   saveParagraphSummary,
   migrateSummariesToDoc,
@@ -246,25 +238,22 @@ export function useComposerCommands({
           setLiveMergeSuppressed(true)
 
           try {
-            let optimisticMove: ReturnType<typeof applyOptimisticMove> | null =
-              null
-
             try {
-              const { plan: movePlan, mutationResult } = await applyMoveIntent(
+              const { plan: movePlan } = await applyMoveIntent(
                 command,
-                plan => {
-                  optimisticMove = applyOptimisticMove(plan)
-                },
                 latestDocument
               )
               const isCrossDocumentMove =
                 movePlan.source.docId !== movePlan.target.docId
-              const movedParagraphIds = collectSubtreeParagraphIds(
-                latestDocument,
-                movePlan.draggedBlockId
-              )
+              const movedParagraphIds =
+                movePlan.kind === 'include-file'
+                  ? []
+                  : collectSubtreeParagraphIds(
+                      latestDocument,
+                      movePlan.draggedBlockId
+                    )
 
-              if (isCrossDocumentMove) {
+              if (isCrossDocumentMove && movedParagraphIds.length > 0) {
                 try {
                   await migrateSummariesToDoc(
                     movePlan.source.docId,
@@ -276,15 +265,13 @@ export function useComposerCommands({
                 }
               }
 
-              if (mutationResult.needsStructureRefetch) {
-                try {
-                  await refetchProjectStructure()
-                } catch (error) {
-                  console.error(
-                    '[ComposerCommands] Failed to refetch structure after move:',
-                    error
-                  )
-                }
+              try {
+                await refetchProjectStructure()
+              } catch (error) {
+                console.error(
+                  '[ComposerCommands] Failed to refetch structure after move:',
+                  error
+                )
               }
 
               if (isCrossDocumentMove) {
@@ -295,11 +282,8 @@ export function useComposerCommands({
                 }
               }
             } catch (error) {
-              optimisticMove?.rollback()
               throw error
             }
-
-            optimisticMove?.commit()
 
             return { ok: true }
           } finally {
@@ -423,7 +407,6 @@ export function useComposerCommands({
     [
       applyMutation,
       applyMoveIntent,
-      applyOptimisticMove,
       clearBlockPatch,
       migrateSummariesToDoc,
       refetchSummaries,
