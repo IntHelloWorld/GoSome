@@ -19,7 +19,6 @@ import type {
 } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 import {
-  createComposerShortIdAllocator,
   getComposerShortIdPrefix,
   type ComposerShortIdPrefix,
 } from '@/features/block-structure/utils/composer-block-id-pool'
@@ -267,11 +266,6 @@ export function buildComposerDocument(params: {
       getSummaryKey(summary.docId, summary.paragraphId),
       summary,
     ])
-  )
-  const topLevelFileIdAllocator = createComposerShortIdAllocator(
-    (extractions ?? []).flatMap(extraction =>
-      (extraction.includedFiles ?? []).map(includedFile => includedFile.markerId)
-    )
   )
   ;(extractions ?? []).forEach(docExtraction => {
     sourceDocuments[docExtraction.docId] = {
@@ -602,9 +596,8 @@ export function buildComposerDocument(params: {
       return
     }
 
-    const fileBlockId = topLevelFileIdAllocator.allocate('file')
     const fileBlock = createFileBlock({
-      id: fileBlockId,
+      id: docExtraction.docId,
       docExtraction,
       parentId: COMPOSER_ROOT_BLOCK_ID,
       order: getChildCount(blocks, COMPOSER_ROOT_BLOCK_ID),

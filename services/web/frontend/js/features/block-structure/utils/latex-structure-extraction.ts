@@ -4,6 +4,10 @@ import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
 import type { IncludedFileInfo } from '../types/document-extraction'
 import type { ExtractedParagraph } from '../types/extracted-paragraph'
 import type { SectionInfo } from '../types/extracted-section'
+import {
+  findCompleteUncommentedLatexEnvironments,
+  isPositionInLatexLineComment,
+} from './latex-comments'
 import { findContentRegions } from './paragraph-markers'
 import { parseSectionMarker } from './section-markers'
 
@@ -123,6 +127,18 @@ function isBlockEnvironment(node: SyntaxNode, text: string): boolean {
     }
   }
   return false
+}
+
+function hasUncommentedEnvironmentBounds(node: SyntaxNode, text: string) {
+  const beginEnv = node.getChild('BeginEnv')
+  const endEnv = node.getChild('EndEnv')
+
+  return (
+    !!beginEnv &&
+    !!endEnv &&
+    !isPositionInLatexLineComment(text, beginEnv.from) &&
+    !isPositionInLatexLineComment(text, endEnv.from)
+  )
 }
 
 function extractImagePath(text: string, node: SyntaxNodeRef): string | null {
@@ -320,15 +336,39 @@ function extractBlockEnvironments(
   const taggedRegions = findContentRegions(text).filter(
     region => region.type === 'figure' || region.type === 'table'
   )
+  const completeFigureRanges = findCompleteUncommentedLatexEnvironments(
+    text,
+    'figure\\*?'
+  )
+  const completeTableRanges = findCompleteUncommentedLatexEnvironments(
+    text,
+    'table\\*?'
+  )
 
   tree.iterate({
     enter(nodeRef) {
       if (
         nodeRef.type.name.includes('Environment') &&
         nodeRef.type.name !== 'DocumentEnvironment' &&
+        hasUncommentedEnvironmentBounds(nodeRef.node, text) &&
         isBlockEnvironment(nodeRef.node, text)
       ) {
         const envType = getEnvironmentNameFromNode(text, nodeRef.node)
+        const completeTypedEnvironmentRanges =
+          envType === 'figure'
+            ? completeFigureRanges
+            : envType === 'table'
+              ? completeTableRanges
+              : null
+        if (
+          completeTypedEnvironmentRanges &&
+          !completeTypedEnvironmentRanges.some(
+            range => range.from === nodeRef.from && range.to === nodeRef.to
+          )
+        ) {
+          return true
+        }
+
         const taggedRegion = taggedRegions.find(
           region =>
             region.from <= nodeRef.from &&

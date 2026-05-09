@@ -13,6 +13,10 @@ import {
   scanLines,
 } from './composer-marker-lines'
 import {
+  findCompleteUncommentedLatexEnvironments,
+  rangeContainsCompleteUncommentedLatexEnvironment,
+} from './latex-comments'
+import {
   createComposerShortIdAllocator,
   getComposerShortIdPrefix,
 } from './composer-block-id-pool'
@@ -149,6 +153,7 @@ export function getTypedBlockMarkerIdChanges(
   const prefix = type === 'figure' ? 'fig' : 'tbl'
   const changes: Array<{ from: number; to: number; insert: string }> = []
   const allocator = createComposerShortIdAllocator(reservedIds)
+  const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
   let currentStart:
     | { id: string | null; from: number; to: number; text: string }
     | null = null
@@ -169,6 +174,30 @@ export function getTypedBlockMarkerIdChanges(
 
     const endMarker = parseBlockEnvironmentEndMarker(line.text)
     if (endMarker?.type !== type) continue
+
+    const regionFrom = currentStart.to + 1
+    const regionTo = line.from > regionFrom ? line.from - 1 : regionFrom
+    if (
+      !rangeContainsCompleteUncommentedLatexEnvironment(
+        text,
+        envName,
+        regionFrom,
+        regionTo
+      )
+    ) {
+      changes.push({
+        from: line.from,
+        to: getLineDeleteTo(text, line.to),
+        insert: '',
+      })
+      changes.push({
+        from: currentStart.from,
+        to: getLineDeleteTo(text, currentStart.to),
+        insert: '',
+      })
+      currentStart = null
+      continue
+    }
 
     const nextId = allocator.claimOrAllocate(
       getComposerShortIdPrefix(currentStart.id ?? '') === prefix
@@ -212,6 +241,10 @@ function getLineEnd(text: string, index: number) {
   return lineEnd === -1 ? text.length : lineEnd
 }
 
+function getLineDeleteTo(text: string, lineTo: number) {
+  return lineTo < text.length ? lineTo + 1 : lineTo
+}
+
 export function getBlockEnvironmentMarkerFixChanges(
   text: string,
   type: 'figure' | 'table',
@@ -230,14 +263,12 @@ export function getBlockEnvironmentMarkerFixChanges(
     ]
   )
   const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
-  const environmentPattern = new RegExp(
-    `\\\\begin\\{${envName}\\}[\\s\\S]*?\\\\end\\{${envName}\\}`,
-    'g'
-  )
 
-  for (const match of text.matchAll(environmentPattern)) {
-    const from = match.index ?? 0
-    const to = from + match[0].length
+  for (const environment of findCompleteUncommentedLatexEnvironments(
+    text,
+    envName
+  )) {
+    const { from, to } = environment
     const previousLineStart = getLineStart(text, Math.max(0, from - 1))
     const previousLineEnd = from > 0 ? getLineEnd(text, previousLineStart) : 0
     const previousLine =

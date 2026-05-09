@@ -63,7 +63,8 @@ type ApplyComposerSourceMutation = (
 ) => Promise<ComposerMutationResult>
 type ApplyComposerMoveIntent = (
   intent: ComposerMoveIntent,
-  onMovePlan?: (plan: ComposerMovePlan) => void
+  onMovePlan?: (plan: ComposerMovePlan) => void,
+  documentSnapshot?: ComposerDocument
 ) => Promise<{
   plan: ComposerMovePlan
   mutationResult: ComposerMutationResult
@@ -253,7 +254,8 @@ export function useComposerCommands({
                 command,
                 plan => {
                   optimisticMove = applyOptimisticMove(plan)
-                }
+                },
+                latestDocument
               )
               const isCrossDocumentMove =
                 movePlan.source.docId !== movePlan.target.docId

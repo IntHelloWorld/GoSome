@@ -52,6 +52,26 @@ function getPreferredSourceOffset(block: ComposerBlock, docId: string) {
   return fallbackRange?.docId === docId ? fallbackRange.from : block.from
 }
 
+function getMoveValidationDebugBlock(block: ComposerBlock | undefined) {
+  if (!block) {
+    return null
+  }
+
+  return {
+    id: block.id,
+    type: block.type,
+    identity: block.identity,
+    parentId: block.parentId,
+    childIds: block.childIds,
+    order: block.order,
+    docId: block.docId,
+    hostDocId: block.type === 'file' ? block.hostDocId : undefined,
+    from: block.from,
+    to: block.to,
+    sourceLinks: block.sourceLinks,
+  }
+}
+
 async function getCleanSourceText(access: ComposerSourceDocumentAccess) {
   if (!access.document) {
     return access.text
@@ -83,6 +103,20 @@ function validateLatestMovePlanBlocks(
   }
 
   if (!hasPlanBlockIdentity(latestDraggedBlock, plan.source.blockIdentity)) {
+    console.warn('[ComposerSourceMoves] Move source identity validation failed', {
+      plan: {
+        moveId: plan.moveId,
+        draggedBlockId: plan.draggedBlockId,
+        targetBlockId: plan.targetBlockId,
+        slot: plan.slot,
+        snapshotVersion: plan.snapshotVersion,
+        source: plan.source,
+        target: plan.target,
+        projectedTreePatch: plan.projectedTreePatch,
+      },
+      latestDraggedBlock: getMoveValidationDebugBlock(latestDraggedBlock),
+      latestTargetBlock: getMoveValidationDebugBlock(latestTargetBlock),
+    })
     throw createMutationError(
       'block-identity-changed',
       'This block changed while the command was pending.'
@@ -90,6 +124,20 @@ function validateLatestMovePlanBlocks(
   }
 
   if (!hasPlanBlockIdentity(latestTargetBlock, plan.target.blockIdentity)) {
+    console.warn('[ComposerSourceMoves] Move target identity validation failed', {
+      plan: {
+        moveId: plan.moveId,
+        draggedBlockId: plan.draggedBlockId,
+        targetBlockId: plan.targetBlockId,
+        slot: plan.slot,
+        snapshotVersion: plan.snapshotVersion,
+        source: plan.source,
+        target: plan.target,
+        projectedTreePatch: plan.projectedTreePatch,
+      },
+      latestDraggedBlock: getMoveValidationDebugBlock(latestDraggedBlock),
+      latestTargetBlock: getMoveValidationDebugBlock(latestTargetBlock),
+    })
     throw createMutationError(
       'target-identity-changed',
       'The target block changed while the command was pending.'
@@ -202,8 +250,11 @@ export function useComposerSourceMoves(params: {
   )
 
   const buildMovePlan = useCallback(
-    async (intent: ComposerMoveIntent): Promise<ComposerMovePlan> => {
-      const latestDocument = composerDocumentRef.current
+    async (
+      intent: ComposerMoveIntent,
+      documentSnapshot?: ComposerDocument
+    ): Promise<ComposerMovePlan> => {
+      const latestDocument = documentSnapshot ?? composerDocumentRef.current
       if (!latestDocument) {
         throw createMutationError(
           'document-not-ready',
@@ -510,8 +561,11 @@ export function useComposerSourceMoves(params: {
   )
 
   const applyBuiltMovePlan = useCallback(
-    async (plan: ComposerMovePlan): Promise<ComposerMutationResult> => {
-      const latestDocument = composerDocumentRef.current
+    async (
+      plan: ComposerMovePlan,
+      documentSnapshot?: ComposerDocument
+    ): Promise<ComposerMutationResult> => {
+      const latestDocument = documentSnapshot ?? composerDocumentRef.current
       if (!latestDocument) {
         throw createMutationError(
           'document-not-ready',
@@ -574,11 +628,12 @@ export function useComposerSourceMoves(params: {
   const applyMoveIntent = useCallback(
     async (
       intent: ComposerMoveIntent,
-      onMovePlan?: (plan: ComposerMovePlan) => void
+      onMovePlan?: (plan: ComposerMovePlan) => void,
+      documentSnapshot?: ComposerDocument
     ): Promise<{ plan: ComposerMovePlan; mutationResult: ComposerMutationResult }> => {
-      const plan = await buildMovePlan(intent)
+      const plan = await buildMovePlan(intent, documentSnapshot)
       onMovePlan?.(plan)
-      const mutationResult = await applyBuiltMovePlan(plan)
+      const mutationResult = await applyBuiltMovePlan(plan, documentSnapshot)
       return { plan, mutationResult }
     },
     [applyBuiltMovePlan, buildMovePlan]
