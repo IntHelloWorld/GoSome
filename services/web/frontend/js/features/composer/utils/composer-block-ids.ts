@@ -1,6 +1,6 @@
 import type { ComposerBlockType } from '../types/composer'
 
-export const COMPOSER_ROOT_BLOCK_ID = 'doc_root'
+export const COMPOSER_ROOT_BLOCK_ID = 'doc'
 
 function encodeIdPart(value: string | number) {
   const raw = String(value)

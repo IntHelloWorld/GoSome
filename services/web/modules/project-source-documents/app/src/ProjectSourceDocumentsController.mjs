@@ -1,5 +1,6 @@
 import path from 'path'
 import { expressify } from '@overleaf/promise-utils'
+import DocumentUpdaterHandler from '../../../../app/src/Features/DocumentUpdater/DocumentUpdaterHandler.mjs'
 import ProjectEntityHandler from '../../../../app/src/Features/Project/ProjectEntityHandler.mjs'
 import ProjectGetter from '../../../../app/src/Features/Project/ProjectGetter.mjs'
 
@@ -173,13 +174,16 @@ async function getProjectSourceDocuments(req, res, next) {
 async function getProjectSourceDocument(req, res, next) {
   try {
     const { project_id, doc_id } = req.params
-    const [docPath, doc] = await Promise.all([
-      ProjectEntityHandler.promises.getDocPathByProjectIdAndDocId(
+    const docPath =
+      await ProjectEntityHandler.promises.getDocPathByProjectIdAndDocId(
         project_id,
         doc_id
-      ),
-      ProjectEntityHandler.promises.getDoc(project_id, doc_id),
-    ])
+      )
+    const doc = await DocumentUpdaterHandler.promises.getDocument(
+      project_id,
+      doc_id,
+      -1
+    )
 
     res.json({
       doc: {

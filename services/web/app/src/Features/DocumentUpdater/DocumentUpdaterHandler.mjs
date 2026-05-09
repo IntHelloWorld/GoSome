@@ -198,6 +198,35 @@ async function clearProjectState(projectId) {
   })
 }
 
+async function applyComposerSourceOps(projectId, body) {
+  try {
+    return await fetchJson(`${BASE_URL}/project/${projectId}/composer/source-ops`, {
+      method: 'POST',
+      json: body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch (err) {
+    if (err instanceof RequestFailedError && err.response.status === 409) {
+      let responseBody = {}
+      try {
+        responseBody = err.body ? JSON.parse(err.body) : {}
+      } catch {}
+      return {
+        ok: false,
+        code: 'version-conflict',
+        docId: responseBody.docId,
+      }
+    }
+    if (err instanceof RequestFailedError && err.response.status === 400) {
+      return {
+        ok: false,
+        code: 'invalid-request',
+      }
+    }
+    throw err
+  }
+}
+
 /**
  * @param {string} projectId
  * @param {string} docId
@@ -531,6 +560,7 @@ const DocumentUpdaterHandler = {
   appendToDocument,
   getProjectDocsIfMatch,
   clearProjectState,
+  applyComposerSourceOps,
   acceptChanges,
   rejectChanges,
   resolveThread,

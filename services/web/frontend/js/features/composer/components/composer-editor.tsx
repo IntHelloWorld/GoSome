@@ -36,16 +36,18 @@ function ComposerEditor() {
     document: composerDocument,
     stats,
     getOrderedChildren,
+    isBlockPendingMove,
     updateBlock,
     applyOptimisticMove,
     clearBlockPatch,
     markBlockTextUnsynced,
     saveParagraphSummary,
+    migrateSummariesToDoc,
     loading,
     error: summariesError,
     reloadSummaries,
   } = useRuntimeComposerDocument()
-  const { applyMutation, prepareMovePlan, applyMovePlan } =
+  const { applyMutation, applyMoveIntent } =
     useComposerSourceSync(composerDocument)
   const {
     commandError,
@@ -57,12 +59,13 @@ function ComposerEditor() {
     useComposerCommands({
       document: composerDocument,
       applyMutation,
-      prepareMovePlan,
-      applyMovePlan,
+      applyMoveIntent,
       updateBlock,
       applyOptimisticMove,
       clearBlockPatch,
       saveParagraphSummary,
+      migrateSummariesToDoc,
+      refetchSummaries: reloadSummaries,
     })
   const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
   const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
@@ -205,7 +208,9 @@ function ComposerEditor() {
     if (!block) return
 
     if (
-      (block.type === 'section' || block.type === 'subsection') &&
+      (block.type === 'section' ||
+        block.type === 'subsection' ||
+        block.type === 'subsubsection') &&
       typeof patch.title === 'string' &&
       patch.title.trim() &&
       patch.title !== block.title
@@ -344,6 +349,7 @@ function ComposerEditor() {
                 <ComposerBlockTree
                   document={composerDocument}
                   getOrderedChildren={getOrderedChildren}
+                  isBlockPendingMove={isBlockPendingMove}
                   onUpdateBlock={handleUpdateBlock}
                   onMoveBlock={handleMoveBlock}
                   moveDisabled={isMoveSyncing}

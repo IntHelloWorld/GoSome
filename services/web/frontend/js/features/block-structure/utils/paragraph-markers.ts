@@ -1,110 +1,134 @@
 import {
+  formatBlockEnvironmentEndMarker,
+  formatBlockEnvironmentStartMarker,
+  formatContentEndMarker,
   formatContentStartMarker,
+  isBlockEnvironmentEndMarker,
   isContentEndMarker,
   isContentStartMarker,
+  parseBlockEnvironmentEndMarker,
+  parseBlockEnvironmentStartMarker,
+  parseContentEndMarker,
   parseContentStartMarker,
   scanLines,
 } from './composer-marker-lines'
+import {
+  createComposerShortIdAllocator,
+  getComposerShortIdPrefix,
+} from './composer-block-id-pool'
 
 interface ContentRegion {
   id: string
   from: number
   to: number
+  type: 'paragraph' | 'figure' | 'table'
 }
-
-export const LEGACY_CONTENT_START_MARKER = /^(\s*%\s*@content-start)(\s*)$/
 
 interface ContentStartMarkerLine {
   from: number
   to: number
   text: string
   id: string | null
-  prefixLength: number | null
 }
 
 export function createBlockParagraphId() {
-  const randomPart =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-
-  return `wf-${randomPart}`
+  return 'para1'
 }
 
-function scanContentStartMarkerLines(text: string) {
-  const markerLines: ContentStartMarkerLine[] = []
-  for (const line of scanLines(text)) {
-    const lineText = line.text
-    const marker = parseContentStartMarker(lineText)
-    const legacyMatch = lineText.match(LEGACY_CONTENT_START_MARKER)
+export function getParagraphMarkerIdChanges(
+  text: string,
+  reservedIds: Iterable<string> = []
+) {
+  const changes: Array<{ from: number; to: number; insert: string }> = []
+  const allocator = createComposerShortIdAllocator(reservedIds)
+  let currentStart: ContentStartMarkerLine | null = null
 
-    if (marker || legacyMatch) {
-      markerLines.push({
+  for (const line of scanLines(text)) {
+    const startMarker = parseContentStartMarker(line.text)
+    if (startMarker) {
+      currentStart = {
         from: line.from,
         to: line.to,
-        text: lineText,
-        id: marker?.id ?? null,
-        prefixLength: legacyMatch ? legacyMatch[1].length : null,
+        text: line.text,
+        id: startMarker.id,
+      }
+      continue
+    }
+
+    if (!currentStart) {
+      continue
+    }
+
+    const endMarker = parseContentEndMarker(line.text)
+    if (!endMarker) {
+      continue
+    }
+
+    const nextId = allocator.claimOrAllocate(currentStart.id, 'para')
+    if (
+      currentStart.id !== nextId ||
+      currentStart.text.trim() !== formatContentStartMarker(nextId)
+    ) {
+      changes.push({
+        from: currentStart.from,
+        to: currentStart.to,
+        insert: formatContentStartMarker(nextId),
       })
     }
+    if (
+      endMarker.id !== nextId ||
+      line.text.trim() !== formatContentEndMarker(nextId)
+    ) {
+      changes.push({
+        from: line.from,
+        to: line.to,
+        insert: formatContentEndMarker(nextId),
+      })
+    }
+    currentStart = null
   }
 
-  return markerLines
-}
-
-export function getParagraphMarkerIdChanges(text: string) {
-  const changes: Array<{ from: number; to: number; insert: string }> = []
-  const markerLines = scanContentStartMarkerLines(text)
-  const usedIds = new Set<string>()
-
-  for (const marker of markerLines) {
-    if (marker.prefixLength !== null) {
-      changes.push({
-        from: marker.from + marker.prefixLength,
-        to: marker.from + marker.prefixLength,
-        insert: ` wf:id=${createBlockParagraphId()}`,
-      })
-      continue
-    }
-
-    if (!marker.id) {
-      continue
-    }
-
-    if (usedIds.has(marker.id)) {
-      changes.push({
-        from: marker.from,
-        to: marker.to,
-        insert: formatContentStartMarker(createBlockParagraphId()),
-      })
-      continue
-    }
-
-    usedIds.add(marker.id)
-  }
-
+  changes.sort((left, right) => right.from - left.from)
   return changes
 }
 
-export const getLegacyMarkerIdChanges = getParagraphMarkerIdChanges
-
 export function findContentRegions(text: string): ContentRegion[] {
   const regions: ContentRegion[] = []
-  let currentRegion: { id: string; from: number } | null = null
+  let currentRegion: {
+    id: string
+    from: number
+    type: ContentRegion['type']
+  } | null = null
   const lines = scanLines(text)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const lineText = line.text
     const startMarker = parseContentStartMarker(lineText)
+    const environmentStartMarker = parseBlockEnvironmentStartMarker(lineText)
     if (startMarker) {
       if (i + 1 < lines.length) {
         currentRegion = {
           id: startMarker.id,
           from: line.to + 1,
+          type: 'paragraph',
         }
       }
-    } else if (isContentEndMarker(lineText)) {
+    } else if (environmentStartMarker) {
+      if (i + 1 < lines.length) {
+        currentRegion = {
+          id: environmentStartMarker.id,
+          from: line.to + 1,
+          type: environmentStartMarker.type,
+        }
+      }
+    } else if (isContentEndMarker(lineText) || isBlockEnvironmentEndMarker(lineText)) {
       if (currentRegion !== null) {
+        const endMarker =
+          parseContentEndMarker(lineText) ?? parseBlockEnvironmentEndMarker(lineText)
+        if (endMarker?.id !== currentRegion.id) {
+          currentRegion = null
+          continue
+        }
         const regionEnd = line.from > 0 ? line.from - 1 : line.from
         if (regionEnd >= currentRegion.from) {
           regions.push({ ...currentRegion, to: regionEnd })
@@ -116,4 +140,132 @@ export function findContentRegions(text: string): ContentRegion[] {
 
   return regions
 }
+
+export function getTypedBlockMarkerIdChanges(
+  text: string,
+  type: 'figure' | 'table',
+  reservedIds: Iterable<string> = []
+) {
+  const prefix = type === 'figure' ? 'fig' : 'tbl'
+  const changes: Array<{ from: number; to: number; insert: string }> = []
+  const allocator = createComposerShortIdAllocator(reservedIds)
+  let currentStart:
+    | { id: string | null; from: number; to: number; text: string }
+    | null = null
+
+  for (const line of scanLines(text)) {
+    const startMarker = parseBlockEnvironmentStartMarker(line.text)
+    if (startMarker?.type === type) {
+      currentStart = {
+        id: startMarker.id,
+        from: line.from,
+        to: line.to,
+        text: line.text,
+      }
+      continue
+    }
+
+    if (!currentStart) continue
+
+    const endMarker = parseBlockEnvironmentEndMarker(line.text)
+    if (endMarker?.type !== type) continue
+
+    const nextId = allocator.claimOrAllocate(
+      getComposerShortIdPrefix(currentStart.id ?? '') === prefix
+        ? currentStart.id
+        : null,
+      prefix
+    )
+    if (
+      currentStart.id !== nextId ||
+      currentStart.text.trim() !== formatBlockEnvironmentStartMarker(nextId, type)
+    ) {
+      changes.push({
+        from: currentStart.from,
+        to: currentStart.to,
+        insert: formatBlockEnvironmentStartMarker(nextId, type),
+      })
+    }
+    if (
+      endMarker.id !== nextId ||
+      line.text.trim() !== formatBlockEnvironmentEndMarker(nextId, type)
+    ) {
+      changes.push({
+        from: line.from,
+        to: line.to,
+        insert: formatBlockEnvironmentEndMarker(nextId, type),
+      })
+    }
+    currentStart = null
+  }
+
+  changes.sort((left, right) => right.from - left.from)
+  return changes
+}
+
+function getLineStart(text: string, index: number) {
+  return text.lastIndexOf('\n', Math.max(0, index - 1)) + 1
+}
+
+function getLineEnd(text: string, index: number) {
+  const lineEnd = text.indexOf('\n', index)
+  return lineEnd === -1 ? text.length : lineEnd
+}
+
+export function getBlockEnvironmentMarkerFixChanges(
+  text: string,
+  type: 'figure' | 'table',
+  reservedIds: Iterable<string> = []
+) {
+  const prefix = type === 'figure' ? 'fig' : 'tbl'
+  const changes: Array<{ from: number; to?: number; insert: string }> = [
+    ...getTypedBlockMarkerIdChanges(text, type, reservedIds),
+  ]
+  const allocator = createComposerShortIdAllocator(
+    [
+      ...reservedIds,
+      ...findContentRegions(text)
+        .filter(region => region.type === type)
+        .map(region => region.id),
+    ]
+  )
+  const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
+  const environmentPattern = new RegExp(
+    `\\\\begin\\{${envName}\\}[\\s\\S]*?\\\\end\\{${envName}\\}`,
+    'g'
+  )
+
+  for (const match of text.matchAll(environmentPattern)) {
+    const from = match.index ?? 0
+    const to = from + match[0].length
+    const previousLineStart = getLineStart(text, Math.max(0, from - 1))
+    const previousLineEnd = from > 0 ? getLineEnd(text, previousLineStart) : 0
+    const previousLine =
+      from > 0 ? text.slice(previousLineStart, previousLineEnd) : ''
+    const nextLineStart = to < text.length && text[to] === '\n' ? to + 1 : to
+    const nextLineEnd = getLineEnd(text, nextLineStart)
+    const nextLine =
+      nextLineStart < text.length ? text.slice(nextLineStart, nextLineEnd) : ''
+
+    const startMarker = parseBlockEnvironmentStartMarker(previousLine)
+    const endMarker = parseBlockEnvironmentEndMarker(nextLine)
+    if (startMarker?.type === type && endMarker?.type === type) {
+      continue
+    }
+
+    const id = allocator.allocate(prefix)
+    changes.push({
+      from,
+      insert: `${formatBlockEnvironmentStartMarker(id, type)}\n`,
+    })
+    changes.push({
+      from: to,
+      insert: `\n${formatBlockEnvironmentEndMarker(id, type)}`,
+    })
+  }
+
+  changes.sort((left, right) => right.from - left.from)
+  return changes
+}
+
 export { isContentEndMarker, isContentStartMarker, parseContentStartMarker }

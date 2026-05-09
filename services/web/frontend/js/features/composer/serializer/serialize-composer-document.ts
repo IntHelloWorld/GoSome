@@ -28,19 +28,23 @@ function serializeMultilineField(label: string, value?: string) {
 }
 
 function headingPrefix(block: ComposerBlock) {
-  if (block.type === 'section') {
-    return '##'
+  if (
+    block.type !== 'section' &&
+    block.type !== 'subsection' &&
+    block.type !== 'subsubsection'
+  ) {
+    return ''
   }
 
-  if (block.type === 'subsection') {
-    return '###'
-  }
-
-  return ''
+  return '#'.repeat(Math.max(2, block.sectionLevel ?? 3) - 1)
 }
 
 function serializeBody(block: ComposerBlock): string[] {
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     const lines = [`${headingPrefix(block)} ${block.title || 'Untitled Section'}`]
     return [...lines, ...serializeMultilineField('summary', block.summary.text)]
   }

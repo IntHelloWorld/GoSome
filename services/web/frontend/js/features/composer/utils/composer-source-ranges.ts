@@ -146,7 +146,9 @@ export function resolveSectionRangeFromIdentity(
   if (
     !identity ||
     !identity.sourceEntityId ||
-    (identity.blockType !== 'section' && identity.blockType !== 'subsection')
+    (identity.blockType !== 'section' &&
+      identity.blockType !== 'subsection' &&
+      identity.blockType !== 'subsubsection')
   ) {
     return null
   }
@@ -173,7 +175,11 @@ export function findSectionDeletionRange(
   docText: string,
   block: ComposerBlock
 ): ComposerSourceRange | null {
-  if (block.type !== 'section' && block.type !== 'subsection') {
+  if (
+    block.type !== 'section' &&
+    block.type !== 'subsection' &&
+    block.type !== 'subsubsection'
+  ) {
     return null
   }
 
@@ -246,7 +252,8 @@ export function resolveCurrentBlockSourceRange(
       return resolveParagraphRangeFromIdentity(docText, identity)
 
     case 'section':
-    case 'subsection': {
+    case 'subsection':
+    case 'subsubsection': {
       const sectionRange = resolveSectionRangeFromIdentity(docText, identity)
       if (!sectionRange) {
         return null
@@ -296,7 +303,11 @@ export function getExpandedBlockRange(
     }
   }
 
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     return findSectionDeletionRange(docText, block)
   }
 
@@ -359,7 +370,8 @@ export function resolveTargetInsertAt(
 
     if (
       destinationParent.type === 'section' ||
-      destinationParent.type === 'subsection'
+      destinationParent.type === 'subsection' ||
+      destinationParent.type === 'subsubsection'
     ) {
       const identity = getBlockSourceIdentity(destinationParent)
       if (!identity?.sourceEntityId) {

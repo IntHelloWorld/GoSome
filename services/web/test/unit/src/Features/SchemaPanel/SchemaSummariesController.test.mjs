@@ -57,7 +57,7 @@ describe('SchemaSummariesController', function () {
       default: ctx.SchemaSummaryHandler,
     }))
 
-    vi.doMock('../../../../app/src/AiSummaryService.mjs', () => ({
+    vi.doMock('../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs', () => ({
       default: ctx.AiSummaryService,
     }))
 

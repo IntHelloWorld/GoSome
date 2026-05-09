@@ -2,9 +2,13 @@ import { useCallback, type MutableRefObject } from 'react'
 import { EditorView } from '@codemirror/view'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
 import type { Doc } from '../../../../../types/doc'
-import type { AnyOperation } from '../../../../../types/change'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
+import { useProjectContext } from '@/shared/context/project-context'
+import {
+  clearProjectSourceDocumentCache,
+  fetchProjectSourceDocumentFresh,
+} from '@/features/block-structure/utils/project-source-documents'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import {
   getBlockSourceIdentity,
@@ -12,7 +16,10 @@ import {
   resolveCurrentBlockSourceRange,
   type ComposerSourceRange,
 } from '../utils/composer-source-ranges'
-import { dispatchDocumentTextReplacement } from '../utils/composer-source-edits'
+import {
+  buildReplaceOp,
+  dispatchDocumentTextReplacement,
+} from '../utils/composer-source-edits'
 import { createMutationError } from './composer-source-sync-errors'
 
 const SOURCE_DOC_READY_TIMEOUT_MS = 5000
@@ -36,6 +43,7 @@ export interface ResolvedBlockSourceContext {
 export interface ComposerSourceDocumentAccess {
   docId: string
   text: string
+  version: number
   isVisible: boolean
   view?: EditorView
   document?: DocumentContainer
@@ -46,45 +54,20 @@ function sleep(ms: number) {
   return new Promise(resolve => window.setTimeout(resolve, ms))
 }
 
-function buildReplaceOp(oldText: string, nextText: string): AnyOperation[] {
-  if (oldText === nextText) {
-    return []
-  }
+export async function waitForDocumentClean(
+  document: DocumentContainer,
+  timeoutMs = SOURCE_DOC_SAVE_TIMEOUT_MS
+) {
+  const startedAt = Date.now()
+  document.flush()
 
-  let prefixLength = 0
-  const maxPrefixLength = Math.min(oldText.length, nextText.length)
-  while (
-    prefixLength < maxPrefixLength &&
-    oldText[prefixLength] === nextText[prefixLength]
-  ) {
-    prefixLength += 1
+  while (document.hasBufferedOps()) {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error('Timed out while waiting for the source document to save.')
+    }
+    await sleep(50)
+    document.flush()
   }
-
-  let suffixLength = 0
-  const maxSuffixLength = Math.min(
-    oldText.length - prefixLength,
-    nextText.length - prefixLength
-  )
-  while (
-    suffixLength < maxSuffixLength &&
-    oldText[oldText.length - suffixLength - 1] ===
-      nextText[nextText.length - suffixLength - 1]
-  ) {
-    suffixLength += 1
-  }
-
-  const deletedText = oldText.slice(prefixLength, oldText.length - suffixLength)
-  const insertedText = nextText.slice(prefixLength, nextText.length - suffixLength)
-  const ops: AnyOperation[] = []
-
-  if (deletedText) {
-    ops.push({ p: prefixLength, d: deletedText })
-  }
-  if (insertedText) {
-    ops.push({ p: prefixLength, i: insertedText })
-  }
-
-  return ops
 }
 
 function joinDocument(document: DocumentContainer) {
@@ -150,6 +133,7 @@ export function useComposerSourceDocuments(params: {
     openDocs,
   } = params
   const { fileTreeData } = useFileTreeData()
+  const { projectId } = useProjectContext()
 
   const ensureDocReady = useCallback(
     async (docId: string, offset?: number) => {
@@ -222,14 +206,21 @@ export function useComposerSourceDocuments(params: {
         activeDocument?.doc_id === docId ? activeDocument.cm6?.view : undefined
 
       if (activeView) {
+        const version = activeDocument.getVersion()
+        if (version === undefined) {
+          throw new Error('The source document version is not available.')
+        }
+
         normalizeDocumentMarkers(activeView)
         return {
           docId,
           text: activeView.state.doc.toString(),
+          version,
           isVisible: true,
           view: activeView,
           document: activeDocument,
           applyFullText(nextText) {
+            clearProjectSourceDocumentCache(projectId, docId)
             dispatchDocumentTextReplacement(activeView, nextText)
           },
         }
@@ -244,14 +235,20 @@ export function useComposerSourceDocuments(params: {
       }
 
       await joinDocument(document)
+      await waitForDocumentClean(document)
       const snapshot = document.getSnapshot()
       if (snapshot === undefined) {
         throw new Error('The source document snapshot is not available.')
+      }
+      const version = document.getVersion()
+      if (version === undefined) {
+        throw new Error('The source document version is not available.')
       }
 
       return {
         docId,
         text: snapshot,
+        version,
         isVisible: false,
         document,
         applyFullText(nextText) {
@@ -259,12 +256,13 @@ export function useComposerSourceDocuments(params: {
           if (ops.length === 0) {
             return
           }
+          clearProjectSourceDocumentCache(projectId, docId)
           document.submitOp(...ops)
           document.flush()
         },
       }
     },
-    [currentDocumentRef, normalizeDocumentMarkers, openDocs]
+    [currentDocumentRef, normalizeDocumentMarkers, openDocs, projectId]
   )
 
   const resolveLatestBlockSourceContext = useCallback(
@@ -324,22 +322,62 @@ export function useComposerSourceDocuments(params: {
   )
 
   const waitForDocsSaved = useCallback(
-    async (docIds: string[], timeoutMs = SOURCE_DOC_SAVE_TIMEOUT_MS) => {
+    async (
+      docIds: string[],
+      expectedTexts?: Map<string, string>,
+      timeoutMs = SOURCE_DOC_SAVE_TIMEOUT_MS
+    ) => {
       const pendingDocIds = new Set(docIds.filter(Boolean))
       if (pendingDocIds.size === 0) {
         return
       }
 
-      const isDocUnsaved = (docId: string) =>
-        openDocs.unsavedDocs().some(doc => doc.doc_id === docId)
-
       const startedAt = Date.now()
+      await sleep(0)
+      const verifiedDocIds = new Set<string>()
 
       while (pendingDocIds.size > 0) {
         for (const docId of Array.from(pendingDocIds)) {
-          if (!isDocUnsaved(docId)) {
-            pendingDocIds.delete(docId)
+          const document = openDocs.getDocument(docId)
+          document?.flush()
+          const isUnsaved = openDocs
+            .unsavedDocs()
+            .some(doc => doc.doc_id === docId)
+
+          if (document?.hasBufferedOps() || isUnsaved) {
+            continue
           }
+
+          const expectedText = expectedTexts?.get(docId)
+          if (expectedText !== undefined && !verifiedDocIds.has(docId)) {
+            if (document?.getSnapshot() === expectedText) {
+              verifiedDocIds.add(docId)
+            } else {
+              try {
+                const savedDoc = await fetchProjectSourceDocumentFresh(
+                  projectId,
+                  docId
+                )
+                if (savedDoc.content !== expectedText) {
+                  continue
+                }
+                verifiedDocIds.add(docId)
+              } catch (error) {
+                console.warn(
+                  '[ComposerSourceSync] Failed to verify saved source document:',
+                  error
+                )
+                continue
+              }
+            }
+          }
+
+          if (expectedText !== undefined && !verifiedDocIds.has(docId)) {
+            continue
+          }
+
+          clearProjectSourceDocumentCache(projectId, docId)
+          pendingDocIds.delete(docId)
         }
 
         if (pendingDocIds.size === 0) {
@@ -355,7 +393,7 @@ export function useComposerSourceDocuments(params: {
         await sleep(50)
       }
     },
-    [openDocs]
+    [openDocs, projectId]
   )
 
   return {

@@ -1,14 +1,17 @@
 import { useCallback, type MutableRefObject } from 'react'
+import { FetchError, postJSON } from '@/infrastructure/fetch-json'
+import { useProjectContext } from '@/shared/context/project-context'
+import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import type { AnyOperation } from '../../../../../types/change'
 import type { ComposerMoveIntent, ComposerMovePlan } from '../types/composer-move'
 import {
   canMoveBlock,
   type ComposerBlockMoveSlot,
-  resolveMoveDestination,
 } from '../utils/composer-block-move'
 import { createComposerMovePlan } from '../utils/composer-move-plan'
 import {
-  dispatchDocumentTextReplacement,
+  buildReplaceOp,
   insertSourceRange,
   moveSourceRangeInDocument,
   removeSourceRange,
@@ -19,14 +22,19 @@ import {
   getStoredSourceRange,
   resolveMoveTargetContext,
   resolveTargetInsertAt,
-  type ComposerSourceRange,
 } from '../utils/composer-source-ranges'
 import { createMutationError } from './composer-source-sync-errors'
 import type { ComposerMutationResult } from './use-composer-source-mutations'
 import type {
   ComposerSourceDocumentAccess,
-  ResolvedBlockSourceContext,
 } from './use-composer-source-documents'
+import { waitForDocumentClean } from './use-composer-source-documents'
+
+interface ComposerSourceOpsResult {
+  ok: true
+  changedDocIds: string[]
+  versions: Record<string, number>
+}
 
 function hasPlanBlockIdentity(
   block: ComposerBlock,
@@ -39,64 +47,24 @@ function hasPlanBlockIdentity(
   )
 }
 
-function isSameRange(
-  current: ComposerSourceRange | null,
-  expected: ComposerSourceRange
-) {
-  return (
-    current?.docId === expected.docId &&
-    current.from === expected.from &&
-    current.to === expected.to
-  )
-}
-
-function logMoveSourceRangeMismatch(params: {
-  phase: string
-  plan: ComposerMovePlan
-  block: ComposerBlock
-  currentDocument: ComposerDocument
-  docId: string
-  docLength: number
-  latestRange: ComposerSourceRange | null
-}) {
-  const { phase, plan, block, currentDocument, docId, docLength, latestRange } =
-    params
-
-  console.warn('[ComposerSourceSync] Move source marker mismatch', {
-    phase,
-    moveId: plan.moveId,
-    draggedBlockId: plan.draggedBlockId,
-    draggedBlockType: block.type,
-    draggedBlockIdentity: block.identity,
-    draggedBlockDocId: block.docId,
-    draggedBlockParentId: block.parentId,
-    draggedBlockSourceLinks: block.sourceLinks,
-    targetBlockId: plan.targetBlockId,
-    slot: plan.slot,
-    planSourceDocId: plan.source.docId,
-    planSourceRange: plan.source.range,
-    latestDocId: docId,
-    latestDocLength: docLength,
-    latestRange,
-    documentVersion: currentDocument.version,
-  })
-}
-
 function getPreferredSourceOffset(block: ComposerBlock, docId: string) {
   const fallbackRange = getStoredSourceRange(block)
   return fallbackRange?.docId === docId ? fallbackRange.from : block.from
 }
 
-interface LatestMovePlanContext {
-  latestDocument: ComposerDocument
-  latestDraggedBlock: ComposerBlock
-  latestTargetBlock: ComposerBlock
+async function getCleanSourceText(access: ComposerSourceDocumentAccess) {
+  if (!access.document) {
+    return access.text
+  }
+
+  await waitForDocumentClean(access.document)
+  return access.document.getSnapshot() ?? access.text
 }
 
-function resolveLatestMovePlanContext(
+function validateLatestMovePlanBlocks(
   document: ComposerDocument,
   plan: ComposerMovePlan
-): LatestMovePlanContext {
+) {
   const latestDraggedBlock = document.blocks[plan.draggedBlockId]
   const latestTargetBlock = document.blocks[plan.targetBlockId]
 
@@ -127,107 +95,61 @@ function resolveLatestMovePlanContext(
       'The target block changed while the command was pending.'
     )
   }
-
-  const latestDestination = resolveMoveDestination(
-    document,
-    latestDraggedBlock,
-    latestTargetBlock,
-    plan.slot
-  )
-
-  if (
-    !latestDestination ||
-    latestDestination.parentId !== plan.target.parentId ||
-    latestDestination.insertIndex !== plan.target.insertIndex ||
-    latestDestination.previousSiblingId !== plan.target.previousSiblingId ||
-    latestDestination.nextSiblingId !== plan.target.nextSiblingId
-  ) {
-    throw createMutationError(
-      'invalid-move-destination',
-      'This move is no longer valid because the document structure changed.'
-    )
-  }
-
-  return {
-    latestDocument: document,
-    latestDraggedBlock,
-    latestTargetBlock,
-  }
-}
-
-function assertMoveSourceRangeStillMatches(params: {
-  phase: string
-  plan: ComposerMovePlan
-  context: LatestMovePlanContext
-  docId: string
-  docText: string
-}) {
-  const { phase, plan, context, docId, docText } = params
-  const latestSourceRange = getMovableBlockRange(
-    docText,
-    context.latestDraggedBlock
-  )
-
-  if (isSameRange(latestSourceRange, plan.source.range)) {
-    return
-  }
-
-  logMoveSourceRangeMismatch({
-    phase,
-    plan,
-    block: context.latestDraggedBlock,
-    currentDocument: context.latestDocument,
-    docId,
-    docLength: docText.length,
-    latestRange: latestSourceRange,
-  })
-  throw createMutationError(
-    'block-source-missing',
-    'The dragged block source range changed while the move was pending.'
-  )
-}
-
-function assertTargetInsertAtStillMatches(
-  plan: ComposerMovePlan,
-  context: LatestMovePlanContext,
-  docText: string
-) {
-  const latestInsertAt = resolveTargetInsertAt(
-    context.latestDocument,
-    docText,
-    context.latestDraggedBlock,
-    context.latestTargetBlock,
-    plan.slot
-  )
-
-  if (latestInsertAt === plan.target.insertAt) {
-    return
-  }
-
-  throw createMutationError(
-    'target-insert-invalid',
-    'The target insertion point changed while the move was pending.'
-  )
 }
 
 export function useComposerSourceMoves(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
-  ensureDocReady: (
-    docId: string,
-    offset?: number
-  ) => Promise<ResolvedBlockSourceContext['view']>
   ensureSourceDocumentAccess: (
     docId: string,
     offset?: number
   ) => Promise<ComposerSourceDocumentAccess>
-  waitForDocsSaved: (docIds: string[]) => Promise<void>
+  waitForDocsSaved: (
+    docIds: string[],
+    expectedTexts?: Map<string, string>
+  ) => Promise<void>
 }) {
   const {
     composerDocumentRef,
-    ensureDocReady,
     ensureSourceDocumentAccess,
     waitForDocsSaved,
   } = params
+  const { projectId } = useProjectContext()
+
+  const postSourceOps = useCallback(
+    async (
+      moveId: string,
+      ops: Array<{ docId: string; version: number; op: AnyOperation[] }>
+    ) => {
+      try {
+        const result = await postJSON<ComposerSourceOpsResult>(
+          `/project/${projectId}/composer/source-ops`,
+          {
+            body: {
+              moveId,
+              ops,
+            },
+          }
+        )
+        result.changedDocIds.forEach(docId =>
+          clearProjectSourceDocumentCache(projectId, docId)
+        )
+        return result
+      } catch (error) {
+        if (
+          error instanceof FetchError &&
+          error.response?.status === 409 &&
+          error.data?.code === 'version-conflict'
+        ) {
+          throw createMutationError(
+            'version-conflict',
+            'The source changed while the move was pending.'
+          )
+        }
+        throw error
+      }
+    },
+    [projectId]
+  )
 
   const resolveLatestTargetInsertAt = useCallback(
     async (
@@ -255,7 +177,7 @@ export function useComposerSourceMoves(params: {
         targetDocId,
         targetOffset
       )
-      const targetDocText = targetAccess.text
+      const targetDocText = await getCleanSourceText(targetAccess)
       const insertAt = resolveTargetInsertAt(
         latestDocument,
         targetDocText,
@@ -279,7 +201,7 @@ export function useComposerSourceMoves(params: {
     [ensureSourceDocumentAccess]
   )
 
-  const prepareMovePlan = useCallback(
+  const buildMovePlan = useCallback(
     async (intent: ComposerMoveIntent): Promise<ComposerMovePlan> => {
       const latestDocument = composerDocumentRef.current
       if (!latestDocument) {
@@ -347,7 +269,7 @@ export function useComposerSourceMoves(params: {
         sourceIdentity.docId,
         getPreferredSourceOffset(latestDraggedBlock, sourceIdentity.docId)
       )
-      const docText = sourceAccess.text
+      const docText = await getCleanSourceText(sourceAccess)
       const dragRange = getMovableBlockRange(docText, latestDraggedBlock)
 
       if (!dragRange) {
@@ -406,25 +328,29 @@ export function useComposerSourceMoves(params: {
   const applySameDocumentMovePlan = useCallback(
     async (
       plan: ComposerMovePlan,
-      context: LatestMovePlanContext,
       originalDocs: Map<string, string>,
       changedDocIds: Set<string>
     ) => {
-      const sourceView = await ensureDocReady(
+      const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
       )
-      const sourceDocText = sourceView.state.doc.toString()
+      if (!sourceAccess.document) {
+        throw createMutationError(
+          'document-not-ready',
+          'The source document is not ready.'
+        )
+      }
+      await waitForDocumentClean(sourceAccess.document)
+      const sourceDocText = sourceAccess.document.getSnapshot()
+      const sourceVersion = sourceAccess.document.getVersion()
+      if (sourceDocText === undefined || sourceVersion === undefined) {
+        throw createMutationError(
+          'document-not-ready',
+          'The source document is not ready.'
+        )
+      }
       originalDocs.set(plan.source.docId, sourceDocText)
-
-      assertMoveSourceRangeStillMatches({
-        phase: 'apply:same-doc',
-        plan,
-        context,
-        docId: plan.source.docId,
-        docText: sourceDocText,
-      })
-      assertTargetInsertAtStillMatches(plan, context, sourceDocText)
 
       const finalDocText = moveSourceRangeInDocument(
         sourceDocText,
@@ -436,62 +362,75 @@ export function useComposerSourceMoves(params: {
       )
 
       if (finalDocText === sourceDocText) {
-        return
+        return false
       }
 
-      dispatchDocumentTextReplacement(sourceView, finalDocText)
+      const op = buildReplaceOp(sourceDocText, finalDocText)
+      if (op.length === 0) {
+        return false
+      }
+      await postSourceOps(plan.moveId, [
+        { docId: plan.source.docId, version: sourceVersion, op },
+      ])
       changedDocIds.add(plan.source.docId)
-      await waitForDocsSaved([plan.source.docId])
+      return true
     },
-    [ensureDocReady, waitForDocsSaved]
+    [ensureSourceDocumentAccess, postSourceOps]
   )
 
   const applyCrossDocumentMovePlan = useCallback(
     async (
       plan: ComposerMovePlan,
-      context: LatestMovePlanContext,
       originalDocs: Map<string, string>,
       changedDocIds: Set<string>
     ) => {
-      let needsStructureRefetch = false
+      let needsStructureRefetch = true
       const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
       )
-      const sourceDocText = sourceAccess.text
+      if (!sourceAccess.document) {
+        throw createMutationError(
+          'document-not-ready',
+          'The source document is not ready.'
+        )
+      }
+      await waitForDocumentClean(sourceAccess.document)
+      const sourceDocText = sourceAccess.document.getSnapshot()
+      const sourceVersion = sourceAccess.document.getVersion()
+      if (sourceDocText === undefined || sourceVersion === undefined) {
+        throw createMutationError(
+          'document-not-ready',
+          'The source document is not ready.'
+        )
+      }
       originalDocs.set(plan.source.docId, sourceDocText)
-
-      assertMoveSourceRangeStillMatches({
-        phase: 'apply:cross-doc-source',
-        plan,
-        context,
-        docId: plan.source.docId,
-        docText: sourceDocText,
-      })
 
       const targetAccess = await ensureSourceDocumentAccess(
         plan.target.docId,
         plan.target.insertAt
       )
-      const targetDocText = targetAccess.text
+      if (!targetAccess.document) {
+        throw createMutationError(
+          'document-not-ready',
+          'The target document is not ready.'
+        )
+      }
+      await waitForDocumentClean(targetAccess.document)
+      const targetDocText = targetAccess.document.getSnapshot()
+      const targetVersion = targetAccess.document.getVersion()
+      if (targetDocText === undefined || targetVersion === undefined) {
+        throw createMutationError(
+          'document-not-ready',
+          'The target document is not ready.'
+        )
+      }
       originalDocs.set(plan.target.docId, targetDocText)
-
-      assertTargetInsertAtStillMatches(plan, context, targetDocText)
 
       const removal = removeSourceRange(sourceDocText, {
         from: plan.source.range.from,
         to: plan.source.range.to,
       })
-
-      if (removal.nextDocText !== sourceDocText) {
-        sourceAccess.applyFullText(removal.nextDocText)
-        changedDocIds.add(plan.source.docId)
-        needsStructureRefetch ||= !sourceAccess.isVisible
-      }
-
-      if (changedDocIds.has(plan.source.docId)) {
-        await waitForDocsSaved([plan.source.docId])
-      }
 
       const finalTargetDocText = insertSourceRange(
         targetDocText,
@@ -499,18 +438,31 @@ export function useComposerSourceMoves(params: {
         removal.movedSource
       )
 
-      if (finalTargetDocText !== targetDocText) {
-        targetAccess.applyFullText(finalTargetDocText)
-        changedDocIds.add(plan.target.docId)
-        needsStructureRefetch ||= !targetAccess.isVisible
-      }
+      const sourceOp = buildReplaceOp(sourceDocText, removal.nextDocText)
+      const targetOp = buildReplaceOp(targetDocText, finalTargetDocText)
+      const ops = [
+        {
+          docId: plan.source.docId,
+          version: sourceVersion,
+          op: sourceOp,
+        },
+        {
+          docId: plan.target.docId,
+          version: targetVersion,
+          op: targetOp,
+        },
+      ].filter(item => item.op.length > 0)
 
-      await waitForDocsSaved([plan.target.docId])
+      if (ops.length === 0) {
+        return { needsStructureRefetch: false }
+      }
+      await postSourceOps(plan.moveId, ops)
+      ops.forEach(item => changedDocIds.add(item.docId))
       return {
         needsStructureRefetch,
       }
     },
-    [ensureSourceDocumentAccess, waitForDocsSaved]
+    [ensureSourceDocumentAccess, postSourceOps]
   )
 
   const restoreChangedSourceDocuments = useCallback(
@@ -528,7 +480,17 @@ export function useComposerSourceMoves(params: {
         restoredDocIds.push(docId)
       }
 
-      await waitForDocsSaved(restoredDocIds)
+      await waitForDocsSaved(
+        restoredDocIds,
+        new Map(
+          restoredDocIds
+            .map(docId => [docId, originalDocs.get(docId)] as const)
+            .filter(
+              (entry): entry is readonly [string, string] =>
+                entry[1] !== undefined
+            )
+        )
+      )
 
       for (const docId of restoredDocIds) {
         const originalText = originalDocs.get(docId)
@@ -547,7 +509,7 @@ export function useComposerSourceMoves(params: {
     [ensureSourceDocumentAccess, waitForDocsSaved]
   )
 
-  const applyMovePlan = useCallback(
+  const applyBuiltMovePlan = useCallback(
     async (plan: ComposerMovePlan): Promise<ComposerMutationResult> => {
       const latestDocument = composerDocumentRef.current
       if (!latestDocument) {
@@ -557,25 +519,23 @@ export function useComposerSourceMoves(params: {
         )
       }
 
-      const context = resolveLatestMovePlanContext(latestDocument, plan)
+      validateLatestMovePlanBlocks(latestDocument, plan)
 
       const originalDocs = new Map<string, string>()
       const changedDocIds = new Set<string>()
 
       try {
         if (plan.source.docId === plan.target.docId) {
-          await applySameDocumentMovePlan(
+          const changed = await applySameDocumentMovePlan(
             plan,
-            context,
             originalDocs,
             changedDocIds
           )
-          return { needsStructureRefetch: false }
+          return { needsStructureRefetch: changed }
         }
 
         const result = await applyCrossDocumentMovePlan(
           plan,
-          context,
           originalDocs,
           changedDocIds
         )
@@ -611,8 +571,20 @@ export function useComposerSourceMoves(params: {
     ]
   )
 
+  const applyMoveIntent = useCallback(
+    async (
+      intent: ComposerMoveIntent,
+      onMovePlan?: (plan: ComposerMovePlan) => void
+    ): Promise<{ plan: ComposerMovePlan; mutationResult: ComposerMutationResult }> => {
+      const plan = await buildMovePlan(intent)
+      onMovePlan?.(plan)
+      const mutationResult = await applyBuiltMovePlan(plan)
+      return { plan, mutationResult }
+    },
+    [applyBuiltMovePlan, buildMovePlan]
+  )
+
   return {
-    prepareMovePlan,
-    applyMovePlan,
+    applyMoveIntent,
   }
 }

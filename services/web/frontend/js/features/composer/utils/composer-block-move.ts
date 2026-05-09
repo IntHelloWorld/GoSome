@@ -54,7 +54,11 @@ export function isTargetWithinDraggedSubtree(
 }
 
 function isSectionBlock(block: ComposerBlock | null | undefined) {
-  return block?.type === 'section' || block?.type === 'subsection'
+  return (
+    block?.type === 'section' ||
+    block?.type === 'subsection' ||
+    block?.type === 'subsubsection'
+  )
 }
 
 function getSectionLevel(block: ComposerBlock) {
@@ -119,7 +123,10 @@ function isSectionMoveTargetAllowed(
 
   if (slot === 'first-child') {
     if (targetBlock.type === 'file') {
-      return draggedBlock.type === 'section'
+      const draggedLevel = getSectionLevel(draggedBlock)
+      return draggedLevel === null
+        ? draggedBlock.type === 'section'
+        : draggedLevel <= 3
     }
 
     if (!isSectionBlock(targetBlock)) {
@@ -130,7 +137,12 @@ function isSectionMoveTargetAllowed(
       return draggedLevel === targetLevel + 1
     }
 
-    return draggedBlock.type === 'subsection' && targetBlock.type === 'section'
+    return (
+      (draggedBlock.type === 'subsection' &&
+        targetBlock.type === 'section') ||
+      (draggedBlock.type === 'subsubsection' &&
+        targetBlock.type === 'subsection')
+    )
   }
 
   return false

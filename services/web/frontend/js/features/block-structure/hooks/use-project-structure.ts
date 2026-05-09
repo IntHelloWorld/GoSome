@@ -15,7 +15,10 @@ import {
   createIncludeStructureExtractor,
   getIncludeMarkerFixChanges,
 } from '../utils/include-markers'
-import { getParagraphMarkerIdChanges } from '../utils/paragraph-markers'
+import {
+  getBlockEnvironmentMarkerFixChanges,
+  getParagraphMarkerIdChanges,
+} from '../utils/paragraph-markers'
 import { getSectionMarkerFixChanges } from '../utils/section-markers'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
@@ -28,20 +31,52 @@ import {
   mergeLiveExtractionIntoExtractions,
   type LiveProjectStructureState,
 } from '../utils/project-structure-live'
+import { collectComposerShortIds } from '../utils/composer-block-id-pool'
 
 const structureNormalizationAnnotation = Annotation.define<boolean>()
 const STRUCTURE_REFETCH_DEBOUNCE_MS = 1200
+
+function collectComposerBlockIdsFromExtraction(extraction: DocExtraction) {
+  return collectComposerShortIds(
+    [
+      ...(extraction.sections ?? []).map(section => section.id),
+      ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
+      ...(extraction.includedFiles ?? []).map(includedFile => includedFile.markerId),
+      ...(extraction.includeMarkerId ? [extraction.includeMarkerId] : []),
+    ]
+  )
+}
+
+function buildProjectBlockIdRegistry(extractions: DocExtraction[]) {
+  return new Map(
+    extractions.map(extraction => [
+      extraction.docId,
+      collectComposerBlockIdsFromExtraction(extraction),
+    ])
+  )
+}
+
+function collectReservedComposerBlockIds(
+  registry: Map<string, string[]>,
+  currentDocId: string
+) {
+  return Array.from(registry.entries())
+    .filter(([docId]) => docId !== currentDocId)
+    .flatMap(([, ids]) => ids)
+}
 
 export function useProjectStructure(view: EditorView | null) {
   const { projectId } = useProjectContext()
   const { getCurrentDocumentId } = useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
   const structureGenerationRef = useRef(0)
+  const projectBlockIdRegistryRef = useRef(new Map<string, string[]>())
   const liveStateRef = useRef<LiveProjectStructureState>(
     createEmptyLiveProjectStructureState()
   )
   const dirtyParagraphIdsRef = useRef(new Set<string>())
   const [liveTick, setLiveTick] = useState(0)
+  const [liveMergeSuppressed, setLiveMergeSuppressed] = useState(false)
   const normalizationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const structureRefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -84,9 +119,14 @@ export function useProjectStructure(view: EditorView | null) {
 
   useEffect(() => {
     structureGenerationRef.current = 0
+    projectBlockIdRegistryRef.current = new Map()
     liveStateRef.current = createEmptyLiveProjectStructureState()
     dirtyParagraphIdsRef.current.clear()
   }, [projectId])
+
+  useEffect(() => {
+    projectBlockIdRegistryRef.current = buildProjectBlockIdRegistry(state.extractions)
+  }, [state.extractions])
 
   const getNextGeneration = useCallback(() => {
     structureGenerationRef.current += 1
@@ -145,22 +185,27 @@ export function useProjectStructure(view: EditorView | null) {
       ])
     )
 
+    const nextExtraction = {
+      docId,
+      name: currentExtraction?.name ?? prev.extraction?.name ?? '',
+      path: currentExtraction?.path ?? prev.extraction?.path ?? '',
+      includedByDocId: currentExtraction?.includedByDocId ?? null,
+      includeMarkerId: currentExtraction?.includeMarkerId ?? null,
+      sections,
+      paragraphs,
+    }
+
     liveStateRef.current = {
       generation,
       docId,
       docObj: cmDoc,
       text,
-      extraction: {
-        docId,
-        name: currentExtraction?.name ?? prev.extraction?.name ?? '',
-        path: currentExtraction?.path ?? prev.extraction?.path ?? '',
-        includedByDocId: currentExtraction?.includedByDocId ?? null,
-        includeMarkerId: currentExtraction?.includeMarkerId ?? null,
-        sections,
-        paragraphs,
-      },
+      extraction: nextExtraction,
       includedFiles,
     }
+    projectBlockIdRegistryRef.current = new Map(
+      projectBlockIdRegistryRef.current
+    ).set(docId, collectComposerBlockIdsFromExtraction(nextExtraction))
     setLiveTick(t => t + 1)
   }, [])
 
@@ -179,8 +224,26 @@ export function useProjectStructure(view: EditorView | null) {
       tree,
       docId: currentDocId,
     })
-    const paragraphMarkerChanges = getParagraphMarkerIdChanges(text)
-    const sectionMarkerChanges = getSectionMarkerFixChanges(text, sections)
+    const reservedIds = collectReservedComposerBlockIds(
+      projectBlockIdRegistryRef.current,
+      currentDocId
+    )
+    const paragraphMarkerChanges = getParagraphMarkerIdChanges(text, reservedIds)
+    const figureMarkerChanges = getBlockEnvironmentMarkerFixChanges(
+      text,
+      'figure',
+      reservedIds
+    )
+    const tableMarkerChanges = getBlockEnvironmentMarkerFixChanges(
+      text,
+      'table',
+      reservedIds
+    )
+    const sectionMarkerChanges = getSectionMarkerFixChanges(
+      text,
+      sections,
+      reservedIds
+    )
     const hostExtraction = extractionsRef.current.find(
       extraction => extraction.docId === currentDocId
     )
@@ -191,14 +254,17 @@ export function useProjectStructure(view: EditorView | null) {
             text,
             hostPath,
             getIncludeMarkerCandidates(extractionsRef.current, currentDocId),
-            tree
+            tree,
+            reservedIds
           )
         : []
     const changes = [
       ...paragraphMarkerChanges,
+      ...figureMarkerChanges,
+      ...tableMarkerChanges,
       ...sectionMarkerChanges,
       ...includeMarkerChanges,
-    ]
+    ].sort((left, right) => right.from - left.from)
 
     if (changes.length === 0) {
       return false
@@ -285,7 +351,6 @@ export function useProjectStructure(view: EditorView | null) {
         if (!isNormalizationChange) {
           scheduleNormalizationPass(update.view)
         }
-        scheduleStructureRefetch(generation)
         return
       }
 
@@ -357,12 +422,19 @@ export function useProjectStructure(view: EditorView | null) {
   }, [doLiveExtract, normalizeDocumentMarkers, state.extractions, view])
 
   const extractions = useMemo(() => {
-    return mergeLiveExtractionIntoExtractions(
-      state.extractions,
-      liveStateRef.current,
-      state.generation
-    )
-  }, [liveTick, state.extractions, state.generation])
+    return liveMergeSuppressed
+      ? state.extractions
+      : mergeLiveExtractionIntoExtractions(
+          state.extractions,
+          liveStateRef.current,
+          state.generation
+        )
+  }, [
+    liveMergeSuppressed,
+    liveTick,
+    state.extractions,
+    state.generation,
+  ])
 
   const normalizeCurrentDocumentMarkers = useCallback(
     () => (view ? normalizeDocumentMarkers(view) : false),
@@ -379,6 +451,7 @@ export function useProjectStructure(view: EditorView | null) {
       updateParagraph,
       removeParagraph,
       removeSection,
+      setLiveMergeSuppressed,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     }),
@@ -391,6 +464,7 @@ export function useProjectStructure(view: EditorView | null) {
       updateParagraph,
       removeParagraph,
       removeSection,
+      setLiveMergeSuppressed,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     ]

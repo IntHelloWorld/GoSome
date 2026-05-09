@@ -41,7 +41,10 @@ export function useComposerSourceMutations(params: {
   resolveLatestBlockSourceContext: (
     block: ComposerBlock
   ) => Promise<ResolvedBlockSourceContext>
-  waitForDocsSaved: (docIds: string[]) => Promise<void>
+  waitForDocsSaved: (
+    docIds: string[],
+    expectedTexts?: Map<string, string>
+  ) => Promise<void>
 }) {
   const {
     composerDocumentRef,
@@ -82,7 +85,11 @@ export function useComposerSourceMutations(params: {
         await resolveLatestBlockSourceContext(latestBlock)
 
       if (mutation.type === 'rename-section') {
-        if (latestBlock.type !== 'section' && latestBlock.type !== 'subsection') {
+        if (
+          latestBlock.type !== 'section' &&
+          latestBlock.type !== 'subsection' &&
+          latestBlock.type !== 'subsubsection'
+        ) {
           throw new Error('This block cannot be renamed in source yet.')
         }
 
@@ -142,7 +149,8 @@ export function useComposerSourceMutations(params: {
         }
       } else if (
         latestBlock.type === 'section' ||
-        latestBlock.type === 'subsection'
+        latestBlock.type === 'subsection' ||
+        latestBlock.type === 'subsubsection'
       ) {
         const sectionDeletionRange = findSectionDeletionRange(docText, latestBlock)
         if (!sectionDeletionRange) {

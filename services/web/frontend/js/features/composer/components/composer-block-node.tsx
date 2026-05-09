@@ -35,6 +35,7 @@ const TYPE_ICON: Record<string, string> = {
   file: 'description',
   section: 'article',
   subsection: 'segment',
+  subsubsection: 'subject',
   paragraph: 'notes',
   figure: 'image',
   table: 'table_chart',
@@ -53,7 +54,11 @@ function getDisplayText(block: ComposerBlock): string {
   if (block.type === 'file') {
     return block.title || block.content || 'Untitled File'
   }
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     return block.title || 'Untitled Section'
   }
   if (block.type === 'paragraph') {
@@ -69,7 +74,11 @@ function getEditableValue(block: ComposerBlock): string {
   if (block.type === 'file') {
     return ''
   }
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     return block.title || ''
   }
   if (block.type === 'paragraph') {
@@ -120,7 +129,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const { activeTargetId, setActiveTargetId, focusRequest } =
     useComposerOverviewSync()
   const isFile = block.type === 'file'
-  const isSection = block.type === 'section' || block.type === 'subsection'
+  const isSection =
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
   const isCaptionBlock = block.type === 'figure' || block.type === 'table'
   const showStatus = hasStatus(block)
   const displayText = getDisplayText(block)
@@ -169,7 +181,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     if (!nextValue) return
 
     if (
-      (block.type === 'section' || block.type === 'subsection') &&
+      (block.type === 'section' ||
+        block.type === 'subsection' ||
+        block.type === 'subsubsection') &&
       nextValue !== (block.title || '')
     ) {
       onUpdateBlock(block.id, { title: nextValue })
@@ -319,7 +333,11 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     e.preventDefault()
     e.stopPropagation()
   }, [])
-  const indentGuides = Array.from({ length: depth }, (_, index) => index)
+  const visualDepth =
+    isSection && typeof block.sectionLevel === 'number'
+      ? Math.max(depth, Math.max(1, block.sectionLevel - 2))
+      : depth
+  const indentGuides = Array.from({ length: visualDepth }, (_, index) => index)
 
   return (
     <div
@@ -337,9 +355,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       })}
       style={
         {
-          paddingLeft: `${depth * INDENT_PX + 8}px`,
-          '--composer-drop-line-left': `${depth * INDENT_PX + 8}px`,
-          '--composer-drop-child-line-left': `${(depth + 1) * INDENT_PX + 8}px`,
+          paddingLeft: `${visualDepth * INDENT_PX + 8}px`,
+          '--composer-drop-line-left': `${visualDepth * INDENT_PX + 8}px`,
+          '--composer-drop-child-line-left': `${(visualDepth + 1) * INDENT_PX + 8}px`,
         } as React.CSSProperties
       }
       onDragEnter={event => onDragEnter(block, event)}

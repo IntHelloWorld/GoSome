@@ -647,6 +647,12 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
     DocumentUpdaterController.getProjectRanges
   )
   webRouter.post(
+    '/project/:Project_id/composer/source-ops',
+    AuthenticationController.requireLogin(),
+    AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+    DocumentUpdaterController.applyComposerSourceOps
+  )
+  webRouter.post(
     '/project/:Project_id/settings',
     AuthorizationMiddleware.ensureUserCanWriteProjectSettings,
     ProjectController.updateProjectSettings
@@ -1387,4 +1393,3 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
 }
 
 export default { initialize, rateLimiters }
-

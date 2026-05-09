@@ -15,12 +15,26 @@ export const SchemaPanelOverview: React.FC = () => {
     error,
     reloadSummaries,
     getBlocksByDoc,
+    isMoveProjectionActive,
   } = useProjectBlocks()
   const { activeTargetId } = useComposerOverviewSync()
+  const stableBlocksByDocRef = useRef(
+    new Map<string, ReturnType<typeof getBlocksByDoc>>()
+  )
   const documents = useMemo(
     () => Object.values(document.sourceDocuments),
     [document.sourceDocuments]
   )
+
+  const getOverviewBlocksByDoc = (docId: string) => {
+    const blocks = getBlocksByDoc(docId)
+    if (isMoveProjectionActive) {
+      return stableBlocksByDocRef.current.get(docId) ?? blocks
+    }
+
+    stableBlocksByDocRef.current.set(docId, blocks)
+    return blocks
+  }
 
   // Compute global minLevel for normalizing LaTeX section levels
   const minLevel = useMemo(() => {
@@ -103,7 +117,7 @@ export const SchemaPanelOverview: React.FC = () => {
               <SchemaPanelOverviewFile
                 key={doc.docId}
                 doc={doc}
-                blocks={getBlocksByDoc(doc.docId)}
+                blocks={getOverviewBlocksByDoc(doc.docId)}
                 activeTargetId={activeTargetId}
                 minLevel={minLevel}
               />

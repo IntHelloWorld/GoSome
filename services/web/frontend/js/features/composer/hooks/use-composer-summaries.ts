@@ -41,6 +41,7 @@ export interface ComposerSummariesActions {
   retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   setSyncStatus: (paragraphId: string, status: Exclude<ComposerSummarySyncStatus, 'empty'>) => Promise<void>
+  refreshSummaries: () => Promise<void>
 }
 
 export function useComposerSummaries(docId: string | null) {
@@ -146,6 +147,7 @@ export function useComposerSummaries(docId: string | null) {
     retry,
     cancelGeneration,
     setSyncStatus,
+    refreshSummaries: getSummariesForDoc,
   }
 
   return {

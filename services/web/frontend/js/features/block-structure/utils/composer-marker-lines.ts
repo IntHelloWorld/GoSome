@@ -1,21 +1,33 @@
-export const COMPOSER_MARKER_ID = '[A-Za-z0-9_-]+'
+export const COMPOSER_MARKER_ID = '[A-Za-z]+[1-9][0-9]*'
 
+const BLOCK_ID_PART = `(?<id>${COMPOSER_MARKER_ID})`
 const CONTENT_START_MARKER = new RegExp(
-  `^\\s*%\\s*@content-start\\s+wf:id=(?<id>${COMPOSER_MARKER_ID})\\s*$`
+  `^\\s*%\\s*para_start@blockid:${BLOCK_ID_PART}\\s*$`
 )
-const CONTENT_END_MARKER = /^\s*%\s*@content-end\s*$/
+const CONTENT_END_MARKER = new RegExp(
+  `^\\s*%\\s*para_end@blockid:${BLOCK_ID_PART}\\s*$`
+)
+const FIGURE_START_MARKER = new RegExp(
+  `^\\s*%\\s*fig_start@blockid:${BLOCK_ID_PART}\\s*$`
+)
+const FIGURE_END_MARKER = new RegExp(
+  `^\\s*%\\s*fig_end@blockid:${BLOCK_ID_PART}\\s*$`
+)
+const TABLE_START_MARKER = new RegExp(
+  `^\\s*%\\s*tbl_start@blockid:${BLOCK_ID_PART}\\s*$`
+)
+const TABLE_END_MARKER = new RegExp(
+  `^\\s*%\\s*tbl_end@blockid:${BLOCK_ID_PART}\\s*$`
+)
 const SECTION_MARKER = new RegExp(
-  `^\\s*%\\s*@wf-section-id\\s+wf:id=(?<id>${COMPOSER_MARKER_ID})\\s*$`
-)
-const LEGACY_SECTION_MARKER = new RegExp(
-  `^\\s*%\\s*@wf-section-id\\s+(?<id>${COMPOSER_MARKER_ID})\\s*$`
+  `^\\s*%\\s*(?<kind>sec|subsec|subsubsec)@blockid:${BLOCK_ID_PART}\\s*$`
 )
 const INCLUDE_MARKER = new RegExp(
-  `^\\s*%\\s*@wf-include-id\\s+wf:id=(?<id>${COMPOSER_MARKER_ID})\\s*$`
+  `^\\s*%\\s*file@blockid:${BLOCK_ID_PART}\\s*$`
 )
 
-const LOOSE_SECTION_MARKER = /^\s*%\s*@wf-section-id\b.*$/
-const LOOSE_INCLUDE_MARKER = /^\s*%\s*@wf-include-id\b.*$/
+const LOOSE_SECTION_MARKER = /^\s*%\s*(?:sec|subsec|subsubsec)@blockid:\S+\s*$/
+const LOOSE_INCLUDE_MARKER = /^\s*%\s*file@blockid:\S+\s*$/
 
 export interface ComposerMarkerLine {
   from: number
@@ -59,6 +71,11 @@ export function parseContentStartMarker(lineText: string) {
   return id ? { id } : null
 }
 
+export function parseContentEndMarker(lineText: string) {
+  const id = lineText.match(CONTENT_END_MARKER)?.groups?.id
+  return id ? { id } : null
+}
+
 export function isContentStartMarker(lineText: string) {
   return CONTENT_START_MARKER.test(lineText)
 }
@@ -68,10 +85,38 @@ export function isContentEndMarker(lineText: string) {
 }
 
 export function parseSectionMarker(lineText: string) {
-  const id =
-    lineText.match(SECTION_MARKER)?.groups?.id ??
-    lineText.match(LEGACY_SECTION_MARKER)?.groups?.id
-  return id ? { id } : null
+  const match = lineText.match(SECTION_MARKER)
+  const id = match?.groups?.id
+  const kind = match?.groups?.kind
+  return id && kind ? { id, kind: kind as SectionMarkerKind } : null
+}
+
+export function parseBlockEnvironmentStartMarker(lineText: string) {
+  const figureId = lineText.match(FIGURE_START_MARKER)?.groups?.id
+  if (figureId) return { id: figureId, type: 'figure' as const }
+
+  const tableId = lineText.match(TABLE_START_MARKER)?.groups?.id
+  if (tableId) return { id: tableId, type: 'table' as const }
+
+  return null
+}
+
+export function parseBlockEnvironmentEndMarker(lineText: string) {
+  const figureId = lineText.match(FIGURE_END_MARKER)?.groups?.id
+  if (figureId) return { id: figureId, type: 'figure' as const }
+
+  const tableId = lineText.match(TABLE_END_MARKER)?.groups?.id
+  if (tableId) return { id: tableId, type: 'table' as const }
+
+  return null
+}
+
+export function isBlockEnvironmentStartMarker(lineText: string) {
+  return FIGURE_START_MARKER.test(lineText) || TABLE_START_MARKER.test(lineText)
+}
+
+export function isBlockEnvironmentEndMarker(lineText: string) {
+  return FIGURE_END_MARKER.test(lineText) || TABLE_END_MARKER.test(lineText)
 }
 
 export function parseStrictSectionMarker(lineText: string) {
@@ -93,17 +138,36 @@ export function isIncludeMarkerLine(lineText: string) {
 }
 
 export function formatContentStartMarker(id: string) {
-  return `% @content-start wf:id=${id}`
+  return `% para_start@blockid:${id}`
 }
 
-export function formatContentEndMarker() {
-  return '% @content-end'
+export function formatContentEndMarker(id: string) {
+  return `% para_end@blockid:${id}`
 }
 
-export function formatSectionMarker(id: string) {
-  return `% @wf-section-id wf:id=${id}`
+export type SectionMarkerKind = 'sec' | 'subsec' | 'subsubsec'
+
+export function formatSectionMarker(
+  id: string,
+  kind: SectionMarkerKind = 'sec'
+) {
+  return `% ${kind}@blockid:${id}`
 }
 
 export function formatIncludeMarker(id: string) {
-  return `% @wf-include-id wf:id=${id}`
+  return `% file@blockid:${id}`
+}
+
+export function formatBlockEnvironmentStartMarker(
+  id: string,
+  type: 'figure' | 'table'
+) {
+  return `% ${type === 'figure' ? 'fig' : 'tbl'}_start@blockid:${id}`
+}
+
+export function formatBlockEnvironmentEndMarker(
+  id: string,
+  type: 'figure' | 'table'
+) {
+  return `% ${type === 'figure' ? 'fig' : 'tbl'}_end@blockid:${id}`
 }

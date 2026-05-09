@@ -9,6 +9,7 @@ export type ComposerMutationErrorCode =
   | 'target-insert-invalid'
   | 'move-in-flight'
   | 'root-delete-forbidden'
+  | 'version-conflict'
 
 export class ComposerMutationError extends Error {
   code: ComposerMutationErrorCode

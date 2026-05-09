@@ -21,9 +21,11 @@ import {
 } from '@codemirror/view'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import {
-  isContentEndMarker,
   isIncludeMarkerLine,
   isSectionMarkerLine,
+  parseBlockEnvironmentEndMarker,
+  parseBlockEnvironmentStartMarker,
+  parseContentEndMarker,
   parseContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
 
@@ -53,6 +55,19 @@ interface SectionMarkerRange {
 
 interface IncludeMarkerRange {
   markerLine: MarkerLineRange
+}
+
+function parseComposerBlockStartMarker(lineText: string) {
+  return (
+    parseContentStartMarker(lineText) ??
+    parseBlockEnvironmentStartMarker(lineText)
+  )
+}
+
+function parseComposerBlockEndMarker(lineText: string) {
+  return (
+    parseContentEndMarker(lineText) ?? parseBlockEnvironmentEndMarker(lineText)
+  )
 }
 
 class ComposerParagraphControlsWidget extends WidgetType {
@@ -155,7 +170,7 @@ function getComposerParagraphRanges(
 
   for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber++) {
     const line = state.doc.line(lineNumber)
-    const startMarker = parseContentStartMarker(line.text)
+    const startMarker = parseComposerBlockStartMarker(line.text)
 
     if (startMarker) {
       currentStart = {
@@ -168,7 +183,8 @@ function getComposerParagraphRanges(
       continue
     }
 
-    if (!currentStart || !isContentEndMarker(line.text)) {
+    const endMarker = parseComposerBlockEndMarker(line.text)
+    if (!currentStart || !endMarker || endMarker.id !== currentStart.id) {
       continue
     }
 

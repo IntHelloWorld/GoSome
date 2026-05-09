@@ -181,7 +181,7 @@ export function mergeLiveExtractionIntoExtractions(
   stateGeneration: number
 ) {
   const live = liveState.extraction
-  if (!live || liveState.generation < stateGeneration) {
+  if (!live || liveState.generation <= stateGeneration) {
     return extractions
   }
 

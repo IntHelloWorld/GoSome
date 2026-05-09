@@ -1,7 +1,7 @@
 import { expect, vi, describe, it, beforeEach, afterEach } from 'vitest'
 import sinon from 'sinon'
 
-const MODULE_PATH = '../../../../modules/schema-panel/app/src/AiSummaryService.mjs'
+const MODULE_PATH = '../../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs'
 
 describe('AiSummaryService', function () {
   beforeEach(async function (ctx) {

@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import type { AnyOperation } from '../../../../../types/change'
 import { composerGeneratedSourceAnnotation } from './composer-editor-annotations'
 
 export interface ComposerSourcePatch {
@@ -198,6 +199,26 @@ export function buildMinimalTextReplacementPatch(
     to: currentText.length - suffixLength,
     insert: nextText.slice(prefixLength, nextText.length - suffixLength),
   }
+}
+
+export function buildReplaceOp(oldText: string, nextText: string): AnyOperation[] {
+  const patch = buildMinimalTextReplacementPatch(oldText, nextText)
+
+  if (!patch) {
+    return []
+  }
+
+  const ops: AnyOperation[] = []
+  const deletedText = oldText.slice(patch.from, patch.to)
+
+  if (deletedText) {
+    ops.push({ p: patch.from, d: deletedText })
+  }
+  if (patch.insert) {
+    ops.push({ p: patch.from, i: patch.insert })
+  }
+
+  return ops
 }
 
 export function dispatchDocumentTextReplacement(

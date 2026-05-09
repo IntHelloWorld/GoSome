@@ -193,6 +193,10 @@ export class DocumentContainer extends EventEmitter {
     return this.doc?.getSnapshot()
   }
 
+  getVersion() {
+    return this.doc?.getVersion()
+  }
+
   getType() {
     return this.doc?.getType()
   }

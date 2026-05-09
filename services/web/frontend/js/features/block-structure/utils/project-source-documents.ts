@@ -1,5 +1,8 @@
 import { getJSON } from '@/infrastructure/fetch-json'
-import type { ProjectSourceDocument } from './project-structure-extraction'
+import {
+  clearProjectStructureExtractionCache,
+  type ProjectSourceDocument,
+} from './project-structure-extraction'
 import { extractIncludedFileReferences } from './include-markers'
 import { parseLatex } from './latex-structure-extraction'
 
@@ -41,7 +44,8 @@ function getSourceDocumentVersion(projectId: string, docId: string) {
 
 function invalidateSourceDocumentVersion(projectId: string, docId: string) {
   const key = `${projectId}:${docId}`
-  sourceDocumentVersions.set(key, (sourceDocumentVersions.get(key) ?? 0) + 1)
+  const nextVersion = (sourceDocumentVersions.get(key) ?? 0) + 1
+  sourceDocumentVersions.set(key, nextVersion)
 }
 
 function getProjectSourceDocumentCache(projectId: string) {
@@ -71,7 +75,8 @@ async function fetchSourceDocument(projectId: string, docId: string) {
     `/project/${projectId}/source-documents/${encodeURIComponent(docId)}`
   ).then(response => {
     const { doc } = response
-    if (getSourceDocumentVersion(projectId, docId) === requestVersion) {
+    const currentVersion = getSourceDocumentVersion(projectId, docId)
+    if (currentVersion === requestVersion) {
       cache.set(docId, { doc })
     }
     return doc
@@ -85,6 +90,21 @@ async function fetchSourceDocument(projectId: string, docId: string) {
       sourceDocumentRequests.delete(requestKey)
     }
   }
+}
+
+export async function fetchProjectSourceDocumentFresh(
+  projectId: string,
+  docId: string
+) {
+  invalidateSourceDocumentVersion(projectId, docId)
+  getProjectSourceDocumentCache(projectId).delete(docId)
+  sourceDocumentRequests.delete(`${projectId}:${docId}`)
+  clearProjectStructureExtractionCache(docId)
+
+  const response = await getJSON<ProjectSourceDocumentResponse>(
+    `/project/${projectId}/source-documents/${encodeURIComponent(docId)}`
+  )
+  return response.doc
 }
 
 async function prefetchSourceDocuments(
@@ -112,10 +132,11 @@ export function clearProjectSourceDocumentCache(
       invalidateSourceDocumentVersion(projectId, docId)
       sourceDocumentCache.get(projectId)?.delete(docId)
       sourceDocumentRequests.delete(`${projectId}:${docId}`)
+      clearProjectStructureExtractionCache(docId)
       return
     }
-
     sourceDocumentCache.delete(projectId)
+    clearProjectStructureExtractionCache()
     for (const requestKey of sourceDocumentRequests.keys()) {
       if (requestKey.startsWith(`${projectId}:`)) {
         invalidateSourceDocumentVersion(
@@ -141,6 +162,7 @@ export function clearProjectSourceDocumentCache(
   }
 
   sourceDocumentCache.clear()
+  clearProjectStructureExtractionCache()
   for (const requestKey of sourceDocumentRequests.keys()) {
     const separatorIndex = requestKey.indexOf(':')
     if (separatorIndex !== -1) {

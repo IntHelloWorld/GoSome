@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
 import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import type { ComposerMoveIntent, ComposerMovePlan } from '../types/composer-move'
-import { getComposerSourceIdentity } from '../types/composer'
+import {
+  getComposerIdentityId,
+  getComposerSourceIdentity,
+} from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import type {
   ComposerMutationErrorCode,
@@ -58,12 +61,41 @@ type ApplyComposerSourceMutation = (
   block: ComposerBlock,
   mutation: ComposerSourceMutation
 ) => Promise<ComposerMutationResult>
-type PrepareComposerMovePlan = (
-  intent: ComposerMoveIntent
-) => Promise<ComposerMovePlan>
-type ApplyComposerMovePlan = (
+type ApplyComposerMoveIntent = (
+  intent: ComposerMoveIntent,
+  onMovePlan?: (plan: ComposerMovePlan) => void
+) => Promise<{
   plan: ComposerMovePlan
-) => Promise<ComposerMutationResult>
+  mutationResult: ComposerMutationResult
+}>
+type MigrateSummariesToDoc = (
+  sourceDocId: string,
+  targetDocId: string,
+  paragraphIds: string[]
+) => Promise<void>
+
+function collectSubtreeParagraphIds(
+  document: ComposerDocument,
+  rootBlockId: string
+) {
+  const paragraphIds: string[] = []
+  const visit = (blockId: string) => {
+    const block = document.blocks[blockId]
+    if (!block) {
+      return
+    }
+
+    const paragraphId = getComposerIdentityId(block, 'paragraph')
+    if (paragraphId) {
+      paragraphIds.push(paragraphId)
+    }
+
+    block.childIds.forEach(visit)
+  }
+
+  visit(rootBlockId)
+  return paragraphIds
+}
 
 function getCommandErrorMessage(
   code: ComposerMutationErrorCode,
@@ -90,6 +122,8 @@ function getCommandErrorMessage(
       return 'A previous move is still syncing.'
     case 'root-delete-forbidden':
       return 'The root composer document cannot be deleted.'
+    case 'version-conflict':
+      return 'The source changed while the move was pending.'
     default:
       return fallback
   }
@@ -98,8 +132,7 @@ function getCommandErrorMessage(
 interface UseComposerCommandsOptions {
   document: ComposerDocument | null
   applyMutation: ApplyComposerSourceMutation
-  prepareMovePlan: PrepareComposerMovePlan
-  applyMovePlan: ApplyComposerMovePlan
+  applyMoveIntent: ApplyComposerMoveIntent
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   applyOptimisticMove: (
     plan: ComposerMovePlan
@@ -112,17 +145,20 @@ interface UseComposerCommandsOptions {
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
   saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  migrateSummariesToDoc: MigrateSummariesToDoc
+  refetchSummaries: () => Promise<void>
 }
 
 export function useComposerCommands({
   document,
   applyMutation,
-  prepareMovePlan,
-  applyMovePlan,
+  applyMoveIntent,
   updateBlock,
   applyOptimisticMove,
   clearBlockPatch,
   saveParagraphSummary,
+  migrateSummariesToDoc,
+  refetchSummaries,
 }: UseComposerCommandsOptions) {
   const { t } = useTranslation()
   const {
@@ -131,6 +167,7 @@ export function useComposerCommands({
     removeParagraph: removeExtractedParagraph,
     removeSection: removeExtractedSection,
     refetch: refetchProjectStructure,
+    setLiveMergeSuppressed,
   } = useProjectStructureContext()
   const [commandError, setCommandError] = useState<string | null>(null)
   const [commandErrorVersion, setCommandErrorVersion] = useState(0)
@@ -205,13 +242,38 @@ export function useComposerCommands({
 
           moveInFlightRef.current = true
           setIsMoveSyncing(true)
+          setLiveMergeSuppressed(true)
 
           try {
-            const movePlan = await prepareMovePlan(command)
-            const optimisticMove = applyOptimisticMove(movePlan)
+            let optimisticMove: ReturnType<typeof applyOptimisticMove> | null =
+              null
 
             try {
-              const mutationResult = await applyMovePlan(movePlan)
+              const { plan: movePlan, mutationResult } = await applyMoveIntent(
+                command,
+                plan => {
+                  optimisticMove = applyOptimisticMove(plan)
+                }
+              )
+              const isCrossDocumentMove =
+                movePlan.source.docId !== movePlan.target.docId
+              const movedParagraphIds = collectSubtreeParagraphIds(
+                latestDocument,
+                movePlan.draggedBlockId
+              )
+
+              if (isCrossDocumentMove) {
+                try {
+                  await migrateSummariesToDoc(
+                    movePlan.source.docId,
+                    movePlan.target.docId,
+                    movedParagraphIds
+                  )
+                } catch {
+                  // Ignore summary migration failures so the source move can finish.
+                }
+              }
+
               if (mutationResult.needsStructureRefetch) {
                 try {
                   await refetchProjectStructure()
@@ -222,15 +284,24 @@ export function useComposerCommands({
                   )
                 }
               }
+
+              if (isCrossDocumentMove) {
+                try {
+                  await refetchSummaries()
+                } catch {
+                  // Ignore summary refetch failures so the source move can finish.
+                }
+              }
             } catch (error) {
-              optimisticMove.rollback()
+              optimisticMove?.rollback()
               throw error
             }
 
-            optimisticMove.commit()
+            optimisticMove?.commit()
 
             return { ok: true }
           } finally {
+            setLiveMergeSuppressed(false)
             moveInFlightRef.current = false
             setIsMoveSyncing(false)
           }
@@ -303,7 +374,9 @@ export function useComposerCommands({
         const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
         const sourceLink = currentBlock.sourceLinks[0]
         if (
-          (currentBlock.type === 'section' || currentBlock.type === 'subsection') &&
+          (currentBlock.type === 'section' ||
+            currentBlock.type === 'subsection' ||
+            currentBlock.type === 'subsubsection') &&
           mutationResult.deletedRange
         ) {
           removeExtractedSection({
@@ -347,14 +420,16 @@ export function useComposerCommands({
     },
     [
       applyMutation,
-      applyMovePlan,
+      applyMoveIntent,
       applyOptimisticMove,
       clearBlockPatch,
-      prepareMovePlan,
+      migrateSummariesToDoc,
+      refetchSummaries,
       refetchProjectStructure,
       removeExtractedParagraph,
       removeExtractedSection,
       saveParagraphSummary,
+      setLiveMergeSuppressed,
       showCommandError,
       t,
       updateBlock,

@@ -317,6 +317,9 @@ function extractBlockEnvironments(
   const { text, tree } = context
   const environments: ExtractedParagraph[] = []
   const generatedIdOccurrences = new Map<string, number>()
+  const taggedRegions = findContentRegions(text).filter(
+    region => region.type === 'figure' || region.type === 'table'
+  )
 
   tree.iterate({
     enter(nodeRef) {
@@ -326,6 +329,13 @@ function extractBlockEnvironments(
         isBlockEnvironment(nodeRef.node, text)
       ) {
         const envType = getEnvironmentNameFromNode(text, nodeRef.node)
+        const taggedRegion = taggedRegions.find(
+          region =>
+            region.from <= nodeRef.from &&
+            region.to >= nodeRef.to &&
+            ((region.type === 'figure' && envType === 'figure') ||
+              (region.type === 'table' && envType === 'table'))
+        )
         const section = findSectionForPosition(nodeRef.from, sections)
         const environmentText = text.slice(nodeRef.from, nodeRef.to)
         const isFigureEnvironment =
@@ -336,14 +346,16 @@ function extractBlockEnvironments(
         const label = figureData?.label
         const caption = figureData?.caption
         const envParagraph: ExtractedParagraph = {
-          id: ensureUniqueGeneratedId(
-            createGeneratedParagraphId(
-              docId,
-              `env-${envType}`,
-              label || `${envType}:${caption || environmentText}`
+          id:
+            taggedRegion?.id ??
+            ensureUniqueGeneratedId(
+              createGeneratedParagraphId(
+                docId,
+                `env-${envType}`,
+                label || `${envType}:${caption || environmentText}`
+              ),
+              generatedIdOccurrences
             ),
-            generatedIdOccurrences
-          ),
           type: 'environment',
           from: nodeRef.from,
           to: nodeRef.to,
@@ -415,6 +427,9 @@ function extractParagraphs(
   const paragraphs: ExtractedParagraph[] = []
 
   for (const region of regions) {
+    if (region.type !== 'paragraph') {
+      continue
+    }
     const regionText = text.slice(region.from, region.to)
     const trimmed = regionText.trim()
     const section = findSectionForPosition(region.from, sections)

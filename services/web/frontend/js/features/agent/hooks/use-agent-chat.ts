@@ -1,11 +1,16 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type {
   AgentChatMessage,
   AgentOperation,
   AgentRunStatus,
 } from '../types/agent'
 import { useAgentContext } from '../utils/build-agent-context'
-import { applyAgentOperations } from '../operations/agent-operation-client'
+import { runAgentTurn, type AgentTurnMessage } from '../operations/agent-ai-client'
+import { useAgentTools } from '../runtime/use-agent-tools'
+import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
+import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
+
+const MAX_AGENT_STEPS = 8
 
 function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -15,292 +20,211 @@ function now() {
   return new Date().toISOString()
 }
 
-function createFrameworkOperations(
-  prompt: string,
-  currentDocName = 'main.tex'
-): AgentOperation[] {
-  const trimmed = prompt.trim()
-  const latexPath = `/${currentDocName}`
-  const summaryPath = `${latexPath}#summary:introduction`
-
-  return [
-    {
-      id: createId('op'),
-      type: 'patch-doc',
-      docId: 'mock-main-doc',
-      from: 128,
-      to: 214,
-      insert: [
-        '\\section{Introduction}',
-        '',
-        'Recent language-model systems have changed how authors draft, revise, and organize technical manuscripts.',
-        'This paper studies an agent-assisted workflow where every proposed edit remains reviewable before it is applied.',
-        '',
-        `\\textbf{Mock request:} ${trimmed}`,
-      ].join('\n'),
-      resources: [{ kind: 'doc', id: 'mock-main-doc', access: 'write' }],
-      reviewDecision: 'pending',
-      diffTarget: {
-        type: 'latex',
-        absolutePath: latexPath,
-      },
-      diffLines: [
-        {
-          kind: 'removed',
-          content:
-            'Language models can help with writing papers, but the workflow is not clear.',
-        },
-        {
-          kind: 'added',
-          content:
-            'Recent language-model systems have changed how authors draft, revise, and organize technical manuscripts.',
-        },
-        {
-          kind: 'added',
-          content:
-            'This paper studies an agent-assisted workflow where every proposed edit remains reviewable before it is applied.',
-        },
-        {
-          kind: 'context',
-          content: '',
-        },
-        {
-          kind: 'added',
-          content: `\\textbf{Mock request:} ${trimmed}`,
-        },
-      ],
-      status: 'proposed',
-    },
-    {
-      id: createId('op'),
-      type: 'update-summary',
-      blockId: 'mock-introduction-summary',
-      summary: [
-        'The introduction now frames the work around reviewable agent-assisted manuscript edits.',
-        'It emphasizes that generated changes remain pending until the author approves them.',
-      ].join('\n'),
-      resources: [
-        {
-          kind: 'summary',
-          paragraphId: 'mock-introduction-summary',
-          access: 'write',
-        },
-      ],
-      reviewDecision: 'pending',
-      diffTarget: {
-        type: 'summary',
-        absolutePath: summaryPath,
-      },
-      diffLines: [
-        {
-          kind: 'removed',
-          content: 'The introduction gives background for the paper.',
-        },
-        {
-          kind: 'added',
-          content:
-            'The introduction now frames the work around reviewable agent-assisted manuscript edits.',
-        },
-        {
-          kind: 'added',
-          content:
-            'It emphasizes that generated changes remain pending until the author approves them.',
-        },
-      ],
-      status: 'proposed',
-    },
-    {
-      id: createId('op'),
-      type: 'delete-entity',
-      entityId: `${latexPath}#stale-note`,
-      entityType: 'doc',
-      reason: 'Remove stale TODO note: "TODO: add transition paragraph before related work."',
-      resources: [{ kind: 'doc', id: 'mock-main-doc', access: 'write' }],
-      reviewDecision: 'pending',
-      diffTarget: {
-        type: 'latex',
-        absolutePath: latexPath,
-      },
-      status: 'proposed',
-    },
-  ]
+function toToolMessage(
+  toolName: string,
+  toolCallId: string,
+  result: unknown
+): AgentTurnMessage {
+  return {
+    role: 'tool',
+    toolName,
+    toolCallId,
+    content: JSON.stringify(result, null, 2),
+  }
 }
 
 export function useAgentChat() {
   const context = useAgentContext()
+  const tools = useAgentTools()
+  const aiConfig = useAiConfig()
   const [messages, setMessages] = useState<AgentChatMessage[]>([])
   const [status, setStatus] = useState<AgentRunStatus>('idle')
   const [pendingOperations, setPendingOperations] = useState<AgentOperation[]>([])
   const [runId, setRunId] = useState(() => createId('run'))
 
+  const appendMessage = useCallback((message: AgentChatMessage) => {
+    setMessages(prev => [...prev, message])
+  }, [])
+
   const sendMessage = useCallback(
-    (content: string) => {
+    async (content: string) => {
       const trimmed = content.trim()
       if (!trimmed || status === 'running' || status === 'applying') {
         return
       }
 
       const nextRunId = createId('run')
+      const nextMessages: AgentTurnMessage[] = [
+        {
+          role: 'user',
+          content: trimmed,
+        },
+      ]
+      const appliedOperations: AgentOperation[] = []
       setRunId(nextRunId)
       setStatus('running')
       setPendingOperations([])
-      setMessages(prev => [
-        ...prev,
-        {
-          id: createId('msg'),
-          role: 'user',
-          kind: 'text',
-          content: trimmed,
-          createdAt: now(),
-        },
-        {
-          id: createId('msg'),
-          role: 'assistant',
-          kind: 'status',
-          content: 'Building project context in the browser.',
-          createdAt: now(),
-        },
-      ])
+      appendMessage({
+        id: createId('msg'),
+        role: 'user',
+        kind: 'text',
+        content: trimmed,
+        createdAt: now(),
+      })
+      appendMessage({
+        id: createId('msg'),
+        role: 'assistant',
+        kind: 'status',
+        content: 'Building project skeleton and running browser tools.',
+        createdAt: now(),
+      })
 
-      const operations = createFrameworkOperations(
-        trimmed,
-        context.currentDocName
-      )
+      try {
+        for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
+          const operationCountBeforeStep = appliedOperations.length
+          const response = await runAgentTurn(context.projectId, {
+            system: buildAgentSystemPrompt(context),
+            messages: nextMessages,
+            aiConfig: {
+              model: aiConfig.model,
+              baseUrl: aiConfig.baseUrl,
+              apiKey: aiConfig.apiKey ?? undefined,
+            },
+          })
 
-      setMessages(prev => [
-        ...prev,
-        {
+          if (response.message) {
+            appendMessage({
+              id: createId('msg'),
+              role: 'assistant',
+              kind: 'text',
+              content: response.message,
+              createdAt: now(),
+            })
+            nextMessages.push({
+              role: 'assistant',
+              content: response.message,
+            })
+          }
+
+          for (const toolCall of response.toolCalls ?? []) {
+            const result = await tools.runToolCall(toolCall)
+            const operation =
+              result &&
+              typeof result === 'object' &&
+              'operation' in result
+                ? (result.operation as AgentOperation)
+                : null
+            if (operation) {
+              appliedOperations.push(operation)
+            }
+            nextMessages.push(toToolMessage(toolCall.name, toolCall.id, result))
+          }
+
+          for (const patchCall of response.applyPatchCalls ?? []) {
+            const operation = await tools.applyPatchCall(patchCall)
+            appliedOperations.push(operation)
+            nextMessages.push(toToolMessage('apply_patch', patchCall.id, operation))
+          }
+
+          const stepOperations = appliedOperations.slice(operationCountBeforeStep)
+          if (stepOperations.length) {
+            appendMessage({
+              id: createId('msg'),
+              role: 'assistant',
+              kind: 'operations',
+              operations: stepOperations,
+              createdAt: now(),
+            })
+          }
+
+          if (response.final || (!response.toolCalls?.length && !response.applyPatchCalls?.length)) {
+            setPendingOperations(appliedOperations)
+            setStatus('completed')
+            return
+          }
+        }
+
+        throw new Error('Agent stopped after reaching the step limit.')
+      } catch (error) {
+        appendMessage({
           id: createId('msg'),
-          role: 'assistant',
-          kind: 'text',
-          content: [
-            'Here is a **mock review response** for the current Agent panel UI.',
-            '',
-            '- Markdown text supports **bold**, `inline code`, and lists.',
-            '- The cards below include one LaTeX edit, one Summary update, and one rejected-capable removal preview.',
-            '- Approving or rejecting a card should collapse it immediately.',
-          ].join('\n'),
+          role: 'system',
+          kind: 'error',
+          content:
+            error instanceof Error ? error.message : 'Agent run failed.',
           createdAt: now(),
-        },
-        {
-          id: createId('msg'),
-          role: 'assistant',
-          kind: 'operations',
-          operations,
-          createdAt: now(),
-        },
-      ])
-      setPendingOperations(operations)
-      setStatus('waiting_confirmation')
+        })
+        setPendingOperations(appliedOperations)
+        setStatus('error')
+      }
     },
-    [context.currentDocName, status]
+    [aiConfig, appendMessage, context, status, tools]
   )
 
   const applyPendingOperations = useCallback(async () => {
-    const approvedOperations = pendingOperations.filter(
-      operation => operation.reviewDecision === 'approved'
-    )
+    appendMessage({
+      id: createId('msg'),
+      role: 'system',
+      kind: 'status',
+      content: 'Agent changes were already applied in the browser.',
+      createdAt: now(),
+    })
+    setPendingOperations([])
+    setStatus('completed')
+  }, [appendMessage])
 
-    if (!approvedOperations.length || status === 'applying') {
-      return
-    }
+  const reviewOperation = useCallback(
+    async (operationId: string, reviewDecision: 'approved' | 'rejected') => {
+      const operation = pendingOperations.find(item => item.id === operationId)
+      if (!operation || reviewDecision !== 'rejected' || !operation.rollback) {
+        return
+      }
 
-    setStatus('applying')
-    try {
-      const result = await applyAgentOperations(
-        context.projectId,
-        approvedOperations,
-        runId
-      )
-
-      setMessages(prev => [
-        ...prev,
-        {
-          id: createId('msg'),
-          role: 'system',
-          kind: 'status',
-          content: `Applied ${result.applied.length} operation(s). ${result.skipped.length} skipped, ${result.conflicts.length} conflict(s).`,
-          createdAt: now(),
-        },
-      ])
-      setPendingOperations([])
-      setStatus('completed')
-    } catch (error) {
-      setMessages(prev => [
-        ...prev,
-        {
+      try {
+        await tools.rollbackOperation(operation.rollback)
+        setPendingOperations(prev =>
+          prev.map(item =>
+            item.id === operationId
+              ? { ...item, reviewDecision, status: 'skipped' }
+              : item
+          )
+        )
+      } catch (error) {
+        appendMessage({
           id: createId('msg'),
           role: 'system',
           kind: 'error',
           content:
             error instanceof Error
               ? error.message
-              : 'Failed to apply agent operations.',
+              : 'Rollback failed because the document changed.',
           createdAt: now(),
-        },
-      ])
-      setStatus('error')
-    }
-  }, [context.projectId, pendingOperations, runId, status])
-
-  const reviewOperation = useCallback(
-    (operationId: string, reviewDecision: 'approved' | 'rejected') => {
-      const updateOperation = (operation: AgentOperation): AgentOperation =>
-        operation.id === operationId
-          ? {
-              ...operation,
-              reviewDecision,
-            }
-          : operation
-
-      setPendingOperations(prev => prev.map(updateOperation))
-      setMessages(prev =>
-        prev.map(message =>
-          message.kind === 'operations'
-            ? {
-                ...message,
-                operations: message.operations?.map(updateOperation),
-              }
-            : message
-        )
-      )
+        })
+      }
     },
-    []
+    [appendMessage, pendingOperations, tools]
   )
 
   const cancelRun = useCallback(() => {
-    setPendingOperations([])
     setStatus('cancelled')
-    setMessages(prev => [
-      ...prev,
-      {
-        id: createId('msg'),
-        role: 'system',
-        kind: 'status',
-        content: 'Agent run cancelled.',
-        createdAt: now(),
-      },
-    ])
-  }, [])
+    setPendingOperations([])
+    appendMessage({
+      id: createId('msg'),
+      role: 'system',
+      kind: 'status',
+      content: 'Agent run cancelled.',
+      createdAt: now(),
+    })
+  }, [appendMessage])
 
-  return useMemo(
-    () => ({
-      messages,
-      status,
-      pendingOperations,
-      sendMessage,
-      applyPendingOperations,
-      cancelRun,
-      reviewOperation,
-    }),
-    [
-      applyPendingOperations,
-      cancelRun,
-      messages,
-      pendingOperations,
-      reviewOperation,
-      sendMessage,
-      status,
-    ]
-  )
+  return {
+    messages,
+    status,
+    pendingOperations,
+    runId,
+    sendMessage,
+    applyPendingOperations,
+    cancelRun,
+    reviewOperation,
+  }
 }

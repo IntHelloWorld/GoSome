@@ -9,6 +9,7 @@ export type ComposerBlockType =
   | 'file'
   | 'section'
   | 'subsection'
+  | 'subsubsection'
   | 'paragraph'
   | 'figure'
   | 'table'
@@ -28,7 +29,7 @@ export interface ComposerSourceLink {
 export type ComposerBlockIdentity =
   | {
       kind: 'document'
-      id: 'doc_root'
+      id: 'doc'
     }
   | {
       kind: 'include'
@@ -93,7 +94,7 @@ export interface ComposerSourceDocument {
 }
 
 export interface SectionBlock extends ComposerBlockBase {
-  type: 'section' | 'subsection'
+  type: 'section' | 'subsection' | 'subsubsection'
   goal?: string
   claims?: string[]
 }
@@ -162,7 +163,11 @@ export function getComposerSourceIdentity(
       : null
   }
 
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     const id = getComposerIdentityId(block, 'section')
     return id
       ? {
@@ -190,7 +195,7 @@ export function createComposerBlockIdentity(
   if (block.kind === 'document') {
     return {
       kind: 'document',
-      id: 'doc_root',
+      id: 'doc',
     }
   }
 
@@ -230,7 +235,9 @@ export function ensureComposerBlockIdentity(block: ComposerBlock): ComposerBlock
           ? block.identity.kind === 'include'
             ? 'include'
             : 'file'
-          : block.type === 'section' || block.type === 'subsection'
+          : block.type === 'section' ||
+              block.type === 'subsection' ||
+              block.type === 'subsubsection'
             ? 'section'
             : 'paragraph',
     id: block.identity.id,

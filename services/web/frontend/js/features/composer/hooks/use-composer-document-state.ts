@@ -30,6 +30,8 @@ export interface ComposerDocumentState {
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
+  isBlockPendingMove: (block: ComposerBlock) => boolean
+  isMoveProjectionActive: boolean
   stats: BlockStats
 }
 
@@ -236,7 +238,10 @@ function isBlockAtProjectedDestination(
     return false
   }
 
-  return block.parentId === plan.projectedTreePatch.blockParentId
+  return (
+    block.parentId === plan.projectedTreePatch.blockParentId &&
+    block.order === plan.projectedTreePatch.blockOrder
+  )
 }
 
 function findProjectedDestinationBlock(
@@ -246,6 +251,61 @@ function findProjectedDestinationBlock(
   return Object.values(document.blocks).find(block =>
     isBlockAtProjectedDestination(block, plan)
   )
+}
+
+function getMoveBlockIdentityKey(block: ComposerBlock) {
+  return `${block.type}:${block.identity.kind}:${block.identity.id}`
+}
+
+function applyProjectedSubtreeRuntimeState(
+  blocks: Record<string, ComposerBlock>,
+  projectedMove: ComposerProjectedMove
+) {
+  const subtreeBlocks = projectedMove.subtreeBlocks
+  if (!subtreeBlocks) {
+    return
+  }
+
+  const { plan } = projectedMove
+  const sourceOffsetDelta = plan.target.insertAt - plan.source.range.from
+  const mapProjectedSourceOffset = (offset: number | undefined) =>
+    offset === undefined ? undefined : offset + sourceOffsetDelta
+
+  const subtreeBlocksByIdentity = new Map(
+    Object.values(subtreeBlocks).map(block => [
+      getMoveBlockIdentityKey(block),
+      block,
+    ])
+  )
+
+  for (const block of Object.values(blocks)) {
+    const subtreeBlock = subtreeBlocksByIdentity.get(
+      getMoveBlockIdentityKey(block)
+    )
+    if (!subtreeBlock) {
+      continue
+    }
+
+    blocks[block.id] = {
+      ...block,
+      summary: subtreeBlock.summary,
+      from: mapProjectedSourceOffset(subtreeBlock.from),
+      to: mapProjectedSourceOffset(subtreeBlock.to),
+      sourceLinks: subtreeBlock.sourceLinks.map(link =>
+        link.docId === plan.source.docId
+          ? {
+              ...link,
+              docId: plan.target.docId,
+              from: mapProjectedSourceOffset(link.from),
+              to: mapProjectedSourceOffset(link.to),
+            }
+          : link
+      ),
+      ...('syncStatus' in block && 'syncStatus' in subtreeBlock
+        ? { syncStatus: subtreeBlock.syncStatus }
+        : {}),
+    } as ComposerBlock
+  }
 }
 
 function isMoveAppliedInBaseDocument(
@@ -269,6 +329,40 @@ function isMoveAppliedInBaseDocument(
   )
 }
 
+function isMoveRuntimeStateAppliedInBaseDocument(
+  document: ComposerDocument,
+  move: ComposerProjectedMove
+) {
+  const subtreeBlocks = move.subtreeBlocks
+  if (!subtreeBlocks) {
+    return true
+  }
+
+  for (const subtreeBlock of Object.values(subtreeBlocks)) {
+    if (!('syncStatus' in subtreeBlock)) {
+      continue
+    }
+
+    const baseBlock = Object.values(document.blocks).find(
+      block => getMoveBlockIdentityKey(block) === getMoveBlockIdentityKey(subtreeBlock)
+    )
+    if (!baseBlock || !('syncStatus' in baseBlock)) {
+      continue
+    }
+
+    if (
+      subtreeBlock.summary.hasRecord &&
+      (!baseBlock.summary.hasRecord ||
+        baseBlock.summary.text !== subtreeBlock.summary.text ||
+        baseBlock.syncStatus !== subtreeBlock.syncStatus)
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
 function removeChildFromParent(
   blocks: Record<string, ComposerBlock>,
   child: ComposerBlock
@@ -289,6 +383,63 @@ function removeChildFromParent(
   )
 }
 
+function applyProjectedSubtreeDocumentPatch(
+  blocks: Record<string, ComposerBlock>,
+  rootBlockId: string,
+  plan: ComposerMovePlan
+) {
+  const sourceOffsetDelta = plan.target.insertAt - plan.source.range.from
+  const mapProjectedSourceOffset = (offset: number | undefined) =>
+    offset === undefined ? undefined : offset + sourceOffsetDelta
+
+  const visit = (blockId: string) => {
+    const block = blocks[blockId]
+    if (!block) {
+      return
+    }
+    const projectedDocId =
+      block.type === 'file' && getFileHostDocId(block) === plan.source.docId
+        ? plan.projectedTreePatch.hostDocId
+        : block.type !== 'file' && block.docId === plan.source.docId
+          ? plan.projectedTreePatch.subtreeDocId
+          : null
+
+    const projectedSourceLinks = projectedDocId
+      ? block.sourceLinks.map(link =>
+          link.docId === plan.source.docId
+            ? {
+                ...link,
+                docId: projectedDocId,
+                from: mapProjectedSourceOffset(link.from),
+                to: mapProjectedSourceOffset(link.to),
+              }
+            : link
+        )
+      : block.sourceLinks
+
+    blocks[blockId] = {
+      ...block,
+      ...(projectedDocId
+        ? {
+            sourceLinks: projectedSourceLinks,
+            from: mapProjectedSourceOffset(block.from),
+            to: mapProjectedSourceOffset(block.to),
+          }
+        : {}),
+      ...(block.type === 'file' && projectedDocId
+        ? { hostDocId: projectedDocId }
+        : {}),
+      ...(block.type !== 'file' && projectedDocId
+        ? { docId: projectedDocId }
+        : {}),
+    } as ComposerBlock
+
+    block.childIds.forEach(visit)
+  }
+
+  visit(rootBlockId)
+}
+
 function applyOptimisticMoveToDocument(
   document: ComposerDocument,
   projectedMove: ComposerProjectedMove
@@ -298,6 +449,8 @@ function applyOptimisticMoveToDocument(
   if (projectedDestinationBlock) {
     const blocks = { ...document.blocks }
     const staleDraggedBlock = blocks[plan.draggedBlockId]
+
+    applyProjectedSubtreeRuntimeState(blocks, projectedMove)
 
     if (
       staleDraggedBlock &&
@@ -345,6 +498,7 @@ function applyOptimisticMoveToDocument(
       ? { docId: plan.projectedTreePatch.subtreeDocId }
       : {}),
   }
+  applyProjectedSubtreeDocumentPatch(blocks, draggedBlock.id, plan)
 
   if (previousParentId) {
     const previousParent = blocks[previousParentId]
@@ -407,19 +561,29 @@ export function useComposerDocumentState(
       return
     }
 
-    setOptimisticMoves(prev =>
-      prev.filter(move => {
+    setOptimisticMoves(prev => {
+      let changed = false
+      const next = prev.filter(move => {
         if (move.status === 'failed') {
+          changed = true
           return false
         }
 
-        return (
+        const keepMove =
           move.status === 'pending' ||
-          !isMoveAppliedInBaseDocument(baseDocument, move.plan)
-        )
+          !isMoveAppliedInBaseDocument(baseDocument, move.plan) ||
+          !isMoveRuntimeStateAppliedInBaseDocument(baseDocument, move)
+
+        if (!keepMove) {
+          changed = true
+        }
+
+        return keepMove
       })
-    )
-  }, [baseDocument])
+
+      return changed ? next : prev
+    })
+  }, [baseDocument, optimisticMoves])
 
   const document = useMemo<ComposerDocument | null>(() => {
     if (!baseDocument) return null
@@ -525,6 +689,15 @@ export function useComposerDocumentState(
     })
   }, [])
 
+  const isBlockPendingMove = useCallback(
+    (block: ComposerBlock) =>
+      optimisticMoves.some(
+        move =>
+          move.status === 'pending' && isBlockMatchingMoveSource(block, move.plan)
+      ),
+    [optimisticMoves]
+  )
+
   const stats = useMemo(
     () => (document ? computeStats(document) : EMPTY_STATS),
     [document]
@@ -536,6 +709,8 @@ export function useComposerDocumentState(
     updateBlock,
     applyOptimisticMove,
     clearBlockPatch,
+    isBlockPendingMove,
+    isMoveProjectionActive: optimisticMoves.length > 0,
     stats,
   }
 }

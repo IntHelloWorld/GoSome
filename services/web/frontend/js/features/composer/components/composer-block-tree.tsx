@@ -18,6 +18,7 @@ import {
 interface ComposerBlockTreeProps {
   document: ComposerDocument
   getOrderedChildren: (blockId: string) => ComposerBlock[]
+  isBlockPendingMove: (block: ComposerBlock) => boolean
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onMoveBlock: (
     draggedBlockId: string,
@@ -65,6 +66,7 @@ export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
 export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   document: composerDocument,
   getOrderedChildren,
+  isBlockPendingMove,
   onUpdateBlock,
   onMoveBlock,
   moveDisabled = false,
@@ -104,7 +106,6 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   const {
     dragState,
     draggedBlock,
-    getIsPendingMoveBlock,
     handleDragStart,
     handleDragEnter,
     handleDragOver,
@@ -130,7 +131,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
               depth={depth}
               canDrag={canDragBlock(composerDocument, child)}
               isDragSource={dragState?.blockId === child.id}
-              isDropPendingSource={getIsPendingMoveBlock(child)}
+              isDropPendingSource={isBlockPendingMove(child)}
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
               onUpdateBlock={onUpdateBlock}
@@ -149,7 +150,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
     [
       dragState,
       composerDocument,
-      getIsPendingMoveBlock,
+      isBlockPendingMove,
       getOrderedChildren,
       handleDragEnter,
       handleDragOver,

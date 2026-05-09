@@ -47,6 +47,8 @@ interface ProjectBlocksContextValue {
     commit: () => void
     rollback: () => void
   }
+  isBlockPendingMove: (block: ComposerBlock) => boolean
+  isMoveProjectionActive: boolean
   markBlockTextUnsynced: (blockId: string) => Promise<void>
   generateSummary: (
     paragraphId: string,
@@ -71,6 +73,11 @@ interface ProjectBlocksContextValue {
   cancelGeneration: (paragraphId: string) => void
   deleteSummary: (paragraphId: string) => Promise<void>
   deleteSummaryInDoc: (docId: string, paragraphId: string) => Promise<void>
+  migrateSummariesToDoc: (
+    sourceDocId: string,
+    targetDocId: string,
+    paragraphIds: string[]
+  ) => Promise<void>
   saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
   createSummary: (params: {
     paragraphId: string
@@ -169,6 +176,8 @@ export const ProjectBlocksProvider: React.FC<{
     updateBlock,
     applyOptimisticMove,
     clearBlockPatch,
+    isBlockPendingMove,
+    isMoveProjectionActive,
     stats,
   } =
     useComposerDocumentState(baseDocument)
@@ -489,6 +498,55 @@ export const ProjectBlocksProvider: React.FC<{
     [activeSummaryDocId, projectId, summaryActions]
   )
 
+  const migrateSummariesToDoc = useCallback(
+    async (sourceDocId: string, targetDocId: string, paragraphIds: string[]) => {
+      if (sourceDocId === targetDocId || paragraphIds.length === 0) {
+        return
+      }
+
+      const paragraphIdSet = new Set(paragraphIds)
+      const summariesToMigrate = summaries.filter(
+        summary =>
+          summary.docId === sourceDocId &&
+          paragraphIdSet.has(summary.paragraphId)
+      )
+
+      if (summariesToMigrate.length === 0) {
+        return
+      }
+
+      await Promise.all(
+        summariesToMigrate.map(async summary => {
+          await putJSON(
+            `/project/${projectId}/docs/${targetDocId}/summaries/${summary.paragraphId}`,
+            {
+              body: {
+                summary: summary.summary,
+                sectionTitle: summary.sectionTitle,
+                sectionLevel: summary.sectionLevel,
+                from: summary.from,
+                to: summary.to,
+                language: summary.language,
+                syncStatus: summary.syncStatus,
+              },
+            }
+          )
+          await deleteJSON(
+            `/project/${projectId}/docs/${sourceDocId}/summaries/${summary.paragraphId}`
+          )
+        })
+      )
+
+      if (
+        activeSummaryDocId === sourceDocId ||
+        activeSummaryDocId === targetDocId
+      ) {
+        await summaryActions.refreshSummaries()
+      }
+    },
+    [activeSummaryDocId, projectId, summaries, summaryActions]
+  )
+
   const createSummary = useCallback(
     async (params: {
       paragraphId: string
@@ -564,6 +622,8 @@ export const ProjectBlocksProvider: React.FC<{
       updateBlock,
       applyOptimisticMove,
       clearBlockPatch,
+      isBlockPendingMove,
+      isMoveProjectionActive,
       markBlockTextUnsynced,
       generateSummary,
       generateDocument,
@@ -571,6 +631,7 @@ export const ProjectBlocksProvider: React.FC<{
       cancelGeneration,
       deleteSummary,
       deleteSummaryInDoc,
+      migrateSummariesToDoc,
       saveParagraphSummary,
       createSummary,
       createEmptySummary,
@@ -593,6 +654,8 @@ export const ProjectBlocksProvider: React.FC<{
       updateBlock,
       applyOptimisticMove,
       clearBlockPatch,
+      isBlockPendingMove,
+      isMoveProjectionActive,
       markBlockTextUnsynced,
       generateSummary,
       generateDocument,
@@ -600,6 +663,7 @@ export const ProjectBlocksProvider: React.FC<{
       cancelGeneration,
       deleteSummary,
       deleteSummaryInDoc,
+      migrateSummariesToDoc,
       saveParagraphSummary,
       createSummary,
       createEmptySummary,

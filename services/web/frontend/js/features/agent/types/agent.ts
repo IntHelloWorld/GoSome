@@ -7,6 +7,12 @@ export type AgentRunStatus =
   | 'error'
   | 'cancelled'
 
+export type PaperAgentTool =
+  | 'readSource'
+  | 'searchSource'
+  | 'editSummary'
+  | 'compile'
+
 export type AgentMessageKind =
   | 'text'
   | 'operations'
@@ -34,6 +40,7 @@ export interface AgentOperationBase {
   }>
   status?: 'proposed' | 'applying' | 'applied' | 'skipped' | 'conflict' | 'error'
   error?: string
+  rollback?: AgentRollbackOperation
 }
 
 export type AgentOperation =
@@ -70,6 +77,7 @@ export type AgentOperation =
       insert: string
       expectedVersion?: number
       expectedHash?: string
+      path?: string
     })
 
 export interface AgentChatMessage {
@@ -93,11 +101,64 @@ export interface AgentContext {
   composerOutline: Array<{
     blockId: string
     type: string
+    identity?: {
+      kind: string
+      id: string
+    }
     title?: string
     summary?: string
     docId?: string
     path?: string
+    from?: number
+    to?: number
+    childIds?: string[]
+    sourceLinks?: Array<{
+      docId: string
+      path?: string
+      from?: number
+      to?: number
+      sourceEntityId?: string
+    }>
   }>
+}
+
+export type AgentRollbackOperation =
+  | {
+      type: 'patch-doc'
+      docId: string
+      path: string
+      beforeText: string
+      afterText: string
+    }
+  | {
+      type: 'update-summary'
+      blockId: string
+      beforeSummary: string
+      afterSummary: string
+    }
+
+export interface AgentToolCall {
+  id: string
+  name: PaperAgentTool
+  input: Record<string, unknown>
+}
+
+export interface AgentApplyPatchCall {
+  id: string
+  type: 'apply_patch_call'
+  operation: {
+    type: 'update_file'
+    path: string
+    diff: string
+  }
+}
+
+export interface AgentRunTurnResponse {
+  message: string
+  toolCalls: AgentToolCall[]
+  applyPatchCalls: AgentApplyPatchCall[]
+  final: boolean
+  rawText?: string
 }
 
 export interface ApplyAgentOperationsResponse {

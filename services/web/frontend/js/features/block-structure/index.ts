@@ -30,10 +30,8 @@ export {
   createBlockParagraphId,
   findContentRegions,
   getParagraphMarkerIdChanges,
-  getLegacyMarkerIdChanges,
   isContentEndMarker,
   isContentStartMarker,
-  LEGACY_CONTENT_START_MARKER,
   parseContentStartMarker,
 } from './utils/paragraph-markers'
 export {

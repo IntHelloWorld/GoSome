@@ -1,7 +1,6 @@
 import path from 'path-browserify'
 import type { SyntaxNode, Tree } from '@lezer/common'
 import type { LatexStructureExtractor } from './latex-structure-extraction'
-import { createBlockParagraphId } from './paragraph-markers'
 import { parseLatex } from './latex-structure-extraction'
 import {
   formatIncludeMarker,
@@ -10,8 +9,7 @@ import {
   parseIncludeMarker,
   scanLines,
 } from './composer-marker-lines'
-
-const MANAGED_INCLUDE_ID = /^wf-[A-Za-z0-9_-]+$/
+import { createComposerShortIdAllocator } from './composer-block-id-pool'
 
 export interface IncludedFileMarkerMatch {
   docId: string
@@ -80,29 +78,6 @@ function resolveIncludedPath(
   }
 
   return null
-}
-
-function isManagedIncludeId(id: string) {
-  return MANAGED_INCLUDE_ID.test(id)
-}
-
-function createIncludeMarkerId() {
-  return createBlockParagraphId()
-}
-
-function createUniqueIncludeId(usedIds: Set<string>, preferredId?: string | null) {
-  if (preferredId && isManagedIncludeId(preferredId) && !usedIds.has(preferredId)) {
-    usedIds.add(preferredId)
-    return preferredId
-  }
-
-  while (true) {
-    const candidate = createIncludeMarkerId()
-    if (!usedIds.has(candidate)) {
-      usedIds.add(candidate)
-      return candidate
-    }
-  }
 }
 
 function scanIncludeMarkerLines(text: string) {
@@ -375,7 +350,8 @@ export function getIncludeMarkerFixChanges(
   text: string,
   hostPath: string,
   includedDocs: IncludeExtractorCandidate[],
-  tree?: Tree
+  tree?: Tree,
+  reservedIds: Iterable<string> = []
 ) {
   const changes: Array<{ from: number; to?: number; insert: string }> = []
   const commandLines = scanIncludeCommands(text, hostPath, includedDocs, tree)
@@ -385,7 +361,7 @@ export function getIncludeMarkerFixChanges(
     )
   )
   const attachedMarkerStarts = new Set<number>()
-  const usedIds = new Set<string>()
+  const allocator = createComposerShortIdAllocator(reservedIds)
 
   for (const commandLine of commandLines) {
     const matchedDoc = commandLine.resolvedPath
@@ -396,7 +372,7 @@ export function getIncludeMarkerFixChanges(
     }
 
     const currentId = commandLine.marker?.id
-    const nextId = createUniqueIncludeId(usedIds, currentId)
+    const nextId = allocator.claimOrAllocate(currentId, 'file')
     const insertionPoint =
       commandLine.to === text.length ? text.length : commandLine.to + 1
 

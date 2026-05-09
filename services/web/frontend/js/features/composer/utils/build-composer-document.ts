@@ -17,19 +17,22 @@ import type {
   SectionBlock,
   TableBlock,
 } from '../types/composer'
+import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 import {
-  COMPOSER_ROOT_BLOCK_ID,
-  createComposerContentBlockId,
-  createComposerIncludeFileBlockId,
-  createComposerSectionBlockId,
-  createComposerTopLevelFileBlockId,
-} from './composer-block-ids'
+  createComposerShortIdAllocator,
+  getComposerShortIdPrefix,
+  type ComposerShortIdPrefix,
+} from '@/features/block-structure/utils/composer-block-id-pool'
 
 function createEmptySummary(): ComposerSummary {
   return {
     text: '',
     hasRecord: false,
   }
+}
+
+function getSummaryKey(docId: string, paragraphId: string) {
+  return `${docId}:${paragraphId}`
 }
 
 function appendChild(
@@ -79,7 +82,15 @@ function createSourceLink(params: {
 }
 
 function getSectionBlockType(level?: number): SectionBlock['type'] {
-  return level !== undefined && level <= 3 ? 'section' : 'subsection'
+  if (level !== undefined && level <= 3) {
+    return 'section'
+  }
+
+  if (level === 4) {
+    return 'subsection'
+  }
+
+  return 'subsubsection'
 }
 
 function getParagraphBlockType(environmentType?: string): ComposerBlockType {
@@ -92,6 +103,39 @@ function getParagraphBlockType(environmentType?: string): ComposerBlockType {
   }
 
   return 'paragraph'
+}
+
+function getSourceBackedBlockId(
+  candidateId: string,
+  expectedPrefixes: ComposerShortIdPrefix | ComposerShortIdPrefix[]
+) {
+  const prefix = getComposerShortIdPrefix(candidateId)
+  if (!prefix) {
+    return null
+  }
+
+  const prefixes = Array.isArray(expectedPrefixes)
+    ? expectedPrefixes
+    : [expectedPrefixes]
+  return prefixes.includes(prefix) ? candidateId : null
+}
+
+function getUniqueBlockId(
+  blocks: Record<string, ComposerBlock>,
+  candidateId: string,
+  docId: string
+) {
+  if (!blocks[candidateId]) {
+    return candidateId
+  }
+
+  let suffix = 1
+  let nextId = `${candidateId}:${docId}`
+  while (blocks[nextId]) {
+    suffix += 1
+    nextId = `${candidateId}:${docId}:${suffix}`
+  }
+  return nextId
 }
 
 function getInitialSyncStatus(
@@ -219,9 +263,16 @@ export function buildComposerDocument(params: {
     (extractions ?? []).map(extraction => [extraction.docId, extraction])
   )
   const summariesByParagraphId = new Map(
-    (summaries ?? []).map(summary => [summary.paragraphId, summary])
+    (summaries ?? []).map(summary => [
+      getSummaryKey(summary.docId, summary.paragraphId),
+      summary,
+    ])
   )
-
+  const topLevelFileIdAllocator = createComposerShortIdAllocator(
+    (extractions ?? []).flatMap(extraction =>
+      (extraction.includedFiles ?? []).map(includedFile => includedFile.markerId)
+    )
+  )
   ;(extractions ?? []).forEach(docExtraction => {
     sourceDocuments[docExtraction.docId] = {
       docId: docExtraction.docId,
@@ -244,8 +295,12 @@ export function buildComposerDocument(params: {
     }
   }): ComposerFileBlock => {
     const { id, docExtraction, parentId, order, include } = params
+    const blockId = include ? getSourceBackedBlockId(id, 'file') : id
+    if (!blockId) {
+      throw new Error('Included file block is missing a valid short ID.')
+    }
     const fileBlock: ComposerFileBlock = {
-      id,
+      id: blockId,
       type: 'file',
       identity: include
         ? {
@@ -282,7 +337,7 @@ export function buildComposerDocument(params: {
       lastImportedAt: importedAt,
     }
 
-    blocks[id] = fileBlock
+    blocks[blockId] = fileBlock
     return fileBlock
   }
 
@@ -340,10 +395,19 @@ export function buildComposerDocument(params: {
         const type = getSectionBlockType(section.level)
         const sectionEntityId =
           section.id || `${section.level}:${section.from}:${section.title || ''}`
-        const sectionId = createComposerSectionBlockId({
-          fileInstanceId: fileBlockId,
-          sectionEntityId,
-        })
+        const sourceSectionId =
+          getSourceBackedBlockId(
+            sectionEntityId,
+            ['sec', 'subsec', 'subsubsec']
+          )
+        if (!sourceSectionId) {
+          return
+        }
+        const sectionId = getUniqueBlockId(
+          blocks,
+          sourceSectionId,
+          docExtraction.docId
+        )
 
         while (
           sectionStack.length > 0 &&
@@ -408,12 +472,8 @@ export function buildComposerDocument(params: {
           return
         }
 
-        const includedFileBlockId = createComposerIncludeFileBlockId({
-          hostDocId: docExtraction.docId,
-          includeMarkerId: item.includedFile.markerId,
-          includedDocId: item.includedFile.docId,
-        })
-        createFileBlock({
+        const includedFileBlockId = item.includedFile.markerId
+        const includedFileBlock = createFileBlock({
           id: includedFileBlockId,
           docExtraction: includedDocExtraction,
           parentId,
@@ -425,27 +485,37 @@ export function buildComposerDocument(params: {
             to: item.includedFile.to,
           },
         })
-        appendChild(blocks, parentId, includedFileBlockId)
+        appendChild(blocks, parentId, includedFileBlock.id)
         buildFileContents(
           includedDocExtraction,
-          includedFileBlockId,
+          includedFileBlock.id,
           nextDocStack
         )
         return
       }
 
       const { paragraph } = item
-      const summary = summariesByParagraphId.get(paragraph.id)
+      const summary = summariesByParagraphId.get(
+        getSummaryKey(docExtraction.docId, paragraph.id)
+      )
       const parentId =
         sectionStack.length > 0
           ? sectionStack[sectionStack.length - 1].id
           : fileBlockId
       const blockType = getParagraphBlockType(paragraph.environmentType)
-      const blockId = createComposerContentBlockId({
-        blockType,
-        fileInstanceId: fileBlockId,
-        paragraphId: paragraph.id,
-      })
+      const sourceBlockId =
+        getSourceBackedBlockId(
+          paragraph.id,
+          ['para', 'fig', 'tbl']
+        )
+      if (!sourceBlockId) {
+        return
+      }
+      const blockId = getUniqueBlockId(
+        blocks,
+        sourceBlockId,
+        docExtraction.docId
+      )
       const baseBlock = {
         id: blockId,
         type: blockType,
@@ -532,15 +602,15 @@ export function buildComposerDocument(params: {
       return
     }
 
-    const fileBlockId = createComposerTopLevelFileBlockId(docExtraction.docId)
-    createFileBlock({
+    const fileBlockId = topLevelFileIdAllocator.allocate('file')
+    const fileBlock = createFileBlock({
       id: fileBlockId,
       docExtraction,
       parentId: COMPOSER_ROOT_BLOCK_ID,
       order: getChildCount(blocks, COMPOSER_ROOT_BLOCK_ID),
     })
-    appendChild(blocks, COMPOSER_ROOT_BLOCK_ID, fileBlockId)
-    buildFileContents(docExtraction, fileBlockId, [])
+    appendChild(blocks, COMPOSER_ROOT_BLOCK_ID, fileBlock.id)
+    buildFileContents(docExtraction, fileBlock.id, [])
   })
 
   reorderChildrenBySourcePosition(blocks)

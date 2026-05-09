@@ -137,6 +137,9 @@ module.exports = Model = function (db, options) {
       if (opData.v > doc.v) {
         return callback('Op at future version')
       }
+      if (opData.meta?.strictVersion && opData.v !== doc.v) {
+        return callback('Version conflict')
+      }
 
       // Punt the transforming work back to the client if the op is too old.
       if (opData.v + options.maximumAge < doc.v) {

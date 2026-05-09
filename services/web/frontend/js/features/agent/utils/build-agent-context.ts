@@ -50,15 +50,25 @@ export function useAgentContext(): AgentContext {
     const composerOutline = Object.values(document.blocks).map(block => ({
       blockId: block.id,
       type: block.type,
+      identity: block.identity,
       title: block.title ?? block.sectionTitle,
       summary: block.summary.text,
-      docId: block.docId,
-      path: block.docId
-        ? document.sourceDocuments[block.docId]?.path
-        : undefined,
-      from: block.from,
-      to: block.to,
+      docId: block.docId ?? block.sourceLinks[0]?.docId,
+      path:
+        (block.docId && document.sourceDocuments[block.docId]?.path) ||
+        (block.sourceLinks[0]?.docId &&
+          document.sourceDocuments[block.sourceLinks[0].docId]?.path) ||
+        undefined,
+      from: block.from ?? block.sourceLinks[0]?.from,
+      to: block.to ?? block.sourceLinks[0]?.to,
       childIds: block.childIds,
+      sourceLinks: block.sourceLinks.map(link => ({
+        docId: link.docId,
+        path: document.sourceDocuments[link.docId]?.path,
+        from: link.from,
+        to: link.to,
+        sourceEntityId: link.sourceEntityId,
+      })),
     }))
 
     return {

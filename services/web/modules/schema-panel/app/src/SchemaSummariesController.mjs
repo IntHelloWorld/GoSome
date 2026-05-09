@@ -1,7 +1,7 @@
 import { Readable } from 'stream'
 import { expressify } from '@overleaf/promise-utils'
 import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
-import AiSummaryService from '../../../../app/src/AiSummaryService.mjs'
+import AiSummaryService from '../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs'
 
 async function getSummaries(req, res, next) {
   try {

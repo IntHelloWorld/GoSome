@@ -1,55 +1,45 @@
 import type { SectionInfo } from '../types/extracted-section'
-import { createBlockParagraphId } from './paragraph-markers'
 import {
   formatSectionMarker,
   getLineEnd,
   isSectionMarkerLine,
   parseSectionMarker,
-  parseStrictSectionMarker,
   scanLines,
+  type SectionMarkerKind,
 } from './composer-marker-lines'
-
-const MANAGED_SECTION_ID = /^wf-[A-Za-z0-9_-]+$/
+import { createComposerShortIdAllocator } from './composer-block-id-pool'
 
 interface SectionMarkerLine {
   from: number
   to: number
   text: string
   id: string | null
+  kind: SectionMarkerKind | null
 }
 
-function isManagedSectionId(id: string) {
-  return MANAGED_SECTION_ID.test(id)
-}
-
-function createSectionMarkerId() {
-  return createBlockParagraphId()
-}
-
-function createUniqueSectionId(usedIds: Set<string>, preferredId?: string) {
-  if (preferredId && isManagedSectionId(preferredId) && !usedIds.has(preferredId)) {
-    usedIds.add(preferredId)
-    return preferredId
+function getSectionMarkerKind(level: number): SectionMarkerKind {
+  if (level <= 3) {
+    return 'sec'
   }
 
-  while (true) {
-    const candidate = createSectionMarkerId()
-    if (!usedIds.has(candidate)) {
-      usedIds.add(candidate)
-      return candidate
-    }
+  if (level === 4) {
+    return 'subsec'
   }
+
+  return 'subsubsec'
 }
 
 function scanSectionMarkerLines(text: string) {
   const markerLines: SectionMarkerLine[] = []
   for (const line of scanLines(text)) {
     if (isSectionMarkerLine(line.text)) {
+      const marker = parseSectionMarker(line.text)
       markerLines.push({
         from: line.from,
         to: line.to,
         text: line.text,
-        id: parseStrictSectionMarker(line.text)?.id ?? null,
+        id: marker?.id ?? null,
+        kind: marker?.kind ?? null,
       })
     }
   }
@@ -93,8 +83,13 @@ function getMarkerDeletionRange(text: string, marker: SectionMarkerLine) {
   return { from, to }
 }
 
-function getMarkerInsertionText(text: string, insertionPoint: number, id: string) {
-  const markerLine = `${formatSectionMarker(id)}\n`
+function getMarkerInsertionText(
+  text: string,
+  insertionPoint: number,
+  id: string,
+  kind: SectionMarkerKind
+) {
+  const markerLine = `${formatSectionMarker(id, kind)}\n`
   if (
     insertionPoint === text.length &&
     insertionPoint > 0 &&
@@ -107,34 +102,40 @@ function getMarkerInsertionText(text: string, insertionPoint: number, id: string
 
 export function getSectionMarkerFixChanges(
   text: string,
-  sections: SectionInfo[]
+  sections: SectionInfo[],
+  reservedIds: Iterable<string> = []
 ) {
   const changes: Array<{ from: number; to?: number; insert: string }> = []
   const markerLines = scanSectionMarkerLines(text)
   const markersByLineStart = new Map(markerLines.map(marker => [marker.from, marker]))
   const attachedMarkerStarts = new Set<number>()
-  const usedIds = new Set<string>()
+  const allocator = createComposerShortIdAllocator(reservedIds)
 
   for (const section of sections) {
     const insertionPoint = getSectionMarkerInsertionPoint(text, section.to)
     const marker = markersByLineStart.get(insertionPoint)
     const currentId = marker?.id
-    const nextId = createUniqueSectionId(usedIds, currentId ?? section.id)
+    const kind = getSectionMarkerKind(section.level)
+    const nextId = allocator.claimOrAllocate(currentId ?? section.id, kind)
 
     if (!marker) {
       changes.push({
         from: insertionPoint,
-        insert: getMarkerInsertionText(text, insertionPoint, nextId),
+        insert: getMarkerInsertionText(text, insertionPoint, nextId, kind),
       })
       continue
     }
 
     attachedMarkerStarts.add(marker.from)
-    if (currentId !== nextId || marker.text.trim() !== formatSectionMarker(nextId)) {
+    if (
+      currentId !== nextId ||
+      marker.kind !== kind ||
+      marker.text.trim() !== formatSectionMarker(nextId, kind)
+    ) {
       changes.push({
         from: marker.from,
         to: marker.to,
-        insert: formatSectionMarker(nextId),
+        insert: formatSectionMarker(nextId, kind),
       })
     }
   }

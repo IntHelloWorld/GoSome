@@ -229,7 +229,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     }
 
     // 2. Delete the complete composer paragraph block from the editor.
-    // For marker-backed paragraphs this includes @content-start/@content-end.
+    // For marker-backed paragraphs this includes para_start/para_end block tags.
     const docLength = view.state.doc.length
     const docText = view.state.doc.toString()
     const composerParagraph = getComposerParagraphBlocks(view.state).find(

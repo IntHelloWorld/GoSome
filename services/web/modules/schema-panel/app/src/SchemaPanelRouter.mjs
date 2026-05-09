@@ -3,6 +3,7 @@ import logger from '@overleaf/logger'
 import SchemaSummariesController from './SchemaSummariesController.mjs'
 import ComposerController from './ComposerController.mjs'
 import AgentController from './AgentController.mjs'
+import AgentTurnController from '../../../../app/src/Features/Agent/AgentController.mjs'
 import AuthorizationMiddleware from '../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
 
 export default {
@@ -26,6 +27,12 @@ export default {
       '/project/:project_id/agent/operations/apply',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       AgentController.applyOperations
+    )
+
+    webRouter.post(
+      '/project/:project_id/agent/run-turn',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AgentTurnController.runAgentTurn
     )
 
     // Delete all summaries for a project

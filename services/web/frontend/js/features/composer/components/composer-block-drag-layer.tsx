@@ -6,6 +6,7 @@ const TYPE_ICON: Record<string, string> = {
   file: 'description',
   section: 'article',
   subsection: 'segment',
+  subsubsection: 'subject',
   paragraph: 'notes',
   figure: 'image',
   table: 'table_chart',
@@ -15,7 +16,11 @@ function getDisplayText(block: ComposerBlock): string {
   if (block.type === 'file') {
     return block.title || block.content || 'Untitled File'
   }
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === 'section' ||
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
+  ) {
     return block.title || 'Untitled Section'
   }
   if (block.type === 'paragraph') {

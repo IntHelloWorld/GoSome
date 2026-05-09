@@ -25,48 +25,13 @@ interface DragState {
   initialCursor: { x: number; y: number } | null
 }
 
-interface PendingMoveState {
-  blockId: string
-  parentId: string | null
-  order: number
-  blockType: ComposerBlock['type']
-  identityKind: ComposerBlock['identity']['kind']
-  identityId: string
-}
-
 function canTargetAcceptFirstChild(block: ComposerBlock) {
   return (
     block.type === 'file' ||
     block.type === 'section' ||
-    block.type === 'subsection'
+    block.type === 'subsection' ||
+    block.type === 'subsubsection'
   )
-}
-
-function isPendingMoveBlock(
-  block: ComposerBlock,
-  pendingMoveState: PendingMoveState | null
-) {
-  if (!pendingMoveState) {
-    return false
-  }
-
-  return (
-    block.id === pendingMoveState.blockId ||
-    (block.type === pendingMoveState.blockType &&
-      block.identity.kind === pendingMoveState.identityKind &&
-      block.identity.id === pendingMoveState.identityId)
-  )
-}
-
-function getPendingMoveState(block: ComposerBlock): PendingMoveState {
-  return {
-    blockId: block.id,
-    parentId: block.parentId ?? null,
-    order: block.order ?? 0,
-    blockType: block.type,
-    identityKind: block.identity.kind,
-    identityId: block.identity.id,
-  }
 }
 
 export function useComposerBlockDragDrop({
@@ -76,8 +41,6 @@ export function useComposerBlockDragDrop({
   onMoveBlock,
 }: ComposerBlockDragDropOptions) {
   const [dragState, setDragState] = useState<DragState | null>(null)
-  const [pendingMoveState, setPendingMoveState] =
-    useState<PendingMoveState | null>(null)
   const dragSessionIdRef = useRef(0)
   const dragStateRef = useRef<DragState | null>(null)
   const clearDragFrameRef = useRef<number | null>(null)
@@ -142,6 +105,31 @@ export function useComposerBlockDragDrop({
       return clientX >= firstChildThreshold ? 'first-child' : 'after-sibling'
     },
     []
+  )
+
+  const resolveDropSlot = useCallback(
+    (
+      draggedBlock: ComposerBlock,
+      targetBlock: ComposerBlock,
+      element: HTMLDivElement,
+      clientX: number
+    ) => {
+      const preferredSlot = getDropSlot(targetBlock, element, clientX)
+      if (canMoveBlock(document, draggedBlock, targetBlock, preferredSlot)) {
+        return preferredSlot
+      }
+
+      if (!canTargetAcceptFirstChild(targetBlock)) {
+        return null
+      }
+
+      const fallbackSlot =
+        preferredSlot === 'first-child' ? 'after-sibling' : 'first-child'
+      return canMoveBlock(document, draggedBlock, targetBlock, fallbackSlot)
+        ? fallbackSlot
+        : null
+    },
+    [document, getDropSlot]
   )
 
   const clearInvalidDropTarget = useCallback((sessionId: number) => {
@@ -217,10 +205,19 @@ export function useComposerBlockDragDrop({
       }
 
       const draggedBlock = document.blocks[currentDragState.blockId]
-      const slot = getDropSlot(block, event.currentTarget, event.clientX)
-      const isAllowed = canMoveBlock(document, draggedBlock, block, slot)
+      if (!draggedBlock) {
+        clearInvalidDropTarget(currentDragState.sessionId)
+        return
+      }
 
-      if (!isAllowed) {
+      const slot = resolveDropSlot(
+        draggedBlock,
+        block,
+        event.currentTarget,
+        event.clientX
+      )
+
+      if (!slot) {
         clearInvalidDropTarget(currentDragState.sessionId)
         return
       }
@@ -243,7 +240,7 @@ export function useComposerBlockDragDrop({
         }
       })
     },
-    [clearInvalidDropTarget, document, getDropSlot]
+    [clearInvalidDropTarget, document, resolveDropSlot]
   )
 
   const handleDragEnter = useCallback(
@@ -261,37 +258,33 @@ export function useComposerBlockDragDrop({
       }
 
       const draggedBlock = document.blocks[currentDragState.blockId]
-      const slot = getDropSlot(block, event.currentTarget, event.clientX)
 
       if (!draggedBlock) {
         setDragState(null)
         return
       }
 
-      const isAllowed = canMoveBlock(document, draggedBlock, block, slot)
+      const slot = resolveDropSlot(
+        draggedBlock,
+        block,
+        event.currentTarget,
+        event.clientX
+      )
 
-      if (!isAllowed) {
+      if (!slot) {
         setDragState(null)
         return
       }
 
       event.preventDefault()
 
-      setPendingMoveState(getPendingMoveState(draggedBlock))
-
       setDragState(current =>
         current?.sessionId === currentDragState.sessionId ? null : current
       )
 
-      try {
-        await onMoveBlock(currentDragState.blockId, block.id, slot)
-      } finally {
-        setPendingMoveState(current =>
-          current?.blockId === currentDragState.blockId ? null : current
-        )
-      }
+      await onMoveBlock(currentDragState.blockId, block.id, slot)
     },
-    [document, getDropSlot, onMoveBlock]
+    [document, onMoveBlock, resolveDropSlot]
   )
 
   const draggedBlock = useMemo(
@@ -302,8 +295,6 @@ export function useComposerBlockDragDrop({
   return {
     dragState,
     draggedBlock,
-    getIsPendingMoveBlock: (block: ComposerBlock) =>
-      isPendingMoveBlock(block, pendingMoveState),
     handleDragStart,
     handleDragEnter,
     handleDragOver,

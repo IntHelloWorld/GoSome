@@ -54,7 +54,66 @@ async function getProjectRanges(req, res) {
   }
 }
 
+async function applyComposerSourceOps(req, res) {
+  const projectId = req.params.Project_id
+  const { moveId, ops } = req.body ?? {}
+
+  if (
+    typeof moveId !== 'string' ||
+    moveId.length === 0 ||
+    !Array.isArray(ops) ||
+    ops.length < 1 ||
+    ops.length > 2
+  ) {
+    return res.sendStatus(400)
+  }
+
+  try {
+    const docIds = new Set()
+    for (const item of ops) {
+      if (
+        !item?.docId ||
+        docIds.has(item.docId) ||
+        !Number.isInteger(item.version) ||
+        item.version < 0 ||
+        !Array.isArray(item.op) ||
+        item.op.length === 0
+      ) {
+        return res.sendStatus(400)
+      }
+      docIds.add(item.docId)
+      await ProjectLocator.promises.findElement({
+        project_id: projectId,
+        element_id: item.docId,
+        type: 'doc',
+      })
+    }
+
+    const result = await DocumentUpdaterHandler.promises.applyComposerSourceOps(
+      projectId,
+      req.body
+    )
+
+    if (result?.ok === false && result.code === 'version-conflict') {
+      return res.status(409).json(result)
+    }
+    if (result?.ok === false && result.code === 'invalid-request') {
+      return res.sendStatus(400)
+    }
+
+    res.json(result)
+  } catch (error) {
+    if (error.name === 'NotFoundError') {
+      return res.sendStatus(404)
+    }
+
+    logger.err({ error, projectId }, 'error applying composer source ops')
+    res.sendStatus(500)
+  }
+}
+
 export default {
   getDoc: expressify(getDoc),
   getProjectRanges: expressify(getProjectRanges),
+  applyComposerSourceOps: expressify(applyComposerSourceOps),
 }

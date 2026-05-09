@@ -3,7 +3,10 @@ import { useEditorManagerContext } from '@/features/ide-react/context/editor-man
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
-import { getComposerIdentityId } from '@/features/composer/types/composer'
+import {
+  getComposerIdentityId,
+  type ComposerBlock,
+} from '@/features/composer/types/composer'
 import { findEntityByPath, pathInFolder } from '@/features/file-tree/util/path'
 import type { Folder } from '../../../../../types/folder'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
@@ -142,7 +145,8 @@ export function useAgentTools() {
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
-  const { blocksById, saveParagraphSummary } = useProjectBlocks()
+  const { blocksById, document: composerDocument, saveParagraphSummary } =
+    useProjectBlocks()
   const auditLogRef = useRef<AgentOperation[]>([])
 
   const resolveDocByPath = useCallback(
@@ -256,6 +260,50 @@ export function useAgentTools() {
   const runToolCall = useCallback(
     async (toolCall: AgentToolCall) => {
       if (toolCall.name === 'readSource') {
+        const inputBlockIds = Array.isArray(toolCall.input.blockIds)
+          ? toolCall.input.blockIds
+          : Array.isArray(toolCall.input.ids)
+            ? toolCall.input.ids
+            : toolCall.input.blockId
+              ? [toolCall.input.blockId]
+              : []
+        const blockIds = inputBlockIds.filter(
+          (id): id is string => typeof id === 'string'
+        )
+        if (blockIds.length > 0) {
+          const results = []
+          for (const blockId of blockIds) {
+            const block = blocksById[blockId]
+            if (!block) {
+              results.push({ blockId, error: 'Block not found.' })
+              continue
+            }
+
+            const sourceLink = block.sourceLinks[0]
+            const docId = block.docId ?? sourceLink?.docId
+            const from = block.from ?? sourceLink?.from
+            const to = block.to ?? sourceLink?.to
+            if (!docId || from === undefined || to === undefined) {
+              results.push({ blockId, error: 'Block has no source range.' })
+              continue
+            }
+
+            const path = composerDocument.sourceDocuments[docId]?.path
+            const access = await ensureSourceDocumentAccess(docId, path)
+            results.push({
+              blockId,
+              type: block.type,
+              identity: block.identity,
+              docId,
+              path,
+              from,
+              to,
+              source: access.text.slice(from, to),
+            })
+          }
+          return { blocks: results }
+        }
+
         const path = String(toolCall.input.path ?? '')
         const docId =
           typeof toolCall.input.docId === 'string' ? toolCall.input.docId : ''
@@ -268,7 +316,7 @@ export function useAgentTools() {
         if (!targetDocId) {
           return {
             error:
-              'readSource currently requires docId/path plus optional from/to in the Agent rail.',
+              'readSource requires blockIds, or docId/path plus optional from/to.',
           }
         }
 
@@ -316,7 +364,7 @@ export function useAgentTools() {
           throw new Error('editSummary requires blockId and summary.')
         }
 
-        const block = blocksById[blockId]
+        const block: ComposerBlock | undefined = blocksById[blockId]
         if (!block || block.type !== 'paragraph') {
           throw new Error('editSummary can only update paragraph blocks.')
         }
@@ -372,6 +420,7 @@ export function useAgentTools() {
     },
     [
       blocksById,
+      composerDocument.sourceDocuments,
       ensureSourceDocumentAccess,
       resolveDocByPath,
       saveParagraphSummary,
@@ -423,6 +472,12 @@ export function useAgentTools() {
   const rollbackOperation = useCallback(
     async (rollback: AgentRollbackOperation) => {
       if (rollback.type === 'update-summary') {
+        const block = blocksById[rollback.blockId]
+        if (!block || block.summary.text !== rollback.afterSummary) {
+          throw new Error(
+            'Rollback failed because the summary changed after the agent edit.'
+          )
+        }
         await saveParagraphSummary(rollback.blockId, rollback.beforeSummary)
         return
       }
@@ -441,7 +496,7 @@ export function useAgentTools() {
         access.text.slice(index + rollback.afterText.length)
       access.applyFullText(nextText)
     },
-    [ensureSourceDocumentAccess, saveParagraphSummary]
+    [blocksById, ensureSourceDocumentAccess, saveParagraphSummary]
   )
 
   return {

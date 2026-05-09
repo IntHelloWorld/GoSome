@@ -157,6 +157,10 @@ app.post('/project/:project_id/clearState', HttpController.clearProjectState)
 app.post('/project/:project_id/doc/:doc_id', HttpController.setDoc)
 app.post('/project/:project_id/doc/:doc_id/append', HttpController.appendToDoc)
 app.post(
+  '/project/:project_id/composer/source-ops',
+  HttpController.applyComposerSourceOps
+)
+app.post(
   '/project/:project_id/doc/:doc_id/flush',
   HttpController.flushDocIfLoaded
 )

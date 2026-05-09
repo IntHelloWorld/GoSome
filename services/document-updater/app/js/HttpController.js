@@ -12,6 +12,7 @@ const { getTotalSizeOfLines } = require('./Limits')
 const { StringFileData } = require('overleaf-editor-core')
 const { addTrackedDeletesToContent } = require('./Utils')
 const HistoryConversions = require('./HistoryConversions')
+const ComposerSourceOpsManager = require('./ComposerSourceOpsManager')
 
 async function getDoc(req, res) {
   let fromVersion
@@ -542,6 +543,41 @@ async function unblockProject(req, res) {
   res.json({ wasBlocked })
 }
 
+async function applyComposerSourceOps(req, res) {
+  const projectId = req.params.project_id
+
+  try {
+    const result = await ComposerSourceOpsManager.applySourceOps(
+      projectId,
+      req.body
+    )
+    res.json(result)
+  } catch (error) {
+    if (error instanceof ComposerSourceOpsManager.VersionConflictError) {
+      return res.status(409).json({
+        ok: false,
+        code: 'version-conflict',
+        docId: error.docId,
+      })
+    }
+    if (error instanceof ComposerSourceOpsManager.RestoreFailedError) {
+      return res.status(500).json({
+        ok: false,
+        code: 'restore-failed',
+        docId: error.docId,
+        restoreFailed: true,
+      })
+    }
+    if (error instanceof ComposerSourceOpsManager.ValidationError) {
+      return res.status(400).json({
+        ok: false,
+        code: 'invalid-request',
+      })
+    }
+    throw error
+  }
+}
+
 module.exports = {
   getDoc: expressify(getDoc),
   peekDoc: expressify(peekDoc),
@@ -567,4 +603,5 @@ module.exports = {
   blockProject: expressify(blockProject),
   unblockProject: expressify(unblockProject),
   getComment: expressify(getComment),
+  applyComposerSourceOps: expressify(applyComposerSourceOps),
 }
