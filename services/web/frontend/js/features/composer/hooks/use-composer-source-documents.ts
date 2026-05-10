@@ -265,6 +265,23 @@ export function useComposerSourceDocuments(params: {
     [currentDocumentRef, normalizeDocumentMarkers, openDocs, projectId]
   )
 
+  const refreshVisibleSourceDocument = useCallback(
+    async (docId: string, offset?: number) => {
+      const activeDocument = currentDocumentRef.current
+      if (activeDocument?.doc_id !== docId) {
+        return
+      }
+
+      await waitForDocumentClean(activeDocument)
+      await openDocWithId(docId, {
+        gotoOffset: offset ?? 0,
+        forceReopen: true,
+      })
+      clearProjectSourceDocumentCache(projectId, docId)
+    },
+    [currentDocumentRef, openDocWithId, projectId]
+  )
+
   const resolveLatestBlockSourceContext = useCallback(
     async (block: ComposerBlock): Promise<ResolvedBlockSourceContext> => {
       const identity = getBlockSourceIdentity(block)
@@ -399,6 +416,7 @@ export function useComposerSourceDocuments(params: {
   return {
     ensureDocReady,
     ensureSourceDocumentAccess,
+    refreshVisibleSourceDocument,
     resolveLatestBlockSourceContext,
     waitForDocsSaved,
   }

@@ -175,6 +175,7 @@ export function useComposerSourceMoves(params: {
     docId: string,
     offset?: number
   ) => Promise<ComposerSourceDocumentAccess>
+  refreshVisibleSourceDocument: (docId: string, offset?: number) => Promise<void>
   waitForDocsSaved: (
     docIds: string[],
     expectedTexts?: Map<string, string>
@@ -183,6 +184,7 @@ export function useComposerSourceMoves(params: {
   const {
     composerDocumentRef,
     ensureSourceDocumentAccess,
+    refreshVisibleSourceDocument,
     waitForDocsSaved,
   } = params
   const { projectId } = useProjectContext()
@@ -447,10 +449,20 @@ export function useComposerSourceMoves(params: {
       await postSourceOps(plan.moveId, [
         { docId: plan.source.docId, version: sourceVersion, op },
       ])
+      await refreshVisibleSourceDocument(plan.source.docId, plan.target.insertAt)
       changedDocIds.add(plan.source.docId)
+      await waitForDocsSaved(
+        [plan.source.docId],
+        new Map([[plan.source.docId, finalDocText]])
+      )
       return true
     },
-    [ensureSourceDocumentAccess, postSourceOps]
+    [
+      ensureSourceDocumentAccess,
+      postSourceOps,
+      refreshVisibleSourceDocument,
+      waitForDocsSaved,
+    ]
   )
 
   const applyCrossDocumentMovePlan = useCallback(
@@ -532,12 +544,30 @@ export function useComposerSourceMoves(params: {
         return { needsStructureRefetch: false }
       }
       await postSourceOps(plan.moveId, ops)
+      await refreshVisibleSourceDocument(plan.source.docId, plan.source.range.from)
+      await refreshVisibleSourceDocument(plan.target.docId, plan.target.insertAt)
       ops.forEach(item => changedDocIds.add(item.docId))
+      await waitForDocsSaved(
+        ops.map(item => item.docId),
+        new Map(
+          ops.map(item => [
+            item.docId,
+            item.docId === plan.source.docId
+              ? removal.nextDocText
+              : finalTargetDocText,
+          ])
+        )
+      )
       return {
         needsStructureRefetch,
       }
     },
-    [ensureSourceDocumentAccess, postSourceOps]
+    [
+      ensureSourceDocumentAccess,
+      postSourceOps,
+      refreshVisibleSourceDocument,
+      waitForDocsSaved,
+    ]
   )
 
   const restoreChangedSourceDocuments = useCallback(

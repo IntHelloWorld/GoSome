@@ -161,6 +161,7 @@ export function useComposerCommands({
     removeSection: removeExtractedSection,
     refetch: refetchProjectStructure,
     setLiveMergeSuppressed,
+    invalidateLiveExtraction,
   } = useProjectStructureContext()
   const [commandError, setCommandError] = useState<string | null>(null)
   const [commandErrorVersion, setCommandErrorVersion] = useState(0)
@@ -267,6 +268,7 @@ export function useComposerCommands({
 
               try {
                 await refetchProjectStructure()
+                invalidateLiveExtraction()
               } catch (error) {
                 console.error(
                   '[ComposerCommands] Failed to refetch structure after move:',
@@ -420,6 +422,7 @@ export function useComposerCommands({
       updateBlock,
       updateExtractedParagraph,
       updateExtractedSection,
+      invalidateLiveExtraction,
     ]
   )
 

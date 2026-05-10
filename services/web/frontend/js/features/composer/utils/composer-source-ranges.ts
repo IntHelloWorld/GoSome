@@ -1,5 +1,7 @@
 import { findContentRegions } from '@/features/block-structure/utils/paragraph-markers'
 import {
+  isBlockEnvironmentEndMarker,
+  isBlockEnvironmentStartMarker,
   isContentEndMarker,
   isContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
@@ -92,8 +94,10 @@ export function expandParagraphMarkerDeletionRange(
   const endMarkerLine = docText.slice(endMarkerLineStart, endMarkerLineEnd)
 
   if (
-    !isContentStartMarker(markerLine) ||
-    !isContentEndMarker(endMarkerLine)
+    (!isContentStartMarker(markerLine) &&
+      !isBlockEnvironmentStartMarker(markerLine)) ||
+    (!isContentEndMarker(endMarkerLine) &&
+      !isBlockEnvironmentEndMarker(endMarkerLine))
   ) {
     return null
   }

@@ -442,6 +442,12 @@ export function useProjectStructure(view: EditorView | null) {
     [normalizeDocumentMarkers, view]
   )
 
+  const invalidateLiveExtraction = useCallback(() => {
+    liveStateRef.current = createEmptyLiveProjectStructureState()
+    dirtyParagraphIdsRef.current.clear()
+    setLiveTick(t => t + 1)
+  }, [])
+
   return useMemo(
     () => ({
       extractions,
@@ -453,6 +459,7 @@ export function useProjectStructure(view: EditorView | null) {
       removeParagraph,
       removeSection,
       setLiveMergeSuppressed,
+      invalidateLiveExtraction,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     }),
@@ -466,6 +473,7 @@ export function useProjectStructure(view: EditorView | null) {
       removeParagraph,
       removeSection,
       setLiveMergeSuppressed,
+      invalidateLiveExtraction,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     ]
