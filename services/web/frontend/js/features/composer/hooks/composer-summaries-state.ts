@@ -108,30 +108,3 @@ export function createFallbackSummary(params: {
     syncStatus: params.syncStatus,
   }
 }
-
-export function createOptimisticEmptySummary(params: {
-  summaryId: string
-  docId: string
-  paragraphId: string
-  from: number
-  to: number
-  language: string
-  sectionTitle?: string
-  sectionLevel?: number
-}): ComposerSummaryDtoInternal {
-  return {
-    id: params.summaryId,
-    docId: params.docId,
-    paragraphId: params.paragraphId,
-    from: params.from,
-    to: params.to,
-    summary: '',
-    sectionTitle: params.sectionTitle,
-    sectionLevel: params.sectionLevel,
-    language: params.language,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    status: 'completed',
-    syncStatus: 'empty',
-  }
-}

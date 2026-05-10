@@ -12,6 +12,10 @@ import {
 } from './composer-summaries-state'
 import { useComposerSummaryGeneration } from './use-composer-summary-generation'
 import { useComposerSummaryMutations } from './use-composer-summary-mutations'
+import {
+  COMPOSER_SUMMARY_DELETED_EVENT,
+  isComposerSummaryDeletedEvent,
+} from '../utils/composer-summary-events'
 
 export interface ComposerSummariesActions {
   generateSummary: (params: {
@@ -110,6 +114,48 @@ export function useComposerSummaries(docId: string | null) {
   useEffect(() => {
     getSummariesForDoc()
   }, [getSummariesForDoc])
+
+  useEffect(() => {
+    const handleSummaryDeleted = (event: Event) => {
+      if (!docId || !isComposerSummaryDeletedEvent(event)) {
+        return
+      }
+
+      const {
+        projectId: eventProjectId,
+        docId: eventDocId,
+        paragraphId,
+      } = event.detail
+      if (eventProjectId !== projectId || eventDocId !== docId) {
+        return
+      }
+
+      setState(prev => {
+        if (!prev.summaries[paragraphId]) {
+          return prev
+        }
+
+        const summaries = { ...prev.summaries }
+        delete summaries[paragraphId]
+        return {
+          ...prev,
+          summaries,
+        }
+      })
+    }
+
+    window.addEventListener(
+      COMPOSER_SUMMARY_DELETED_EVENT,
+      handleSummaryDeleted
+    )
+
+    return () => {
+      window.removeEventListener(
+        COMPOSER_SUMMARY_DELETED_EVENT,
+        handleSummaryDeleted
+      )
+    }
+  }, [docId, projectId])
 
   const activeDocId = docId ?? ''
 

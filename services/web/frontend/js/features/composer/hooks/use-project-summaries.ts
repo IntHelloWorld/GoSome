@@ -2,6 +2,10 @@ import { useState, useCallback, useEffect } from 'react'
 import { getJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import type { ComposerSummaryDto } from '../types/composer-summary'
+import {
+  COMPOSER_SUMMARY_DELETED_EVENT,
+  isComposerSummaryDeletedEvent,
+} from '../utils/composer-summary-events'
 
 interface ProjectSummariesState {
   summaries: ComposerSummaryDto[]
@@ -41,6 +45,44 @@ export function useProjectSummaries() {
   useEffect(() => {
     fetchSummaries()
   }, [fetchSummaries])
+
+  useEffect(() => {
+    const handleSummaryDeleted = (event: Event) => {
+      if (!isComposerSummaryDeletedEvent(event)) {
+        return
+      }
+
+      const { projectId: eventProjectId, docId, paragraphId } = event.detail
+      if (eventProjectId !== projectId) {
+        return
+      }
+
+      setState(prev => {
+        const summaries = prev.summaries.filter(
+          summary =>
+            summary.docId !== docId || summary.paragraphId !== paragraphId
+        )
+        projectSummariesCache.set(projectId, summaries)
+
+        return {
+          ...prev,
+          summaries,
+        }
+      })
+    }
+
+    window.addEventListener(
+      COMPOSER_SUMMARY_DELETED_EVENT,
+      handleSummaryDeleted
+    )
+
+    return () => {
+      window.removeEventListener(
+        COMPOSER_SUMMARY_DELETED_EVENT,
+        handleSummaryDeleted
+      )
+    }
+  }, [projectId])
 
   return { ...state, refetch: fetchSummaries }
 }

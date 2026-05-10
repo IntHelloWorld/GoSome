@@ -36,11 +36,12 @@ export const ProjectStructureProvider: React.FC<{
 }
 
 export const ProjectStructureSyncBridge: React.FC<{
+  activationKey?: unknown
   view?: EditorView | null
-}> = ({ view }) => {
+}> = ({ activationKey, view }) => {
   const contextView = useCodeMirrorViewContext()
   const syncBridge = useContext(ProjectStructureBridgeContext)
-  const structure = useProjectStructure(view ?? contextView)
+  const structure = useProjectStructure(view ?? contextView, activationKey)
 
   useEffect(() => {
     syncBridge?.(structure)

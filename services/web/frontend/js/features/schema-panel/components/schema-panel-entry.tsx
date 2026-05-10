@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import classnames from 'classnames'
 import { EditorView } from '@codemirror/view'
 import { SchemaPanelSummary } from './schema-panel-summary'
@@ -30,40 +30,9 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   onInsertComposerParagraph,
   onDeleteEntry,
 }) => {
-  const hasReceivedInitialTopRef = useRef(false)
-  const initialTopAnimationFrameRef = useRef<number | null>(null)
   const [isHovered, setIsHovered] = useState(false)
   const [isFocusWithin, setIsFocusWithin] = useState(false)
-  const [enablePositionTransition, setEnablePositionTransition] = useState(false)
-  const [isAppearing, setIsAppearing] = useState(false)
   const insertPosRef = useRef<number>(paragraph.from)
-
-  useEffect(() => {
-    if (top === undefined || hasReceivedInitialTopRef.current) {
-      return
-    }
-
-    hasReceivedInitialTopRef.current = true
-    setIsAppearing(true)
-    setEnablePositionTransition(false)
-
-    initialTopAnimationFrameRef.current = requestAnimationFrame(() => {
-      setEnablePositionTransition(true)
-      initialTopAnimationFrameRef.current = null
-    })
-
-    const timeout = window.setTimeout(() => {
-      setIsAppearing(false)
-    }, 180)
-
-    return () => {
-      window.clearTimeout(timeout)
-      if (initialTopAnimationFrameRef.current !== null) {
-        cancelAnimationFrame(initialTopAnimationFrameRef.current)
-        initialTopAnimationFrameRef.current = null
-      }
-    }
-  }, [top])
 
   const handleMouseEnter = () => {
     setIsHovered(true)
@@ -116,7 +85,6 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     'schema-panel-entry--environment': paragraph.type === 'environment',
     'schema-panel-entry--hovered': isHovered,
     'schema-panel-entry--active': isActive,
-    'schema-panel-entry--appearing': isAppearing,
   })
 
   return (
@@ -126,7 +94,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
       style={{
         position: 'absolute',
         visibility: top === undefined ? 'hidden' : 'visible',
-        transition: enablePositionTransition ? 'top .3s, left .1s, right .1s' : 'none',
+        transition: 'top .3s, left .1s, right .1s',
         left: 0,
         right: 0,
         top: top ?? 0,

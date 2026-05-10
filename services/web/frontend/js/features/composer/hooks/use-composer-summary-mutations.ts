@@ -8,7 +8,6 @@ import {
 } from './composer-summaries-client'
 import {
   createFallbackSummary,
-  createOptimisticEmptySummary,
   removeSummaryEntry,
   type ComposerSummaries,
   type SetComposerSummariesState,
@@ -219,26 +218,6 @@ export function useComposerSummaryMutations({
     language?: string
   }) => {
     const summaryId = params.paragraphId
-    const optimisticSummary = createOptimisticEmptySummary({
-      summaryId,
-      docId,
-      paragraphId: params.paragraphId,
-      from: params.from,
-      to: params.to,
-      language: params.language || 'en',
-      sectionTitle: params.sectionTitle,
-      sectionLevel: params.sectionLevel,
-    })
-
-    setState(prev => ({
-      ...prev,
-      summaries: {
-        ...prev.summaries,
-        [summaryId]: prev.summaries[summaryId] ?? optimisticSummary,
-      },
-      error: null,
-    }))
-
     try {
       const response = await saveSummary(projectId, docId, params.paragraphId, {
         summary: '',
@@ -255,7 +234,6 @@ export function useComposerSummaryMutations({
         summaries: {
           ...prev.summaries,
           [summaryId]: {
-            ...prev.summaries[summaryId],
             ...response,
             status: 'completed',
             syncStatus: 'empty',

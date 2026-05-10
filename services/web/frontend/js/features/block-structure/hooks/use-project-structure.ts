@@ -5,6 +5,8 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
+import { deleteJSON } from '@/infrastructure/fetch-json'
+import { dispatchComposerSummaryDeleted } from '@/features/composer/utils/composer-summary-events'
 import type { DocExtraction } from '../types/document-extraction'
 import {
   createLatexStructureExtractors,
@@ -65,7 +67,27 @@ function collectReservedComposerBlockIds(
     .flatMap(([, ids]) => ids)
 }
 
-export function useProjectStructure(view: EditorView | null) {
+function getRemovedParagraphIds(
+  previousExtraction: DocExtraction | null | undefined,
+  nextExtraction: DocExtraction
+) {
+  if (!previousExtraction || previousExtraction.docId !== nextExtraction.docId) {
+    return []
+  }
+
+  const nextIds = new Set(
+    nextExtraction.paragraphs.map(paragraph => paragraph.id)
+  )
+
+  return previousExtraction.paragraphs
+    .map(paragraph => paragraph.id)
+    .filter(paragraphId => !nextIds.has(paragraphId))
+}
+
+export function useProjectStructure(
+  view: EditorView | null,
+  activationKey?: unknown
+) {
   const { projectId } = useProjectContext()
   const { getCurrentDocumentId } = useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
@@ -136,6 +158,30 @@ export function useProjectStructure(view: EditorView | null) {
     (generation = structureGenerationRef.current) => fetchStructures(generation),
     [fetchStructures]
   )
+  const deleteParagraphSummaries = useCallback(
+    (docId: string, paragraphIds: string[]) => {
+      if (paragraphIds.length === 0) {
+        return
+      }
+
+      void Promise.all(
+        paragraphIds.map(async paragraphId => {
+          try {
+            await deleteJSON(
+              `/project/${projectId}/docs/${docId}/summaries/${paragraphId}`
+            )
+            dispatchComposerSummaryDeleted({ projectId, docId, paragraphId })
+          } catch (error) {
+            console.error(
+              '[useProjectStructure] Failed to delete removed paragraph summary:',
+              error
+            )
+          }
+        })
+      )
+    },
+    [projectId]
+  )
 
   const doLiveExtract = useCallback((editorView: EditorView) => {
     const docId = getDocIdRef.current()
@@ -195,6 +241,10 @@ export function useProjectStructure(view: EditorView | null) {
       sections,
       paragraphs,
     }
+    const removedParagraphIds = getRemovedParagraphIds(
+      prev.extraction,
+      nextExtraction
+    )
 
     liveStateRef.current = {
       generation,
@@ -207,8 +257,9 @@ export function useProjectStructure(view: EditorView | null) {
     projectBlockIdRegistryRef.current = new Map(
       projectBlockIdRegistryRef.current
     ).set(docId, collectComposerBlockIdsFromExtraction(nextExtraction))
+    deleteParagraphSummaries(docId, removedParagraphIds)
     setLiveTick(t => t + 1)
-  }, [])
+  }, [deleteParagraphSummaries])
 
   const normalizeDocumentMarkers = useCallback((editorView: EditorView) => {
     const currentDocId = getDocIdRef.current()
@@ -310,9 +361,7 @@ export function useProjectStructure(view: EditorView | null) {
 
     scheduleNormalizationPass(view)
 
-    if (view.state.doc !== liveStateRef.current.docObj) {
-      doLiveExtract(view)
-    }
+    doLiveExtract(view)
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -331,7 +380,6 @@ export function useProjectStructure(view: EditorView | null) {
       const isNormalizationChange = update.transactions.some(transaction =>
         Boolean(transaction.annotation(structureNormalizationAnnotation))
       )
-
       if (isComposerGeneratedChange) {
         const live = liveStateRef.current
         if (live.extraction) {
@@ -406,6 +454,7 @@ export function useProjectStructure(view: EditorView | null) {
     }
   }, [
     currentDocumentId,
+    activationKey,
     doLiveExtract,
     normalizeDocumentMarkers,
     projectId,

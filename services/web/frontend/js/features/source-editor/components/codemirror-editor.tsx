@@ -162,7 +162,10 @@ function CodeMirrorEditorContent() {
 
   return (
     <>
-      <ProjectStructureSyncBridge view={view} />
+      <ProjectStructureSyncBridge
+        activationKey={showComposer ? 'composer' : 'source'}
+        view={view}
+      />
       <CodemirrorOutline />
       <div className="h-100 d-flex flex-column overflow-hidden">
         {showComposer && (
