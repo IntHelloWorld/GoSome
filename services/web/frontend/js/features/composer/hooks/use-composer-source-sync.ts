@@ -20,7 +20,7 @@ export { ComposerMutationError, type ComposerMutationErrorCode }
 export type { ComposerMutationResult, ComposerSourceMutation }
 
 export function useComposerSourceSync(document: ComposerDocument | null) {
-  const { openDoc, openDocWithId, openDocs } = useEditorManagerContext()
+  const { openDocWithId, openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const { normalizeDocumentMarkers } = useProjectStructureContext()
   const { deleteSummaryInDoc } = useProjectBlocks()
@@ -38,12 +38,10 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
   const {
     ensureSourceDocumentAccess,
     refreshVisibleSourceDocument,
-    resolveLatestBlockSourceContext,
+    resolveLatestBlockSourceAccess,
     waitForDocsSaved,
   } = useComposerSourceDocuments({
-    composerDocumentRef,
     currentDocumentRef,
-    openDoc,
     openDocWithId,
     openDocs,
     normalizeDocumentMarkers,
@@ -52,7 +50,8 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
   const applyMutation = useComposerSourceMutations({
     composerDocumentRef,
     deleteSummaryInDoc,
-    resolveLatestBlockSourceContext,
+    refreshVisibleSourceDocument,
+    resolveLatestBlockSourceAccess,
     waitForDocsSaved,
   })
 

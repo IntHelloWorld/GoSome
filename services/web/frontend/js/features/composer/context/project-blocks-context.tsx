@@ -17,6 +17,7 @@ import {
 import type { ComposerSummarySyncStatus } from '../types/composer-summary'
 import { useProjectSummaries } from '../hooks/use-project-summaries'
 import { useComposerSummaries } from '../hooks/use-composer-summaries'
+import { saveSummary } from '../hooks/composer-summaries-client'
 import type { SummaryView } from '@/features/schema-panel/utils/project-block-views'
 import {
   useComposerDocumentState,
@@ -333,52 +334,25 @@ export const ProjectBlocksProvider: React.FC<{
       }
       const trimmedSummary = nextSummary.trim()
 
-      if (docId === currentDocumentId) {
-        const existingSummary = localSummaries[summaryId]
-        if (existingSummary) {
-          await summaryActions.updateSummary({
-            summaryId,
-            summary: trimmedSummary,
-            sectionTitle: block.sectionTitle,
-            sectionLevel: block.sectionLevel,
-            from: sourceLink.from,
-            to: sourceLink.to,
-            syncStatus: 'summary_unsynced',
-          })
-        } else {
-          await summaryActions.createSummary({
-            paragraphId: summaryId,
-            summary: trimmedSummary,
-            sectionTitle: block.sectionTitle,
-            sectionLevel: block.sectionLevel,
-            from: sourceLink.from ?? 0,
-            to: sourceLink.to ?? 0,
-            syncStatus: 'summary_unsynced',
-          })
-        }
+      const savedSummary = await saveSummary(projectId, docId, summaryId, {
+        summary: trimmedSummary,
+        sectionTitle: block.sectionTitle,
+        sectionLevel: block.sectionLevel,
+        from: sourceLink.from ?? 0,
+        to: sourceLink.to ?? 0,
+        language:
+          localSummaries[summaryId]?.language ?? block.summary.language ?? 'en',
+        syncStatus: 'summary_unsynced',
+      })
 
-        await summaryActions.setSyncStatus(summaryId, 'summary_unsynced')
+      if (docId === activeSummaryDocId) {
+        summaryActions.upsertLocalSummary(
+          summaryId,
+          savedSummary,
+          'summary_unsynced'
+        )
         clearBlockPatch(blockId)
         return
-      } else {
-        await putJSON(`/project/${projectId}/docs/${docId}/summaries/${summaryId}`, {
-          body: {
-            summary: trimmedSummary,
-            sectionTitle: block.sectionTitle,
-            sectionLevel: block.sectionLevel,
-            from: sourceLink.from ?? 0,
-            to: sourceLink.to ?? 0,
-            language: 'en',
-            syncStatus: 'summary_unsynced',
-          },
-        })
-
-        await putJSON(`/project/${projectId}/docs/${docId}/summaries/${summaryId}/sync-status`, {
-          body: {
-            syncStatus: 'summary_unsynced',
-          },
-        })
-
       }
 
       updateBlock(blockId, {
@@ -392,8 +366,8 @@ export const ProjectBlocksProvider: React.FC<{
       } as Partial<ComposerBlock>)
     },
     [
+      activeSummaryDocId,
       clearBlockPatch,
-      currentDocumentId,
       document.blocks,
       projectId,
       summaryActions,

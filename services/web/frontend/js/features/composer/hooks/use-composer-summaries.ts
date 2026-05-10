@@ -1,7 +1,10 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
-import type { ComposerSummarySyncStatus } from '../types/composer-summary'
+import type {
+  ComposerSummaryDto,
+  ComposerSummarySyncStatus,
+} from '../types/composer-summary'
 import { fetchSummaries } from './composer-summaries-client'
 import {
   type ComposerSummaries,
@@ -41,6 +44,11 @@ export interface ComposerSummariesActions {
   retry: (paragraphId: string, text: string, currentSummaryText?: string, force?: boolean, onChunk?: (chunk: string, isFirstChunk: boolean) => void) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   setSyncStatus: (paragraphId: string, status: Exclude<ComposerSummarySyncStatus, 'empty'>) => Promise<void>
+  upsertLocalSummary: (
+    summaryId: string,
+    summary: ComposerSummaryDto,
+    syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+  ) => void
   refreshSummaries: () => Promise<void>
 }
 
@@ -105,6 +113,29 @@ export function useComposerSummaries(docId: string | null) {
 
   const activeDocId = docId ?? ''
 
+  const upsertLocalSummary = useCallback(
+    (
+      summaryId: string,
+      summary: ComposerSummaryDto,
+      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+    ) => {
+      setState(prev => ({
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [summaryId]: {
+            ...summary,
+            status: 'completed',
+            syncStatus: syncStatus ?? summary.syncStatus,
+            errorTarget: undefined,
+          },
+        },
+        error: null,
+      }))
+    },
+    []
+  )
+
   const {
     generateSummary,
     generateDocument,
@@ -147,6 +178,7 @@ export function useComposerSummaries(docId: string | null) {
     retry,
     cancelGeneration,
     setSyncStatus,
+    upsertLocalSummary,
     refreshSummaries: getSummariesForDoc,
   }
 

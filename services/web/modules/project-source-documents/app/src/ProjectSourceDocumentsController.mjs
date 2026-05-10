@@ -191,6 +191,7 @@ async function getProjectSourceDocument(req, res, next) {
         name: path.posix.basename(docPath),
         path: docPath,
         content: doc.lines.join('\n'),
+        version: doc.version,
       },
     })
   } catch (error) {

@@ -25,9 +25,7 @@ import {
 } from '../utils/composer-source-ranges'
 import { createMutationError } from './composer-source-sync-errors'
 import type { ComposerMutationResult } from './use-composer-source-mutations'
-import type {
-  ComposerSourceDocumentAccess,
-} from './use-composer-source-documents'
+import type { ComposerSourceDocumentAccess } from './use-composer-source-documents'
 import { waitForDocumentClean } from './use-composer-source-documents'
 
 interface ComposerSourceOpsResult {
@@ -85,6 +83,30 @@ async function getCleanSourceText(access: ComposerSourceDocumentAccess) {
 
   await waitForDocumentClean(access.document)
   return access.document.getSnapshot() ?? access.text
+}
+
+async function getCleanSourceSnapshot(access: ComposerSourceDocumentAccess) {
+  if (!access.document) {
+    return {
+      text: access.text,
+      version: access.version,
+    }
+  }
+
+  await waitForDocumentClean(access.document)
+  const text = access.document.getSnapshot()
+  const version = access.document.getVersion()
+  if (text === undefined || version === undefined) {
+    throw createMutationError(
+      'document-not-ready',
+      'The source document is not ready.'
+    )
+  }
+
+  return {
+    text,
+    version,
+  }
 }
 
 function validateLatestMovePlanBlocks(
@@ -403,31 +425,13 @@ export function useComposerSourceMoves(params: {
   )
 
   const applySameDocumentMovePlan = useCallback(
-    async (
-      plan: ComposerMovePlan,
-      originalDocs: Map<string, string>,
-      changedDocIds: Set<string>
-    ) => {
+    async (plan: ComposerMovePlan) => {
       const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
       )
-      if (!sourceAccess.document) {
-        throw createMutationError(
-          'document-not-ready',
-          'The source document is not ready.'
-        )
-      }
-      await waitForDocumentClean(sourceAccess.document)
-      const sourceDocText = sourceAccess.document.getSnapshot()
-      const sourceVersion = sourceAccess.document.getVersion()
-      if (sourceDocText === undefined || sourceVersion === undefined) {
-        throw createMutationError(
-          'document-not-ready',
-          'The source document is not ready.'
-        )
-      }
-      originalDocs.set(plan.source.docId, sourceDocText)
+      const { text: sourceDocText, version: sourceVersion } =
+        await getCleanSourceSnapshot(sourceAccess)
 
       const finalDocText = moveSourceRangeInDocument(
         sourceDocText,
@@ -450,7 +454,6 @@ export function useComposerSourceMoves(params: {
         { docId: plan.source.docId, version: sourceVersion, op },
       ])
       await refreshVisibleSourceDocument(plan.source.docId, plan.target.insertAt)
-      changedDocIds.add(plan.source.docId)
       await waitForDocsSaved(
         [plan.source.docId],
         new Map([[plan.source.docId, finalDocText]])
@@ -466,53 +469,20 @@ export function useComposerSourceMoves(params: {
   )
 
   const applyCrossDocumentMovePlan = useCallback(
-    async (
-      plan: ComposerMovePlan,
-      originalDocs: Map<string, string>,
-      changedDocIds: Set<string>
-    ) => {
-      let needsStructureRefetch = true
+    async (plan: ComposerMovePlan) => {
       const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
       )
-      if (!sourceAccess.document) {
-        throw createMutationError(
-          'document-not-ready',
-          'The source document is not ready.'
-        )
-      }
-      await waitForDocumentClean(sourceAccess.document)
-      const sourceDocText = sourceAccess.document.getSnapshot()
-      const sourceVersion = sourceAccess.document.getVersion()
-      if (sourceDocText === undefined || sourceVersion === undefined) {
-        throw createMutationError(
-          'document-not-ready',
-          'The source document is not ready.'
-        )
-      }
-      originalDocs.set(plan.source.docId, sourceDocText)
+      const { text: sourceDocText, version: sourceVersion } =
+        await getCleanSourceSnapshot(sourceAccess)
 
       const targetAccess = await ensureSourceDocumentAccess(
         plan.target.docId,
         plan.target.insertAt
       )
-      if (!targetAccess.document) {
-        throw createMutationError(
-          'document-not-ready',
-          'The target document is not ready.'
-        )
-      }
-      await waitForDocumentClean(targetAccess.document)
-      const targetDocText = targetAccess.document.getSnapshot()
-      const targetVersion = targetAccess.document.getVersion()
-      if (targetDocText === undefined || targetVersion === undefined) {
-        throw createMutationError(
-          'document-not-ready',
-          'The target document is not ready.'
-        )
-      }
-      originalDocs.set(plan.target.docId, targetDocText)
+      const { text: targetDocText, version: targetVersion } =
+        await getCleanSourceSnapshot(targetAccess)
 
       const removal = removeSourceRange(sourceDocText, {
         from: plan.source.range.from,
@@ -546,7 +516,6 @@ export function useComposerSourceMoves(params: {
       await postSourceOps(plan.moveId, ops)
       await refreshVisibleSourceDocument(plan.source.docId, plan.source.range.from)
       await refreshVisibleSourceDocument(plan.target.docId, plan.target.insertAt)
-      ops.forEach(item => changedDocIds.add(item.docId))
       await waitForDocsSaved(
         ops.map(item => item.docId),
         new Map(
@@ -559,7 +528,7 @@ export function useComposerSourceMoves(params: {
         )
       )
       return {
-        needsStructureRefetch,
+        needsStructureRefetch: true,
       }
     },
     [
@@ -568,50 +537,6 @@ export function useComposerSourceMoves(params: {
       refreshVisibleSourceDocument,
       waitForDocsSaved,
     ]
-  )
-
-  const restoreChangedSourceDocuments = useCallback(
-    async (originalDocs: Map<string, string>, changedDocIds: Set<string>) => {
-      const restoredDocIds: string[] = []
-
-      for (const docId of changedDocIds) {
-        const originalText = originalDocs.get(docId)
-        if (originalText === undefined) {
-          continue
-        }
-
-        const restoreAccess = await ensureSourceDocumentAccess(docId)
-        restoreAccess.applyFullText(originalText)
-        restoredDocIds.push(docId)
-      }
-
-      await waitForDocsSaved(
-        restoredDocIds,
-        new Map(
-          restoredDocIds
-            .map(docId => [docId, originalDocs.get(docId)] as const)
-            .filter(
-              (entry): entry is readonly [string, string] =>
-                entry[1] !== undefined
-            )
-        )
-      )
-
-      for (const docId of restoredDocIds) {
-        const originalText = originalDocs.get(docId)
-        if (originalText === undefined) {
-          continue
-        }
-
-        const restoredAccess = await ensureSourceDocumentAccess(docId)
-        if (restoredAccess.text !== originalText) {
-          throw new Error(`Failed to verify restored source document ${docId}.`)
-        }
-      }
-
-      return restoredDocIds
-    },
-    [ensureSourceDocumentAccess, waitForDocsSaved]
   )
 
   const applyBuiltMovePlan = useCallback(
@@ -629,53 +554,17 @@ export function useComposerSourceMoves(params: {
 
       validateLatestMovePlanBlocks(latestDocument, plan)
 
-      const originalDocs = new Map<string, string>()
-      const changedDocIds = new Set<string>()
-
-      try {
-        if (plan.source.docId === plan.target.docId) {
-          const changed = await applySameDocumentMovePlan(
-            plan,
-            originalDocs,
-            changedDocIds
-          )
-          return { needsStructureRefetch: changed }
-        }
-
-        const result = await applyCrossDocumentMovePlan(
-          plan,
-          originalDocs,
-          changedDocIds
-        )
-        return result
-      } catch (error) {
-        if (changedDocIds.size > 0) {
-          try {
-            const restoredDocIds = await restoreChangedSourceDocuments(
-              originalDocs,
-              changedDocIds
-            )
-            console.warn('[ComposerSourceSync] Restored failed move source edits', {
-              moveId: plan.moveId,
-              restoredDocIds,
-            })
-          } catch (restoreError) {
-            console.error('[ComposerSourceSync] Failed to restore move source:', {
-              moveId: plan.moveId,
-              changedDocIds: Array.from(changedDocIds),
-              restoreError,
-            })
-          }
-        }
-
-        throw error
+      if (plan.source.docId === plan.target.docId) {
+        const changed = await applySameDocumentMovePlan(plan)
+        return { needsStructureRefetch: changed }
       }
+
+      return await applyCrossDocumentMovePlan(plan)
     },
     [
       applyCrossDocumentMovePlan,
       applySameDocumentMovePlan,
       composerDocumentRef,
-      restoreChangedSourceDocuments,
     ]
   )
 

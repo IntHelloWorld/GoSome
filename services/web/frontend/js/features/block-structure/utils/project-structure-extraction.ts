@@ -17,6 +17,7 @@ export interface ProjectSourceDocument {
   name: string
   path: string
   content: string
+  version?: number
   tree: Tree
   includedByDocId?: string | null
   includeCommandFrom?: number

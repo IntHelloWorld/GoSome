@@ -2,14 +2,12 @@ import { useCallback, type MutableRefObject } from 'react'
 import { EditorView } from '@codemirror/view'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
 import type { Doc } from '../../../../../types/doc'
-import { findEntityByPath } from '@/features/file-tree/util/path'
-import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useProjectContext } from '@/shared/context/project-context'
 import {
   clearProjectSourceDocumentCache,
   fetchProjectSourceDocumentFresh,
 } from '@/features/block-structure/utils/project-source-documents'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import type { ComposerBlock } from '../types/composer'
 import {
   getBlockSourceIdentity,
   getStoredSourceRange,
@@ -22,7 +20,6 @@ import {
 } from '../utils/composer-source-edits'
 import { createMutationError } from './composer-source-sync-errors'
 
-const SOURCE_DOC_READY_TIMEOUT_MS = 5000
 const SOURCE_DOC_SAVE_TIMEOUT_MS = 10000
 
 interface OpenDoc {
@@ -34,8 +31,8 @@ interface OpenDocs {
   unsavedDocs: () => OpenDoc[]
 }
 
-export interface ResolvedBlockSourceContext {
-  view: EditorView
+export interface ResolvedBlockSourceAccess {
+  access: ComposerSourceDocumentAccess
   docText: string
   range: ComposerSourceRange
 }
@@ -82,118 +79,22 @@ function joinDocument(document: DocumentContainer) {
   })
 }
 
-async function waitForDocInView(
-  getAttachedDocument: () => {
-    docId: string | null
-    viewReady: boolean
-  },
-  expectedDocId: string,
-  timeoutMs = SOURCE_DOC_READY_TIMEOUT_MS
-) {
-  const startedAt = Date.now()
-  while (true) {
-    const attachedDocument = getAttachedDocument()
-
-    if (attachedDocument.docId === expectedDocId && attachedDocument.viewReady) {
-      break
-    }
-
-    if (Date.now() - startedAt > timeoutMs) {
-      console.warn('[ComposerSourceSync] Timed out waiting for source document', {
-        expectedDocId,
-        attachedDocument,
-        elapsedMs: Date.now() - startedAt,
-      })
-      throw new Error('Timed out while loading the source document.')
-    }
-    await sleep(25)
-  }
-}
-
 export function useComposerSourceDocuments(params: {
   currentDocumentRef: MutableRefObject<DocumentContainer | null>
-  composerDocumentRef: MutableRefObject<ComposerDocument | null>
   openDocWithId: (
     docId: string,
-    options?: { gotoOffset?: number; forceReopen?: boolean }
-  ) => Promise<Doc | undefined>
-  openDoc: (
-    document: Doc,
     options?: { gotoOffset?: number; forceReopen?: boolean }
   ) => Promise<Doc | undefined>
   openDocs: OpenDocs
   normalizeDocumentMarkers: (view: EditorView) => void
 }) {
   const {
-    composerDocumentRef,
     currentDocumentRef,
     normalizeDocumentMarkers,
-    openDoc,
     openDocWithId,
     openDocs,
   } = params
-  const { fileTreeData } = useFileTreeData()
   const { projectId } = useProjectContext()
-
-  const ensureDocReady = useCallback(
-    async (docId: string, offset?: number) => {
-      const activeDocument = currentDocumentRef.current
-      const isExpectedDocAttached =
-        activeDocument?.doc_id === docId && Boolean(activeDocument?.cm6?.view)
-
-      if (!isExpectedDocAttached) {
-        const openedDoc = await openDocWithId(docId, {
-          gotoOffset: offset ?? 0,
-          forceReopen: true,
-        })
-
-        if (!openedDoc) {
-          const sourceDocument =
-            composerDocumentRef.current?.sourceDocuments[docId] ?? null
-          const lookupPath = sourceDocument?.path?.replace(/^\/+/, '') ?? null
-          const pathMatch =
-            lookupPath && fileTreeData
-              ? findEntityByPath(fileTreeData, lookupPath)
-              : null
-
-          if (pathMatch?.type === 'doc') {
-            await openDoc(pathMatch.entity, {
-              gotoOffset: offset ?? 0,
-              forceReopen: true,
-            })
-          }
-        }
-      }
-      await waitForDocInView(
-        () => {
-          const activeDocument = currentDocumentRef.current
-          return {
-            docId: activeDocument?.doc_id ?? null,
-            viewReady: Boolean(activeDocument?.cm6?.view),
-          }
-        },
-        docId
-      )
-
-      const activeView = currentDocumentRef.current?.cm6?.view
-      if (!activeView) {
-        throw new Error(
-          'The source document is not attached to the active editor yet.'
-        )
-      }
-
-      normalizeDocumentMarkers(activeView)
-      return activeView
-    },
-    [
-      composerDocumentRef,
-      currentDocumentRef,
-      fileTreeData,
-      normalizeDocumentMarkers,
-      openDoc,
-      openDocWithId,
-    ]
-  )
 
   const ensureSourceDocumentAccess = useCallback(
     async (
@@ -231,7 +132,24 @@ export function useComposerSourceDocuments(params: {
           ? activeDocument
           : openDocs.getDocument(docId)
       if (!document) {
-        throw new Error('Unable to open the source document in the background.')
+        const sourceDocument = await fetchProjectSourceDocumentFresh(
+          projectId,
+          docId
+        )
+        if (sourceDocument.version === undefined) {
+          throw new Error('The source document version is not available.')
+        }
+        return {
+          docId,
+          text: sourceDocument.content,
+          version: sourceDocument.version,
+          isVisible: false,
+          applyFullText() {
+            throw new Error(
+              'Cannot apply source text directly without an editor document.'
+            )
+          },
+        }
       }
 
       await joinDocument(document)
@@ -282,8 +200,8 @@ export function useComposerSourceDocuments(params: {
     [currentDocumentRef, openDocWithId, projectId]
   )
 
-  const resolveLatestBlockSourceContext = useCallback(
-    async (block: ComposerBlock): Promise<ResolvedBlockSourceContext> => {
+  const resolveLatestBlockSourceAccess = useCallback(
+    async (block: ComposerBlock): Promise<ResolvedBlockSourceAccess> => {
       const identity = getBlockSourceIdentity(block)
       if (!identity) {
         console.warn('[ComposerSourceSync] Block has no source identity', {
@@ -304,8 +222,29 @@ export function useComposerSourceDocuments(params: {
       const fallbackRange = getStoredSourceRange(block)
       const preferredOffset =
         fallbackRange?.docId === identity.docId ? fallbackRange.from : block.from
-      const view = await ensureDocReady(identity.docId, preferredOffset)
-      const docText = view.state.doc.toString()
+      const access = await ensureSourceDocumentAccess(
+        identity.docId,
+        preferredOffset
+      )
+      let resolvedAccess = access
+      let docText = access.text
+      if (access.document) {
+        await waitForDocumentClean(access.document)
+        const snapshot = access.document.getSnapshot()
+        const version = access.document.getVersion()
+        if (snapshot === undefined || version === undefined) {
+          throw createMutationError(
+            'document-not-ready',
+            'The source document is not ready.'
+          )
+        }
+        resolvedAccess = {
+          ...access,
+          text: snapshot,
+          version,
+        }
+        docText = snapshot
+      }
       const range = resolveCurrentBlockSourceRange(docText, block)
 
       if (!range) {
@@ -320,7 +259,6 @@ export function useComposerSourceDocuments(params: {
           resolvedIdentity: identity,
           fallbackRange,
           preferredOffset,
-          openedDocId: identity.docId,
           docTextLength: docText.length,
         })
         throw createMutationError(
@@ -330,12 +268,12 @@ export function useComposerSourceDocuments(params: {
       }
 
       return {
-        view,
+        access: resolvedAccess,
         docText,
         range,
       }
     },
-    [ensureDocReady]
+    [ensureSourceDocumentAccess]
   )
 
   const waitForDocsSaved = useCallback(
@@ -414,10 +352,9 @@ export function useComposerSourceDocuments(params: {
   )
 
   return {
-    ensureDocReady,
     ensureSourceDocumentAccess,
     refreshVisibleSourceDocument,
-    resolveLatestBlockSourceContext,
+    resolveLatestBlockSourceAccess,
     waitForDocsSaved,
   }
 }

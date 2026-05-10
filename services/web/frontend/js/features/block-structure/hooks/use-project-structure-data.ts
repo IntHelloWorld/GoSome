@@ -7,12 +7,17 @@ import type {
 } from '../types/document-extraction'
 import { buildProjectExtractions } from '../utils/project-structure-extraction'
 import { fetchProjectSourceDocuments } from '../utils/project-source-documents'
+import { normalizeProjectStructuralMarkers } from '../utils/project-structural-marker-normalization'
 
 interface ProjectStructureState {
   extractions: DocExtraction[]
   generation: number
   loading: boolean
   error: Error | null
+}
+
+interface FetchStructuresOptions {
+  fresh?: boolean
 }
 
 const projectStructureCache = new Map<string, DocExtraction[]>()
@@ -67,7 +72,7 @@ export function useProjectStructureData(
   }, [projectId, cachedExtractions])
 
   const fetchStructures = useCallback(
-    async (generation = 0) => {
+    async (generation = 0, options: FetchStructuresOptions = {}) => {
       const requestId = latestFetchRequestIdRef.current + 1
       latestFetchRequestIdRef.current = requestId
 
@@ -78,10 +83,30 @@ export function useProjectStructureData(
       }))
 
       try {
-        const docs = await fetchProjectSourceDocuments(projectId, {
-          fresh: true,
+        let docs = await fetchProjectSourceDocuments(projectId, {
+          fresh: options.fresh,
         })
-        const newExtractions = buildProjectExtractions(docs)
+        let newExtractions = buildProjectExtractions(docs)
+        let didNormalize = false
+        try {
+          didNormalize = await normalizeProjectStructuralMarkers(
+            projectId,
+            docs,
+            newExtractions
+          )
+        } catch (error) {
+          console.warn(
+            '[useProjectStructure] Failed to normalize structural markers:',
+            error
+          )
+        }
+
+        if (didNormalize) {
+          docs = await fetchProjectSourceDocuments(projectId, {
+            fresh: true,
+          })
+          newExtractions = buildProjectExtractions(docs)
+        }
 
         if (
           requestId !== latestFetchRequestIdRef.current ||
@@ -118,7 +143,7 @@ export function useProjectStructureData(
   )
 
   useEffect(() => {
-    fetchStructures()
+    fetchStructures(0, { fresh: true })
   }, [fetchStructures])
 
   const updateDocExtraction = useCallback(

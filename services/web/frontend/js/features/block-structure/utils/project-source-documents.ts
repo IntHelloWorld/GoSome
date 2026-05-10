@@ -20,6 +20,7 @@ interface ProjectSourceDocumentsResponse {
 
 type FetchedProjectSourceDocument = ProjectSourceDocumentMetadata & {
   content: string
+  version?: number
 }
 
 interface ProjectSourceDocumentResponse {
