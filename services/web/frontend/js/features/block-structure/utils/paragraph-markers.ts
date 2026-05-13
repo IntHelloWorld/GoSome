@@ -254,13 +254,11 @@ export function getBlockEnvironmentMarkerFixChanges(
   const changes: Array<{ from: number; to?: number; insert: string }> = [
     ...getTypedBlockMarkerIdChanges(text, type, reservedIds),
   ]
+  const taggedRegions = findContentRegions(text).filter(
+    region => region.type === type
+  )
   const allocator = createComposerShortIdAllocator(
-    [
-      ...reservedIds,
-      ...findContentRegions(text)
-        .filter(region => region.type === type)
-        .map(region => region.id),
-    ]
+    [...reservedIds, ...taggedRegions.map(region => region.id)]
   )
   const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
 
@@ -269,6 +267,10 @@ export function getBlockEnvironmentMarkerFixChanges(
     envName
   )) {
     const { from, to } = environment
+    if (taggedRegions.some(region => region.from <= from && region.to >= to)) {
+      continue
+    }
+
     const previousLineStart = getLineStart(text, Math.max(0, from - 1))
     const previousLineEnd = from > 0 ? getLineEnd(text, previousLineStart) : 0
     const previousLine =

@@ -198,13 +198,10 @@ export async function normalizeProjectStructuralMarkers(
   }
 
   await postSourceOps(projectId, ops)
-  for (const doc of changedDocs) {
-    normalizedDocumentHashes.set(
-      getDocNormalizationCacheKey(projectId, doc.docId),
-      hashText(doc.content)
-    )
-  }
   for (const op of ops) {
+    normalizedDocumentHashes.delete(
+      getDocNormalizationCacheKey(projectId, op.docId)
+    )
     clearProjectSourceDocumentCache(projectId, op.docId)
   }
   return true

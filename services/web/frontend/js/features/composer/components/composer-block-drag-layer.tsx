@@ -1,16 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import MaterialIcon from '@/shared/components/material-icon'
 import type { ComposerBlock } from '../types/composer'
-
-const TYPE_ICON: Record<string, string> = {
-  file: 'description',
-  section: 'article',
-  subsection: 'segment',
-  subsubsection: 'subject',
-  paragraph: 'notes',
-  figure: 'image',
-  table: 'table_chart',
-}
+import { getComposerBlockIcon } from '../utils/composer-block-icons'
 
 function getDisplayText(block: ComposerBlock): string {
   if (block.type === 'file') {
@@ -88,7 +79,7 @@ export function ComposerBlockDragLayer({
     return null
   }
 
-  const icon = TYPE_ICON[block.type] || 'notes'
+  const icon = getComposerBlockIcon(block.type)
   const displayText = getDisplayText(block).trim()
 
   return (

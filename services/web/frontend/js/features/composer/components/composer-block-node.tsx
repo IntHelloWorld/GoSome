@@ -13,6 +13,7 @@ import { useComposerOverviewSync } from '@/features/schema-panel/context/compose
 import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
 import type { ComposerBlock, ComposerSyncStatus } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
+import { getComposerBlockIcon } from '../utils/composer-block-icons'
 
 interface ComposerBlockNodeProps {
   block: ComposerBlock
@@ -28,16 +29,6 @@ interface ComposerBlockNodeProps {
   onDragEnter: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
   onDragOver: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
   onDrop: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
-}
-
-const TYPE_ICON: Record<string, string> = {
-  file: 'description',
-  section: 'article',
-  subsection: 'segment',
-  subsubsection: 'subject',
-  paragraph: 'notes',
-  figure: 'image',
-  table: 'table_chart',
 }
 
 const INDENT_PX = 16
@@ -134,7 +125,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const isCaptionBlock = block.type === 'figure' || block.type === 'table'
   const showStatus = hasStatus(block)
   const displayText = getDisplayText(block)
-  const icon = TYPE_ICON[block.type] || 'notes'
+  const icon = getComposerBlockIcon(block.type)
   const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
   const showDragHandle = canDrag
   const dragHandleTitle = t('drag')
