@@ -54,6 +54,7 @@ export function useAgentChat() {
       }
 
       const nextRunId = createId('run')
+      const appliedPatchCallIds = new Set<string>()
       const nextMessages: AgentTurnMessage[] = [
         {
           role: 'user',
@@ -82,6 +83,7 @@ export function useAgentChat() {
       try {
         for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
           const operationCountBeforeStep = appliedOperations.length
+          let stepHadFailedToolResult = false
           const response = await runAgentTurn(context.projectId, {
             system: buildAgentSystemPrompt(context),
             messages: nextMessages,
@@ -121,9 +123,31 @@ export function useAgentChat() {
           }
 
           for (const patchCall of response.applyPatchCalls ?? []) {
-            const operation = await tools.applyPatchCall(patchCall)
-            appliedOperations.push(operation)
-            nextMessages.push(toToolMessage('apply_patch', patchCall.id, operation))
+            if (appliedPatchCallIds.has(patchCall.id)) {
+              continue
+            }
+            appliedPatchCallIds.add(patchCall.id)
+            try {
+              const operation = await tools.applyPatchCall(patchCall)
+              appliedOperations.push(operation)
+              nextMessages.push(
+                toToolMessage('apply_patch', patchCall.id, {
+                  status: 'completed',
+                  operation,
+                })
+              )
+            } catch (error) {
+              stepHadFailedToolResult = true
+              nextMessages.push(
+                toToolMessage('apply_patch', patchCall.id, {
+                  status: 'failed',
+                  output:
+                    error instanceof Error
+                      ? error.message
+                      : 'Patch could not be applied.',
+                })
+              )
+            }
           }
 
           const stepOperations = appliedOperations.slice(operationCountBeforeStep)
@@ -137,7 +161,11 @@ export function useAgentChat() {
             })
           }
 
-          if (response.final || (!response.toolCalls?.length && !response.applyPatchCalls?.length)) {
+          if (
+            !stepHadFailedToolResult &&
+            (response.final ||
+              (!response.toolCalls?.length && !response.applyPatchCalls?.length))
+          ) {
             setPendingOperations(appliedOperations)
             setStatus('completed')
             return

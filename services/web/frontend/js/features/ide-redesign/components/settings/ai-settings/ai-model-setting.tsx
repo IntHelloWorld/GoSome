@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import DropdownSetting from '../dropdown-setting'
@@ -27,6 +27,12 @@ export default function AiModelSetting() {
     const isPreset = PRESET_MODELS.some(m => m.value === model)
     return isPreset ? '' : model
   })
+
+  useEffect(() => {
+    const isPreset = PRESET_MODELS.some(option => option.value === model)
+    setSelectedModel(isPreset ? model : CUSTOM_MODEL_KEY)
+    setCustomModel(isPreset ? '' : model)
+  }, [model])
 
   const handleModelChange = useCallback(
     (newModel: string) => {

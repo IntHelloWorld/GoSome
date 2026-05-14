@@ -1,5 +1,6 @@
 import { deleteJSON, getJSON, putJSON } from '@/infrastructure/fetch-json'
 import getMeta from '@/utils/meta'
+import { readStoredAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import type {
   ComposerSummaryDto,
   ComposerSummarySyncStatus,
@@ -69,9 +70,7 @@ async function withRetry<T>(
 }
 
 function getStoredAiConfig(): StoredAiConfig | undefined {
-  const model = localStorage.getItem('schema-panel-ai-model')
-  const baseUrl = localStorage.getItem('schema-panel-ai-base-url')
-  const apiKey = localStorage.getItem('schema-panel-ai-api-key')
+  const { model, baseUrl, apiKey } = readStoredAiConfig()
 
   if (!apiKey) {
     return undefined

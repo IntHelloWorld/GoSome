@@ -20,6 +20,7 @@ function buildPaperAgentTools(aiConfig) {
         docId: z.string().optional(),
         from: z.number().int().nonnegative().optional(),
         to: z.number().int().nonnegative().optional(),
+        numbered: z.boolean().optional(),
       }),
     }),
     searchSource: tool({
@@ -97,6 +98,7 @@ function normalizeToolCalls(toolCalls) {
 }
 
 function normalizeApplyPatchCalls(toolCalls, toolResults) {
+  const seenCallIds = new Set()
   const calls = normalizeToolCalls(toolCalls)
     .filter(call => call.name === 'apply_patch')
     .map(call => ({
@@ -112,12 +114,13 @@ function normalizeApplyPatchCalls(toolCalls, toolResults) {
         .filter(result => (result.toolName || result.name) === 'apply_patch')
         .map((result, index) => {
           const output = result.output || result.result || {}
+          const id =
+            result.toolCallId || result.id || output.callId || `call_${index}`
           return {
-            id: result.toolCallId || result.id || output.callId || `call_${index}`,
+            id,
             type: 'apply_patch_call',
             status: 'completed',
-            call_id:
-              result.toolCallId || result.id || output.callId || `call_${index}`,
+            call_id: id,
             operation: output.operation || result.operation,
           }
         })
@@ -125,6 +128,14 @@ function normalizeApplyPatchCalls(toolCalls, toolResults) {
 
   return [...calls, ...results]
     .filter(call => call.operation?.type === 'update_file')
+    .filter(call => {
+      const callId = call.call_id || call.id
+      if (seenCallIds.has(callId)) {
+        return false
+      }
+      seenCallIds.add(callId)
+      return true
+    })
 }
 
 export async function runTurn({ system, messages, aiConfig }) {

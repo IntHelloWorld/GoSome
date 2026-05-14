@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import Setting from '../setting'
@@ -11,6 +11,10 @@ export default function AiBaseUrlSetting() {
   const { baseUrl, setConfig } = useAiConfig()
 
   const [localValue, setLocalValue] = useState(baseUrl || DEFAULT_BASE_URL)
+
+  useEffect(() => {
+    setLocalValue(baseUrl || DEFAULT_BASE_URL)
+  }, [baseUrl])
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value || DEFAULT_BASE_URL

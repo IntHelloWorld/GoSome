@@ -105,21 +105,60 @@ function dispatchFullTextReplacement(document: DocumentContainer, nextText: stri
   document.flush()
 }
 
-function createDiffLines(diff: string): AgentOperation['diffLines'] {
+function getLineNumberAtOffset(text: string, offset: number) {
+  return text.slice(0, offset).split('\n').length
+}
+
+function numberSourceLines(source: string, startLineNumber = 1) {
+  return source
+    .split('\n')
+    .map((line, index) => `${startLineNumber + index}: ${line}`)
+    .join('\n')
+}
+
+function createDiffLines(
+  diff: string,
+  sourceText: string,
+  from: number
+): AgentOperation['diffLines'] {
+  let oldLineNumber = getLineNumberAtOffset(sourceText, from)
+  let newLineNumber = oldLineNumber
   return diff
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .filter(line => line && !line.startsWith('---') && !line.startsWith('+++'))
+    .filter(
+      line =>
+        line &&
+        !line.startsWith('@@') &&
+        !line.startsWith('---') &&
+        !line.startsWith('+++')
+    )
     .map(line => {
       if (line.startsWith('+')) {
-        return { kind: 'added' as const, content: line.slice(1) }
+        const lineNumber = newLineNumber
+        newLineNumber += 1
+        return {
+          kind: 'added' as const,
+          content: line.slice(1),
+          lineNumber,
+        }
       }
       if (line.startsWith('-')) {
-        return { kind: 'removed' as const, content: line.slice(1) }
+        const lineNumber = oldLineNumber
+        oldLineNumber += 1
+        return {
+          kind: 'removed' as const,
+          content: line.slice(1),
+          lineNumber,
+        }
       }
+      const lineNumber = newLineNumber
+      oldLineNumber += 1
+      newLineNumber += 1
       return {
         kind: 'context' as const,
         content: line.startsWith(' ') ? line.slice(1) : line,
+        lineNumber,
       }
     })
 }
@@ -260,6 +299,7 @@ export function useAgentTools() {
   const runToolCall = useCallback(
     async (toolCall: AgentToolCall) => {
       if (toolCall.name === 'readSource') {
+        const numbered = toolCall.input.numbered === true
         const inputBlockIds = Array.isArray(toolCall.input.blockIds)
           ? toolCall.input.blockIds
           : Array.isArray(toolCall.input.ids)
@@ -290,6 +330,7 @@ export function useAgentTools() {
 
             const path = composerDocument.sourceDocuments[docId]?.path
             const access = await ensureSourceDocumentAccess(docId, path)
+            const source = access.text.slice(from, to)
             results.push({
               blockId,
               type: block.type,
@@ -298,7 +339,15 @@ export function useAgentTools() {
               path,
               from,
               to,
-              source: access.text.slice(from, to),
+              source,
+              ...(numbered
+                ? {
+                    numberedSource: numberSourceLines(
+                      source,
+                      getLineNumberAtOffset(access.text, from)
+                    ),
+                  }
+                : {}),
             })
           }
           return { blocks: results }
@@ -324,15 +373,26 @@ export function useAgentTools() {
           targetDocId,
           resolved?.path ?? path
         )
+        const source =
+          from !== undefined && to !== undefined
+            ? access.text.slice(from, to)
+            : access.text
         return {
           docId: targetDocId,
           path: access.path,
           from,
           to,
-          source:
-            from !== undefined && to !== undefined
-              ? access.text.slice(from, to)
-              : access.text,
+          source,
+          ...(numbered
+            ? {
+                numberedSource: numberSourceLines(
+                  source,
+                  from === undefined
+                    ? 1
+                    : getLineNumberAtOffset(access.text, from)
+                ),
+              }
+            : {}),
         }
       }
 
@@ -454,7 +514,7 @@ export function useAgentTools() {
           type: 'latex',
           absolutePath: `/${normalizePath(call.operation.path)}`,
         },
-        diffLines: createDiffLines(call.operation.diff),
+        diffLines: createDiffLines(call.operation.diff, access.text, applied.from),
         rollback: {
           type: 'patch-doc',
           docId: resolved.docId,

@@ -15,12 +15,7 @@ export default function AiTestModelSetting() {
     } | null>(null)
 
     const testModel = useCallback(async () => {
-        // Read latest values directly from localStorage to avoid stale state
-        const currentApiKey = localStorage.getItem('schema-panel-ai-api-key')
-        const currentModel = localStorage.getItem('schema-panel-ai-model') || 'gpt-4o-mini'
-        const currentBaseUrl = localStorage.getItem('schema-panel-ai-base-url') || 'https://api.openai.com/v1'
-
-        if (!currentApiKey || !currentModel) {
+        if (!apiKey || !model) {
             setTestResult({
                 success: false,
                 message: t('ai_test_model_no_config'),
@@ -36,16 +31,16 @@ export default function AiTestModelSetting() {
         const timeoutId = setTimeout(() => controller.abort(), 5000)
 
         try {
-            const url = currentBaseUrl.replace(/\/+$/, '')
+            const url = baseUrl.replace(/\/+$/, '')
 
             const response = await fetch(`${url}/chat/completions`, {
                 method: 'POST',
                 headers: {
-                    Authorization: `Bearer ${currentApiKey}`,
+                    Authorization: `Bearer ${apiKey}`,
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    model: currentModel,
+                    model,
                     messages: [{ role: 'user', content: 'Hi' }],
                     max_tokens: 1,
                 }),
@@ -59,7 +54,7 @@ export default function AiTestModelSetting() {
                 setTestResult({
                     success: true,
                     message: t('ai_test_model_success', {
-                        model: currentModel,
+                        model,
                         time: elapsed.toString(),
                     }),
                 })
@@ -86,7 +81,7 @@ export default function AiTestModelSetting() {
         } finally {
             setTesting(false)
         }
-    }, [t])
+    }, [apiKey, baseUrl, model, t])
 
     return (
         <div className="ai-test-model-setting">

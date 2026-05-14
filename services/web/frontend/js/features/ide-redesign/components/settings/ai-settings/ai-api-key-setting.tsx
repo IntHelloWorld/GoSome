@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import Setting from '../setting'
@@ -12,6 +12,10 @@ export default function AiApiKeySetting() {
 
   const [localValue, setLocalValue] = useState(apiKey || '')
   const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    setLocalValue(apiKey || '')
+  }, [apiKey])
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalValue(e.target.value)
@@ -86,4 +90,3 @@ export default function AiApiKeySetting() {
     </div>
   )
 }
-

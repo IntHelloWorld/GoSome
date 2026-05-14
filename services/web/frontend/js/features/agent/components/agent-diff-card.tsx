@@ -11,6 +11,7 @@ interface DiffLine {
   id: string
   kind: DiffLineKind
   content: string
+  lineNumber?: number
 }
 
 function toAbsolutePath(path: string) {
@@ -65,7 +66,7 @@ function getOperationTarget(operation: AgentOperation): {
 function createDiffLines(operation: AgentOperation): DiffLine[] {
   if (operation.diffLines) {
     return operation.diffLines
-      .filter(line => !/^@@.*@@$/.test(line.content.trim()))
+      .filter(line => !line.content.trim().startsWith('@@'))
       .map((line, index) => ({
         id: `${operation.id}-diff-${index}`,
         ...line,
@@ -187,7 +188,7 @@ export function AgentDiffCard({
               key={line.id}
             >
               <span className="agent-diff-card__line-number">
-                {index + 1}
+                {line.lineNumber ?? index + 1}
               </span>
               <span className="agent-diff-card__line-prefix">
                 {line.kind === 'added'

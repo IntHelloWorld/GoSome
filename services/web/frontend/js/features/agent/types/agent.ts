@@ -37,6 +37,7 @@ export interface AgentOperationBase {
   diffLines?: Array<{
     kind: 'context' | 'added' | 'removed'
     content: string
+    lineNumber?: number
   }>
   status?: 'proposed' | 'applying' | 'applied' | 'skipped' | 'conflict' | 'error'
   error?: string
