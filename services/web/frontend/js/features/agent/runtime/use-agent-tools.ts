@@ -1,4 +1,7 @@
 import { useCallback, useRef } from 'react'
+import { Text } from '@codemirror/state'
+import { RegExpCursor, SearchQuery } from '@codemirror/search'
+import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
@@ -6,9 +9,9 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import {
   getComposerIdentityId,
   type ComposerBlock,
+  type ComposerDocument,
 } from '@/features/composer/types/composer'
-import { findEntityByPath, pathInFolder } from '@/features/file-tree/util/path'
-import type { Folder } from '../../../../../types/folder'
+import { findEntityByPath } from '@/features/file-tree/util/path'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
 import type { AnyOperation } from '../../../../../types/change'
 import type {
@@ -18,9 +21,8 @@ import type {
   AgentToolCall,
 } from '../types/agent'
 import { applyUnifiedPatchToText, parseUnifiedPatch } from './apply-patch'
-
-const MAX_SEARCH_RESULTS = 20
-const MAX_SEARCH_CHARS = 12000
+import { createRegExp } from '@/features/source-editor/utils/regexp'
+import { signalWithTimeout } from '@/utils/abort-signal'
 
 interface SourceDocumentAccess {
   docId: string
@@ -29,11 +31,30 @@ interface SourceDocumentAccess {
   applyFullText: (nextText: string) => void
 }
 
+interface BlockSourceRange {
+  block: ComposerBlock
+  docId: string
+  path: string
+  from: number
+  to: number
+}
+
+interface AgentSearchLineResult {
+  path: string
+  blockId: string
+  lineNumber: number
+  context: string
+}
+
 function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
 function normalizePath(path: string) {
+  return path.replace(/^\/+/, '')
+}
+
+function normalizeProjectPath(path: string) {
   return path.replace(/^\/+/, '')
 }
 
@@ -109,6 +130,145 @@ function getLineNumberAtOffset(text: string, offset: number) {
   return text.slice(0, offset).split('\n').length
 }
 
+function getBlockSourceRanges(
+  block: ComposerBlock,
+  sourceDocuments: ComposerDocument['sourceDocuments']
+) {
+  const ranges: Array<{
+    docId: string
+    path: string
+    from: number
+    to: number
+  }> = []
+
+  if (
+    block.docId &&
+    typeof block.from === 'number' &&
+    typeof block.to === 'number'
+  ) {
+    const path = sourceDocuments[block.docId]?.path
+    if (path) {
+      ranges.push({
+        docId: block.docId,
+        path: normalizeProjectPath(path),
+        from: block.from,
+        to: block.to,
+      })
+    }
+  }
+
+  for (const link of block.sourceLinks) {
+    if (typeof link.from !== 'number' || typeof link.to !== 'number') {
+      continue
+    }
+
+    const path = sourceDocuments[link.docId]?.path
+    if (!path) {
+      continue
+    }
+
+    ranges.push({
+      docId: link.docId,
+      path: normalizeProjectPath(path),
+      from: link.from,
+      to: link.to,
+    })
+  }
+
+  return ranges
+}
+
+function buildBlockSourceIndex(
+  blocksById: Record<string, ComposerBlock>,
+  sourceDocuments: ComposerDocument['sourceDocuments']
+) {
+  const index = new Map<string, BlockSourceRange[]>()
+
+  for (const block of Object.values(blocksById)) {
+    for (const range of getBlockSourceRanges(block, sourceDocuments)) {
+      const ranges = index.get(range.path) ?? []
+      ranges.push({ block, ...range })
+      index.set(range.path, ranges)
+    }
+  }
+
+  for (const ranges of index.values()) {
+    ranges.sort((left, right) => {
+      if (left.from !== right.from) {
+        return left.from - right.from
+      }
+      return right.to - left.to
+    })
+  }
+
+  return index
+}
+
+function findInnermostBlockRange(
+  ranges: BlockSourceRange[],
+  from: number,
+  to: number
+) {
+  let match: BlockSourceRange | undefined
+  let nearestPreceding: BlockSourceRange | undefined
+
+  for (const range of ranges) {
+    if (range.from <= from && range.to >= to) {
+      if (!match || range.to - range.from < match.to - match.from) {
+        match = range
+      }
+    }
+
+    if (range.from <= from) {
+      if (
+        !nearestPreceding ||
+        range.from > nearestPreceding.from ||
+        (range.from === nearestPreceding.from &&
+          range.to - range.from < nearestPreceding.to - nearestPreceding.from)
+      ) {
+        nearestPreceding = range
+      }
+    }
+  }
+
+  return match ?? nearestPreceding
+}
+
+function formatSearchHeader(
+  query: string,
+  caseSensitive: boolean,
+  totalMatches: number,
+  truncated: boolean
+) {
+  const flags = caseSensitive ? '' : 'i'
+  const countText = truncated
+    ? `showing ${totalMatches} matches`
+    : `${totalMatches} matches`
+
+  return `Search /${query}/${flags}: ${countText}`
+}
+
+function formatSearchResults(
+  query: string,
+  caseSensitive: boolean,
+  totalMatches: number,
+  truncated: boolean,
+  lines: AgentSearchLineResult[]
+) {
+  const output = [
+    formatSearchHeader(query, caseSensitive, totalMatches, truncated),
+    'Path | Block | Line | Text',
+  ]
+
+  for (const line of lines) {
+    output.push(
+      `${line.path} | ${line.blockId} | L${line.lineNumber} | ${line.context}`
+    )
+  }
+
+  return output.join('\n')
+}
+
 function numberSourceLines(source: string, startLineNumber = 1) {
   return source
     .split('\n')
@@ -163,24 +323,8 @@ function createDiffLines(
     })
 }
 
-function collectDocFiles(folder: Folder, root: Folder) {
-  const docs: Array<{ docId: string; path: string }> = []
-
-  const visit = (current: Folder) => {
-    current.docs.forEach(doc => {
-      const path = pathInFolder(root, doc._id)
-      if (path) {
-        docs.push({ docId: doc._id, path })
-      }
-    })
-    current.folders.forEach(visit)
-  }
-
-  visit(folder)
-  return docs
-}
-
 export function useAgentTools() {
+  const { projectSnapshot } = useProjectContext()
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
@@ -247,153 +391,145 @@ export function useAgentTools() {
   )
 
   const searchSource = useCallback(
-    async (query: string, options?: { maxResults?: number; maxChars?: number }) => {
-      if (!fileTreeData) {
-        throw new Error('Project file tree is not ready.')
-      }
+    async (
+      query: string,
+      options?: { caseSensitive?: boolean; maxResults?: number }
+    ) => {
+      const searchQuery = new SearchQuery({
+        search: query,
+        caseSensitive: options?.caseSensitive === true,
+        regexp: true,
+        literal: false,
+      })
 
-      const maxResults = Math.min(options?.maxResults ?? MAX_SEARCH_RESULTS, 50)
-      const maxChars = Math.min(options?.maxChars ?? MAX_SEARCH_CHARS, 30000)
-      const results = []
-      let usedChars = 0
+      createRegExp(searchQuery)
+      await openDocs.awaitBufferedOps(
+        signalWithTimeout(new AbortController().signal, 5000)
+      )
+      await projectSnapshot.refresh()
 
-      for (const doc of collectDocFiles(fileTreeData, fileTreeData)) {
-        const access = await ensureSourceDocumentAccess(doc.docId, doc.path)
-        const haystack = access.text
-        let offset = 0
-        while (results.length < maxResults && usedChars < maxChars) {
-          const index = haystack.toLowerCase().indexOf(query.toLowerCase(), offset)
-          if (index === -1) {
+      const blockSourceIndex = buildBlockSourceIndex(
+        blocksById,
+        composerDocument.sourceDocuments
+      )
+      const lineResults: AgentSearchLineResult[] = []
+      const seenLines = new Set<string>()
+      const maxResults = options?.maxResults
+      let matchCount = 0
+
+      for (const path of projectSnapshot.getDocPaths()) {
+        const normalizedPath = normalizeProjectPath(path)
+        const blockRanges = blockSourceIndex.get(normalizedPath)
+        if (!blockRanges?.length) {
+          continue
+        }
+
+        const content = projectSnapshot.getDocContents(path)
+        if (!content) {
+          continue
+        }
+
+        const text = Text.of(content.split('\n'))
+        const cursor = new RegExpCursor(text, searchQuery.search, {
+          ignoreCase: !searchQuery.caseSensitive,
+        })
+
+        while (!cursor.next().done) {
+          if (maxResults !== undefined && matchCount >= maxResults) {
             break
           }
 
-          const lineStart = haystack.lastIndexOf('\n', index - 1) + 1
-          const nextLineBreak = haystack.indexOf('\n', index + query.length)
-          const lineEnd = nextLineBreak === -1 ? haystack.length : nextLineBreak
-          const context = haystack.slice(lineStart, lineEnd)
-          usedChars += context.length
-          results.push({
-            docId: doc.docId,
-            path: doc.path,
-            from: index,
-            to: index + query.length,
-            context,
-          })
-          offset = index + Math.max(query.length, 1)
+          const { from, to } = cursor.value
+          const blockRange = findInnermostBlockRange(blockRanges, from, to)
+          if (!blockRange) {
+            continue
+          }
+
+          const line = text.lineAt(from)
+          const lineKey = `${normalizedPath}:${blockRange.block.id}:${line.number}`
+          if (!seenLines.has(lineKey)) {
+            seenLines.add(lineKey)
+            lineResults.push({
+              path: normalizedPath,
+              blockId: blockRange.block.id,
+              lineNumber: line.number,
+              context: line.text,
+            })
+          }
+          matchCount += 1
         }
 
-        if (results.length >= maxResults || usedChars >= maxChars) {
+        if (maxResults !== undefined && matchCount >= maxResults) {
           break
         }
       }
 
-      return {
+      return formatSearchResults(
         query,
-        results,
-        truncated: results.length >= maxResults || usedChars >= maxChars,
-      }
+        searchQuery.caseSensitive,
+        matchCount,
+        maxResults !== undefined && matchCount >= maxResults,
+        lineResults
+      )
     },
-    [ensureSourceDocumentAccess, fileTreeData]
+    [blocksById, composerDocument.sourceDocuments, openDocs, projectSnapshot]
   )
 
   const runToolCall = useCallback(
     async (toolCall: AgentToolCall) => {
       if (toolCall.name === 'readSource') {
         const numbered = toolCall.input.numbered === true
-        const inputBlockIds = Array.isArray(toolCall.input.blockIds)
-          ? toolCall.input.blockIds
-          : Array.isArray(toolCall.input.ids)
-            ? toolCall.input.ids
-            : toolCall.input.blockId
-              ? [toolCall.input.blockId]
-              : []
-        const blockIds = inputBlockIds.filter(
-          (id): id is string => typeof id === 'string'
-        )
-        if (blockIds.length > 0) {
-          const results = []
-          for (const blockId of blockIds) {
-            const block = blocksById[blockId]
-            if (!block) {
-              results.push({ blockId, error: 'Block not found.' })
-              continue
-            }
-
-            const sourceLink = block.sourceLinks[0]
-            const docId = block.docId ?? sourceLink?.docId
-            const from = block.from ?? sourceLink?.from
-            const to = block.to ?? sourceLink?.to
-            if (!docId || from === undefined || to === undefined) {
-              results.push({ blockId, error: 'Block has no source range.' })
-              continue
-            }
-
-            const path = composerDocument.sourceDocuments[docId]?.path
-            const access = await ensureSourceDocumentAccess(docId, path)
-            const source = access.text.slice(from, to)
-            results.push({
-              blockId,
-              type: block.type,
-              identity: block.identity,
-              docId,
-              path,
-              from,
-              to,
-              source,
-              ...(numbered
-                ? {
-                    numberedSource: numberSourceLines(
-                      source,
-                      getLineNumberAtOffset(access.text, from)
-                    ),
-                  }
-                : {}),
-            })
-          }
-          return { blocks: results }
-        }
-
-        const path = String(toolCall.input.path ?? '')
-        const docId =
-          typeof toolCall.input.docId === 'string' ? toolCall.input.docId : ''
-        const from =
-          typeof toolCall.input.from === 'number' ? toolCall.input.from : undefined
-        const to =
-          typeof toolCall.input.to === 'number' ? toolCall.input.to : undefined
-        const resolved = path ? resolveDocByPath(path) : null
-        const targetDocId = resolved?.docId ?? docId
-        if (!targetDocId) {
+        const blockIds = Array.isArray(toolCall.input.blockIds)
+          ? toolCall.input.blockIds.filter(
+              (id): id is string => typeof id === 'string'
+            )
+          : []
+        if (blockIds.length === 0) {
           return {
-            error:
-              'readSource requires blockIds, or docId/path plus optional from/to.',
+            error: 'readSource requires blockIds.',
           }
         }
 
-        const access = await ensureSourceDocumentAccess(
-          targetDocId,
-          resolved?.path ?? path
-        )
-        const source =
-          from !== undefined && to !== undefined
-            ? access.text.slice(from, to)
-            : access.text
-        return {
-          docId: targetDocId,
-          path: access.path,
-          from,
-          to,
-          source,
-          ...(numbered
-            ? {
-                numberedSource: numberSourceLines(
-                  source,
-                  from === undefined
-                    ? 1
-                    : getLineNumberAtOffset(access.text, from)
-                ),
-              }
-            : {}),
+        const results = []
+        for (const blockId of blockIds) {
+          const block = blocksById[blockId]
+          if (!block) {
+            results.push({ blockId, error: 'Block not found.' })
+            continue
+          }
+
+          const sourceLink = block.sourceLinks[0]
+          const docId = block.docId ?? sourceLink?.docId
+          const from = block.from ?? sourceLink?.from
+          const to = block.to ?? sourceLink?.to
+          if (!docId || from === undefined || to === undefined) {
+            results.push({ blockId, error: 'Block has no source range.' })
+            continue
+          }
+
+          const path = composerDocument.sourceDocuments[docId]?.path
+          const access = await ensureSourceDocumentAccess(docId, path)
+          const source = access.text.slice(from, to)
+          results.push({
+            blockId,
+            type: block.type,
+            identity: block.identity,
+            docId,
+            path,
+            from,
+            to,
+            source,
+            ...(numbered
+              ? {
+                  numberedSource: numberSourceLines(
+                    source,
+                    getLineNumberAtOffset(access.text, from)
+                  ),
+                }
+              : {}),
+          })
         }
+        return { blocks: results }
       }
 
       if (toolCall.name === 'searchSource') {
@@ -402,13 +538,13 @@ export function useAgentTools() {
           throw new Error('searchSource requires query.')
         }
         return await searchSource(query, {
+          caseSensitive:
+            typeof toolCall.input.caseSensitive === 'boolean'
+              ? toolCall.input.caseSensitive
+              : undefined,
           maxResults:
             typeof toolCall.input.maxResults === 'number'
               ? toolCall.input.maxResults
-              : undefined,
-          maxChars:
-            typeof toolCall.input.maxChars === 'number'
-              ? toolCall.input.maxChars
               : undefined,
         })
       }

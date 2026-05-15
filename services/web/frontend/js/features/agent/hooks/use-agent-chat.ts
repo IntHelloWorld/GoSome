@@ -29,7 +29,8 @@ function toToolMessage(
     role: 'tool',
     toolName,
     toolCallId,
-    content: JSON.stringify(result, null, 2),
+    content:
+      typeof result === 'string' ? result : JSON.stringify(result, null, 2),
   }
 }
 

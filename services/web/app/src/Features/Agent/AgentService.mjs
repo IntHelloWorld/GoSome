@@ -11,25 +11,19 @@ function buildPaperAgentTools(aiConfig) {
   return {
     readSource: tool({
       description:
-        'Read exact LaTeX source by short Composer block IDs like para1/sec1, or by document path/id and optional source range.',
+        'Read exact LaTeX source by short Composer block IDs like para1/sec1.',
       inputSchema: z.object({
-        blockIds: z.array(z.string()).optional(),
-        blockId: z.string().optional(),
-        ids: z.array(z.string()).optional(),
-        path: z.string().optional(),
-        docId: z.string().optional(),
-        from: z.number().int().nonnegative().optional(),
-        to: z.number().int().nonnegative().optional(),
+        blockIds: z.array(z.string()),
         numbered: z.boolean().optional(),
       }),
     }),
     searchSource: tool({
       description:
-        'Search LaTeX source across project documents. Results are line-bounded and capped by maxResults/maxChars.',
+        'Search LaTeX source across Composer blocks using a regular expression. Results are returned as concise text lines with path, block ID, line number, and line text.',
       inputSchema: z.object({
         query: z.string().min(1),
-        maxResults: z.number().int().positive().max(20).optional(),
-        maxChars: z.number().int().positive().max(10000).optional(),
+        caseSensitive: z.boolean().optional(),
+        maxResults: z.number().int().positive().optional(),
       }),
     }),
     editSummary: tool({
