@@ -1,0 +1,64 @@
+import { getComposerIdentityId } from '@/features/composer/types/composer'
+import type { AgentOperation, AgentToolCall } from '../../types/agent'
+import type { EditSummaryContext } from './types'
+
+export async function editSummaryTool(
+  toolCall: AgentToolCall,
+  context: EditSummaryContext
+) {
+  const { blocksById, saveParagraphSummary, createOperationId } = context
+  const blockId =
+    typeof toolCall.input.blockId === 'string' ? toolCall.input.blockId : ''
+  const summary =
+    typeof toolCall.input.summary === 'string'
+      ? toolCall.input.summary
+      : undefined
+
+  if (!blockId || summary === undefined) {
+    throw new Error('editSummary requires blockId and summary.')
+  }
+
+  const block = blocksById[blockId]
+  if (!block || block.type !== 'paragraph') {
+    throw new Error('editSummary can only update paragraph blocks.')
+  }
+
+  const paragraphId = getComposerIdentityId(block, 'paragraph')
+  if (!paragraphId) {
+    throw new Error('editSummary could not resolve the paragraph identity.')
+  }
+
+  const beforeSummary = block.summary.text
+  await saveParagraphSummary(blockId, summary)
+  const operation: AgentOperation = {
+    id: toolCall.id || createOperationId(),
+    type: 'update-summary',
+    blockId,
+    summary,
+    resources: [
+      { kind: 'composer-block', blockId, access: 'write' },
+      { kind: 'summary', paragraphId, access: 'write' },
+    ],
+    reviewDecision: 'pending',
+    status: 'applied',
+    diffTarget: {
+      type: 'summary',
+      absolutePath: `/summary/${blockId}`,
+    },
+    diffLines: [
+      { kind: 'removed', content: beforeSummary },
+      { kind: 'added', content: summary },
+    ],
+    rollback: {
+      type: 'update-summary',
+      blockId,
+      beforeSummary,
+      afterSummary: summary,
+    },
+  }
+
+  return {
+    status: 'applied',
+    operation,
+  }
+}

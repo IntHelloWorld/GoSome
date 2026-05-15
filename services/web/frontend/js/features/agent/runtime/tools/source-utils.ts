@@ -1,0 +1,99 @@
+import type { AnyOperation } from '../../../../../../types/change'
+import type { BackgroundDocument } from './types'
+
+export function createId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+export function normalizePath(path: string) {
+  return path.replace(/^\/+/, '')
+}
+
+export function normalizeProjectPath(path: string) {
+  return path.replace(/^\/+/, '')
+}
+
+export function buildReplaceOp(
+  oldText: string,
+  nextText: string
+): AnyOperation[] {
+  if (oldText === nextText) {
+    return []
+  }
+
+  let prefixLength = 0
+  const maxPrefixLength = Math.min(oldText.length, nextText.length)
+  while (
+    prefixLength < maxPrefixLength &&
+    oldText[prefixLength] === nextText[prefixLength]
+  ) {
+    prefixLength += 1
+  }
+
+  let suffixLength = 0
+  const maxSuffixLength = Math.min(
+    oldText.length - prefixLength,
+    nextText.length - prefixLength
+  )
+  while (
+    suffixLength < maxSuffixLength &&
+    oldText[oldText.length - suffixLength - 1] ===
+      nextText[nextText.length - suffixLength - 1]
+  ) {
+    suffixLength += 1
+  }
+
+  const deletedText = oldText.slice(prefixLength, oldText.length - suffixLength)
+  const insertedText = nextText.slice(prefixLength, nextText.length - suffixLength)
+  const ops: AnyOperation[] = []
+
+  if (deletedText) {
+    ops.push({ p: prefixLength, d: deletedText })
+  }
+  if (insertedText) {
+    ops.push({ p: prefixLength, i: insertedText })
+  }
+
+  return ops
+}
+
+export function joinDocument(document: BackgroundDocument) {
+  return new Promise<void>((resolve, reject) => {
+    document.join(error => {
+      if (error) {
+        reject(error)
+        return
+      }
+      resolve()
+    })
+  })
+}
+
+export function dispatchFullTextReplacement(
+  document: BackgroundDocument,
+  nextText: string
+) {
+  const snapshot = document.getSnapshot()
+  if (snapshot === undefined) {
+    throw new Error('The source document snapshot is not available.')
+  }
+
+  const ops = buildReplaceOp(snapshot, nextText)
+  if (!ops.length) {
+    return
+  }
+
+  document.submitOp(...ops)
+  document.flush()
+}
+
+export function getLineNumberAtOffset(text: string, offset: number) {
+  return text.slice(0, offset).split('\n').length
+}
+
+export function numberSourceLines(source: string, startLineNumber = 1) {
+  return source
+    .split('\n')
+    .map((line, index) => `${startLineNumber + index}: ${line}`)
+    .join('\n')
+}

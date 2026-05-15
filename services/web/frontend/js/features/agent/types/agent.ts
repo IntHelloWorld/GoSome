@@ -11,7 +11,6 @@ export type PaperAgentTool =
   | 'readSource'
   | 'searchSource'
   | 'editSummary'
-  | 'compile'
 
 export type AgentMessageKind =
   | 'text'

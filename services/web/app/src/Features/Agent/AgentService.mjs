@@ -22,7 +22,6 @@ function buildPaperAgentTools(aiConfig) {
         'Search LaTeX source across Composer blocks using a regular expression. Results are returned as concise text lines with path, block ID, line number, and line text.',
       inputSchema: z.object({
         query: z.string().min(1),
-        caseSensitive: z.boolean().optional(),
         maxResults: z.number().int().positive().optional(),
       }),
     }),
@@ -33,11 +32,6 @@ function buildPaperAgentTools(aiConfig) {
         blockId: z.string().min(1),
         summary: z.string(),
       }),
-    }),
-    compile: tool({
-      description:
-        'Reserved compile interface. Use only when the user asks to compile or verify compile state.',
-      inputSchema: z.object({}),
     }),
     apply_patch: openai.tools.applyPatch({
       execute: async ({ callId, operation }) => ({

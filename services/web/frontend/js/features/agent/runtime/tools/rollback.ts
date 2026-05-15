@@ -1,0 +1,31 @@
+import type { AgentRollbackOperation } from '../../types/agent'
+import type { RollbackContext } from './types'
+
+export async function rollbackOperationTool(
+  rollback: AgentRollbackOperation,
+  context: RollbackContext
+) {
+  const { blocksById, saveParagraphSummary, ensureSourceDocumentAccess } = context
+
+  if (rollback.type === 'update-summary') {
+    const block = blocksById[rollback.blockId]
+    if (!block || block.summary.text !== rollback.afterSummary) {
+      throw new Error(
+        'Rollback failed because the summary changed after the agent edit.'
+      )
+    }
+    await saveParagraphSummary(rollback.blockId, rollback.beforeSummary)
+    return
+  }
+
+  const access = await ensureSourceDocumentAccess(rollback.docId, rollback.path)
+  const index = access.text.indexOf(rollback.afterText)
+  if (index === -1) {
+    throw new Error('Rollback failed because the source changed after the patch.')
+  }
+  const nextText =
+    access.text.slice(0, index) +
+    rollback.beforeText +
+    access.text.slice(index + rollback.afterText.length)
+  access.applyFullText(nextText)
+}
