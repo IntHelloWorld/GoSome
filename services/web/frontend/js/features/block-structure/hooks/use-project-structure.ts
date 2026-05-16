@@ -9,11 +9,9 @@ import { deleteJSON } from '@/infrastructure/fetch-json'
 import { dispatchComposerSummaryDeleted } from '@/features/composer/utils/composer-summary-events'
 import type { DocExtraction } from '../types/document-extraction'
 import {
-  createLatexStructureExtractors,
   extractLatexStructure,
   parseLatex,
 } from '../utils/latex-structure-extraction'
-import { createIncludeStructureExtractor } from '../utils/include-markers'
 import { getMarkerNormalizationChanges } from '../utils/marker-normalization-visitor'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
@@ -201,12 +199,10 @@ export function useProjectStructure(
       text,
       tree,
       docId,
-      extractors: createLatexStructureExtractors([
-        createIncludeStructureExtractor({
-          hostPath: currentExtraction?.path ?? prev.extraction?.path ?? '',
-          candidates: getIncludeMarkerCandidates(extractionsRef.current, docId),
-        }),
-      ]),
+      includeOptions: {
+        hostPath: currentExtraction?.path ?? prev.extraction?.path ?? '',
+        candidates: getIncludeMarkerCandidates(extractionsRef.current, docId),
+      },
     })
     const sections = extraction.sections
     const paragraphs = extraction.paragraphs.map(

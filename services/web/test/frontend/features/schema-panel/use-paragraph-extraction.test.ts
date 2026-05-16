@@ -3,8 +3,10 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { latex } from '../../../../../../frontend/js/features/source-editor/languages/latex/latex-language'
-import { extractParagraphsFromMarkers, extractSectionsFromTree } from '../../../../../../frontend/js/features/schema-panel/hooks/use-paragraph-extraction'
-import type { ExtractedParagraph } from '../../../../../../frontend/js/features/schema-panel/types/schema-summary'
+import {
+  extractLatexStructure,
+  type ExtractedParagraph,
+} from '../../../../../../frontend/js/features/block-structure'
 
 /**
  * Helper: create EditorState from LaTeX string, parse tree, then extract paragraphs.
@@ -17,8 +19,11 @@ function extractParagraphs(content: string): ExtractedParagraph[] {
   const tree = ensureSyntaxTree(state, state.doc.length, 5000)
   if (!tree) throw new Error('Failed to parse syntax tree')
   const text = state.doc.toString()
-  const sections = extractSectionsFromTree(text, tree)
-  return extractParagraphsFromMarkers(text, tree, sections, 'test-doc')
+  return extractLatexStructure({
+    text,
+    tree,
+    docId: 'test-doc',
+  }).paragraphs
 }
 
 describe('Marker-Driven Paragraph Extraction', () => {
@@ -26,9 +31,9 @@ describe('Marker-Driven Paragraph Extraction', () => {
     it('should extract paragraphs from a single content region', () => {
       const content = `\\section{Introduction}
 
-% @content-start
+% para_start@blockid:para1
 This is the first paragraph.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -37,13 +42,13 @@ This is the first paragraph.
     })
 
     it('should treat entire content region as a single entry (no blank-line splitting)', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 First paragraph with some text.
 
 Second paragraph with more text.
 
 Third paragraph.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -56,15 +61,15 @@ Third paragraph.
     it('should handle multiple content regions', () => {
       const content = `\\newcommand{\\toolname}{MyTool}
 
-% @content-start
+% para_start@blockid:para1
 First region paragraph.
-% @content-end
+% para_end@blockid:para1
 
 \\definecolor{grey}{RGB}{224,224,224}
 
-% @content-start
+% para_start@blockid:para2
 Second region paragraph.
-% @content-end`
+% para_end@blockid:para2`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -86,13 +91,13 @@ This is some text without markers.
 
   describe('Content region with LaTeX commands', () => {
     it('should include inline commands in paragraph text', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 To assess the \\textbf{effectiveness} of \\toolname, we propose
 to answer the following research questions:
 \\begin{itemize}
     \\item {\\bf RQ1:} How effective is \\toolname?
 \\end{itemize}
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -106,9 +111,9 @@ to answer the following research questions:
 \\definecolor{grey}{RGB}{224,224,224}
 \\label{sec:intro}
 
-% @content-start
+% para_start@blockid:para1
 Actual paragraph content here.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -119,11 +124,11 @@ Actual paragraph content here.
 
   describe('Section command detection', () => {
     it('should set containsSectionCommand when section command is in content region', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 \\subsection{Print Debugging}
 
 Print debugging is a straightforward technique.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -134,9 +139,9 @@ Print debugging is a straightforward technique.
     })
 
     it('should not set containsSectionCommand when no section command present', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 This is plain content without any section commands.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -145,10 +150,10 @@ This is plain content without any section commands.
     })
 
     it('should detect various section command types', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 \\section{Test Section}
 Some content.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -158,18 +163,18 @@ Some content.
 
   describe('Block environment auto-extraction', () => {
     it('should auto-extract figure environments regardless of markers', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 Some text before figure.
-% @content-end
+% para_end@blockid:para1
 
 \\begin{figure}
   \\includegraphics{image.png}
   \\caption{A figure caption}
 \\end{figure}
 
-% @content-start
+% para_start@blockid:para2
 Some text after figure.
-% @content-end`
+% para_end@blockid:para2`
 
       const paragraphs = extractParagraphs(content)
       const envParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'environment')
@@ -196,15 +201,15 @@ Some text after figure.
     it('should assign sectionTitle to paragraphs based on position', () => {
       const content = `\\section{Introduction}
 
-% @content-start
+% para_start@blockid:para1
 Content under introduction.
-% @content-end
+% para_end@blockid:para1
 
 \\section{Methods}
 
-% @content-start
+% para_start@blockid:para2
 Content under methods.
-% @content-end`
+% para_end@blockid:para2`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -216,7 +221,7 @@ Content under methods.
 
   describe('Edge cases', () => {
     it('should ignore unclosed content regions', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 This paragraph has no end marker.
 It should NOT be extracted.`
 
@@ -226,12 +231,12 @@ It should NOT be extracted.`
     })
 
     it('should ignore orphan end markers', () => {
-      const content = `% @content-end
+      const content = `% para_end@blockid:para1
 Some text that should not be extracted.
 
-% @content-start
+% para_start@blockid:para2
 This should be extracted.
-% @content-end`
+% para_end@blockid:para2`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
@@ -240,31 +245,31 @@ This should be extracted.
     })
 
     it('should generate correct IDs with one entry per region', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 First paragraph.
 
 Second paragraph.
-% @content-end`
+% para_end@blockid:para1`
 
       const paragraphs = extractParagraphs(content)
       const textParas = paragraphs.filter((p: ExtractedParagraph) => p.type === 'paragraph')
       // Now only one entry per region
       expect(textParas).to.have.lengthOf(1)
-      expect(textParas[0].id).to.equal('test-doc-para-0')
+      expect(textParas[0].id).to.equal('para1')
     })
 
     it('should sort marker paragraphs and environments by position', () => {
-      const content = `% @content-start
+      const content = `% para_start@blockid:para1
 First paragraph.
-% @content-end
+% para_end@blockid:para1
 
 \\begin{figure}
   content
 \\end{figure}
 
-% @content-start
+% para_start@blockid:para2
 Second paragraph.
-% @content-end`
+% para_end@blockid:para2`
 
       const paragraphs = extractParagraphs(content)
       expect(paragraphs[0].type).to.equal('paragraph')

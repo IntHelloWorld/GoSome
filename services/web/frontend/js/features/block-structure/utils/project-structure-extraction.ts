@@ -2,14 +2,8 @@ import type {
   DocExtraction,
   IncludedFileInfo,
 } from '../types/document-extraction'
-import {
-  createLatexStructureExtractors,
-  extractLatexStructure,
-} from './latex-structure-extraction'
-import {
-  createIncludeStructureExtractor,
-  type IncludeExtractorCandidate,
-} from './include-markers'
+import { extractLatexStructure } from './latex-structure-extraction'
+import type { IncludeExtractorCandidate } from './include-markers'
 import type { Tree } from '@lezer/common'
 
 export interface ProjectSourceDocument {
@@ -53,21 +47,19 @@ export function extractSourceDocumentStructure(
   const cached = docStructureCache.get(doc.docId)
   let sections = cached?.sections
   let paragraphs = cached?.paragraphs
-  const includeExtractor = options.includeCandidates
-    ? createIncludeStructureExtractor({
+  const includeOptions = options.includeCandidates
+    ? {
         hostPath: doc.path,
         candidates: options.includeCandidates,
-      })
-    : null
+      }
+    : undefined
 
   if (!cached || cached.contentHash !== contentHash) {
     const extraction = extractLatexStructure({
       text,
       docId: doc.docId,
       tree: doc.tree,
-      extractors: includeExtractor
-        ? createLatexStructureExtractors([includeExtractor])
-        : createLatexStructureExtractors(),
+      includeOptions,
     })
     sections = extraction.sections
     paragraphs = extraction.paragraphs
@@ -90,16 +82,17 @@ export function extractSourceDocumentStructure(
     }
   }
 
-  const includeExtraction = includeExtractor
+  const includeExtraction = includeOptions
     ? extractLatexStructure({
         text,
         docId: doc.docId,
         tree: doc.tree,
-        extractors: [includeExtractor],
+        includeOptions,
         initialState: {
           sections,
           paragraphs,
         },
+        extractCore: false,
       })
     : null
 

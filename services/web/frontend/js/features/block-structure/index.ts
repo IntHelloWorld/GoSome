@@ -16,15 +16,8 @@ export type {
 } from './types/extracted-paragraph'
 export type { SectionInfo } from './types/extracted-section'
 export {
-  createLatexExtractionContext,
-  createLatexStructureExtractors,
-  coreLatexStructureExtractors,
   extractLatexStructure,
-  extractParagraphsFromMarkers,
-  extractSectionsFromTree,
-  paragraphStructureExtractor,
   parseLatex,
-  sectionStructureExtractor,
 } from './utils/latex-structure-extraction'
 export {
   createBlockParagraphId,
@@ -34,7 +27,6 @@ export {
   parseContentStartMarker,
 } from './utils/paragraph-markers'
 export {
-  createIncludeStructureExtractor,
   extractIncludedFileReferences,
   extractIncludedFileMarkers,
   findIncludedFileMarkerById,

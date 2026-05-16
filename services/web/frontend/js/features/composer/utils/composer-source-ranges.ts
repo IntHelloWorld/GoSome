@@ -14,7 +14,7 @@ import {
   resolveMoveDestination,
 } from './composer-block-move'
 import {
-  extractSectionsFromTree,
+  extractLatexStructure,
   parseLatex,
 } from '@/features/block-structure'
 
@@ -164,7 +164,10 @@ export function resolveSectionRangeFromIdentity(
 }
 
 function resolveMarkedSectionSpan(docText: string, markerId: string) {
-  const sections = extractSectionsFromTree(docText, parseLatex(docText))
+  const { sections } = extractLatexStructure({
+    text: docText,
+    tree: parseLatex(docText),
+  })
   const matchedSection = sections.find(section => section.id === markerId)
 
   if (!matchedSection) {
@@ -198,7 +201,10 @@ export function findSectionDeletionRange(
     return null
   }
 
-  const sections = extractSectionsFromTree(docText, parseLatex(docText))
+  const { sections } = extractLatexStructure({
+    text: docText,
+    tree: parseLatex(docText),
+  })
 
   const nextSection = sections.find(
     section =>
