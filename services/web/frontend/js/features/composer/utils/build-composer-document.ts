@@ -7,7 +7,7 @@ import type {
 import type {
   ComposerBlockType,
   ComposerDocument,
-  ComposerDocumentBlock,
+  ComposerRootBlock,
   ComposerFileBlock,
   ComposerSourceDocument,
   ComposerSourceLink,
@@ -241,11 +241,11 @@ export function buildComposerDocument(params: {
 }): ComposerDocument {
   const { projectId, extractions, summaries } = params
   const importedAt = new Date().toISOString()
-  const rootBlock: ComposerDocumentBlock = {
+  const rootBlock: ComposerRootBlock = {
     id: COMPOSER_ROOT_BLOCK_ID,
-    type: COMPOSER_BLOCK_TYPE.DOCUMENT,
+    type: COMPOSER_BLOCK_TYPE.ROOT,
     identity: {
-      kind: 'document',
+      kind: 'root',
       id: COMPOSER_ROOT_BLOCK_ID,
     },
     parentId: null,

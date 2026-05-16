@@ -13,7 +13,7 @@ function escapeXml(value: string) {
 }
 
 function getBlockLabel(block: AgentBlock) {
-  if (block.type === COMPOSER_BLOCK_TYPE.DOCUMENT) {
+  if (block.type === COMPOSER_BLOCK_TYPE.ROOT) {
     return block.title || 'Composer Document'
   }
 
@@ -89,7 +89,7 @@ function buildComposerSkeletonXml(context: AgentContext) {
   const rootBlocks =
     context.composerOutline.filter(
       block =>
-        block.type === COMPOSER_BLOCK_TYPE.DOCUMENT ||
+        block.type === COMPOSER_BLOCK_TYPE.ROOT ||
         !childIds.has(block.blockId)
     ) || []
   const visited = new Set<string>()
@@ -108,7 +108,7 @@ function buildComposerSkeletonXml(context: AgentContext) {
     }
 
     visited.add(blockId)
-    if (block.type === COMPOSER_BLOCK_TYPE.DOCUMENT) {
+    if (block.type === COMPOSER_BLOCK_TYPE.ROOT) {
       block.childIds?.forEach(childId => visit(childId))
       return
     }

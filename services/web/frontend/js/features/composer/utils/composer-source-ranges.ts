@@ -278,7 +278,7 @@ export function resolveCurrentBlockSourceRange(
       }
     }
 
-    case COMPOSER_BLOCK_TYPE.DOCUMENT:
+    case COMPOSER_BLOCK_TYPE.ROOT:
       return null
 
     default:

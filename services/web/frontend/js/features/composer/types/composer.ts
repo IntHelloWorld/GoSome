@@ -5,7 +5,7 @@ import type {
 } from './composer-summary'
 
 export const COMPOSER_BLOCK_TYPE = {
-  DOCUMENT: 'document',
+  ROOT: 'root',
   FILE: 'file',
   SECTION: 'section',
   SUBSECTION: 'subsection',
@@ -32,7 +32,7 @@ export interface ComposerSourceLink {
 
 export type ComposerBlockIdentity =
   | {
-      kind: 'document'
+      kind: 'root'
       id: 'doc'
     }
   | {
@@ -54,7 +54,7 @@ export type ComposerBlockIdentity =
 
 export type ComposerSourceIdentity = Exclude<
   ComposerBlockIdentity,
-  { kind: 'document' } | { kind: 'file' }
+  { kind: 'root' } | { kind: 'file' }
 >
 
 export interface ComposerBlockBase {
@@ -80,8 +80,8 @@ export interface ComposerBlockBase {
   lastImportedAt?: string
 }
 
-export interface ComposerDocumentBlock extends ComposerBlockBase {
-  type: typeof COMPOSER_BLOCK_TYPE.DOCUMENT
+export interface ComposerRootBlock extends ComposerBlockBase {
+  type: typeof COMPOSER_BLOCK_TYPE.ROOT
 }
 
 export interface ComposerFileBlock extends ComposerBlockBase {
@@ -128,7 +128,7 @@ export interface TableBlock extends ComposerBlockBase {
 }
 
 export type ComposerBlock =
-  | ComposerDocumentBlock
+  | ComposerRootBlock
   | ComposerFileBlock
   | SectionBlock
   | ParagraphBlock
@@ -144,8 +144,8 @@ export interface ComposerDocument {
 
 export function isComposerRootBlock(
   block: ComposerBlock | null | undefined
-): block is ComposerDocumentBlock {
-  return block?.type === COMPOSER_BLOCK_TYPE.DOCUMENT
+): block is ComposerRootBlock {
+  return block?.type === COMPOSER_BLOCK_TYPE.ROOT
 }
 
 export function isComposerFileBlock(
@@ -240,9 +240,9 @@ export function createComposerBlockIdentity(
     id: string
   }
 ): ComposerBlockIdentity {
-  if (block.kind === 'document') {
+  if (block.kind === 'root') {
     return {
-      kind: 'document',
+      kind: 'root',
       id: 'doc',
     }
   }
@@ -277,8 +277,8 @@ export function createComposerBlockIdentity(
 export function ensureComposerBlockIdentity(block: ComposerBlock): ComposerBlock {
   const expectedIdentity = createComposerBlockIdentity({
     kind:
-      block.type === COMPOSER_BLOCK_TYPE.DOCUMENT
-        ? 'document'
+      block.type === COMPOSER_BLOCK_TYPE.ROOT
+        ? 'root'
         : block.type === COMPOSER_BLOCK_TYPE.FILE
           ? block.identity.kind === 'include'
             ? 'include'

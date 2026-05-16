@@ -178,7 +178,7 @@ function validateLatestMovePlanBlocks(
     if (!plan.includeFile || !isComposerFileBlock(latestDraggedBlock)) {
       throw createMutationError(
         'block-source-missing',
-        'This include block has no source document to update.'
+        'This included file block has no source document to update.'
       )
     }
 
@@ -189,7 +189,7 @@ function validateLatestMovePlanBlocks(
     ) {
       throw createMutationError(
         'block-identity-changed',
-        'This include block changed while the command was pending.'
+        'This included file block changed while the command was pending.'
       )
     }
   }
