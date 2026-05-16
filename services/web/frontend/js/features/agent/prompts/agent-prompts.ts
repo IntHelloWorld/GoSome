@@ -1,4 +1,5 @@
 import type { AgentContext } from '../types/agent'
+import { COMPOSER_BLOCK_TYPE } from '@/features/composer/types/composer'
 
 type AgentBlock = AgentContext['composerOutline'][number]
 
@@ -12,23 +13,29 @@ function escapeXml(value: string) {
 }
 
 function getBlockLabel(block: AgentBlock) {
-  if (block.type === 'document') {
+  if (block.type === COMPOSER_BLOCK_TYPE.DOCUMENT) {
     return block.title || 'Composer Document'
   }
 
-  if (block.type === 'file') {
+  if (block.type === COMPOSER_BLOCK_TYPE.FILE) {
     return block.title || block.path || 'Untitled File'
   }
 
-  if (block.type === 'section' || block.type === 'subsection') {
+  if (
+    block.type === COMPOSER_BLOCK_TYPE.SECTION ||
+    block.type === COMPOSER_BLOCK_TYPE.SUBSECTION
+  ) {
     return block.title || 'Untitled Section'
   }
 
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return block.summary || block.title || '(empty paragraph summary)'
   }
 
-  if (block.type === 'figure' || block.type === 'table') {
+  if (
+    block.type === COMPOSER_BLOCK_TYPE.FIGURE ||
+    block.type === COMPOSER_BLOCK_TYPE.TABLE
+  ) {
     return block.title || block.summary || `(empty ${block.type} summary)`
   }
 
@@ -58,11 +65,14 @@ function formatAttributes(attributes: Record<string, string | undefined>) {
 }
 
 function getBlockText(block: AgentBlock) {
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return block.summary || block.title || ''
   }
 
-  if (block.type === 'figure' || block.type === 'table') {
+  if (
+    block.type === COMPOSER_BLOCK_TYPE.FIGURE ||
+    block.type === COMPOSER_BLOCK_TYPE.TABLE
+  ) {
     return block.title || block.summary || ''
   }
 
@@ -78,7 +88,9 @@ function buildComposerSkeletonXml(context: AgentContext) {
   )
   const rootBlocks =
     context.composerOutline.filter(
-      block => block.type === 'document' || !childIds.has(block.blockId)
+      block =>
+        block.type === COMPOSER_BLOCK_TYPE.DOCUMENT ||
+        !childIds.has(block.blockId)
     ) || []
   const visited = new Set<string>()
   const lines = [
@@ -96,7 +108,7 @@ function buildComposerSkeletonXml(context: AgentContext) {
     }
 
     visited.add(blockId)
-    if (block.type === 'document') {
+    if (block.type === COMPOSER_BLOCK_TYPE.DOCUMENT) {
       block.childIds?.forEach(childId => visit(childId))
       return
     }
@@ -106,7 +118,9 @@ function buildComposerSkeletonXml(context: AgentContext) {
       blockId: block.blockId,
       loc: formatSourceLocation(block),
       title:
-        block.type === 'paragraph' || block.type === 'figure' || block.type === 'table'
+        block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH ||
+        block.type === COMPOSER_BLOCK_TYPE.FIGURE ||
+        block.type === COMPOSER_BLOCK_TYPE.TABLE
           ? undefined
           : getBlockLabel(block),
     })

@@ -2,8 +2,15 @@ import { useCallback, type MutableRefObject } from 'react'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
-import { getComposerSourceIdentity } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  getComposerSourceIdentity,
+  isComposerCaptionBlock,
+  isComposerRootBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import {
   buildReplaceOp,
   findSectionTitleRange,
@@ -136,11 +143,7 @@ export function useComposerSourceMutations(params: {
       const sourceVersion = access.version
 
       if (mutation.type === 'rename-section') {
-        if (
-          latestBlock.type !== 'section' &&
-          latestBlock.type !== 'subsection' &&
-          latestBlock.type !== 'subsubsection'
-        ) {
+        if (!isComposerSectionBlock(latestBlock)) {
           throw new Error('This block cannot be renamed in source yet.')
         }
 
@@ -175,7 +178,7 @@ export function useComposerSourceMutations(params: {
       }
 
       if (mutation.type === 'update-caption') {
-        if (latestBlock.type !== 'figure' && latestBlock.type !== 'table') {
+        if (!isComposerCaptionBlock(latestBlock)) {
           throw new Error('Only figure and table captions can be updated right now.')
         }
 
@@ -202,7 +205,7 @@ export function useComposerSourceMutations(params: {
         return {}
       }
 
-      if (latestBlock.type === 'document') {
+      if (isComposerRootBlock(latestBlock)) {
         throw createMutationError(
           'root-delete-forbidden',
           'The root composer document cannot be deleted.'
@@ -210,7 +213,7 @@ export function useComposerSourceMutations(params: {
       }
 
       const markerDeletionRange =
-        latestBlock.type === 'paragraph'
+        latestBlock.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
           ? expandParagraphMarkerDeletionRange(docText, range.from, range.to)
           : null
       const baseDeletionRange = {
@@ -226,9 +229,7 @@ export function useComposerSourceMutations(params: {
           ...markerDeletionRange,
         }
       } else if (
-        latestBlock.type === 'section' ||
-        latestBlock.type === 'subsection' ||
-        latestBlock.type === 'subsubsection'
+        isComposerSectionBlock(latestBlock)
       ) {
         const sectionDeletionRange = findSectionDeletionRange(docText, latestBlock)
         if (!sectionDeletionRange) {

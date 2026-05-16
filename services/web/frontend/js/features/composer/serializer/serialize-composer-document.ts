@@ -1,4 +1,10 @@
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  isComposerRootBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 
 function escapeAttribute(value: string) {
   return value.replace(/"/g, '&quot;')
@@ -28,11 +34,7 @@ function serializeMultilineField(label: string, value?: string) {
 }
 
 function headingPrefix(block: ComposerBlock) {
-  if (
-    block.type !== 'section' &&
-    block.type !== 'subsection' &&
-    block.type !== 'subsubsection'
-  ) {
+  if (!isComposerSectionBlock(block)) {
     return ''
   }
 
@@ -40,16 +42,12 @@ function headingPrefix(block: ComposerBlock) {
 }
 
 function serializeBody(block: ComposerBlock): string[] {
-  if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  ) {
+  if (isComposerSectionBlock(block)) {
     const lines = [`${headingPrefix(block)} ${block.title || 'Untitled Section'}`]
     return [...lines, ...serializeMultilineField('summary', block.summary.text)]
   }
 
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return [
       ...(block.content?.trim() ? [block.content] : ['']),
       ...serializeMultilineField('summary', block.summary.text),
@@ -61,7 +59,7 @@ function serializeBody(block: ComposerBlock): string[] {
     ...serializeMultilineField('summary', block.summary.text),
   ]
 
-  if (block.type === 'figure' && block.imagePaths?.length) {
+  if (block.type === COMPOSER_BLOCK_TYPE.FIGURE && block.imagePaths?.length) {
     structuredLines.push('imagePaths:')
     structuredLines.push(...block.imagePaths.map(path => `- ${path}`))
   }
@@ -82,7 +80,7 @@ function serializeBlockTree(
   lines: string[]
 ) {
   const block = document.blocks[blockId]
-  if (!block || block.type === 'document') {
+  if (!block || isComposerRootBlock(block)) {
     block?.childIds?.forEach(childId =>
       serializeBlockTree(document, childId, lines)
     )

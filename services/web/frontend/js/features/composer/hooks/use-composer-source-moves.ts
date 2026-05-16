@@ -2,7 +2,11 @@ import { useCallback, type MutableRefObject } from 'react'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  isComposerFileBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import type { AnyOperation } from '../../../../../types/change'
 import type { ComposerMoveIntent, ComposerMovePlan } from '../types/composer-move'
 import {
@@ -51,7 +55,7 @@ function getPreferredSourceOffset(block: ComposerBlock, docId: string) {
 }
 
 function getIncludeBlockHostDocId(block: ComposerBlock) {
-  return block.type === 'file'
+  return isComposerFileBlock(block)
     ? block.hostDocId ?? block.sourceLinks[0]?.docId ?? null
     : null
 }
@@ -69,7 +73,7 @@ function getMoveValidationDebugBlock(block: ComposerBlock | undefined) {
     childIds: block.childIds,
     order: block.order,
     docId: block.docId,
-    hostDocId: block.type === 'file' ? block.hostDocId : undefined,
+    hostDocId: isComposerFileBlock(block) ? block.hostDocId : undefined,
     from: block.from,
     to: block.to,
     sourceLinks: block.sourceLinks,
@@ -171,7 +175,7 @@ function validateLatestMovePlanBlocks(
   }
 
   if (plan.kind === 'include-file') {
-    if (!plan.includeFile || latestDraggedBlock.type !== 'file') {
+    if (!plan.includeFile || !isComposerFileBlock(latestDraggedBlock)) {
       throw createMutationError(
         'block-source-missing',
         'This include block has no source document to update.'

@@ -1,4 +1,8 @@
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  isComposerFileBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import type { ComposerMovePlan } from '../types/composer-move'
 import {
   getFileHostDocId,
@@ -41,7 +45,7 @@ export function createComposerMovePlan(params: {
   }
 
   const isIncludeFileMove =
-    draggedBlock.type === 'file' && draggedBlock.identity.kind === 'include'
+    isComposerFileBlock(draggedBlock) && draggedBlock.identity.kind === 'include'
   const includeCurrentHostDocId = isIncludeFileMove
     ? getFileHostDocId(draggedBlock)
     : null

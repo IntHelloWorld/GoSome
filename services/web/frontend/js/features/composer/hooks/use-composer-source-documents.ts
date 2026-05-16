@@ -7,7 +7,10 @@ import {
   clearProjectSourceDocumentCache,
   fetchProjectSourceDocumentFresh,
 } from '@/features/block-structure/utils/project-source-documents'
-import type { ComposerBlock } from '../types/composer'
+import {
+  isComposerFileBlock,
+  type ComposerBlock,
+} from '../types/composer'
 import {
   getBlockSourceIdentity,
   getStoredSourceRange,
@@ -210,7 +213,7 @@ export function useComposerSourceDocuments(params: {
           blockIdentity: block.identity,
           blockDocId: block.docId,
           blockParentId: block.parentId,
-          blockHostDocId: block.type === 'file' ? block.hostDocId : undefined,
+          blockHostDocId: isComposerFileBlock(block) ? block.hostDocId : undefined,
           blockSourceLinks: block.sourceLinks,
         })
         throw createMutationError(
@@ -254,7 +257,7 @@ export function useComposerSourceDocuments(params: {
           blockIdentity: block.identity,
           blockDocId: block.docId,
           blockParentId: block.parentId,
-          blockHostDocId: block.type === 'file' ? block.hostDocId : undefined,
+          blockHostDocId: isComposerFileBlock(block) ? block.hostDocId : undefined,
           blockSourceLinks: block.sourceLinks,
           resolvedIdentity: identity,
           fallbackRange,

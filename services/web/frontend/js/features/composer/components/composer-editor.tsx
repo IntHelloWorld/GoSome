@@ -17,7 +17,12 @@ import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
 import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
 import { useComposerCommands } from '../hooks/use-composer-commands'
-import type { ComposerBlock } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  isComposerCaptionBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+} from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
@@ -205,9 +210,7 @@ function ComposerEditor() {
     if (!block) return
 
     if (
-      (block.type === 'section' ||
-        block.type === 'subsection' ||
-        block.type === 'subsubsection') &&
+      isComposerSectionBlock(block) &&
       typeof patch.title === 'string' &&
       patch.title.trim() &&
       patch.title !== block.title
@@ -221,7 +224,7 @@ function ComposerEditor() {
     }
 
     if (
-      (block.type === 'figure' || block.type === 'table') &&
+      isComposerCaptionBlock(block) &&
       typeof patch.caption === 'string' &&
       patch.caption.trim() &&
       patch.caption !== block.caption
@@ -235,7 +238,7 @@ function ComposerEditor() {
     }
 
     if (
-      block.type === 'paragraph' &&
+      block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
       typeof patch.summary?.text === 'string' &&
       patch.summary.text.trim() &&
       patch.summary.text !== block.summary.text

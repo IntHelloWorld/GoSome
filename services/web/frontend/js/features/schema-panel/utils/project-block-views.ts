@@ -4,7 +4,12 @@ import type {
   ParagraphBlock,
   TableBlock,
 } from '@/features/composer/types/composer'
-import { getComposerIdentityId } from '@/features/composer/types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  getComposerIdentityId,
+  isComposerCaptionBlock,
+  isComposerContentBlock,
+} from '@/features/composer/types/composer'
 import type {
   ComposerSummaryStatus,
   ComposerSummarySyncStatus,
@@ -36,11 +41,7 @@ export interface SummaryView {
 export function isRenderableParagraphBlock(
   block: ComposerBlock
 ): block is ParagraphEntryBlock {
-  return (
-    block.type === 'paragraph' ||
-    block.type === 'figure' ||
-    block.type === 'table'
-  )
+  return isComposerContentBlock(block)
 }
 
 export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParagraph {
@@ -54,12 +55,16 @@ export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParag
     from: block.from ?? 0,
     to: block.to ?? 0,
     text: block.content ?? '',
-    type: block.type === 'paragraph' ? 'paragraph' : 'environment',
+    type:
+      block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
+        ? 'paragraph'
+        : 'environment',
     sectionTitle: block.sectionTitle,
     sectionLevel: block.sectionLevel,
     environmentType:
-      block.type === 'figure' || block.type === 'table' ? block.type : undefined,
-    imagePaths: block.type === 'figure' ? block.imagePaths : undefined,
+      isComposerCaptionBlock(block) ? block.type : undefined,
+    imagePaths:
+      block.type === COMPOSER_BLOCK_TYPE.FIGURE ? block.imagePaths : undefined,
     caption: block.caption,
     isTextUnsynced: block.syncStatus === 'text_unsynced',
   }

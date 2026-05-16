@@ -1,3 +1,5 @@
+import type { ComposerBlockType } from '@/features/composer/types/composer'
+
 export type AgentRunStatus =
   | 'idle'
   | 'running'
@@ -100,7 +102,7 @@ export interface AgentContext {
   }>
   composerOutline: Array<{
     blockId: string
-    type: string
+    type: ComposerBlockType
     identity?: {
       kind: string
       id: string

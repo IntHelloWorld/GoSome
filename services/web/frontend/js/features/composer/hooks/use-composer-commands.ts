@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import type { ComposerMoveIntent, ComposerMovePlan } from '../types/composer-move'
 import {
   getComposerIdentityId,
@@ -362,9 +366,7 @@ export function useComposerCommands({
         const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
         const sourceLink = currentBlock.sourceLinks[0]
         if (
-          (currentBlock.type === 'section' ||
-            currentBlock.type === 'subsection' ||
-            currentBlock.type === 'subsubsection') &&
+          isComposerSectionBlock(currentBlock) &&
           mutationResult.deletedRange
         ) {
           removeExtractedSection({

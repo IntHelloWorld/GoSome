@@ -1,23 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react'
 import MaterialIcon from '@/shared/components/material-icon'
-import type { ComposerBlock } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  isComposerCaptionBlock,
+  isComposerFileBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+} from '../types/composer'
 import { getComposerBlockIcon } from '../utils/composer-block-icons'
 
 function getDisplayText(block: ComposerBlock): string {
-  if (block.type === 'file') {
+  if (isComposerFileBlock(block)) {
     return block.title || block.content || 'Untitled File'
   }
-  if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  ) {
+  if (isComposerSectionBlock(block)) {
     return block.title || 'Untitled Section'
   }
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return block.summary.text || ''
   }
-  if (block.type === 'figure' || block.type === 'table') {
+  if (isComposerCaptionBlock(block)) {
     return block.caption || block.summary.text || ''
   }
   return ''

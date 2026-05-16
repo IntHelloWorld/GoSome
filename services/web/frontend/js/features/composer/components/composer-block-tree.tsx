@@ -8,7 +8,11 @@ import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import { ComposerBlockDragLayer } from './composer-block-drag-layer'
 import { ComposerBlockNode } from './composer-block-node'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  isComposerFileBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import type { BlockStats } from '../hooks/use-composer-document-state'
 import { useComposerBlockDragDrop } from '../hooks/use-composer-block-drag-drop'
 import {
@@ -92,7 +96,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
         return
       }
 
-      if (block.type === 'file' && block.docId) {
+      if (isComposerFileBlock(block) && block.docId) {
         openDocWithId(block.docId, {
           gotoOffset: 0,
           keepCurrentView: true,

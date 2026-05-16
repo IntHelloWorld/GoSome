@@ -1,4 +1,12 @@
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  isComposerContentBlock,
+  isComposerFileBlock,
+  isComposerRootBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 
 export type ComposerBlockMoveSlot = 'after-sibling' | 'first-child'
 
@@ -16,7 +24,7 @@ interface ComposerValidMoveContext {
 }
 
 export function getFileHostDocId(block: ComposerBlock | null | undefined) {
-  if (!block || block.type !== 'file') {
+  if (!isComposerFileBlock(block)) {
     return null
   }
 
@@ -29,7 +37,7 @@ export function isTopLevelFileBlock(
 ) {
   return Boolean(
     block &&
-      block.type === 'file' &&
+      isComposerFileBlock(block) &&
       (block.parentId === document.rootId || !block.parentId)
   )
 }
@@ -53,38 +61,22 @@ export function isTargetWithinDraggedSubtree(
   return false
 }
 
-function isSectionBlock(block: ComposerBlock | null | undefined) {
-  return (
-    block?.type === 'section' ||
-    block?.type === 'subsection' ||
-    block?.type === 'subsubsection'
-  )
-}
-
 function getSectionLevel(block: ComposerBlock) {
-  return isSectionBlock(block) && typeof block.sectionLevel === 'number'
+  return isComposerSectionBlock(block) && typeof block.sectionLevel === 'number'
     ? block.sectionLevel
     : null
 }
 
-function isLeafBlock(block: ComposerBlock | null | undefined) {
-  return (
-    block?.type === 'paragraph' ||
-    block?.type === 'figure' ||
-    block?.type === 'table'
-  )
-}
-
 function canAcceptChild(parent: ComposerBlock, child: ComposerBlock) {
-  if (parent.type === 'document' || isLeafBlock(parent)) {
+  if (isComposerRootBlock(parent) || isComposerContentBlock(parent)) {
     return false
   }
 
-  if (child.type === 'file' || isLeafBlock(child)) {
+  if (isComposerFileBlock(child) || isComposerContentBlock(child)) {
     return true
   }
 
-  if (!isSectionBlock(child)) {
+  if (!isComposerSectionBlock(child)) {
     return false
   }
 
@@ -94,7 +86,7 @@ function canAcceptChild(parent: ComposerBlock, child: ComposerBlock) {
     return childLevel > parentLevel
   }
 
-  return parent.type === 'file' || isSectionBlock(parent)
+  return isComposerFileBlock(parent) || isComposerSectionBlock(parent)
 }
 
 function isSectionMoveTargetAllowed(
@@ -102,7 +94,7 @@ function isSectionMoveTargetAllowed(
   targetBlock: ComposerBlock,
   slot: ComposerBlockMoveSlot
 ) {
-  if (!isSectionBlock(draggedBlock)) {
+  if (!isComposerSectionBlock(draggedBlock)) {
     return true
   }
 
@@ -110,7 +102,7 @@ function isSectionMoveTargetAllowed(
   const targetLevel = getSectionLevel(targetBlock)
 
   if (slot === 'after-sibling') {
-    if (!isSectionBlock(targetBlock)) {
+    if (!isComposerSectionBlock(targetBlock)) {
       return false
     }
 
@@ -122,14 +114,14 @@ function isSectionMoveTargetAllowed(
   }
 
   if (slot === 'first-child') {
-    if (targetBlock.type === 'file') {
+    if (isComposerFileBlock(targetBlock)) {
       const draggedLevel = getSectionLevel(draggedBlock)
       return draggedLevel === null
-        ? draggedBlock.type === 'section'
+        ? draggedBlock.type === COMPOSER_BLOCK_TYPE.SECTION
         : draggedLevel <= 3
     }
 
-    if (!isSectionBlock(targetBlock)) {
+    if (!isComposerSectionBlock(targetBlock)) {
       return false
     }
 
@@ -138,10 +130,10 @@ function isSectionMoveTargetAllowed(
     }
 
     return (
-      (draggedBlock.type === 'subsection' &&
-        targetBlock.type === 'section') ||
-      (draggedBlock.type === 'subsubsection' &&
-        targetBlock.type === 'subsection')
+      (draggedBlock.type === COMPOSER_BLOCK_TYPE.SUBSECTION &&
+        targetBlock.type === COMPOSER_BLOCK_TYPE.SECTION) ||
+      (draggedBlock.type === COMPOSER_BLOCK_TYPE.SUBSUBSECTION &&
+        targetBlock.type === COMPOSER_BLOCK_TYPE.SUBSECTION)
     )
   }
 
@@ -153,11 +145,11 @@ function isFileOrLeafMoveTargetAllowed(
   targetBlock: ComposerBlock,
   slot: ComposerBlockMoveSlot
 ) {
-  if (draggedBlock.type !== 'file' && !isLeafBlock(draggedBlock)) {
+  if (!isComposerFileBlock(draggedBlock) && !isComposerContentBlock(draggedBlock)) {
     return true
   }
 
-  return slot !== 'after-sibling' || !isSectionBlock(targetBlock)
+  return slot !== 'after-sibling' || !isComposerSectionBlock(targetBlock)
 }
 
 function getDropParent(
@@ -206,11 +198,11 @@ function isMoveSourceAllowed(
   document: ComposerDocument,
   block: ComposerBlock | null | undefined
 ) {
-  if (!block || block.type === 'document') {
+  if (!block || isComposerRootBlock(block)) {
     return false
   }
 
-  if (block.type !== 'file') {
+  if (!isComposerFileBlock(block)) {
     return true
   }
 

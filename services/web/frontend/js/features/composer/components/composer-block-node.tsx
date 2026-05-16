@@ -11,7 +11,15 @@ import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
-import type { ComposerBlock, ComposerSyncStatus } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  isComposerCaptionBlock,
+  isComposerFileBlock,
+  isComposerRootBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerSyncStatus,
+} from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { getComposerBlockIcon } from '../utils/composer-block-icons'
 
@@ -41,40 +49,32 @@ function hasStatus(
 }
 
 function getDisplayText(block: ComposerBlock): string {
-  if (block.type === 'file') {
+  if (isComposerFileBlock(block)) {
     return block.title || block.content || 'Untitled File'
   }
-  if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  ) {
+  if (isComposerSectionBlock(block)) {
     return block.title || 'Untitled Section'
   }
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return block.summary.text || ''
   }
-  if (block.type === 'figure' || block.type === 'table') {
+  if (isComposerCaptionBlock(block)) {
     return block.caption || block.summary.text || ''
   }
   return ''
 }
 
 function getEditableValue(block: ComposerBlock): string {
-  if (block.type === 'file') {
+  if (isComposerFileBlock(block)) {
     return ''
   }
-  if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  ) {
+  if (isComposerSectionBlock(block)) {
     return block.title || ''
   }
-  if (block.type === 'paragraph') {
+  if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     return block.summary.text || ''
   }
-  if (block.type === 'figure' || block.type === 'table') {
+  if (isComposerCaptionBlock(block)) {
     return block.caption || ''
   }
   return ''
@@ -117,21 +117,19 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const autosaveTimerRef = useRef<number | null>(null)
   const { activeTargetId, setActiveTargetId, focusRequest } =
     useComposerOverviewSync()
-  const isFile = block.type === 'file'
-  const isSection =
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  const isCaptionBlock = block.type === 'figure' || block.type === 'table'
+  const isFile = isComposerFileBlock(block)
+  const isSection = isComposerSectionBlock(block)
+  const isCaptionBlock = isComposerCaptionBlock(block)
   const showStatus = hasStatus(block)
   const displayText = getDisplayText(block)
   const icon = getComposerBlockIcon(block.type)
-  const canEditInline = isSection || isCaptionBlock || block.type === 'paragraph'
+  const canEditInline =
+    isSection || isCaptionBlock || block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
   const showDragHandle = canDrag
   const dragHandleTitle = t('drag')
-  const canDelete = block.type !== 'document' && block.type !== 'file'
+  const canDelete = !isComposerRootBlock(block) && !isFile
   const canNavigateToSource = Boolean(
-    block.docId && (block.type === 'file' || block.sourceLinks.length > 0)
+    block.docId && (isFile || block.sourceLinks.length > 0)
   )
   const syncTargetId = getComposerOverviewBlockTargetId(block)
 
@@ -142,7 +140,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   }, [block, isFocused])
 
   useLayoutEffect(() => {
-    if (block.type !== 'paragraph') {
+    if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
       return
     }
 
@@ -168,16 +166,17 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     if (!nextValue) return
 
     if (
-      (block.type === 'section' ||
-        block.type === 'subsection' ||
-        block.type === 'subsubsection') &&
+      isComposerSectionBlock(block) &&
       nextValue !== (block.title || '')
     ) {
       onUpdateBlock(block.id, { title: nextValue })
       return
     }
 
-    if (block.type === 'paragraph' && nextValue !== block.summary.text) {
+    if (
+      block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
+      nextValue !== block.summary.text
+    ) {
       onUpdateBlock(block.id, {
         summary: {
           ...block.summary,
@@ -189,7 +188,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     }
 
     if (
-      (block.type === 'figure' || block.type === 'table') &&
+      isComposerCaptionBlock(block) &&
       nextValue !== (block.caption || '')
     ) {
       onUpdateBlock(block.id, { caption: nextValue })
@@ -289,7 +288,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       }
 
       if (
-        block.type === 'paragraph' &&
+        block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
         e.key === 'Enter' &&
         (e.metaKey || e.ctrlKey)
       ) {

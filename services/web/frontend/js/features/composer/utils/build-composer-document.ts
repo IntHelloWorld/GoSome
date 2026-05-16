@@ -5,7 +5,6 @@ import type {
   ComposerSummaryDto,
 } from '../types/composer-summary'
 import type {
-  ComposerBlock,
   ComposerBlockType,
   ComposerDocument,
   ComposerDocumentBlock,
@@ -16,6 +15,10 @@ import type {
   ParagraphBlock,
   SectionBlock,
   TableBlock,
+} from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  type ComposerBlock,
 } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 import {
@@ -82,26 +85,26 @@ function createSourceLink(params: {
 
 function getSectionBlockType(level?: number): SectionBlock['type'] {
   if (level !== undefined && level <= 3) {
-    return 'section'
+    return COMPOSER_BLOCK_TYPE.SECTION
   }
 
   if (level === 4) {
-    return 'subsection'
+    return COMPOSER_BLOCK_TYPE.SUBSECTION
   }
 
-  return 'subsubsection'
+  return COMPOSER_BLOCK_TYPE.SUBSUBSECTION
 }
 
 function getParagraphBlockType(environmentType?: string): ComposerBlockType {
-  if (environmentType === 'figure') {
-    return 'figure'
+  if (environmentType === COMPOSER_BLOCK_TYPE.FIGURE) {
+    return COMPOSER_BLOCK_TYPE.FIGURE
   }
 
-  if (environmentType === 'table') {
-    return 'table'
+  if (environmentType === COMPOSER_BLOCK_TYPE.TABLE) {
+    return COMPOSER_BLOCK_TYPE.TABLE
   }
 
-  return 'paragraph'
+  return COMPOSER_BLOCK_TYPE.PARAGRAPH
 }
 
 function getSourceBackedBlockId(
@@ -240,7 +243,7 @@ export function buildComposerDocument(params: {
   const importedAt = new Date().toISOString()
   const rootBlock: ComposerDocumentBlock = {
     id: COMPOSER_ROOT_BLOCK_ID,
-    type: 'document',
+    type: COMPOSER_BLOCK_TYPE.DOCUMENT,
     identity: {
       kind: 'document',
       id: COMPOSER_ROOT_BLOCK_ID,
@@ -298,7 +301,7 @@ export function buildComposerDocument(params: {
       : sourceBlockId
     const fileBlock: ComposerFileBlock = {
       id: blockId,
-      type: 'file',
+      type: COMPOSER_BLOCK_TYPE.FILE,
       identity: include
         ? {
             kind: 'include',
@@ -552,7 +555,7 @@ export function buildComposerDocument(params: {
             }
           : createEmptySummary(),
         title:
-          blockType === 'paragraph'
+          blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH
             ? undefined
             : paragraph.caption || paragraph.sectionTitle,
         sourceLinks: [
@@ -572,19 +575,19 @@ export function buildComposerDocument(params: {
       let block: ComposerBlock
       const syncStatus = getInitialSyncStatus(paragraph, summary)
 
-      if (blockType === 'figure') {
+      if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
         block = {
           ...baseBlock,
-          type: 'figure',
+          type: COMPOSER_BLOCK_TYPE.FIGURE,
           caption: paragraph.caption,
           imagePaths: paragraph.imagePaths,
           takeaway: summary?.summary || undefined,
           syncStatus,
         } as FigureBlock
-      } else if (blockType === 'table') {
+      } else if (blockType === COMPOSER_BLOCK_TYPE.TABLE) {
         block = {
           ...baseBlock,
-          type: 'table',
+          type: COMPOSER_BLOCK_TYPE.TABLE,
           caption: paragraph.caption,
           takeaway: summary?.summary || undefined,
           syncStatus,
@@ -592,7 +595,7 @@ export function buildComposerDocument(params: {
       } else {
         block = {
           ...baseBlock,
-          type: 'paragraph',
+          type: COMPOSER_BLOCK_TYPE.PARAGRAPH,
           syncStatus,
         } as ParagraphBlock
       }

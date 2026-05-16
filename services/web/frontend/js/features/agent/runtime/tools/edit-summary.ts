@@ -1,4 +1,7 @@
-import { getComposerIdentityId } from '@/features/composer/types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  getComposerIdentityId,
+} from '@/features/composer/types/composer'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { EditSummaryContext } from './types'
 
@@ -19,7 +22,7 @@ export async function editSummaryTool(
   }
 
   const block = blocksById[blockId]
-  if (!block || block.type !== 'paragraph') {
+  if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
     throw new Error('editSummary can only update paragraph blocks.')
   }
 

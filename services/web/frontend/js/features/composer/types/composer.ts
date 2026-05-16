@@ -4,15 +4,19 @@ import type {
   ComposerSummarySyncStatus,
 } from './composer-summary'
 
+export const COMPOSER_BLOCK_TYPE = {
+  DOCUMENT: 'document',
+  FILE: 'file',
+  SECTION: 'section',
+  SUBSECTION: 'subsection',
+  SUBSUBSECTION: 'subsubsection',
+  PARAGRAPH: 'paragraph',
+  FIGURE: 'figure',
+  TABLE: 'table',
+} as const
+
 export type ComposerBlockType =
-  | 'document'
-  | 'file'
-  | 'section'
-  | 'subsection'
-  | 'subsubsection'
-  | 'paragraph'
-  | 'figure'
-  | 'table'
+  (typeof COMPOSER_BLOCK_TYPE)[keyof typeof COMPOSER_BLOCK_TYPE]
 
 export type ComposerSyncStatus = ComposerSummarySyncStatus
 
@@ -77,11 +81,11 @@ export interface ComposerBlockBase {
 }
 
 export interface ComposerDocumentBlock extends ComposerBlockBase {
-  type: 'document'
+  type: typeof COMPOSER_BLOCK_TYPE.DOCUMENT
 }
 
 export interface ComposerFileBlock extends ComposerBlockBase {
-  type: 'file'
+  type: typeof COMPOSER_BLOCK_TYPE.FILE
   path?: string
   hostDocId?: string | null
 }
@@ -94,19 +98,22 @@ export interface ComposerSourceDocument {
 }
 
 export interface SectionBlock extends ComposerBlockBase {
-  type: 'section' | 'subsection' | 'subsubsection'
+  type:
+    | typeof COMPOSER_BLOCK_TYPE.SECTION
+    | typeof COMPOSER_BLOCK_TYPE.SUBSECTION
+    | typeof COMPOSER_BLOCK_TYPE.SUBSUBSECTION
   goal?: string
   claims?: string[]
 }
 
 export interface ParagraphBlock extends ComposerBlockBase {
-  type: 'paragraph'
+  type: typeof COMPOSER_BLOCK_TYPE.PARAGRAPH
   role?: string
   syncStatus: ComposerSyncStatus
 }
 
 export interface FigureBlock extends ComposerBlockBase {
-  type: 'figure'
+  type: typeof COMPOSER_BLOCK_TYPE.FIGURE
   caption?: string
   takeaway?: string
   imagePaths?: string[]
@@ -114,7 +121,7 @@ export interface FigureBlock extends ComposerBlockBase {
 }
 
 export interface TableBlock extends ComposerBlockBase {
-  type: 'table'
+  type: typeof COMPOSER_BLOCK_TYPE.TABLE
   caption?: string
   takeaway?: string
   syncStatus: ComposerSyncStatus
@@ -135,6 +142,47 @@ export interface ComposerDocument {
   sourceDocuments: Record<string, ComposerSourceDocument>
 }
 
+export function isComposerRootBlock(
+  block: ComposerBlock | null | undefined
+): block is ComposerDocumentBlock {
+  return block?.type === COMPOSER_BLOCK_TYPE.DOCUMENT
+}
+
+export function isComposerFileBlock(
+  block: ComposerBlock | null | undefined
+): block is ComposerFileBlock {
+  return block?.type === COMPOSER_BLOCK_TYPE.FILE
+}
+
+export function isComposerSectionBlock(
+  block: ComposerBlock | null | undefined
+): block is SectionBlock {
+  return (
+    block?.type === COMPOSER_BLOCK_TYPE.SECTION ||
+    block?.type === COMPOSER_BLOCK_TYPE.SUBSECTION ||
+    block?.type === COMPOSER_BLOCK_TYPE.SUBSUBSECTION
+  )
+}
+
+export function isComposerContentBlock(
+  block: ComposerBlock | null | undefined
+): block is ParagraphBlock | FigureBlock | TableBlock {
+  return (
+    block?.type === COMPOSER_BLOCK_TYPE.PARAGRAPH ||
+    block?.type === COMPOSER_BLOCK_TYPE.FIGURE ||
+    block?.type === COMPOSER_BLOCK_TYPE.TABLE
+  )
+}
+
+export function isComposerCaptionBlock(
+  block: ComposerBlock | null | undefined
+): block is FigureBlock | TableBlock {
+  return (
+    block?.type === COMPOSER_BLOCK_TYPE.FIGURE ||
+    block?.type === COMPOSER_BLOCK_TYPE.TABLE
+  )
+}
+
 export function getComposerIdentityId(
   block: Pick<ComposerBlock, 'identity'>,
   kind?: ComposerBlockIdentity['kind']
@@ -149,7 +197,7 @@ export function getComposerIdentityId(
 export function getComposerSourceIdentity(
   block: Pick<ComposerBlock, 'type' | 'identity'>
 ): ComposerSourceIdentity | null {
-  if (block.type === 'file') {
+  if (block.type === COMPOSER_BLOCK_TYPE.FILE) {
     if (block.identity.kind !== 'include') {
       return null
     }
@@ -164,9 +212,9 @@ export function getComposerSourceIdentity(
   }
 
   if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
+    block.type === COMPOSER_BLOCK_TYPE.SECTION ||
+    block.type === COMPOSER_BLOCK_TYPE.SUBSECTION ||
+    block.type === COMPOSER_BLOCK_TYPE.SUBSUBSECTION
   ) {
     const id = getComposerIdentityId(block, 'section')
     return id
@@ -229,15 +277,15 @@ export function createComposerBlockIdentity(
 export function ensureComposerBlockIdentity(block: ComposerBlock): ComposerBlock {
   const expectedIdentity = createComposerBlockIdentity({
     kind:
-      block.type === 'document'
+      block.type === COMPOSER_BLOCK_TYPE.DOCUMENT
         ? 'document'
-        : block.type === 'file'
+        : block.type === COMPOSER_BLOCK_TYPE.FILE
           ? block.identity.kind === 'include'
             ? 'include'
             : 'file'
-          : block.type === 'section' ||
-              block.type === 'subsection' ||
-              block.type === 'subsubsection'
+          : block.type === COMPOSER_BLOCK_TYPE.SECTION ||
+              block.type === COMPOSER_BLOCK_TYPE.SUBSECTION ||
+              block.type === COMPOSER_BLOCK_TYPE.SUBSUBSECTION
             ? 'section'
             : 'paragraph',
     id: block.identity.id,

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
+import {
+  isComposerFileBlock,
+  isComposerRootBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import {
   canMoveBlock,
   type ComposerBlockMoveSlot,
@@ -26,12 +32,7 @@ interface DragState {
 }
 
 function canTargetAcceptFirstChild(block: ComposerBlock) {
-  return (
-    block.type === 'file' ||
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  )
+  return isComposerFileBlock(block) || isComposerSectionBlock(block)
 }
 
 export function useComposerBlockDragDrop({
@@ -152,7 +153,7 @@ export function useComposerBlockDragDrop({
 
   const handleDragStart = useCallback(
     (block: ComposerBlock, event: React.DragEvent<HTMLButtonElement>) => {
-      if (block.type === 'document' || moveDisabled) {
+      if (isComposerRootBlock(block) || moveDisabled) {
         event.preventDefault()
         setDragState(null)
         if (moveDisabled) {

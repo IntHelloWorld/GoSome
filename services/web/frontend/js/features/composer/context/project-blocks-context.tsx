@@ -9,8 +9,10 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { useProjectStructureContext } from '@/features/block-structure'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
 import {
+  COMPOSER_BLOCK_TYPE,
+  type ComposerBlock,
+  type ComposerDocument,
   getComposerIdentityId,
   getComposerSourceIdentity,
 } from '../types/composer'
@@ -322,7 +324,7 @@ export const ProjectBlocksProvider: React.FC<{
   const saveParagraphSummary = useCallback(
     async (blockId: string, nextSummary: string) => {
       const block = document.blocks[blockId]
-      if (!block || block.type !== 'paragraph') {
+      if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
         throw new Error('Only paragraph summaries can be edited in Composer.')
       }
 

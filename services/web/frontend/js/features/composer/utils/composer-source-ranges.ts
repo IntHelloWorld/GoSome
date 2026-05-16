@@ -6,8 +6,15 @@ import {
   isContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
 import { findSectionMarkerById } from '@/features/block-structure/utils/section-markers'
-import type { ComposerBlock, ComposerDocument } from '../types/composer'
-import { getComposerSourceIdentity } from '../types/composer'
+import {
+  COMPOSER_BLOCK_TYPE,
+  getComposerSourceIdentity,
+  isComposerContentBlock,
+  isComposerFileBlock,
+  isComposerSectionBlock,
+  type ComposerBlock,
+  type ComposerDocument,
+} from '../types/composer'
 import {
   type ComposerBlockMoveSlot,
   getFileHostDocId,
@@ -49,7 +56,7 @@ export function getStoredSourceRange(
 }
 
 function getCurrentBlockDocId(block: ComposerBlock) {
-  if (block.type === 'file') {
+  if (isComposerFileBlock(block)) {
     return getFileHostDocId(block)
   }
 
@@ -121,9 +128,9 @@ export function resolveParagraphRangeFromIdentity(
 ): ComposerSourceRange | null {
   if (
     !identity?.sourceEntityId ||
-    (identity.blockType !== 'paragraph' &&
-      identity.blockType !== 'figure' &&
-      identity.blockType !== 'table')
+    (identity.blockType !== COMPOSER_BLOCK_TYPE.PARAGRAPH &&
+      identity.blockType !== COMPOSER_BLOCK_TYPE.FIGURE &&
+      identity.blockType !== COMPOSER_BLOCK_TYPE.TABLE)
   ) {
     return null
   }
@@ -149,9 +156,9 @@ export function resolveSectionRangeFromIdentity(
   if (
     !identity ||
     !identity.sourceEntityId ||
-    (identity.blockType !== 'section' &&
-      identity.blockType !== 'subsection' &&
-      identity.blockType !== 'subsubsection')
+    (identity.blockType !== COMPOSER_BLOCK_TYPE.SECTION &&
+      identity.blockType !== COMPOSER_BLOCK_TYPE.SUBSECTION &&
+      identity.blockType !== COMPOSER_BLOCK_TYPE.SUBSUBSECTION)
   ) {
     return null
   }
@@ -182,9 +189,7 @@ export function findSectionDeletionRange(
   block: ComposerBlock
 ): ComposerSourceRange | null {
   if (
-    block.type !== 'section' &&
-    block.type !== 'subsection' &&
-    block.type !== 'subsubsection'
+    !isComposerSectionBlock(block)
   ) {
     return null
   }
@@ -227,7 +232,7 @@ function findCurrentFileIncludeRange(
 
   if (
     !identity ||
-    block.type !== 'file' ||
+    !isComposerFileBlock(block) ||
     !storedRange ||
     storedRange.docId !== identity.docId ||
     storedRange.from < 0 ||
@@ -250,17 +255,17 @@ export function resolveCurrentBlockSourceRange(
   }
 
   switch (block.type) {
-    case 'file':
+    case COMPOSER_BLOCK_TYPE.FILE:
       return findCurrentFileIncludeRange(docText, block)
 
-    case 'paragraph':
-    case 'figure':
-    case 'table':
+    case COMPOSER_BLOCK_TYPE.PARAGRAPH:
+    case COMPOSER_BLOCK_TYPE.FIGURE:
+    case COMPOSER_BLOCK_TYPE.TABLE:
       return resolveParagraphRangeFromIdentity(docText, identity)
 
-    case 'section':
-    case 'subsection':
-    case 'subsubsection': {
+    case COMPOSER_BLOCK_TYPE.SECTION:
+    case COMPOSER_BLOCK_TYPE.SUBSECTION:
+    case COMPOSER_BLOCK_TYPE.SUBSUBSECTION: {
       const sectionRange = resolveSectionRangeFromIdentity(docText, identity)
       if (!sectionRange) {
         return null
@@ -273,7 +278,7 @@ export function resolveCurrentBlockSourceRange(
       }
     }
 
-    case 'document':
+    case COMPOSER_BLOCK_TYPE.DOCUMENT:
       return null
 
     default:
@@ -290,11 +295,7 @@ export function getExpandedBlockRange(
     return null
   }
 
-  if (
-    block.type === 'paragraph' ||
-    block.type === 'figure' ||
-    block.type === 'table'
-  ) {
+  if (isComposerContentBlock(block)) {
     const markerRange = expandParagraphMarkerDeletionRange(
       docText,
       sourceRange.from,
@@ -310,11 +311,7 @@ export function getExpandedBlockRange(
     }
   }
 
-  if (
-    block.type === 'section' ||
-    block.type === 'subsection' ||
-    block.type === 'subsubsection'
-  ) {
+  if (isComposerSectionBlock(block)) {
     return findSectionDeletionRange(docText, block)
   }
 
@@ -325,7 +322,7 @@ export function getMovableBlockRange(
   docText: string,
   block: ComposerBlock
 ): ComposerSourceRange | null {
-  if (block.type === 'file') {
+  if (isComposerFileBlock(block)) {
     return resolveCurrentBlockSourceRange(docText, block)
   }
 
@@ -371,14 +368,12 @@ export function resolveTargetInsertAt(
   }
 
   if (slot === 'first-child') {
-    if (destinationParent.type === 'file') {
+    if (isComposerFileBlock(destinationParent)) {
       return 0
     }
 
     if (
-      destinationParent.type === 'section' ||
-      destinationParent.type === 'subsection' ||
-      destinationParent.type === 'subsubsection'
+      isComposerSectionBlock(destinationParent)
     ) {
       const identity = getBlockSourceIdentity(destinationParent)
       if (!identity?.sourceEntityId) {
@@ -390,7 +385,7 @@ export function resolveTargetInsertAt(
     }
   }
 
-  if (destinationParent.type === 'file') {
+  if (isComposerFileBlock(destinationParent)) {
     return docText.length
   }
 
@@ -421,7 +416,7 @@ export function resolveMoveTargetContext(
   }
 
   const targetDocId =
-    destinationParent.type === 'file'
+    isComposerFileBlock(destinationParent)
       ? destinationParent.docId ?? null
       : destinationParent.docId ?? getFileHostDocId(destinationParent)
 
