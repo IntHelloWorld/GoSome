@@ -1,0 +1,641 @@
+import path from 'path-browserify'
+import type { SyntaxNode, Tree } from '@lezer/common'
+import type { SectionInfo } from '../types/extracted-section'
+import {
+  formatBlockEnvironmentEndMarker,
+  formatBlockEnvironmentStartMarker,
+  formatContentEndMarker,
+  formatContentStartMarker,
+  formatIncludeMarker,
+  formatSectionMarker,
+  getLineEnd,
+  isBlockEnvironmentEndMarker,
+  isContentEndMarker,
+  isIncludeMarkerLine,
+  isSectionMarkerLine,
+  parseBlockEnvironmentEndMarker,
+  parseBlockEnvironmentStartMarker,
+  parseContentEndMarker,
+  parseContentStartMarker,
+  parseIncludeMarker,
+  parseSectionMarker,
+  scanLines,
+  type ComposerMarkerLine,
+  type SectionMarkerKind,
+} from './composer-marker-lines'
+import {
+  createComposerShortIdAllocator,
+  getComposerShortIdPrefix,
+} from './composer-block-id-pool'
+import {
+  findCompleteUncommentedLatexEnvironments,
+  rangeContainsCompleteUncommentedLatexEnvironment,
+} from './latex-comments'
+import { parseLatex } from './latex-structure-extraction'
+import type { IncludeExtractorCandidate } from './include-markers'
+
+export interface MarkerNormalizationChange {
+  from: number
+  to?: number
+  insert: string
+}
+
+export interface MarkerNormalizationParams {
+  text: string
+  tree?: Tree
+  sections?: SectionInfo[]
+  hostPath?: string
+  includeCandidates?: IncludeExtractorCandidate[]
+  reservedIds?: Iterable<string>
+  normalizeParagraphs?: boolean
+  normalizeBlockEnvironments?: Array<'figure' | 'table'>
+  normalizeSections?: boolean
+  normalizeIncludes?: boolean
+}
+
+interface ContentStartMarkerLine extends ComposerMarkerLine {
+  id: string | null
+}
+
+interface SectionMarkerLine extends ComposerMarkerLine {
+  id: string | null
+  kind: SectionMarkerKind | null
+}
+
+interface IncludeMarkerLine extends ComposerMarkerLine {
+  id: string | null
+}
+
+interface BlockMarkerLine extends ComposerMarkerLine {
+  id: string | null
+  type: 'figure' | 'table'
+}
+
+interface ContentRegion {
+  id: string
+  from: number
+  to: number
+  type: 'paragraph' | 'figure' | 'table'
+}
+
+interface IncludeCommandLine {
+  from: number
+  to: number
+  resolvedPath: string | null
+  marker: IncludeMarkerLine | null
+}
+
+function getSectionMarkerKind(level: number): SectionMarkerKind {
+  if (level <= 3) return 'sec'
+  if (level === 4) return 'subsec'
+  return 'subsubsec'
+}
+
+function getLineStart(text: string, index: number) {
+  const lineStart = text.lastIndexOf('\n', Math.max(0, index - 1))
+  return lineStart === -1 ? 0 : lineStart + 1
+}
+
+function getLineDeleteTo(text: string, lineTo: number) {
+  return lineTo < text.length ? lineTo + 1 : lineTo
+}
+
+function getMarkerDeletionRange(
+  text: string,
+  marker: Pick<ComposerMarkerLine, 'from' | 'to'>
+) {
+  let from = marker.from
+  let to = marker.to
+
+  if (text[to] === '\n') {
+    to += 1
+  } else if (from > 0 && text[from - 1] === '\n') {
+    from -= 1
+  }
+
+  return { from, to }
+}
+
+function getMarkerInsertionText(
+  text: string,
+  insertionPoint: number,
+  markerLine: string
+) {
+  const insert = `${markerLine}\n`
+  if (
+    insertionPoint === text.length &&
+    insertionPoint > 0 &&
+    text[insertionPoint - 1] !== '\n'
+  ) {
+    return `\n${insert}`
+  }
+  return insert
+}
+
+function getPathVariants(rawPath: string) {
+  const normalized = path.posix.normalize(rawPath)
+  return [
+    normalized,
+    normalized.startsWith('/') ? normalized.slice(1) : normalized,
+    normalized.startsWith('/') ? normalized : `/${normalized}`,
+  ]
+}
+
+function resolveIncludedPath(
+  hostPath: string,
+  filePath: string,
+  knownPaths: Set<string>
+) {
+  const basePath = path.posix.normalize(
+    path.posix.join(path.posix.dirname(hostPath), filePath)
+  )
+  const candidates = [basePath]
+
+  if (!basePath.toLowerCase().endsWith('.tex')) {
+    candidates.push(`${basePath}.tex`)
+  }
+
+  for (const candidate of candidates) {
+    for (const variant of getPathVariants(candidate)) {
+      if (knownPaths.has(variant)) return variant
+    }
+  }
+
+  return null
+}
+
+function getIncludeArgumentNode(node: SyntaxNode) {
+  if (node.type.name === 'Input') return node.getChild('InputArgument')
+  if (node.type.name === 'Include') return node.getChild('IncludeArgument')
+  if (node.type.name === 'Subfile') return node.getChild('SubfileArgument')
+  return null
+}
+
+function getFilePathArgumentText(text: string, node: SyntaxNode) {
+  const argumentNode = getIncludeArgumentNode(node)
+  const filePathNode =
+    argumentNode?.getChild('FilePathArgument') ??
+    argumentNode?.getChild('BareFilePathArgument')
+
+  if (!filePathNode) return null
+
+  const contentNode =
+    filePathNode.getChild('LiteralArgContent') ??
+    filePathNode.getChild('SpaceDelimitedLiteralArgContent')
+
+  if (contentNode) return text.slice(contentNode.from, contentNode.to).trim()
+
+  return text
+    .slice(filePathNode.from, filePathNode.to)
+    .replace(/^\{|\}$/g, '')
+    .trim()
+}
+
+export class MarkerNormalizationVisitor {
+  private readonly text: string
+  private readonly tree: Tree
+  private readonly sections: SectionInfo[]
+  private readonly hostPath?: string
+  private readonly includeCandidates: IncludeExtractorCandidate[]
+  private readonly reservedIds: string[]
+  private readonly normalizeParagraphs: boolean
+  private readonly normalizeBlockEnvironments: Array<'figure' | 'table'>
+  private readonly normalizeSections: boolean
+  private readonly normalizeIncludes: boolean
+
+  private readonly lines: ComposerMarkerLine[]
+  private readonly sectionMarkers: SectionMarkerLine[] = []
+  private readonly includeMarkers: IncludeMarkerLine[] = []
+  private readonly contentRegions: ContentRegion[] = []
+  private readonly includeCommands: IncludeCommandLine[] = []
+  private collected = false
+
+  constructor(params: MarkerNormalizationParams) {
+    this.text = params.text
+    this.tree = params.tree ?? parseLatex(params.text)
+    this.sections = params.sections ?? []
+    this.hostPath = params.hostPath
+    this.includeCandidates = params.includeCandidates ?? []
+    this.reservedIds = Array.from(params.reservedIds ?? [])
+    this.normalizeParagraphs = params.normalizeParagraphs ?? false
+    this.normalizeBlockEnvironments = params.normalizeBlockEnvironments ?? []
+    this.normalizeSections = params.normalizeSections ?? false
+    this.normalizeIncludes = params.normalizeIncludes ?? false
+    this.lines = scanLines(params.text)
+  }
+
+  collect() {
+    if (this.collected) return
+    this.visitLines()
+    if (this.normalizeIncludes && this.hostPath) {
+      this.visitTree()
+    }
+    this.collected = true
+  }
+
+  buildChanges() {
+    this.collect()
+    const changes: MarkerNormalizationChange[] = []
+
+    if (this.normalizeParagraphs) {
+      changes.push(...this.buildParagraphMarkerChanges())
+    }
+
+    for (const type of this.normalizeBlockEnvironments) {
+      changes.push(...this.buildBlockEnvironmentMarkerChanges(type))
+    }
+
+    if (this.normalizeSections) {
+      changes.push(...this.buildSectionMarkerChanges())
+    }
+
+    if (this.normalizeIncludes && this.hostPath) {
+      changes.push(...this.buildIncludeMarkerChanges())
+    }
+
+    changes.sort((left, right) => right.from - left.from)
+    return changes
+  }
+
+  private visitLines() {
+    let currentRegion: {
+      id: string
+      from: number
+      type: ContentRegion['type']
+    } | null = null
+
+    for (let i = 0; i < this.lines.length; i++) {
+      const line = this.lines[i]
+      const contentStartMarker = parseContentStartMarker(line.text)
+      const environmentStartMarker = parseBlockEnvironmentStartMarker(line.text)
+      const isSectionMarker = isSectionMarkerLine(line.text)
+      const isIncludeMarker = isIncludeMarkerLine(line.text)
+      const sectionMarker = isSectionMarker ? parseSectionMarker(line.text) : null
+      const includeMarker = isIncludeMarker ? parseIncludeMarker(line.text) : null
+
+      if (isSectionMarker) {
+        this.sectionMarkers.push({
+          ...line,
+          id: sectionMarker?.id ?? null,
+          kind: sectionMarker?.kind ?? null,
+        })
+      }
+
+      if (isIncludeMarker) {
+        this.includeMarkers.push({
+          ...line,
+          id: includeMarker?.id ?? null,
+        })
+      }
+
+      if (contentStartMarker) {
+        if (i + 1 < this.lines.length) {
+          currentRegion = {
+            id: contentStartMarker.id,
+            from: line.to + 1,
+            type: 'paragraph',
+          }
+        }
+      } else if (environmentStartMarker) {
+        if (i + 1 < this.lines.length) {
+          currentRegion = {
+            id: environmentStartMarker.id,
+            from: line.to + 1,
+            type: environmentStartMarker.type,
+          }
+        }
+      } else if (isContentEndMarker(line.text) || isBlockEnvironmentEndMarker(line.text)) {
+        if (currentRegion !== null) {
+          const endMarker =
+            parseContentEndMarker(line.text) ??
+            parseBlockEnvironmentEndMarker(line.text)
+          if (endMarker?.id !== currentRegion.id) {
+            currentRegion = null
+            continue
+          }
+          const regionEnd = line.from > 0 ? line.from - 1 : line.from
+          if (regionEnd >= currentRegion.from) {
+            this.contentRegions.push({ ...currentRegion, to: regionEnd })
+          }
+          currentRegion = null
+        }
+      }
+    }
+  }
+
+  private visitTree() {
+    if (!this.hostPath) return
+
+    const knownPaths = new Set(
+      this.includeCandidates.flatMap(doc => getPathVariants(doc.path))
+    )
+    const markersByLineStart = new Map(
+      this.includeMarkers.map(marker => [marker.from, marker])
+    )
+
+    this.tree.iterate({
+      enter: nodeRef => {
+        if (
+          nodeRef.type.name !== 'Input' &&
+          nodeRef.type.name !== 'Include' &&
+          nodeRef.type.name !== 'Subfile'
+        ) {
+          return true
+        }
+
+        const filePath = getFilePathArgumentText(this.text, nodeRef.node)
+        if (!filePath) return false
+
+        const lineStart = getLineStart(this.text, nodeRef.from)
+        const lineEnd = getLineEnd(this.text, nodeRef.to)
+        const markerLineStart =
+          lineEnd < this.text.length ? lineEnd + 1 : this.text.length + 1
+        this.includeCommands.push({
+          from: lineStart,
+          to: lineEnd,
+          resolvedPath: resolveIncludedPath(this.hostPath!, filePath, knownPaths),
+          marker: markersByLineStart.get(markerLineStart) ?? null,
+        })
+
+        return false
+      },
+    })
+  }
+
+  private buildParagraphMarkerChanges() {
+    const changes: MarkerNormalizationChange[] = []
+    const allocator = createComposerShortIdAllocator(this.reservedIds)
+    let currentStart: ContentStartMarkerLine | null = null
+
+    for (const line of this.lines) {
+      const startMarker = parseContentStartMarker(line.text)
+      if (startMarker) {
+        currentStart = { ...line, id: startMarker.id }
+        continue
+      }
+
+      if (!currentStart) continue
+
+      const endMarker = parseContentEndMarker(line.text)
+      if (!endMarker) continue
+
+      const nextId = allocator.claimOrAllocate(currentStart.id, 'para')
+      if (
+        currentStart.id !== nextId ||
+        currentStart.text.trim() !== formatContentStartMarker(nextId)
+      ) {
+        changes.push({
+          from: currentStart.from,
+          to: currentStart.to,
+          insert: formatContentStartMarker(nextId),
+        })
+      }
+      if (
+        endMarker.id !== nextId ||
+        line.text.trim() !== formatContentEndMarker(nextId)
+      ) {
+        changes.push({
+          from: line.from,
+          to: line.to,
+          insert: formatContentEndMarker(nextId),
+        })
+      }
+      currentStart = null
+    }
+
+    return changes
+  }
+
+  private buildBlockEnvironmentMarkerChanges(type: 'figure' | 'table') {
+    const prefix = type === 'figure' ? 'fig' : 'tbl'
+    const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
+    const changes: MarkerNormalizationChange[] = []
+    const typedRegions = this.contentRegions.filter(region => region.type === type)
+    const existingMarkerAllocator = createComposerShortIdAllocator(this.reservedIds)
+    let currentStart: BlockMarkerLine | null = null
+
+    for (const line of this.lines) {
+      const startMarker = parseBlockEnvironmentStartMarker(line.text)
+      if (startMarker?.type === type) {
+        currentStart = { ...line, ...startMarker }
+        continue
+      }
+
+      if (!currentStart) continue
+
+      const endMarker = parseBlockEnvironmentEndMarker(line.text)
+      if (endMarker?.type !== type) continue
+
+      const regionFrom = currentStart.to + 1
+      const regionTo = line.from > regionFrom ? line.from - 1 : regionFrom
+      if (
+        !rangeContainsCompleteUncommentedLatexEnvironment(
+          this.text,
+          envName,
+          regionFrom,
+          regionTo
+        )
+      ) {
+        changes.push({
+          from: line.from,
+          to: getLineDeleteTo(this.text, line.to),
+          insert: '',
+        })
+        changes.push({
+          from: currentStart.from,
+          to: getLineDeleteTo(this.text, currentStart.to),
+          insert: '',
+        })
+        currentStart = null
+        continue
+      }
+
+      const nextId = existingMarkerAllocator.claimOrAllocate(
+        getComposerShortIdPrefix(currentStart.id ?? '') === prefix
+          ? currentStart.id
+          : null,
+        prefix
+      )
+      if (
+        currentStart.id !== nextId ||
+        currentStart.text.trim() !== formatBlockEnvironmentStartMarker(nextId, type)
+      ) {
+        changes.push({
+          from: currentStart.from,
+          to: currentStart.to,
+          insert: formatBlockEnvironmentStartMarker(nextId, type),
+        })
+      }
+      if (
+        endMarker.id !== nextId ||
+        line.text.trim() !== formatBlockEnvironmentEndMarker(nextId, type)
+      ) {
+        changes.push({
+          from: line.from,
+          to: line.to,
+          insert: formatBlockEnvironmentEndMarker(nextId, type),
+        })
+      }
+      currentStart = null
+    }
+
+    const missingMarkerAllocator = createComposerShortIdAllocator([
+      ...this.reservedIds,
+      ...typedRegions.map(region => region.id),
+    ])
+
+    for (const environment of findCompleteUncommentedLatexEnvironments(
+      this.text,
+      envName
+    )) {
+      const { from, to } = environment
+      if (typedRegions.some(region => region.from <= from && region.to >= to)) {
+        continue
+      }
+
+      const previousLineStart = getLineStart(this.text, Math.max(0, from - 1))
+      const previousLineEnd =
+        from > 0 ? getLineEnd(this.text, previousLineStart) : 0
+      const previousLine =
+        from > 0 ? this.text.slice(previousLineStart, previousLineEnd) : ''
+      const nextLineStart =
+        to < this.text.length && this.text[to] === '\n' ? to + 1 : to
+      const nextLineEnd = getLineEnd(this.text, nextLineStart)
+      const nextLine =
+        nextLineStart < this.text.length
+          ? this.text.slice(nextLineStart, nextLineEnd)
+          : ''
+
+      const startMarker = parseBlockEnvironmentStartMarker(previousLine)
+      const endMarker = parseBlockEnvironmentEndMarker(nextLine)
+      if (startMarker?.type === type && endMarker?.type === type) continue
+
+      const id = missingMarkerAllocator.allocate(prefix)
+      changes.push({
+        from,
+        insert: `${formatBlockEnvironmentStartMarker(id, type)}\n`,
+      })
+      changes.push({
+        from: to,
+        insert: `\n${formatBlockEnvironmentEndMarker(id, type)}`,
+      })
+    }
+
+    return changes
+  }
+
+  private buildSectionMarkerChanges() {
+    const changes: MarkerNormalizationChange[] = []
+    const markersByLineStart = new Map(
+      this.sectionMarkers.map(marker => [marker.from, marker])
+    )
+    const attachedMarkerStarts = new Set<number>()
+    const allocator = createComposerShortIdAllocator(this.reservedIds)
+
+    for (const section of this.sections) {
+      const sectionLineEnd = getLineEnd(this.text, section.to)
+      const insertionPoint =
+        sectionLineEnd === this.text.length ? this.text.length : sectionLineEnd + 1
+      const marker = markersByLineStart.get(insertionPoint)
+      const currentId = marker?.id
+      const kind = getSectionMarkerKind(section.level)
+      const nextId = allocator.claimOrAllocate(currentId ?? section.id, kind)
+
+      if (!marker) {
+        changes.push({
+          from: insertionPoint,
+          insert: getMarkerInsertionText(
+            this.text,
+            insertionPoint,
+            formatSectionMarker(nextId, kind)
+          ),
+        })
+        continue
+      }
+
+      attachedMarkerStarts.add(marker.from)
+      if (
+        currentId !== nextId ||
+        marker.kind !== kind ||
+        marker.text.trim() !== formatSectionMarker(nextId, kind)
+      ) {
+        changes.push({
+          from: marker.from,
+          to: marker.to,
+          insert: formatSectionMarker(nextId, kind),
+        })
+      }
+    }
+
+    for (const marker of this.sectionMarkers) {
+      if (attachedMarkerStarts.has(marker.from)) continue
+
+      const { from, to } = getMarkerDeletionRange(this.text, marker)
+      changes.push({ from, to, insert: '' })
+    }
+
+    return changes
+  }
+
+  private buildIncludeMarkerChanges() {
+    const changes: MarkerNormalizationChange[] = []
+    const docsByPath = new Map(
+      this.includeCandidates.flatMap(doc =>
+        getPathVariants(doc.path).map(variant => [variant, doc] as const)
+      )
+    )
+    const attachedMarkerStarts = new Set<number>()
+    const allocator = createComposerShortIdAllocator(this.reservedIds)
+
+    for (const commandLine of this.includeCommands) {
+      const matchedDoc = commandLine.resolvedPath
+        ? docsByPath.get(commandLine.resolvedPath)
+        : null
+      if (!matchedDoc) continue
+
+      const currentId = commandLine.marker?.id
+      const nextId = allocator.claimOrAllocate(currentId, 'file')
+      const insertionPoint =
+        commandLine.to === this.text.length ? this.text.length : commandLine.to + 1
+
+      if (!commandLine.marker) {
+        changes.push({
+          from: insertionPoint,
+          insert: getMarkerInsertionText(
+            this.text,
+            insertionPoint,
+            formatIncludeMarker(nextId)
+          ),
+        })
+        continue
+      }
+
+      attachedMarkerStarts.add(commandLine.marker.from)
+      if (
+        currentId !== nextId ||
+        commandLine.marker.text.trim() !== formatIncludeMarker(nextId)
+      ) {
+        changes.push({
+          from: commandLine.marker.from,
+          to: commandLine.marker.to,
+          insert: formatIncludeMarker(nextId),
+        })
+      }
+    }
+
+    for (const marker of this.includeMarkers) {
+      if (attachedMarkerStarts.has(marker.from)) continue
+
+      const { from, to } = getMarkerDeletionRange(this.text, marker)
+      changes.push({ from, to, insert: '' })
+    }
+
+    return changes
+  }
+}
+
+export function getMarkerNormalizationChanges(
+  params: MarkerNormalizationParams
+) {
+  return new MarkerNormalizationVisitor(params).buildChanges()
+}

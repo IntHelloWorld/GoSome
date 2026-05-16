@@ -13,15 +13,8 @@ import {
   extractLatexStructure,
   parseLatex,
 } from '../utils/latex-structure-extraction'
-import {
-  createIncludeStructureExtractor,
-  getIncludeMarkerFixChanges,
-} from '../utils/include-markers'
-import {
-  getBlockEnvironmentMarkerFixChanges,
-  getParagraphMarkerIdChanges,
-} from '../utils/paragraph-markers'
-import { getSectionMarkerFixChanges } from '../utils/section-markers'
+import { createIncludeStructureExtractor } from '../utils/include-markers'
+import { getMarkerNormalizationChanges } from '../utils/marker-normalization-visitor'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
 import { getIncludeMarkerCandidates } from '../utils/project-structure-extraction'
@@ -76,11 +69,14 @@ function getRemovedParagraphIds(
   }
 
   const nextIds = new Set(
-    nextExtraction.paragraphs.map(paragraph => paragraph.id)
+    nextExtraction.paragraphs
+      .map(paragraph => paragraph.id)
+      .filter((id): id is string => Boolean(id))
   )
 
   return previousExtraction.paragraphs
     .map(paragraph => paragraph.id)
+    .filter((id): id is string => Boolean(id))
     .filter(paragraphId => !nextIds.has(paragraphId))
 }
 
@@ -215,7 +211,7 @@ export function useProjectStructure(
     const sections = extraction.sections
     const paragraphs = extraction.paragraphs.map(
       paragraph =>
-        dirtyParagraphIdsRef.current.has(paragraph.id)
+        paragraph.id && dirtyParagraphIdsRef.current.has(paragraph.id)
           ? { ...paragraph, isTextUnsynced: true }
           : paragraph
     )
@@ -280,43 +276,24 @@ export function useProjectStructure(
       projectBlockIdRegistryRef.current,
       currentDocId
     )
-    const paragraphMarkerChanges = getParagraphMarkerIdChanges(text, reservedIds)
-    const figureMarkerChanges = getBlockEnvironmentMarkerFixChanges(
-      text,
-      'figure',
-      reservedIds
-    )
-    const tableMarkerChanges = getBlockEnvironmentMarkerFixChanges(
-      text,
-      'table',
-      reservedIds
-    )
-    const sectionMarkerChanges = getSectionMarkerFixChanges(
-      text,
-      sections,
-      reservedIds
-    )
     const hostExtraction = extractionsRef.current.find(
       extraction => extraction.docId === currentDocId
     )
     const hostPath = hostExtraction?.path ?? liveStateRef.current.extraction?.path
-    const includeMarkerChanges =
-      hostPath
-        ? getIncludeMarkerFixChanges(
-            text,
-            hostPath,
-            getIncludeMarkerCandidates(extractionsRef.current, currentDocId),
-            tree,
-            reservedIds
-          )
-        : []
-    const changes = [
-      ...paragraphMarkerChanges,
-      ...figureMarkerChanges,
-      ...tableMarkerChanges,
-      ...sectionMarkerChanges,
-      ...includeMarkerChanges,
-    ].sort((left, right) => right.from - left.from)
+    const changes = getMarkerNormalizationChanges({
+      text,
+      tree,
+      sections,
+      reservedIds,
+      normalizeParagraphs: true,
+      normalizeBlockEnvironments: ['figure', 'table'],
+      normalizeSections: true,
+      normalizeIncludes: Boolean(hostPath),
+      hostPath,
+      includeCandidates: hostPath
+        ? getIncludeMarkerCandidates(extractionsRef.current, currentDocId)
+        : [],
+    })
 
     if (changes.length === 0) {
       return false

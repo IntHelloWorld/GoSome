@@ -389,9 +389,12 @@ export function buildComposerDocument(params: {
     items.forEach(item => {
       if (item.kind === 'section') {
         const { section } = item
+        if (!section.id) {
+          return
+        }
+
         const type = getSectionBlockType(section.level)
-        const sectionEntityId =
-          section.id || `${section.level}:${section.from}:${section.title || ''}`
+        const sectionEntityId = section.id
         const sourceSectionId =
           getSourceBackedBlockId(
             sectionEntityId,
@@ -492,8 +495,13 @@ export function buildComposerDocument(params: {
       }
 
       const { paragraph } = item
+      const paragraphId = paragraph.id
+      if (!paragraphId) {
+        return
+      }
+
       const summary = summariesByParagraphId.get(
-        getSummaryKey(docExtraction.docId, paragraph.id)
+        getSummaryKey(docExtraction.docId, paragraphId)
       )
       const parentId =
         sectionStack.length > 0
@@ -502,7 +510,7 @@ export function buildComposerDocument(params: {
       const blockType = getParagraphBlockType(paragraph.environmentType)
       const sourceBlockId =
         getSourceBackedBlockId(
-          paragraph.id,
+          paragraphId,
           ['para', 'fig', 'tbl']
         )
       if (!sourceBlockId) {
@@ -518,7 +526,7 @@ export function buildComposerDocument(params: {
         type: blockType,
         identity: {
           kind: 'paragraph',
-          id: paragraph.id,
+          id: paragraphId,
         },
         parentId,
         childIds: [],
@@ -551,7 +559,7 @@ export function buildComposerDocument(params: {
           createSourceLink({
             projectId,
             docId: docExtraction.docId,
-            sourceEntityId: paragraph.id,
+            sourceEntityId: paragraphId,
             from: paragraph.from,
             to: paragraph.to,
             sourceText: paragraph.text,

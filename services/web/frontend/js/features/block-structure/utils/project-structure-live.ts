@@ -47,7 +47,9 @@ export function getAffectedParagraphIds(
   changes.iterChanges((fromA: number, toA: number) => {
     for (const paragraph of extraction.paragraphs) {
       if (rangesOverlap(fromA, toA, paragraph.from, paragraph.to)) {
-        affectedParagraphIds.add(paragraph.id)
+        if (paragraph.id) {
+          affectedParagraphIds.add(paragraph.id)
+        }
       }
     }
   })
@@ -90,7 +92,8 @@ export function mapLiveStateThroughDocumentChange(params: {
         from: changes.mapPos(paragraph.from, 1),
         to: changes.mapPos(paragraph.to, -1),
         isTextUnsynced:
-          paragraph.isTextUnsynced || affectedParagraphIds.has(paragraph.id),
+          paragraph.isTextUnsynced ||
+          Boolean(paragraph.id && affectedParagraphIds.has(paragraph.id)),
       })),
     },
     includedFiles,

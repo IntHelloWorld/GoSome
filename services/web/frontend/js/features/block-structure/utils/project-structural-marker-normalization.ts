@@ -1,15 +1,13 @@
 import { postJSON } from '@/infrastructure/fetch-json'
 import type { AnyOperation } from '../../../../../types/change'
 import type { DocExtraction } from '../types/document-extraction'
-import { getBlockEnvironmentMarkerFixChanges } from './paragraph-markers'
-import { getSectionMarkerFixChanges } from './section-markers'
 import {
   getIncludeMarkerCandidates,
   type ProjectSourceDocument,
 } from './project-structure-extraction'
-import { getIncludeMarkerFixChanges } from './include-markers'
 import { collectComposerShortIds } from './composer-block-id-pool'
 import { clearProjectSourceDocumentCache } from './project-source-documents'
+import { getMarkerNormalizationChanges } from './marker-normalization-visitor'
 
 interface SourceOp {
   docId: string
@@ -130,18 +128,17 @@ function buildStructuralMarkerOps(
 
     const reservedIds = collectReservedStructuralIds(extractions, doc.docId)
     const includeCandidates = getIncludeMarkerCandidates(extractions, doc.docId)
-    const changes = [
-      ...getSectionMarkerFixChanges(doc.content, extraction.sections, reservedIds),
-      ...getBlockEnvironmentMarkerFixChanges(doc.content, 'figure', reservedIds),
-      ...getBlockEnvironmentMarkerFixChanges(doc.content, 'table', reservedIds),
-      ...getIncludeMarkerFixChanges(
-        doc.content,
-        doc.path,
-        includeCandidates,
-        doc.tree,
-        reservedIds
-      ),
-    ]
+    const changes = getMarkerNormalizationChanges({
+      text: doc.content,
+      tree: doc.tree,
+      sections: extraction.sections,
+      hostPath: doc.path,
+      includeCandidates,
+      reservedIds,
+      normalizeBlockEnvironments: ['figure', 'table'],
+      normalizeSections: true,
+      normalizeIncludes: true,
+    })
     const nextContent = applyChanges(doc.content, changes)
     const op = buildMinimalReplaceOp(doc.content, nextContent)
 

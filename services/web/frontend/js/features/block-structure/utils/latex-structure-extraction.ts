@@ -31,29 +31,6 @@ export interface LatexStructureExtractor {
   ) => void
 }
 
-function hashText(text: string): string {
-  let hash = 0
-  for (let i = 0; i < text.length; i++) {
-    const char = text.charCodeAt(i)
-    hash = ((hash << 5) - hash) + char
-    hash = hash & hash
-  }
-  return Math.abs(hash).toString(36)
-}
-
-function createGeneratedParagraphId(docId: string, prefix: string, seed: string) {
-  return `${docId}-${prefix}-${hashText(seed)}`
-}
-
-function ensureUniqueGeneratedId(
-  baseId: string,
-  occurrences: Map<string, number>
-) {
-  const count = occurrences.get(baseId) ?? 0
-  occurrences.set(baseId, count + 1)
-  return count === 0 ? baseId : `${baseId}-${count + 1}`
-}
-
 const BLOCK_ENVIRONMENTS = new Set([
   tokens.FigureEnvironment,
   tokens.TableEnvironment,
@@ -236,10 +213,6 @@ function extractSectionTitle(text: string, node: SyntaxNode): string | undefined
   return title || undefined
 }
 
-function createGeneratedSectionId(seed: string) {
-  return `wf_unstable_sec_${hashText(`section:${seed}`)}`
-}
-
 function getLineEnd(text: string, index: number) {
   const lineEnd = text.indexOf('\n', index)
   return lineEnd === -1 ? text.length : lineEnd
@@ -301,11 +274,7 @@ function extractSections(context: LatexExtractionContext): SectionInfo[] {
           const sectionCommandTo = sectionCommandNode.to
           const marker = extractSectionMarker(text, sectionCommandTo)
           sections.push({
-            id:
-              marker?.id ??
-              createGeneratedSectionId(
-                `${nodeRef.node.type.name}:${nodeRef.from}:${title}`
-              ),
+            id: marker?.id,
             title,
             level: SECTION_LEVEL_MAP[nodeRef.node.type.name] ?? 99,
             from: nodeRef.from,
@@ -327,12 +296,10 @@ export function extractSectionsFromTree(text: string, tree: Tree): SectionInfo[]
 
 function extractBlockEnvironments(
   context: LatexExtractionContext,
-  sections: SectionInfo[],
-  docId: string
+  sections: SectionInfo[]
 ): ExtractedParagraph[] {
   const { text, tree } = context
   const environments: ExtractedParagraph[] = []
-  const generatedIdOccurrences = new Map<string, number>()
   const taggedRegions = findContentRegions(text).filter(
     region => region.type === 'figure' || region.type === 'table'
   )
@@ -386,16 +353,7 @@ function extractBlockEnvironments(
         const label = figureData?.label
         const caption = figureData?.caption
         const envParagraph: ExtractedParagraph = {
-          id:
-            taggedRegion?.id ??
-            ensureUniqueGeneratedId(
-              createGeneratedParagraphId(
-                docId,
-                `env-${envType}`,
-                label || `${envType}:${caption || environmentText}`
-              ),
-              generatedIdOccurrences
-            ),
+          id: taggedRegion?.id,
           type: 'environment',
           from: nodeRef.from,
           to: nodeRef.to,
@@ -462,7 +420,7 @@ function extractParagraphs(
   context: LatexExtractionContext,
   sections: SectionInfo[]
 ): ExtractedParagraph[] {
-  const { text, docId } = context
+  const { text } = context
   const regions = findContentRegions(text)
   const paragraphs: ExtractedParagraph[] = []
 
@@ -487,8 +445,7 @@ function extractParagraphs(
 
   const environments = extractBlockEnvironments(
     context,
-    sections,
-    docId ?? 'document'
+    sections
   )
   const result = [...paragraphs, ...environments]
   result.sort((a, b) => a.from - b.from)

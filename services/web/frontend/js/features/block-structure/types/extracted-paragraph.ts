@@ -1,7 +1,7 @@
 export type ParagraphType = 'paragraph' | 'environment'
 
 export interface ExtractedParagraph {
-  id: string
+  id?: string
   from: number
   to: number
   text: string

@@ -1,5 +1,5 @@
 export interface SectionInfo {
-  id: string
+  id?: string
   title?: string
   level: number
   from: number

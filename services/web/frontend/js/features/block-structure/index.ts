@@ -29,7 +29,6 @@ export {
 export {
   createBlockParagraphId,
   findContentRegions,
-  getParagraphMarkerIdChanges,
   isContentEndMarker,
   isContentStartMarker,
   parseContentStartMarker,
@@ -39,6 +38,11 @@ export {
   extractIncludedFileReferences,
   extractIncludedFileMarkers,
   findIncludedFileMarkerById,
-  getIncludeMarkerFixChanges,
   parseIncludeMarker,
 } from './utils/include-markers'
+export {
+  getMarkerNormalizationChanges,
+  MarkerNormalizationVisitor,
+  type MarkerNormalizationChange,
+  type MarkerNormalizationParams,
+} from './utils/marker-normalization-visitor'

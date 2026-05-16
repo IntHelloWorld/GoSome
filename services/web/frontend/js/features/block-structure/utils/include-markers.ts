@@ -3,13 +3,11 @@ import type { SyntaxNode, Tree } from '@lezer/common'
 import type { LatexStructureExtractor } from './latex-structure-extraction'
 import { parseLatex } from './latex-structure-extraction'
 import {
-  formatIncludeMarker,
   getLineEnd,
   isIncludeMarkerLine,
   parseIncludeMarker,
   scanLines,
 } from './composer-marker-lines'
-import { createComposerShortIdAllocator } from './composer-block-id-pool'
 
 export interface IncludedFileMarkerMatch {
   docId: string
@@ -139,35 +137,6 @@ function getFilePathArgumentText(text: string, node: SyntaxNode) {
     .slice(filePathNode.from, filePathNode.to)
     .replace(/^\{|\}$/g, '')
     .trim()
-}
-
-function getMarkerDeletionRange(text: string, marker: IncludeMarkerLine) {
-  let from = marker.from
-  let to = marker.to
-
-  if (text[to] === '\n') {
-    to += 1
-  } else if (from > 0 && text[from - 1] === '\n') {
-    from -= 1
-  }
-
-  return { from, to }
-}
-
-function getMarkerInsertionText(
-  text: string,
-  insertionPoint: number,
-  id: string
-) {
-  const markerLine = `${formatIncludeMarker(id)}\n`
-  if (
-    insertionPoint === text.length &&
-    insertionPoint > 0 &&
-    text[insertionPoint - 1] !== '\n'
-  ) {
-    return `\n${markerLine}`
-  }
-  return markerLine
 }
 
 function scanIncludeCommands(
@@ -344,70 +313,6 @@ export function findIncludedFileMarkerById(text: string, markerId: string) {
   }
 
   return null
-}
-
-export function getIncludeMarkerFixChanges(
-  text: string,
-  hostPath: string,
-  includedDocs: IncludeExtractorCandidate[],
-  tree?: Tree,
-  reservedIds: Iterable<string> = []
-) {
-  const changes: Array<{ from: number; to?: number; insert: string }> = []
-  const commandLines = scanIncludeCommands(text, hostPath, includedDocs, tree)
-  const docsByPath = new Map(
-    includedDocs.flatMap(doc =>
-      getPathVariants(doc.path).map(variant => [variant, doc] as const)
-    )
-  )
-  const attachedMarkerStarts = new Set<number>()
-  const allocator = createComposerShortIdAllocator(reservedIds)
-
-  for (const commandLine of commandLines) {
-    const matchedDoc = commandLine.resolvedPath
-      ? docsByPath.get(commandLine.resolvedPath)
-      : null
-    if (!matchedDoc) {
-      continue
-    }
-
-    const currentId = commandLine.marker?.id
-    const nextId = allocator.claimOrAllocate(currentId, 'file')
-    const insertionPoint =
-      commandLine.to === text.length ? text.length : commandLine.to + 1
-
-    if (!commandLine.marker) {
-      changes.push({
-        from: insertionPoint,
-        insert: getMarkerInsertionText(text, insertionPoint, nextId),
-      })
-      continue
-    }
-
-    attachedMarkerStarts.add(commandLine.marker.from)
-    if (
-      currentId !== nextId ||
-      commandLine.marker.text.trim() !== formatIncludeMarker(nextId)
-    ) {
-      changes.push({
-        from: commandLine.marker.from,
-        to: commandLine.marker.to,
-        insert: formatIncludeMarker(nextId),
-      })
-    }
-  }
-
-  for (const marker of scanIncludeMarkerLines(text)) {
-    if (attachedMarkerStarts.has(marker.from)) {
-      continue
-    }
-
-    const { from, to } = getMarkerDeletionRange(text, marker)
-    changes.push({ from, to, insert: '' })
-  }
-
-  changes.sort((left, right) => right.from - left.from)
-  return changes
 }
 
 export { parseIncludeMarker }
