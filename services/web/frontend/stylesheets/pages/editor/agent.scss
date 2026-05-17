@@ -10,8 +10,8 @@
   --agent-panel-error: var(--content-danger);
   --agent-panel-code-bg: var(--bg-light-secondary);
   --agent-panel-code-color: #ffffff;
-  --agent-panel-user-message-bg: #2f3337;
-  --agent-panel-user-message-color: #ffffff;
+  --agent-panel-user-message-bg: #ffffff;
+  --agent-panel-user-message-color: #111827;
   --agent-panel-diff-card-bg: #202124;
   --agent-panel-diff-card-header-bg: #2b2c30;
   --agent-panel-diff-card-content-bg: #17181b;
@@ -35,8 +35,8 @@
       --agent-panel-accent-bg: rgba(9, 136, 66, 0.22);
       --agent-panel-code-bg: var(--bg-dark-secondary);
       --agent-panel-code-color: #ffffff;
-      --agent-panel-user-message-bg: #2f3337;
-      --agent-panel-user-message-color: #ffffff;
+      --agent-panel-user-message-bg: #ffffff;
+      --agent-panel-user-message-color: #111827;
       --agent-panel-shadow: none;
     }
   }
@@ -112,17 +112,14 @@
 }
 
 .agent-history-list__item {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacing-01);
+  align-items: center;
   width: 100%;
-  padding: var(--spacing-02) var(--spacing-03);
   border: 1px solid var(--agent-panel-border);
   border-radius: var(--border-radius-base);
   background: var(--agent-panel-surface);
   color: var(--agent-panel-color);
-  text-align: left;
 }
 
 .agent-history-list__item:hover,
@@ -130,10 +127,34 @@
   background: var(--agent-panel-surface-muted);
 }
 
+.agent-history-list__open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-01);
+  padding: var(--spacing-02) var(--spacing-06) var(--spacing-02)
+    var(--spacing-03);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
 .agent-history-list__title {
   max-width: 100%;
-  overflow: visible;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-history-list__preview {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--agent-panel-color);
+  font-size: var(--font-size-01);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -143,6 +164,92 @@
   overflow: hidden;
   color: var(--agent-panel-color-secondary);
   font-size: var(--font-size-00);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-history-list__delete {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: var(--spacing-01);
+  right: var(--spacing-01);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius-base);
+  background: transparent;
+  color: var(--agent-panel-color-secondary);
+}
+
+.agent-history-list__delete:hover,
+.agent-history-list__delete:focus-visible {
+  background: var(--agent-panel-surface-muted);
+  color: var(--agent-panel-error);
+}
+
+.agent-history-list__delete .material-symbols {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.agent-thread-header {
+  position: sticky;
+  top: calc(-1 * var(--spacing-03));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-01);
+  box-sizing: border-box;
+  height: 28px;
+  margin: calc(-1 * var(--spacing-03)) calc(-1 * var(--spacing-03))
+    var(--spacing-03);
+  padding: 4px var(--spacing-02);
+  border-bottom: 1px solid var(--agent-panel-border);
+  background: var(--agent-panel-surface);
+}
+
+.agent-thread-header__back {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius-base);
+  background: transparent;
+  color: var(--agent-panel-color-secondary);
+}
+
+.agent-thread-header__back:hover,
+.agent-thread-header__back:focus-visible {
+  background: var(--agent-panel-surface-muted);
+  color: var(--agent-panel-color);
+}
+
+.agent-thread-header__back .material-symbols {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.agent-thread-header__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+
+.agent-thread-header__title {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--agent-panel-color);
+  font-weight: 600;
+  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -192,7 +299,7 @@
 
 .agent-message--user .agent-message__content {
   padding: var(--spacing-02) var(--spacing-03);
-  border: 0;
+  border: 1px solid var(--agent-panel-border);
   border-radius: 10px;
   background: var(--agent-panel-user-message-bg);
   color: var(--agent-panel-user-message-color);

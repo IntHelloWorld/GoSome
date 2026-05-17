@@ -6,33 +6,19 @@ import MaterialIcon from '@/shared/components/material-icon'
 import { useAgentChat } from '../hooks/use-agent-chat'
 import { AgentInput } from './agent-input'
 import { AgentMessage } from './agent-message'
+import type { AgentSession } from '../types/agent'
 
-interface AgentHistorySession {
-  id: string
-  title: string
-  meta: string
+function formatSessionMeta(session: AgentSession) {
+  const updatedAt = new Date(session.updatedAt)
+  const timestamp = Number.isNaN(updatedAt.getTime())
+    ? ''
+    : updatedAt.toLocaleString()
+  return [timestamp, `${session.messageCount} messages`]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-const historySessions: AgentHistorySession[] = []
-
-function AgentHistoryEmptyState() {
-  if (historySessions.length > 0) {
-    return (
-      <div className="agent-history-list">
-        {historySessions.map(session => (
-          <button
-            className="agent-history-list__item"
-            key={session.id}
-            type="button"
-          >
-            <span className="agent-history-list__title">{session.title}</span>
-            <span className="agent-history-list__meta">{session.meta}</span>
-          </button>
-        ))}
-      </div>
-    )
-  }
-
+function AgentEmptyThread() {
   return (
     <div className="agent-panel__empty-icon" aria-hidden="true">
       <MaterialIcon type="smart_toy" unfilled />
@@ -40,11 +26,90 @@ function AgentHistoryEmptyState() {
   )
 }
 
+function AgentSessionList({
+  sessions,
+  onSelectSession,
+  onDeleteSession,
+}: {
+  sessions: AgentSession[]
+  onSelectSession: (sessionId: string) => void
+  onDeleteSession: (sessionId: string) => void
+}) {
+  if (sessions.length === 0) {
+    return <AgentEmptyThread />
+  }
+
+  return (
+    <div className="agent-history-list">
+      {sessions.map(session => (
+        <div className="agent-history-list__item" key={session.id}>
+          <button
+            className="agent-history-list__open"
+            type="button"
+            onClick={() => onSelectSession(session.id)}
+          >
+            <span className="agent-history-list__title">{session.title}</span>
+            {session.lastMessagePreview && (
+              <span className="agent-history-list__preview">
+                {session.lastMessagePreview}
+              </span>
+            )}
+            <span className="agent-history-list__meta">
+              {formatSessionMeta(session)}
+            </span>
+          </button>
+          <button
+            className="agent-history-list__delete"
+            type="button"
+            aria-label="Delete session"
+            onClick={() => onDeleteSession(session.id)}
+          >
+            <MaterialIcon type="delete" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AgentThreadHeader({
+  session,
+  onBack,
+}: {
+  session: AgentSession
+  onBack: () => void
+}) {
+  return (
+    <div className="agent-thread-header">
+      <button
+        className="agent-thread-header__back"
+        type="button"
+        aria-label="Back to sessions"
+        onClick={onBack}
+      >
+        <MaterialIcon type="chevron_left" />
+      </button>
+      <div className="agent-thread-header__main">
+        <span className="agent-thread-header__title" title={session.title}>
+          {session.title}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export default function AgentPanel() {
   const {
+    sessions,
+    currentSession,
+    currentSessionId,
     messages,
     status,
     pendingOperations,
+    createNewSession,
+    deleteSession,
+    selectSession,
+    showSessionList,
     sendMessage,
     applyPendingOperations,
     cancelRun,
@@ -62,20 +127,6 @@ export default function AgentPanel() {
         title="Agent"
         actions={[
           <OLTooltip
-            id="agent-history-sessions"
-            description="History sessions"
-            overlayProps={{ placement: 'bottom' }}
-            key="history-sessions"
-          >
-            <OLIconButton
-              className="rail-panel-header-button-subdued"
-              icon="history"
-              accessibilityLabel="History sessions"
-              size="sm"
-              type="button"
-            />
-          </OLTooltip>,
-          <OLTooltip
             id="agent-new-session"
             description="New session"
             overlayProps={{ placement: 'bottom' }}
@@ -87,23 +138,44 @@ export default function AgentPanel() {
               accessibilityLabel="New session"
               size="sm"
               type="button"
+              onClick={() => {
+                void createNewSession()
+              }}
             />
           </OLTooltip>,
         ]}
       />
       <div className="agent-panel__body">
-        {messages.length === 0 ? (
-          <AgentHistoryEmptyState />
+        {!currentSessionId ? (
+          <AgentSessionList
+            sessions={sessions}
+            onDeleteSession={deleteSession}
+            onSelectSession={sessionId => {
+              void selectSession(sessionId)
+            }}
+          />
         ) : (
-          <div className="agent-thread">
-            {messages.map(message => (
-              <AgentMessage
-                message={message}
-                key={message.id}
-                onReviewOperation={reviewOperation}
+          <>
+            {currentSession && (
+              <AgentThreadHeader
+                session={currentSession}
+                onBack={showSessionList}
               />
-            ))}
-          </div>
+            )}
+            {messages.length === 0 ? (
+              <AgentEmptyThread />
+            ) : (
+              <div className="agent-thread">
+                {messages.map(message => (
+                  <AgentMessage
+                    message={message}
+                    key={message.id}
+                    onReviewOperation={reviewOperation}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
 

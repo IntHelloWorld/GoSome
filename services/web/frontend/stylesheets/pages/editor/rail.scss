@@ -20,7 +20,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--spacing-03) var(--spacing-04);
+  height: 32px;
+  padding: 0 var(--spacing-03);
   background-color: var(--ide-rail-background);
 
   .rail-panel-header-button-subdued {

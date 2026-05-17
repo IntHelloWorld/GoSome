@@ -91,6 +91,16 @@ export interface AgentChatMessage {
   createdAt: string
 }
 
+export interface AgentSession {
+  id: string
+  projectId: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  lastMessagePreview?: string
+  messageCount: number
+}
+
 export interface AgentContext {
   projectId: string
   currentDocId?: string
