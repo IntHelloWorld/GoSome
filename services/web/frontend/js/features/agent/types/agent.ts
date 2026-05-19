@@ -9,6 +9,10 @@ export type AgentRunStatus =
   | 'error'
   | 'cancelled'
 
+export type AgentPermissionMode = 'interactive' | 'autonomous'
+
+export type AgentMode = 'reader' | 'writer' | 'composer'
+
 export type PaperAgentTool =
   | 'readSource'
   | 'searchSource'
@@ -19,6 +23,13 @@ export type AgentMessageKind =
   | 'operations'
   | 'status'
   | 'error'
+
+export interface AgentToolActivity {
+  id: string
+  name: PaperAgentTool | 'apply_patch'
+  input?: Record<string, unknown>
+  status: 'running' | 'completed'
+}
 
 export type AgentOperationResource =
   | { kind: 'doc'; id: string; access: 'read' | 'write' }
@@ -87,6 +98,8 @@ export interface AgentChatMessage {
   role: 'user' | 'assistant' | 'system'
   kind: AgentMessageKind
   content?: string
+  phase?: 'commentary' | 'final_answer'
+  toolActivities?: AgentToolActivity[]
   operations?: AgentOperation[]
   createdAt: string
 }
@@ -99,6 +112,26 @@ export interface AgentSession {
   updatedAt: string
   lastMessagePreview?: string
   messageCount: number
+  contextBudget?: AgentContextBudget
+}
+
+export interface AgentContextBudget {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  contextWindowTokens?: number
+  remainingTokens?: number
+  usedRatio?: number
+  model?: string
+  updatedAt: string
+}
+
+export interface AgentRuntimeSessionState {
+  sessionId: string
+  stateVersion: number
+  ownerClientId?: string
+  isOwner: boolean
+  contextBudget?: AgentContextBudget
 }
 
 export interface AgentContext {
@@ -167,11 +200,36 @@ export interface AgentApplyPatchCall {
 
 export interface AgentRunTurnResponse {
   message: string
+  phase?: 'commentary' | 'final_answer'
   toolCalls: AgentToolCall[]
   applyPatchCalls: AgentApplyPatchCall[]
   final: boolean
   rawText?: string
+  contextBudget?: AgentContextBudget
+  stateVersion?: number
 }
+
+export type AgentStreamEvent =
+  | { type: 'start'; runId?: string }
+  | {
+      type: 'text_delta'
+      delta: string
+      phase?: 'commentary' | 'final_answer'
+    }
+  | {
+      type: 'tool_call'
+      id: string
+      name: PaperAgentTool
+      input: Record<string, unknown>
+    }
+  | {
+      type: 'apply_patch_call'
+      id: string
+      operation: AgentApplyPatchCall['operation']
+    }
+  | (AgentRunTurnResponse & { type: 'done' })
+  | { type: 'cancelled' }
+  | { type: 'error'; message: string }
 
 export interface ApplyAgentOperationsResponse {
   applied: Array<{ operationId: string; entityId?: string }>

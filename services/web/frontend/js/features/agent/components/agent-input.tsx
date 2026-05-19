@@ -13,11 +13,42 @@ import classnames from 'classnames'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
+import type {
+  AgentContextBudget,
+  AgentMode,
+  AgentPermissionMode,
+} from '../types/agent'
 
 type AgentStatusMenu = 'mode' | 'access' | 'model'
 
-const MODE_OPTIONS = ['Ask', 'Composer', 'Writer', 'Agent']
-const ACCESS_OPTIONS = ['Read only', 'Review', 'Auto apply']
+const MODE_OPTIONS: Array<{
+  label: string
+  value: AgentMode
+  icon: string
+}> = [
+  { label: 'Reader', value: 'reader', icon: 'menu_book' },
+  { label: 'Writer', value: 'writer', icon: 'edit' },
+  { label: 'Composer', value: 'composer', icon: 'account_tree' },
+]
+const ACCESS_OPTIONS: Array<{
+  label: string
+  shortLabel: string
+  value: AgentPermissionMode
+  icon: string
+}> = [
+  {
+    label: 'Interactive',
+    shortLabel: 'INT',
+    value: 'interactive',
+    icon: 'rule',
+  },
+  {
+    label: 'Autonomous',
+    shortLabel: 'AUTO',
+    value: 'autonomous',
+    icon: 'bolt',
+  },
+]
 const MODEL_OPTIONS = ['GPT-5', 'GPT-5 Mini', 'GPT-4.1']
 const TEXTAREA_MIN_ROWS = 3
 const TEXTAREA_MAX_ROWS = 10
@@ -29,39 +60,83 @@ function AgentStatusMenu({
   onSelect,
 }: {
   activeValue: string
-  options: string[]
+  options: string[] | Array<{ label: string; value: string; icon?: string }>
   onSelect: (value: string) => void
 }) {
   return (
     <span className="agent-status-menu" role="menu">
-      {options.map(option => (
-        <button
-          className={classnames('agent-status-menu__item', {
-            'agent-status-menu__item--active': option === activeValue,
-          })}
-          key={option}
-          type="button"
-          role="menuitemradio"
-          aria-checked={option === activeValue}
-          onClick={() => onSelect(option)}
-        >
-          <span>{option}</span>
-          {option === activeValue && <MaterialIcon type="check" />}
-        </button>
-      ))}
+      {options.map(option => {
+        const label = typeof option === 'string' ? option : option.label
+        const value = typeof option === 'string' ? option : option.value
+        const icon = typeof option === 'string' ? null : option.icon
+        return (
+          <button
+            className={classnames('agent-status-menu__item', {
+              'agent-status-menu__item--active': value === activeValue,
+            })}
+            key={value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={value === activeValue}
+            onClick={() => onSelect(value)}
+          >
+            {icon && <MaterialIcon type={icon} />}
+            <span>{label}</span>
+            {value === activeValue && <MaterialIcon type="check" />}
+          </button>
+        )
+      })}
     </span>
   )
 }
 
-function ContextDetails() {
+function formatTokenCount(value?: number) {
+  if (typeof value !== 'number') {
+    return '--'
+  }
+
+  if (value >= 1000) {
+    return `${Math.round(value / 1000)}k`
+  }
+
+  return String(value)
+}
+
+function formatPercent(value?: number) {
+  if (typeof value !== 'number') {
+    return '--'
+  }
+
+  return `${Math.round(value * 100)}%`
+}
+
+function ContextDetails({
+  contextBudget,
+}: {
+  contextBudget?: AgentContextBudget
+}) {
+  if (!contextBudget) {
+    return (
+      <span className="agent-status-tooltip-detail">
+        <span className="agent-status-tooltip-detail__title">
+          Context window
+        </span>
+        <span>No usage yet</span>
+      </span>
+    )
+  }
+
   return (
     <span className="agent-status-tooltip-detail">
       <span className="agent-status-tooltip-detail__title">
         Context window
       </span>
-      <span>Used: 42% / 128k tokens</span>
-      <span>Available: 74k tokens</span>
-      <span>Scope: current file, summaries, recent edits</span>
+      <span>
+        Used: {formatTokenCount(contextBudget.inputTokens)} /{' '}
+        {formatTokenCount(contextBudget.contextWindowTokens)} tokens
+      </span>
+      <span>Available: {formatTokenCount(contextBudget.remainingTokens)}</span>
+      <span>Model: {contextBudget.model ?? 'Unknown'}</span>
     </span>
   )
 }
@@ -81,12 +156,33 @@ function QuotaDetails() {
   )
 }
 
-function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
-  const [mode, setMode] = useState('Agent')
-  const [access, setAccess] = useState('Review')
+function AgentStatusPanel({
+  disabled,
+  permissionMode,
+  agentMode,
+  contextBudget,
+  onPermissionModeChange,
+  onAgentModeChange,
+}: {
+  disabled?: boolean
+  permissionMode: AgentPermissionMode
+  agentMode: AgentMode
+  contextBudget?: AgentContextBudget
+  onPermissionModeChange: (mode: AgentPermissionMode) => void
+  onAgentModeChange: (mode: AgentMode) => void
+}) {
   const [model, setModel] = useState('GPT-5')
   const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const selectedAccess = ACCESS_OPTIONS.find(
+    option => option.value === permissionMode
+  )
+  const selectedMode = MODE_OPTIONS.find(option => option.value === agentMode)
+  const contextPercent = formatPercent(contextBudget?.usedRatio)
+  const contextRingValue =
+    typeof contextBudget?.usedRatio === 'number'
+      ? `${Math.round(contextBudget.usedRatio * 100)}%`
+      : '0%'
 
   const toggleMenu = useCallback(
     (menu: AgentStatusMenu) => {
@@ -128,16 +224,18 @@ function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
             onClick={() => toggleMenu('mode')}
             aria-expanded={openMenu === 'mode'}
           >
-            <MaterialIcon type="smart_toy" />
-            <span className="agent-status-panel__value">{mode}</span>
+            <MaterialIcon type={selectedMode?.icon ?? 'edit'} />
+            <span className="agent-status-panel__value">
+              {selectedMode?.label}
+            </span>
           </button>
         </OLTooltip>
         {openMenu === 'mode' && (
           <AgentStatusMenu
-            activeValue={mode}
+            activeValue={agentMode}
             options={MODE_OPTIONS}
             onSelect={value => {
-              setMode(value)
+              onAgentModeChange(value as AgentMode)
               setOpenMenu(null)
             }}
           />
@@ -158,16 +256,18 @@ function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
             onClick={() => toggleMenu('access')}
             aria-expanded={openMenu === 'access'}
           >
-            <MaterialIcon type="lock_open" />
-            <span className="agent-status-panel__value">{access}</span>
+            <MaterialIcon type={selectedAccess?.icon ?? 'rule'} />
+            <span className="agent-status-panel__value">
+              {selectedAccess?.shortLabel}
+            </span>
           </button>
         </OLTooltip>
         {openMenu === 'access' && (
           <AgentStatusMenu
-            activeValue={access}
+            activeValue={permissionMode}
             options={ACCESS_OPTIONS}
             onSelect={value => {
-              setAccess(value)
+              onPermissionModeChange(value as AgentPermissionMode)
               setOpenMenu(null)
             }}
           />
@@ -177,7 +277,7 @@ function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
       <span className="agent-status-panel__slot">
         <OLTooltip
           id="agent-status-context"
-          description={<ContextDetails />}
+          description={<ContextDetails contextBudget={contextBudget} />}
           overlayProps={{ placement: 'top' }}
           tooltipProps={{ className: 'agent-status-tooltip' }}
         >
@@ -187,10 +287,12 @@ function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
             disabled={disabled}
           >
             <MaterialIcon type="data_object" />
-            <span className="agent-status-panel__value">42%</span>
+            <span className="agent-status-panel__value">{contextPercent}</span>
             <span
               className="agent-status-panel__ring agent-status-panel__ring--context"
-              style={{ '--agent-ring-value': '42%' } as CSSProperties}
+              style={
+                { '--agent-ring-value': contextRingValue } as CSSProperties
+              }
               aria-hidden="true"
             >
               <span className="agent-status-panel__ring-core" />
@@ -271,13 +373,32 @@ function AgentStatusPanel({ disabled }: { disabled?: boolean }) {
 
 export function AgentInput({
   disabled,
+  isRunning,
+  isWaitingForReview,
+  statusHint,
+  onStop,
+  permissionMode,
+  agentMode,
+  contextBudget,
+  onPermissionModeChange,
+  onAgentModeChange,
   onSubmit,
 }: {
   disabled?: boolean
+  isRunning?: boolean
+  isWaitingForReview?: boolean
+  statusHint?: string
+  onStop?: () => void
+  permissionMode: AgentPermissionMode
+  agentMode: AgentMode
+  contextBudget?: AgentContextBudget
+  onPermissionModeChange: (mode: AgentPermissionMode) => void
+  onAgentModeChange: (mode: AgentMode) => void
   onSubmit: (value: string) => void
 }) {
   const { t } = useTranslation()
   const [value, setValue] = useState('')
+  const [runSeconds, setRunSeconds] = useState(0)
   const [webSearchEnabled, setWebSearchEnabled] = useState(false)
   const [scrollbar, setScrollbar] = useState({
     visible: false,
@@ -409,6 +530,21 @@ export function AgentInput({
     resizeTextarea()
   }, [resizeTextarea, value])
 
+  useEffect(() => {
+    if (!isRunning) {
+      setRunSeconds(0)
+      return
+    }
+
+    setRunSeconds(0)
+    const startedAt = Date.now()
+    const interval = window.setInterval(() => {
+      setRunSeconds(Math.floor((Date.now() - startedAt) / 1000))
+    }, 1000)
+
+    return () => window.clearInterval(interval)
+  }, [isRunning])
+
   const submitValue = useCallback(() => {
     const trimmed = value.trim()
     if (!trimmed || disabled) {
@@ -420,6 +556,13 @@ export function AgentInput({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (isWaitingForReview) {
+      return
+    }
+    if (isRunning) {
+      onStop?.()
+      return
+    }
     submitValue()
   }
 
@@ -438,7 +581,14 @@ export function AgentInput({
 
   return (
     <form className="agent-input" onSubmit={handleSubmit}>
-      <AgentStatusPanel disabled={disabled} />
+      <AgentStatusPanel
+        disabled={disabled}
+        permissionMode={permissionMode}
+        agentMode={agentMode}
+        contextBudget={contextBudget}
+        onPermissionModeChange={onPermissionModeChange}
+        onAgentModeChange={onAgentModeChange}
+      />
       <div className="agent-input__box">
         <textarea
           ref={textareaRef}
@@ -485,14 +635,51 @@ export function AgentInput({
         >
           {t('agent_web_search')}
         </OLButton>
+        {isRunning && (
+          <span className="agent-input__run-timer" aria-live="polite">
+            {runSeconds}s
+          </span>
+        )}
+        {isWaitingForReview && (
+          <span className="agent-input__review-hint" aria-live="polite">
+            Review diff
+          </span>
+        )}
+        {statusHint && !isRunning && !isWaitingForReview && (
+          <span className="agent-input__review-hint" aria-live="polite">
+            {statusHint}
+          </span>
+        )}
         <OLButton
           variant="primary"
           size="sm"
-          type="submit"
-          disabled={disabled || !value.trim()}
-          leadingIcon="arrow_upward"
-          className="agent-input__send"
-          aria-label="Send message"
+          type={isRunning || isWaitingForReview ? 'button' : 'submit'}
+          disabled={
+            isWaitingForReview
+              ? true
+              : isRunning
+                ? false
+                : disabled || !value.trim()
+          }
+          leadingIcon={
+            isWaitingForReview
+              ? 'priority_high'
+              : isRunning
+                ? 'stop'
+                : 'arrow_upward'
+          }
+          className={classnames('agent-input__send', {
+            'agent-input__send--stop': isRunning,
+            'agent-input__send--review': isWaitingForReview,
+          })}
+          aria-label={
+            isWaitingForReview
+              ? 'Review required'
+              : isRunning
+                ? 'Stop agent'
+                : 'Send message'
+          }
+          onClick={isRunning ? onStop : undefined}
         />
       </div>
     </form>

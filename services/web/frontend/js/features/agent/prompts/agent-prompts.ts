@@ -1,5 +1,11 @@
-import type { AgentContext } from '../types/agent'
+import type { AgentContext, AgentMode } from '../types/agent'
 import { COMPOSER_BLOCK_TYPE } from '@/features/composer/types/composer'
+import {
+  AGENT_BASE_PROMPT,
+  AGENT_MODE_PROMPTS,
+  AGENT_RESPONSE_FORMAT_PROMPT,
+  AGENT_TOOL_PROMPTS,
+} from './agent-prompt-constants'
 
 type AgentBlock = AgentContext['composerOutline'][number]
 
@@ -149,18 +155,12 @@ function buildComposerSkeletonXml(context: AgentContext) {
   return lines.join('\n')
 }
 
-export function buildAgentSystemPrompt(context: AgentContext) {
+export function buildAgentSystemPrompt(context: AgentContext, mode: AgentMode) {
   return [
-    'You are Paper Agent for an Overleaf LaTeX project.',
-    'Keep reasoning and edits grounded in the provided XML project skeleton.',
-    'Prefer browser tools for reading/searching/editing instead of asking the backend to inspect files.',
-    'Available explicit tools: readSource, searchSource, editSummary.',
-    'readSource input: { "blockIds": ["para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific work.',
-    'searchSource input: { "query": "regular expression", "maxResults": 20 }. Use a case-insensitive JavaScript regular expression. Choose maxResults based on how many matches you need. Results are returned as text lines: Path | Block | Line | Text.',
-    'editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.',
-    'Also available: apply_patch for LaTeX source edits. Emit applyPatchCalls with update_file operations only.',
-    'Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.',
-    'For edits that mention a line number, first call readSource with numbered=true for the target blockIds and use numberedSource before emitting apply_patch. Treat "add to line N" as inserting a new line at current source line N unless the user explicitly says after line N.',
+    AGENT_BASE_PROMPT,
+    AGENT_MODE_PROMPTS[mode],
+    AGENT_TOOL_PROMPTS[mode],
+    AGENT_RESPONSE_FORMAT_PROMPT,
     'Project skeleton XML:',
     buildComposerSkeletonXml(context),
   ].join('\n')

@@ -1,8 +1,8 @@
 import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
-import OLButton from '@/shared/components/ol/ol-button'
 import OLIconButton from '@/shared/components/ol/ol-icon-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
+import { useLayoutEffect, useRef } from 'react'
 import { useAgentChat } from '../hooks/use-agent-chat'
 import { AgentInput } from './agent-input'
 import { AgentMessage } from './agent-message'
@@ -105,21 +105,34 @@ export default function AgentPanel() {
     currentSessionId,
     messages,
     status,
-    pendingOperations,
+    runtimeSession,
+    permissionMode,
+    agentMode,
     createNewSession,
     deleteSession,
     selectSession,
     showSessionList,
     sendMessage,
-    applyPendingOperations,
     cancelRun,
     reviewOperation,
+    setPermissionMode,
+    setAgentMode,
   } = useAgentChat()
+  const threadScrollRef = useRef<HTMLDivElement>(null)
 
-  const busy = status === 'running' || status === 'applying'
-  const canApply =
-    status === 'waiting_confirmation' &&
-    pendingOperations.some(operation => operation.reviewDecision === 'approved')
+  const busy =
+    status === 'running' ||
+    status === 'applying' ||
+    status === 'waiting_confirmation'
+
+  useLayoutEffect(() => {
+    const scrollElement = threadScrollRef.current
+    if (!scrollElement || !currentSessionId) {
+      return
+    }
+
+    scrollElement.scrollTop = scrollElement.scrollHeight
+  }, [currentSessionId, messages])
 
   return (
     <div className="agent-panel">
@@ -147,13 +160,15 @@ export default function AgentPanel() {
       />
       <div className="agent-panel__body">
         {!currentSessionId ? (
-          <AgentSessionList
-            sessions={sessions}
-            onDeleteSession={deleteSession}
-            onSelectSession={sessionId => {
-              void selectSession(sessionId)
-            }}
-          />
+          <div className="agent-panel__scroll">
+            <AgentSessionList
+              sessions={sessions}
+              onDeleteSession={deleteSession}
+              onSelectSession={sessionId => {
+                void selectSession(sessionId)
+              }}
+            />
+          </div>
         ) : (
           <>
             {currentSession && (
@@ -162,46 +177,47 @@ export default function AgentPanel() {
                 onBack={showSessionList}
               />
             )}
-            {messages.length === 0 ? (
-              <AgentEmptyThread />
-            ) : (
-              <div className="agent-thread">
-                {messages.map(message => (
-                  <AgentMessage
-                    message={message}
-                    key={message.id}
-                    onReviewOperation={reviewOperation}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="agent-panel__scroll" ref={threadScrollRef}>
+              {messages.length === 0 ? (
+                <AgentEmptyThread />
+              ) : (
+                <div className="agent-thread">
+                  {messages.map(message => (
+                    <AgentMessage
+                      message={message}
+                      key={message.id}
+                      onReviewOperation={reviewOperation}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </>
         )}
       </div>
 
-      {canApply && (
-        <div className="agent-panel__review-actions">
-          <OLButton
-            variant="primary"
-            size="sm"
-            leadingIcon="check"
-            onClick={applyPendingOperations}
-            isLoading={status === 'applying'}
-          >
-            Apply
-          </OLButton>
-          <OLButton
-            variant="secondary"
-            size="sm"
-            leadingIcon="close"
-            onClick={cancelRun}
-          >
-            Cancel
-          </OLButton>
-        </div>
-      )}
-
-      <AgentInput disabled={busy} onSubmit={sendMessage} />
+      <AgentInput
+        disabled={
+          busy ||
+          (currentSessionId
+            ? !runtimeSession || runtimeSession.isOwner === false
+            : false)
+        }
+        statusHint={
+          currentSessionId && runtimeSession?.isOwner === false
+            ? 'Active in another tab'
+            : undefined
+        }
+        isRunning={status === 'running'}
+        isWaitingForReview={status === 'waiting_confirmation'}
+        onStop={cancelRun}
+        permissionMode={permissionMode}
+        agentMode={agentMode}
+        contextBudget={runtimeSession?.contextBudget}
+        onPermissionModeChange={setPermissionMode}
+        onAgentModeChange={setAgentMode}
+        onSubmit={sendMessage}
+      />
     </div>
   )
 }

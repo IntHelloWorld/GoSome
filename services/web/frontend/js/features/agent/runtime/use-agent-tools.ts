@@ -7,6 +7,7 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import type {
   AgentApplyPatchCall,
+  AgentMode,
   AgentOperation,
   AgentRollbackOperation,
   AgentToolCall,
@@ -20,7 +21,7 @@ import { searchSourceTool } from './tools/search-source'
 import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './tools/source-document-access'
 import { createId, normalizePath } from './tools/source-utils'
 
-export function useAgentTools() {
+export function useAgentTools(agentMode: AgentMode) {
   const { projectSnapshot } = useProjectContext()
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
@@ -59,6 +60,10 @@ export function useAgentTools() {
 
   const runToolCall = useCallback(
     async (toolCall: AgentToolCall) => {
+      if (toolCall.name === 'editSummary' && agentMode === 'reader') {
+        throw new Error('Reader mode cannot edit Composer summaries.')
+      }
+
       if (toolCall.name === 'readSource') {
         return await readSourceTool(toolCall, {
           blocksById,
@@ -102,6 +107,7 @@ export function useAgentTools() {
       throw new Error(`Unsupported tool: ${toolCall.name}`)
     },
     [
+      agentMode,
       blocksById,
       composerDocument.sourceDocuments,
       ensureSourceDocumentAccess,
@@ -112,16 +118,54 @@ export function useAgentTools() {
   )
 
   const applyPatchCall = useCallback(
-    async (call: AgentApplyPatchCall): Promise<AgentOperation> => {
-      const operation = await applyPatchCallTool(call, {
-        resolveDocByPath,
-        ensureSourceDocumentAccess,
-        createOperationId: () => createId('op'),
-      })
-      auditLogRef.current = [...auditLogRef.current, operation]
+    async (
+      call: AgentApplyPatchCall,
+      options: { preview?: boolean } = {}
+    ): Promise<AgentOperation> => {
+      if (agentMode !== 'writer') {
+        throw new Error('Only Writer mode can edit LaTeX source.')
+      }
+
+      const operation = await applyPatchCallTool(
+        call,
+        {
+          resolveDocByPath,
+          ensureSourceDocumentAccess,
+          createOperationId: () => createId('op'),
+        },
+        options.preview ? 'preview' : 'apply'
+      )
+      if (!options.preview) {
+        auditLogRef.current = [...auditLogRef.current, operation]
+      }
       return operation
     },
-    [ensureSourceDocumentAccess, resolveDocByPath]
+    [agentMode, ensureSourceDocumentAccess, resolveDocByPath]
+  )
+
+  const applyReviewedOperation = useCallback(
+    async (operation: AgentOperation) => {
+      if (operation.type !== 'patch-doc' || !operation.rollback) {
+        throw new Error(`Unsupported reviewed operation: ${operation.type}`)
+      }
+
+      const access = await ensureSourceDocumentAccess(
+        operation.docId,
+        operation.path
+      )
+      const index = access.text.indexOf(operation.rollback.beforeText)
+      if (index === -1) {
+        throw new Error('Patch could not be applied because the document changed.')
+      }
+
+      access.applyFullText(
+        access.text.slice(0, index) +
+          operation.rollback.afterText +
+          access.text.slice(index + operation.rollback.beforeText.length)
+      )
+      auditLogRef.current = [...auditLogRef.current, operation]
+    },
+    [ensureSourceDocumentAccess]
   )
 
   const rollbackOperation = useCallback(
@@ -138,6 +182,7 @@ export function useAgentTools() {
   return {
     auditLog: auditLogRef.current,
     applyPatchCall,
+    applyReviewedOperation,
     parseUnifiedPatch,
     rollbackOperation,
     runToolCall,

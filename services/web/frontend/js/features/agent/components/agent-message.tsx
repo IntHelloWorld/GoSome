@@ -1,7 +1,117 @@
 import MaterialIcon from '@/shared/components/material-icon'
-import type { AgentChatMessage } from '../types/agent'
+import type { AgentChatMessage, AgentToolActivity } from '../types/agent'
 import { AgentDiffCard } from './agent-diff-card'
 import { AgentMarkdown } from './agent-markdown'
+
+function formatInputList(value: unknown) {
+  if (!Array.isArray(value)) {
+    return null
+  }
+
+  const items = value.filter((item): item is string => typeof item === 'string')
+  if (items.length === 0) {
+    return null
+  }
+
+  return items.length === 1 ? items[0] : `${items[0]} +${items.length - 1}`
+}
+
+function getToolActivityLabel(activity: AgentToolActivity) {
+  if (activity.name === 'readSource') {
+    const target = formatInputList(activity.input?.blockIds)
+    return target ? `Read ${target} block` : 'Read source block'
+  }
+
+  if (activity.name === 'searchSource') {
+    const query =
+      typeof activity.input?.query === 'string'
+        ? activity.input.query.trim()
+        : ''
+    return query ? `Searching "${query}"` : 'Searching source'
+  }
+
+  if (activity.name === 'editSummary') {
+    const blockId =
+      typeof activity.input?.blockId === 'string' ? activity.input.blockId : ''
+    return blockId ? `Editing ${blockId} summary` : 'Editing summary'
+  }
+
+  if (activity.name === 'apply_patch') {
+    return 'Editing source'
+  }
+
+  return `Using ${activity.name}`
+}
+
+function AgentToolActivities({
+  activities,
+}: {
+  activities: AgentToolActivity[]
+}) {
+  const running = activities.some(activity => activity.status === 'running')
+
+  return (
+    <div className="agent-tool-activity-list">
+      {activities.map(activity => (
+        <div className="agent-tool-activity" key={activity.id}>
+          <MaterialIcon
+            type={activity.status === 'running' ? 'sync' : 'build'}
+            className={
+              activity.status === 'running'
+                ? 'agent-tool-activity__sync'
+                : undefined
+            }
+          />
+          <span>{getToolActivityLabel(activity)}</span>
+        </div>
+      ))}
+      {running && <span className="visually-hidden">Tool running</span>}
+    </div>
+  )
+}
+
+function AgentStatusMessage({
+  message,
+  onReviewOperation,
+}: {
+  message: AgentChatMessage
+  onReviewOperation?: (
+    operationId: string,
+    reviewDecision: 'approved' | 'rejected'
+  ) => boolean | Promise<boolean>
+}) {
+  const hasActivities = Boolean(message.toolActivities?.length)
+  const hasOperations = Boolean(message.operations?.length)
+  const statusText = message.content || ''
+
+  if (!statusText && !hasActivities && !hasOperations) {
+    return null
+  }
+
+  return (
+    <div className="agent-status-run">
+      {statusText && (
+        <div className="agent-status-run__summary">
+          <AgentMarkdown content={statusText} />
+        </div>
+      )}
+      {hasActivities && (
+        <AgentToolActivities activities={message.toolActivities ?? []} />
+      )}
+      {hasOperations && (
+        <div className="agent-status-run__operations">
+          {message.operations?.map(operation => (
+            <AgentDiffCard
+              operation={operation}
+              key={operation.id}
+              onReviewDecision={onReviewOperation}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function AgentMessage({
   message,
@@ -11,8 +121,12 @@ export function AgentMessage({
   onReviewOperation?: (
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
-  ) => void
+  ) => boolean | Promise<boolean>
 }) {
+  if (message.kind === 'text' && !message.content?.trim()) {
+    return null
+  }
+
   return (
     <div className={`agent-message agent-message--${message.role}`}>
       {message.kind === 'text' && (
@@ -23,8 +137,10 @@ export function AgentMessage({
 
       {message.kind === 'status' && (
         <div className="agent-message__status">
-          <MaterialIcon type="autorenew" unfilled />
-          <AgentMarkdown content={message.content ?? ''} />
+          <AgentStatusMessage
+            message={message}
+            onReviewOperation={onReviewOperation}
+          />
         </div>
       )}
 

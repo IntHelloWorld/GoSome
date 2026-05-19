@@ -9,6 +9,8 @@ import {
   normalizePath,
 } from './source-utils'
 
+type PatchApplicationMode = 'apply' | 'preview'
+
 function createDiffLines(
   diff: string,
   sourceText: string,
@@ -58,7 +60,8 @@ function createDiffLines(
 
 export async function applyPatchCallTool(
   call: AgentApplyPatchCall,
-  context: ApplyPatchContext
+  context: ApplyPatchContext,
+  mode: PatchApplicationMode = 'apply'
 ): Promise<AgentOperation> {
   const { resolveDocByPath, ensureSourceDocumentAccess, createOperationId } =
     context
@@ -69,7 +72,9 @@ export async function applyPatchCallTool(
 
   const access = await ensureSourceDocumentAccess(resolved.docId, resolved.path)
   const applied = applyUnifiedPatchToText(access.text, call.operation.diff)
-  access.applyFullText(applied.nextText)
+  if (mode === 'apply') {
+    access.applyFullText(applied.nextText)
+  }
 
   return {
     id: call.id || createOperationId(),
@@ -81,7 +86,7 @@ export async function applyPatchCallTool(
     insert: applied.insert,
     resources: [{ kind: 'doc', id: resolved.docId, access: 'write' }],
     reviewDecision: 'pending',
-    status: 'applied',
+    status: mode === 'apply' ? 'applied' : 'proposed',
     diffTarget: {
       type: 'latex',
       absolutePath: `/${normalizePath(call.operation.path)}`,

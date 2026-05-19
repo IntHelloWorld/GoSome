@@ -41,6 +41,18 @@ function getBlockSourceRanges(
     }
   }
 
+  if (block.type === 'file' && block.docId && block.from === undefined) {
+    const path = sourceDocuments[block.docId]?.path
+    if (path) {
+      ranges.push({
+        docId: block.docId,
+        path: normalizeProjectPath(path),
+        from: 0,
+        to: Number.MAX_SAFE_INTEGER,
+      })
+    }
+  }
+
   for (const link of block.sourceLinks) {
     if (typeof link.from !== 'number' || typeof link.to !== 'number') {
       continue

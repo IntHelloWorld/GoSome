@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import classnames from 'classnames'
 import MaterialIcon from '@/shared/components/material-icon'
 import type { AgentOperation } from '../types/agent'
@@ -119,21 +119,56 @@ export function AgentDiffCard({
   onReviewDecision?: (
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
-  ) => void
+  ) => boolean | Promise<boolean>
 }) {
   const [localDecision, setLocalDecision] = useState<DiffDecision>('pending')
   const [expanded, setExpanded] = useState(true)
+  const [reviewing, setReviewing] = useState(false)
+  const [showRejectHint, setShowRejectHint] = useState(false)
+  const rejectHintTimeoutRef = useRef<number | null>(null)
   const target = getOperationTarget(operation)
   const lines = createDiffLines(operation)
-  const decision = operation.reviewDecision ?? localDecision
+  const decision =
+    operation.reviewDecision && operation.reviewDecision !== 'pending'
+      ? operation.reviewDecision
+      : localDecision
 
-  const handleDecision = (nextDecision: DiffDecision) => {
-    if (nextDecision !== 'pending') {
-      onReviewDecision?.(operation.id, nextDecision)
+  const handleDecision = async (nextDecision: DiffDecision) => {
+    if (nextDecision === 'pending' || reviewing) {
+      return
     }
+
+    setReviewing(true)
+    let reviewed = false
+    try {
+      reviewed = (await onReviewDecision?.(operation.id, nextDecision)) ?? true
+    } finally {
+      setReviewing(false)
+    }
+    if (!reviewed) {
+      if (nextDecision === 'rejected') {
+        if (rejectHintTimeoutRef.current) {
+          window.clearTimeout(rejectHintTimeoutRef.current)
+        }
+        setShowRejectHint(true)
+        rejectHintTimeoutRef.current = window.setTimeout(() => {
+          setShowRejectHint(false)
+        }, 2000)
+      }
+      return
+    }
+
     setLocalDecision(nextDecision)
     setExpanded(false)
   }
+
+  useEffect(() => {
+    return () => {
+      if (rejectHintTimeoutRef.current) {
+        window.clearTimeout(rejectHintTimeoutRef.current)
+      }
+    }
+  }, [])
 
   return (
     <div
@@ -150,23 +185,48 @@ export function AgentDiffCard({
         <span className="agent-diff-card__header-actions">
           {decision === 'pending' && (
             <>
-              <button
-                className="agent-diff-card__icon-button agent-diff-card__icon-button--reject"
-                type="button"
-                onClick={() => handleDecision('rejected')}
-                aria-label="Reject change"
-              >
-                <MaterialIcon type="close" />
-              </button>
+              <span className="agent-diff-card__reject-action">
+                {showRejectHint && (
+                  <span className="agent-diff-card__reject-hint" role="status">
+                    <span
+                      className="agent-diff-card__reject-hint-icon"
+                      aria-hidden="true"
+                    >
+                      <MaterialIcon type="warning" />
+                    </span>
+                    Context changed, reject failed.
+                  </span>
+                )}
+                <button
+                  className="agent-diff-card__icon-button agent-diff-card__icon-button--reject"
+                  type="button"
+                  onClick={() => handleDecision('rejected')}
+                  aria-label="Reject change"
+                  disabled={reviewing}
+                >
+                  <MaterialIcon type="close" />
+                </button>
+              </span>
               <button
                 className="agent-diff-card__icon-button agent-diff-card__icon-button--approve"
                 type="button"
                 onClick={() => handleDecision('approved')}
                 aria-label="Approve change"
+                disabled={reviewing}
               >
                 <MaterialIcon type="check" />
               </button>
             </>
+          )}
+          {decision === 'approved' && (
+            <span className="agent-diff-card__review-label agent-diff-card__review-label--approved">
+              Applied
+            </span>
+          )}
+          {decision === 'rejected' && (
+            <span className="agent-diff-card__review-label agent-diff-card__review-label--rejected">
+              Rejected
+            </span>
           )}
           <button
             className="agent-diff-card__icon-button agent-diff-card__icon-button--collapse"

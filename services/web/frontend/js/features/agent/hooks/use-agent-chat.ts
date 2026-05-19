@@ -1,12 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentChatMessage,
+  AgentContextBudget,
+  AgentMode,
   AgentOperation,
+  AgentPermissionMode,
   AgentRunStatus,
+  AgentRuntimeSessionState,
   AgentSession,
+  AgentToolActivity,
+  PaperAgentTool,
 } from '../types/agent'
 import { useAgentContext } from '../utils/build-agent-context'
-import { runAgentTurn, type AgentTurnMessage } from '../operations/agent-ai-client'
+import {
+  closeAgentRuntimeSession,
+  heartbeatAgentRuntimeSession,
+  openAgentRuntimeSession,
+  runAgentTurnStream,
+  type AgentTurnMessage,
+} from '../operations/agent-ai-client'
 import { useAgentTools } from '../runtime/use-agent-tools'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
@@ -19,7 +31,16 @@ import {
 } from '../storage/agent-session-store'
 
 const MAX_AGENT_STEPS = 8
-const MAX_CONTEXT_MESSAGES = 16
+const AGENT_CLIENT_INSTANCE_ID_KEY = 'agent-client-instance-id'
+const AGENT_DEBUG_PREFIX = '[agent-debug]'
+
+function agentDebug(message: string, details?: Record<string, unknown>) {
+  console.debug(AGENT_DEBUG_PREFIX, message, details ?? {})
+}
+
+function agentError(message: string, error: unknown) {
+  console.error(AGENT_DEBUG_PREFIX, message, error)
+}
 
 function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -97,17 +118,117 @@ function sortSessions(sessions: AgentSession[]) {
 
 function buildAgentTurnMessages(messages: AgentChatMessage[]) {
   return messages
-    .filter(message => message.kind === 'text' && message.content?.trim())
-    .slice(-MAX_CONTEXT_MESSAGES)
-    .map<AgentTurnMessage>(message => ({
+    .filter((message) => message.kind === 'text' && message.content?.trim())
+    .map<AgentTurnMessage>((message) => ({
       role: message.role === 'system' ? 'user' : message.role,
       content: message.content ?? '',
+      phase:
+        message.role === 'assistant'
+          ? (message.phase ?? 'final_answer')
+          : undefined,
     }))
+}
+
+function getClientInstanceId() {
+  const existing = window.sessionStorage.getItem(AGENT_CLIENT_INSTANCE_ID_KEY)
+  if (existing) {
+    return existing
+  }
+
+  const id = createId('client')
+  window.sessionStorage.setItem(AGENT_CLIENT_INSTANCE_ID_KEY, id)
+  return id
+}
+
+function resolveExpiredPendingDiffs(messages: AgentChatMessage[]) {
+  let changed = false
+  const nextMessages = messages.map((message) => {
+    if (!message.operations?.length) {
+      return message
+    }
+
+    const operations = message.operations.map((operation) => {
+      if ((operation.reviewDecision ?? 'pending') !== 'pending') {
+        return operation
+      }
+
+      changed = true
+      return {
+        ...operation,
+        reviewDecision: 'approved' as const,
+        status: 'applied' as const,
+      }
+    })
+
+    return {
+      ...message,
+      operations,
+    }
+  })
+
+  return {
+    changed,
+    messages: nextMessages,
+  }
+}
+
+function upsertToolActivity(
+  activities: AgentToolActivity[] | undefined,
+  activity: AgentToolActivity
+) {
+  const previous = activities ?? []
+  const index = previous.findIndex((item) => item.id === activity.id)
+  if (index === -1) {
+    return [...previous, activity]
+  }
+
+  return previous.map((item) => (item.id === activity.id ? activity : item))
+}
+
+function completeToolActivity(
+  activities: AgentToolActivity[] | undefined,
+  id: string
+) {
+  return (activities ?? []).map((activity) =>
+    activity.id === id ? { ...activity, status: 'completed' } : activity
+  )
+}
+
+type StreamedTurnResponse = {
+  message: string
+  phase?: 'commentary' | 'final_answer'
+  messages: AgentTurnMessage[]
+  toolStatusMessageIds: Map<string, string>
+  toolCalls: Array<{
+    id: string
+    name: PaperAgentTool
+    input: Record<string, unknown>
+  }>
+  applyPatchCalls: Array<{
+    id: string
+    type: 'apply_patch_call'
+    operation: {
+      type: 'update_file'
+      path: string
+      diff: string
+    }
+  }>
+  final: boolean
+}
+
+type AgentRunContinuation = {
+  sessionId: string
+  recordReview: (
+    operationId: string,
+    reviewDecision: 'approved' | 'rejected',
+    status: NonNullable<AgentOperation['status']>
+  ) => void
+  resume: () => Promise<void>
 }
 
 export function useAgentChat() {
   const context = useAgentContext()
-  const tools = useAgentTools()
+  const contextRef = useRef(context)
   const aiConfig = useAiConfig()
   const [sessions, setSessionsState] = useState<AgentSession[]>([])
   const sessionsRef = useRef<AgentSession[]>([])
@@ -115,31 +236,139 @@ export function useAgentChat() {
   const [messagesBySession, setMessagesBySession] = useState<
     Record<string, AgentChatMessage[]>
   >({})
+  const messagesBySessionRef = useRef<Record<string, AgentChatMessage[]>>({})
   const [status, setStatus] = useState<AgentRunStatus>('idle')
-  const [pendingOperations, setPendingOperations] = useState<AgentOperation[]>([])
+  const [permissionMode, setPermissionMode] =
+    useState<AgentPermissionMode>('autonomous')
+  const [agentMode, setAgentMode] = useState<AgentMode>('writer')
+  const tools = useAgentTools(agentMode)
+  const [pendingOperations, setPendingOperations] = useState<AgentOperation[]>(
+    []
+  )
   const [runId, setRunId] = useState(() => createId('run'))
+  const [runtimeSession, setRuntimeSession] =
+    useState<AgentRuntimeSessionState | null>(null)
+  const runtimeSessionRef = useRef<AgentRuntimeSessionState | null>(null)
+  const clientInstanceIdRef = useRef<string | null>(null)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const continuationRef = useRef<AgentRunContinuation | null>(null)
+
+  if (!clientInstanceIdRef.current) {
+    clientInstanceIdRef.current = getClientInstanceId()
+  }
+  contextRef.current = context
+
+  const setRuntimeSessionState = useCallback(
+    (state: AgentRuntimeSessionState | null) => {
+      runtimeSessionRef.current = state
+      setRuntimeSession(state)
+    },
+    []
+  )
+
+  const setMessagesBySessionState = useCallback(
+    (
+      update: (
+        previous: Record<string, AgentChatMessage[]>
+      ) => Record<string, AgentChatMessage[]>
+    ) => {
+      const nextMessagesBySession = update(messagesBySessionRef.current)
+      messagesBySessionRef.current = nextMessagesBySession
+      setMessagesBySession(nextMessagesBySession)
+      return nextMessagesBySession
+    },
+    []
+  )
 
   const messages = useMemo(
-    () => (currentSessionId ? messagesBySession[currentSessionId] ?? [] : []),
+    () => (currentSessionId ? (messagesBySession[currentSessionId] ?? []) : []),
     [currentSessionId, messagesBySession]
   )
   const currentSession = useMemo(
     () =>
       currentSessionId
-        ? sessions.find(session => session.id === currentSessionId) ?? null
+        ? (sessions.find((session) => session.id === currentSessionId) ?? null)
         : null,
     [currentSessionId, sessions]
   )
 
   useEffect(() => {
+    if (!currentSessionId || !clientInstanceIdRef.current) {
+      setRuntimeSessionState(null)
+      return
+    }
+
+    let cancelled = false
+    const clientInstanceId = clientInstanceIdRef.current
+    const projectId = context.projectId
+    const openRuntimeSession = async () => {
+      const latestContext = contextRef.current
+      const state = await openAgentRuntimeSession(projectId, {
+        sessionId: currentSessionId,
+        clientInstanceId,
+        system: buildAgentSystemPrompt(latestContext, agentMode),
+        messages: buildAgentTurnMessages(
+          messagesBySessionRef.current[currentSessionId] ?? []
+        ),
+        mode: agentMode,
+        contextBudget: sessionsRef.current.find(
+          (session) => session.id === currentSessionId
+        )?.contextBudget,
+      })
+      if (!cancelled) {
+        setRuntimeSessionState({
+          ...state,
+          contextBudget:
+            state.contextBudget ??
+            sessionsRef.current.find(
+              (session) => session.id === currentSessionId
+            )?.contextBudget,
+        })
+      }
+    }
+
+    void openRuntimeSession().catch(() => {
+      if (!cancelled) {
+        setRuntimeSessionState(null)
+      }
+    })
+
+    const interval = window.setInterval(() => {
+      void heartbeatAgentRuntimeSession(projectId, {
+        sessionId: currentSessionId,
+        clientInstanceId,
+      })
+        .then((state) => {
+          if (!cancelled) {
+            setRuntimeSessionState(state)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRuntimeSessionState(null)
+          }
+        })
+    }, 30000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+      void closeAgentRuntimeSession(projectId, {
+        sessionId: currentSessionId,
+        clientInstanceId,
+      })
+    }
+  }, [agentMode, context.projectId, currentSessionId, setRuntimeSessionState])
+
+  useEffect(() => {
     let cancelled = false
 
     setCurrentSessionId(null)
-    setMessagesBySession({})
+    setMessagesBySessionState(() => ({}))
     setStatus('idle')
     setPendingOperations([])
 
-    listAgentSessions(context.projectId).then(projectSessions => {
+    listAgentSessions(context.projectId).then((projectSessions) => {
       if (!cancelled) {
         sessionsRef.current = projectSessions
         setSessionsState(projectSessions)
@@ -149,18 +378,40 @@ export function useAgentChat() {
     return () => {
       cancelled = true
     }
-  }, [context.projectId])
+  }, [context.projectId, setMessagesBySessionState])
 
   const setSessions = useCallback((nextSessions: AgentSession[]) => {
     sessionsRef.current = nextSessions
     setSessionsState(nextSessions)
   }, [])
 
+  const updateSessionContextBudget = useCallback(
+    async (sessionId: string, contextBudget: AgentContextBudget) => {
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
+      if (!session) {
+        return
+      }
+
+      const nextSession = {
+        ...session,
+        contextBudget,
+      }
+      setSessions(
+        sortSessions([
+          nextSession,
+          ...sessionsRef.current.filter((item) => item.id !== sessionId),
+        ])
+      )
+      await saveAgentSession(nextSession)
+    },
+    [setSessions]
+  )
+
   const upsertSession = useCallback(
     (session: AgentSession) => {
       const nextSessions = sortSessions([
         session,
-        ...sessionsRef.current.filter(item => item.id !== session.id),
+        ...sessionsRef.current.filter((item) => item.id !== session.id),
       ])
       setSessions(nextSessions)
       return saveAgentSession(session)
@@ -178,7 +429,7 @@ export function useAgentChat() {
       const lastMessage = addedMessages[
         addedMessages.length - 1
       ] as AgentChatMessage
-      const session = sessionsRef.current.find(item => item.id === sessionId)
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
       if (!session) {
         return
       }
@@ -196,7 +447,7 @@ export function useAgentChat() {
       setSessions(
         sortSessions([
           nextSession,
-          ...sessionsRef.current.filter(item => item.id !== sessionId),
+          ...sessionsRef.current.filter((item) => item.id !== sessionId),
         ])
       )
       await saveAgentSession(nextSession)
@@ -206,20 +457,49 @@ export function useAgentChat() {
 
   const appendSessionMessages = useCallback(
     async (sessionId: string, nextMessages: AgentChatMessage[]) => {
-      setMessagesBySession(previous => ({
+      setMessagesBySessionState((previous) => ({
         ...previous,
         [sessionId]: [...(previous[sessionId] ?? []), ...nextMessages],
       }))
       await saveAgentMessages(sessionId, nextMessages)
       await updateSessionAfterMessages(sessionId, nextMessages)
     },
-    [updateSessionAfterMessages]
+    [setMessagesBySessionState, updateSessionAfterMessages]
   )
+
+  const updateSessionMessage = useCallback(
+    async (
+      sessionId: string,
+      messageId: string,
+      update: (message: AgentChatMessage) => AgentChatMessage,
+      options: { persist?: boolean } = {}
+    ) => {
+      const nextMessagesBySession = setMessagesBySessionState((previous) => ({
+        ...previous,
+        [sessionId]: (previous[sessionId] ?? []).map((message) =>
+          message.id === messageId ? update(message) : message
+        ),
+      }))
+      const nextMessages = nextMessagesBySession[sessionId] ?? []
+
+      if (options.persist !== false && nextMessages.length) {
+        await saveAgentMessages(sessionId, nextMessages)
+      }
+    },
+    [setMessagesBySessionState]
+  )
+
+  const flushSessionMessages = useCallback(async (sessionId: string) => {
+    const messages = messagesBySessionRef.current[sessionId] ?? []
+    if (messages.length) {
+      await saveAgentMessages(sessionId, messages)
+    }
+  }, [])
 
   const createNewSession = useCallback(async () => {
     const session = createSession(context.projectId)
     await upsertSession(session)
-    setMessagesBySession(previous => ({
+    setMessagesBySessionState((previous) => ({
       ...previous,
       [session.id]: [],
     }))
@@ -227,35 +507,50 @@ export function useAgentChat() {
     setStatus('idle')
     setPendingOperations([])
     return session.id
-  }, [context.projectId, upsertSession])
+  }, [context.projectId, setMessagesBySessionState, upsertSession])
 
   const selectSession = useCallback(
     async (sessionId: string) => {
-      setCurrentSessionId(sessionId)
       setStatus('idle')
       setPendingOperations([])
 
-      if (messagesBySession[sessionId]) {
+      const existingMessages = messagesBySession[sessionId]
+      if (existingMessages) {
+        const resolved = resolveExpiredPendingDiffs(existingMessages)
+        if (resolved.changed) {
+          setMessagesBySessionState((previous) => ({
+            ...previous,
+            [sessionId]: resolved.messages,
+          }))
+          await saveAgentMessages(sessionId, resolved.messages)
+        }
+        setCurrentSessionId(sessionId)
         return
       }
 
-      const loadedMessages = await loadAgentMessages(sessionId)
-      setMessagesBySession(previous => ({
+      const loadedMessages = resolveExpiredPendingDiffs(
+        await loadAgentMessages(sessionId)
+      )
+      setMessagesBySessionState((previous) => ({
         ...previous,
-        [sessionId]: loadedMessages,
+        [sessionId]: loadedMessages.messages,
       }))
+      if (loadedMessages.changed) {
+        await saveAgentMessages(sessionId, loadedMessages.messages)
+      }
+      setCurrentSessionId(sessionId)
     },
-    [messagesBySession]
+    [messagesBySession, setMessagesBySessionState]
   )
 
   const showSessionList = useCallback(() => {
     if (currentSession?.messageCount === 0) {
       const sessionId = currentSession.id
       const nextSessions = sessionsRef.current.filter(
-        session => session.id !== sessionId
+        (session) => session.id !== sessionId
       )
       setSessions(nextSessions)
-      setMessagesBySession(previous => {
+      setMessagesBySessionState((previous) => {
         const { [sessionId]: _removedSession, ...remaining } = previous
         return remaining
       })
@@ -265,15 +560,15 @@ export function useAgentChat() {
     setCurrentSessionId(null)
     setStatus('idle')
     setPendingOperations([])
-  }, [currentSession, setSessions])
+  }, [currentSession, setMessagesBySessionState, setSessions])
 
   const deleteSession = useCallback(
     (sessionId: string) => {
       const nextSessions = sessionsRef.current.filter(
-        session => session.id !== sessionId
+        (session) => session.id !== sessionId
       )
       setSessions(nextSessions)
-      setMessagesBySession(previous => {
+      setMessagesBySessionState((previous) => {
         const { [sessionId]: _removedSession, ...remaining } = previous
         return remaining
       })
@@ -304,124 +599,621 @@ export function useAgentChat() {
         content: trimmed,
         createdAt: now(),
       }
-      const statusMessage: AgentChatMessage = {
-        id: createId('msg'),
-        role: 'assistant',
-        kind: 'status',
-        content: 'Building project skeleton and running browser tools.',
-        createdAt: now(),
-      }
       const nextRunId = createId('run')
+      let abortController = new AbortController()
       const appliedPatchCallIds = new Set<string>()
-      const activeMessages = [
-        ...(messagesBySession[sessionId] ?? []),
-        userMessage,
-      ]
-      const nextMessages = buildAgentTurnMessages(activeMessages)
+      const nextMessages = buildAgentTurnMessages([userMessage])
       const appliedOperations: AgentOperation[] = []
 
+      agentDebug('sendMessage started', {
+        sessionId,
+        runId: nextRunId,
+        mode: agentMode,
+        permissionMode,
+      })
       setRunId(nextRunId)
       setStatus('running')
+      abortControllerRef.current = abortController
+      continuationRef.current = null
       setPendingOperations([])
-      await appendSessionMessages(sessionId, [userMessage, statusMessage])
+      await appendSessionMessages(sessionId, [userMessage])
 
       try {
-        for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
-          const operationCountBeforeStep = appliedOperations.length
-          let stepHadFailedToolResult = false
-          const response = await runAgentTurn(context.projectId, {
-            system: buildAgentSystemPrompt(context),
-            messages: nextMessages,
-            aiConfig: {
-              model: aiConfig.model,
-              baseUrl: aiConfig.baseUrl,
-              apiKey: aiConfig.apiKey ?? undefined,
-            },
-          })
-
-          if (response.message) {
-            const assistantMessage: AgentChatMessage = {
-              id: createId('msg'),
-              role: 'assistant',
-              kind: 'text',
-              content: response.message,
-              createdAt: now(),
-            }
-            await appendSessionMessages(sessionId, [assistantMessage])
-            nextMessages.push({
-              role: 'assistant',
-              content: response.message,
+        const runLoop = async (startStep: number): Promise<void> => {
+          for (let step = startStep; step < MAX_AGENT_STEPS; step += 1) {
+            agentDebug('runLoop step started', {
+              sessionId,
+              step,
+              nextMessageCount: nextMessages.length,
+              runtimeStateVersion: runtimeSessionRef.current?.stateVersion,
             })
-          }
-
-          for (const toolCall of response.toolCalls ?? []) {
-            const result = await tools.runToolCall(toolCall)
-            const operation =
-              result &&
-              typeof result === 'object' &&
-              'operation' in result
-                ? (result.operation as AgentOperation)
-                : null
-            if (operation) {
-              appliedOperations.push(operation)
+            const operationCountBeforeStep = appliedOperations.length
+            let stepHadFailedToolResult = false
+            let response: StreamedTurnResponse = {
+              message: '',
+              messages: [],
+              toolStatusMessageIds: new Map(),
+              toolCalls: [],
+              applyPatchCalls: [],
+              final: false,
             }
-            nextMessages.push(toToolMessage(toolCall.name, toolCall.id, result))
-          }
 
-          for (const patchCall of response.applyPatchCalls ?? []) {
-            if (appliedPatchCallIds.has(patchCall.id)) {
-              continue
-            }
-            appliedPatchCallIds.add(patchCall.id)
-            try {
-              const operation = await tools.applyPatchCall(patchCall)
-              appliedOperations.push(operation)
-              nextMessages.push(
-                toToolMessage('apply_patch', patchCall.id, {
-                  status: 'completed',
-                  operation,
+            const runStreamingTurn =
+              async (): Promise<StreamedTurnResponse> => {
+                const streamedToolCalls: StreamedTurnResponse['toolCalls'] = []
+                const streamedApplyPatchCalls: StreamedTurnResponse['applyPatchCalls'] =
+                  []
+                const streamedMessages: AgentTurnMessage[] = []
+                let streamedMessage = ''
+                let streamedMessageId: string | null = null
+                let streamedPhase: StreamedTurnResponse['phase'] = undefined
+                let suppressStreamedText = false
+                const toolStatusMessageIds = new Map<string, string>()
+                let doneResponse: StreamedTurnResponse | null = null
+
+                agentDebug('streaming turn request started', {
+                  sessionId,
+                  step,
+                  nextMessageCount: nextMessages.length,
+                  stateVersion: runtimeSessionRef.current?.stateVersion,
                 })
-              )
-            } catch (error) {
-              stepHadFailedToolResult = true
-              nextMessages.push(
-                toToolMessage('apply_patch', patchCall.id, {
-                  status: 'failed',
-                  output:
-                    error instanceof Error
-                      ? error.message
-                      : 'Patch could not be applied.',
+                const startStreamedTextMessage = async (
+                  phase: NonNullable<StreamedTurnResponse['phase']>
+                ) => {
+                  if (streamedMessage) {
+                    streamedMessages.push({
+                      role: 'assistant',
+                      content: streamedMessage,
+                      phase: streamedPhase ?? phase,
+                    })
+                  }
+                  streamedMessage = ''
+                  streamedPhase = phase
+                  streamedMessageId = createId('msg')
+                  await appendSessionMessages(sessionId, [
+                    {
+                      id: streamedMessageId,
+                      role: 'assistant',
+                      kind: 'text',
+                      content: '',
+                      phase,
+                      createdAt: now(),
+                    },
+                  ])
+                }
+
+                const appendStreamedText = async (
+                  phase: NonNullable<StreamedTurnResponse['phase']>,
+                  delta: string
+                ) => {
+                  if (!streamedMessageId || streamedPhase !== phase) {
+                    await startStreamedTextMessage(phase)
+                  }
+
+                  streamedMessage += delta
+                  await updateSessionMessage(
+                    sessionId,
+                    streamedMessageId as string,
+                    (message) => ({
+                      ...message,
+                      content: streamedMessage,
+                    }),
+                    { persist: false }
+                  )
+                }
+
+                const appendToolStatusMessage = async (
+                  activity: AgentToolActivity
+                ) => {
+                  const messageId = createId('msg')
+                  toolStatusMessageIds.set(activity.id, messageId)
+                  await appendSessionMessages(sessionId, [
+                    {
+                      id: messageId,
+                      role: 'assistant',
+                      kind: 'status',
+                      content: '',
+                      toolActivities: [activity],
+                      createdAt: now(),
+                    },
+                  ])
+                }
+
+                await runAgentTurnStream(
+                  context.projectId,
+                  {
+                    sessionId,
+                    clientInstanceId: clientInstanceIdRef.current as string,
+                    stateVersion: runtimeSessionRef.current?.stateVersion,
+                    messages: nextMessages,
+                    mode: agentMode,
+                    aiConfig: {
+                      model: aiConfig.model,
+                      baseUrl: aiConfig.baseUrl,
+                      apiKey: aiConfig.apiKey ?? undefined,
+                    },
+                  },
+                  async (event) => {
+                    if (event.type !== 'text_delta') {
+                      agentDebug('stream event received', {
+                        sessionId,
+                        step,
+                        type: event.type,
+                        id: 'id' in event ? event.id : undefined,
+                        name: 'name' in event ? event.name : undefined,
+                        stateVersion:
+                          event.type === 'done'
+                            ? event.stateVersion
+                            : undefined,
+                      })
+                    }
+                    if (event.type === 'text_delta') {
+                      if (suppressStreamedText) {
+                        return
+                      }
+                      const phase = event.phase ?? streamedPhase ?? 'commentary'
+                      await appendStreamedText(phase, event.delta)
+                      return
+                    }
+
+                    if (event.type === 'tool_call') {
+                      streamedToolCalls.push({
+                        id: event.id,
+                        name: event.name,
+                        input: event.input,
+                      })
+                      await appendToolStatusMessage({
+                        id: event.id,
+                        name: event.name,
+                        input: event.input,
+                        status: 'running',
+                      })
+                      return
+                    }
+
+                    if (event.type === 'apply_patch_call') {
+                      if (permissionMode === 'interactive') {
+                        suppressStreamedText = true
+                      }
+                      streamedApplyPatchCalls.push({
+                        id: event.id,
+                        type: 'apply_patch_call',
+                        operation: event.operation,
+                      })
+                      await appendToolStatusMessage({
+                        id: event.id,
+                        name: 'apply_patch',
+                        input: {
+                          path: event.operation.path,
+                        },
+                        status: 'running',
+                      })
+                      return
+                    }
+
+                    if (event.type === 'done') {
+                      doneResponse = event
+                      if (event.stateVersion) {
+                        if (event.contextBudget) {
+                          await updateSessionContextBudget(
+                            sessionId,
+                            event.contextBudget
+                          )
+                        }
+                        setRuntimeSessionState({
+                          sessionId,
+                          stateVersion: event.stateVersion,
+                          ownerClientId:
+                            runtimeSessionRef.current?.ownerClientId,
+                          isOwner: runtimeSessionRef.current?.isOwner ?? true,
+                          contextBudget:
+                            event.contextBudget ??
+                            runtimeSessionRef.current?.contextBudget,
+                        })
+                      }
+                      return
+                    }
+
+                    if (event.type === 'error') {
+                      throw new Error(event.message)
+                    }
+
+                    if (event.type === 'cancelled') {
+                      throw new DOMException(
+                        'Agent run cancelled.',
+                        'AbortError'
+                      )
+                    }
+                  },
+                  abortController.signal
+                )
+
+                agentDebug('streaming turn request finished', {
+                  sessionId,
+                  step,
+                  hasDoneResponse: doneResponse !== null,
+                  streamedToolCallCount: streamedToolCalls.length,
+                  streamedApplyPatchCallCount: streamedApplyPatchCalls.length,
+                  streamedMessageLength: streamedMessage.length,
                 })
+                return {
+                  message: doneResponse?.message ?? streamedMessage,
+                  phase: doneResponse?.phase ?? streamedPhase,
+                  messages: [
+                    ...streamedMessages,
+                    ...(streamedMessage
+                      ? [
+                          {
+                            role: 'assistant' as const,
+                            content: streamedMessage,
+                            phase: streamedPhase,
+                          },
+                        ]
+                      : []),
+                  ],
+                  toolStatusMessageIds,
+                  toolCalls: doneResponse?.toolCalls?.length
+                    ? doneResponse.toolCalls
+                    : streamedToolCalls,
+                  applyPatchCalls: doneResponse?.applyPatchCalls?.length
+                    ? doneResponse.applyPatchCalls
+                    : streamedApplyPatchCalls,
+                  final:
+                    streamedToolCalls.length === 0 &&
+                    streamedApplyPatchCalls.length === 0,
+                }
+              }
+
+            response = await runStreamingTurn()
+            agentDebug('runLoop step response ready', {
+              sessionId,
+              step,
+              messageLength: response.message.length,
+              toolCallCount: response.toolCalls.length,
+              applyPatchCallCount: response.applyPatchCalls.length,
+              final: response.final,
+            })
+            nextMessages.length = 0
+
+            const ensureToolStatusMessage = async (
+              activity: AgentToolActivity
+            ) => {
+              const existingMessageId = response.toolStatusMessageIds.get(
+                activity.id
               )
+              if (existingMessageId) {
+                return existingMessageId
+              }
+
+              const messageId = createId('msg')
+              response.toolStatusMessageIds.set(activity.id, messageId)
+              await appendSessionMessages(sessionId, [
+                {
+                  id: messageId,
+                  role: 'assistant',
+                  kind: 'status',
+                  content: '',
+                  toolActivities: [activity],
+                  createdAt: now(),
+                },
+              ])
+              return messageId
+            }
+
+            for (const toolCall of response.toolCalls ?? []) {
+              const toolStartedAt = performance.now()
+              agentDebug('tool call started', {
+                sessionId,
+                step,
+                id: toolCall.id,
+                name: toolCall.name,
+                input: toolCall.input,
+              })
+              const statusMessageId = await ensureToolStatusMessage({
+                id: toolCall.id,
+                name: toolCall.name,
+                input: toolCall.input,
+                status: 'running',
+              })
+              await updateSessionMessage(
+                sessionId,
+                statusMessageId,
+                (message) => ({
+                  ...message,
+                  toolActivities: upsertToolActivity(message.toolActivities, {
+                    id: toolCall.id,
+                    name: toolCall.name,
+                    input: toolCall.input,
+                    status: 'running',
+                  }),
+                }),
+                { persist: false }
+              )
+              let result
+              try {
+                result = await tools.runToolCall(toolCall)
+              } catch (error) {
+                agentError('tool call failed', error)
+                throw error
+              }
+              agentDebug('tool call completed', {
+                sessionId,
+                step,
+                id: toolCall.id,
+                name: toolCall.name,
+                elapsedMs: Math.round(performance.now() - toolStartedAt),
+                resultLength:
+                  typeof result === 'string'
+                    ? result.length
+                    : JSON.stringify(result ?? '').length,
+              })
+              await updateSessionMessage(
+                sessionId,
+                statusMessageId,
+                (message) => ({
+                  ...message,
+                  toolActivities: completeToolActivity(
+                    message.toolActivities,
+                    toolCall.id
+                  ),
+                }),
+                { persist: false }
+              )
+              const operation =
+                result && typeof result === 'object' && 'operation' in result
+                  ? (result.operation as AgentOperation)
+                  : null
+              if (operation) {
+                appliedOperations.push(operation)
+              }
+              nextMessages.push(
+                toToolMessage(toolCall.name, toolCall.id, result)
+              )
+              agentDebug('tool result queued for next turn', {
+                sessionId,
+                step,
+                id: toolCall.id,
+                nextMessageCount: nextMessages.length,
+              })
+            }
+
+            for (const patchCall of response.applyPatchCalls ?? []) {
+              if (appliedPatchCallIds.has(patchCall.id)) {
+                continue
+              }
+              appliedPatchCallIds.add(patchCall.id)
+              const statusMessageId = await ensureToolStatusMessage({
+                id: patchCall.id,
+                name: 'apply_patch',
+                input: {
+                  path: patchCall.operation.path,
+                },
+                status: 'running',
+              })
+              await updateSessionMessage(
+                sessionId,
+                statusMessageId,
+                (message) => ({
+                  ...message,
+                  toolActivities: upsertToolActivity(message.toolActivities, {
+                    id: patchCall.id,
+                    name: 'apply_patch',
+                    input: {
+                      path: patchCall.operation.path,
+                    },
+                    status: 'running',
+                  }),
+                }),
+                { persist: false }
+              )
+              try {
+                const operation = await tools.applyPatchCall(patchCall, {
+                  preview: permissionMode === 'interactive',
+                })
+                await updateSessionMessage(
+                  sessionId,
+                  statusMessageId,
+                  (message) => ({
+                    ...message,
+                    toolActivities: completeToolActivity(
+                      message.toolActivities,
+                      patchCall.id
+                    ),
+                  }),
+                  { persist: false }
+                )
+                appliedOperations.push(operation)
+                if (permissionMode !== 'interactive') {
+                  nextMessages.push(
+                    toToolMessage('apply_patch', patchCall.id, {
+                      status: 'completed',
+                      operation,
+                    })
+                  )
+                }
+              } catch (error) {
+                stepHadFailedToolResult = true
+                await updateSessionMessage(
+                  sessionId,
+                  statusMessageId,
+                  (message) => ({
+                    ...message,
+                    toolActivities: completeToolActivity(
+                      message.toolActivities,
+                      patchCall.id
+                    ),
+                  }),
+                  { persist: false }
+                )
+                nextMessages.push(
+                  toToolMessage('apply_patch', patchCall.id, {
+                    status: 'failed',
+                    output:
+                      error instanceof Error
+                        ? error.message
+                        : 'Patch could not be applied.',
+                  })
+                )
+              }
+            }
+
+            const stepOperations = appliedOperations.slice(
+              operationCountBeforeStep
+            )
+            if (stepOperations.length) {
+              for (const operation of stepOperations) {
+                const statusMessageId = response.toolStatusMessageIds.get(
+                  operation.id
+                )
+                if (!statusMessageId) {
+                  continue
+                }
+                await updateSessionMessage(
+                  sessionId,
+                  statusMessageId,
+                  (message) => ({
+                    ...message,
+                    operations: [...(message.operations ?? []), operation],
+                  })
+                )
+              }
+
+              if (
+                permissionMode === 'interactive' &&
+                stepOperations.some(
+                  (operation) => operation.status === 'proposed'
+                )
+              ) {
+                await flushSessionMessages(sessionId)
+                setPendingOperations(appliedOperations)
+                setStatus('waiting_confirmation')
+                abortControllerRef.current = null
+                continuationRef.current = {
+                  sessionId,
+                  recordReview: (operationId, reviewDecision, nextStatus) => {
+                    const operation = appliedOperations.find(
+                      (item) => item.id === operationId
+                    )
+                    if (!operation) {
+                      return
+                    }
+
+                    operation.reviewDecision = reviewDecision
+                    operation.status = nextStatus
+                    nextMessages.push(
+                      toToolMessage('apply_patch', operationId, {
+                        status:
+                          reviewDecision === 'approved'
+                            ? 'completed'
+                            : 'rejected',
+                        operation,
+                      })
+                    )
+                  },
+                  resume: async () => {
+                    const nextRunId = createId('run')
+                    abortController = new AbortController()
+                    setRunId(nextRunId)
+                    setStatus('running')
+                    abortControllerRef.current = abortController
+                    continuationRef.current = null
+                    try {
+                      await runLoop(step + 1)
+                    } catch (error) {
+                      await appendSessionMessages(sessionId, [
+                        {
+                          id: createId('msg'),
+                          role: 'assistant',
+                          kind: 'status',
+                          content:
+                            error instanceof DOMException &&
+                            error.name === 'AbortError'
+                              ? 'Agent run cancelled.'
+                              : 'Agent run failed.',
+                          createdAt: now(),
+                        },
+                      ])
+                      await flushSessionMessages(sessionId)
+                      setPendingOperations(appliedOperations)
+                      setStatus(
+                        error instanceof DOMException &&
+                          error.name === 'AbortError'
+                          ? 'cancelled'
+                          : 'error'
+                      )
+                      abortControllerRef.current = null
+                    }
+                  },
+                }
+                return
+              }
+            }
+
+            if (
+              !stepHadFailedToolResult &&
+              (response.final ||
+                (!response.toolCalls?.length &&
+                  !response.applyPatchCalls?.length))
+            ) {
+              if (!response.message) {
+                await appendSessionMessages(sessionId, [
+                  {
+                    id: createId('msg'),
+                    role: 'assistant',
+                    kind: 'text',
+                    content: 'Done.',
+                    phase: 'final_answer',
+                    createdAt: now(),
+                  },
+                ])
+              }
+              await flushSessionMessages(sessionId)
+              setPendingOperations(appliedOperations)
+              setStatus(
+                permissionMode === 'interactive' &&
+                  appliedOperations.some(
+                    (operation) => operation.status === 'proposed'
+                  )
+                  ? 'waiting_confirmation'
+                  : 'completed'
+              )
+              abortControllerRef.current = null
+              return
             }
           }
 
-          const stepOperations = appliedOperations.slice(operationCountBeforeStep)
-          if (stepOperations.length) {
-            await appendSessionMessages(sessionId, [
-              {
-                id: createId('msg'),
-                role: 'assistant',
-                kind: 'operations',
-                operations: stepOperations,
-                createdAt: now(),
-              },
-            ])
-          }
-
-          if (
-            !stepHadFailedToolResult &&
-            (response.final ||
-              (!response.toolCalls?.length && !response.applyPatchCalls?.length))
-          ) {
-            setPendingOperations(appliedOperations)
-            setStatus('completed')
-            return
-          }
+          throw new Error('Agent stopped after reaching the step limit.')
         }
 
-        throw new Error('Agent stopped after reaching the step limit.')
+        await runLoop(0)
       } catch (error) {
+        agentError('sendMessage failed', error)
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          await appendSessionMessages(sessionId, [
+            {
+              id: createId('msg'),
+              role: 'assistant',
+              kind: 'status',
+              content: 'Agent run cancelled.',
+              createdAt: now(),
+            },
+          ])
+          await flushSessionMessages(sessionId)
+          setPendingOperations([])
+          setStatus('cancelled')
+          return
+        }
+
+        await appendSessionMessages(sessionId, [
+          {
+            id: createId('msg'),
+            role: 'assistant',
+            kind: 'status',
+            content: 'Agent run failed.',
+            createdAt: now(),
+          },
+        ])
+
         await appendSessionMessages(sessionId, [
           {
             id: createId('msg'),
@@ -432,84 +1224,121 @@ export function useAgentChat() {
             createdAt: now(),
           },
         ])
+        await flushSessionMessages(sessionId)
         setPendingOperations(appliedOperations)
         setStatus('error')
+      } finally {
+        abortControllerRef.current = null
       }
     },
     [
       aiConfig,
+      agentMode,
       appendSessionMessages,
       context,
       createNewSession,
       currentSessionId,
-      messagesBySession,
+      flushSessionMessages,
+      permissionMode,
+      setRuntimeSessionState,
       status,
       tools,
+      updateSessionContextBudget,
+      updateSessionMessage,
     ]
   )
 
-  const applyPendingOperations = useCallback(async () => {
-    if (!currentSessionId) {
-      return
-    }
-
-    await appendSessionMessages(currentSessionId, [
-      {
-        id: createId('msg'),
-        role: 'system',
-        kind: 'status',
-        content: 'Agent changes were already applied in the browser.',
-        createdAt: now(),
-      },
-    ])
-    setPendingOperations([])
-    setStatus('completed')
-  }, [appendSessionMessages, currentSessionId])
-
   const reviewOperation = useCallback(
     async (operationId: string, reviewDecision: 'approved' | 'rejected') => {
-      const operation = pendingOperations.find(item => item.id === operationId)
-      if (!operation || reviewDecision !== 'rejected' || !operation.rollback) {
-        return
+      const operation = pendingOperations.find(
+        (item) => item.id === operationId
+      )
+      if (!operation) {
+        return false
       }
 
-      try {
-        await tools.rollbackOperation(operation.rollback)
-        setPendingOperations(prev =>
-          prev.map(item =>
+      const shouldApplyReviewedOperation =
+        reviewDecision === 'approved' && operation.status === 'proposed'
+      const nextStatus = reviewDecision === 'approved' ? 'applied' : 'skipped'
+      const updateReviewedOperation = () => {
+        setPendingOperations((prev) =>
+          prev.map((item) =>
             item.id === operationId
-              ? { ...item, reviewDecision, status: 'skipped' }
+              ? { ...item, reviewDecision, status: nextStatus }
               : item
           )
         )
 
-        if (currentSessionId) {
-          const nextMessages = (messagesBySession[currentSessionId] ?? []).map(
-            message =>
-              message.operations?.some(item => item.id === operationId)
-                ? {
-                    ...message,
-                    operations: message.operations.map(item =>
-                      item.id === operationId
-                        ? {
-                            ...item,
-                            reviewDecision,
-                            status: 'skipped' as const,
-                          }
-                        : item
-                    ),
-                  }
-                : message
-          )
-          setMessagesBySession(previous => ({
-            ...previous,
-            [currentSessionId]: nextMessages,
-          }))
+        if (!currentSessionId) {
+          return undefined
+        }
+
+        const nextMessages = (messagesBySession[currentSessionId] ?? []).map(
+          (message) =>
+            message.operations?.some((item) => item.id === operationId)
+              ? {
+                  ...message,
+                  operations: message.operations.map((item) =>
+                    item.id === operationId
+                      ? {
+                          ...item,
+                          reviewDecision,
+                          status: nextStatus,
+                        }
+                      : item
+                  ),
+                }
+              : message
+        )
+
+        setMessagesBySessionState((previous) => ({
+          ...previous,
+          [currentSessionId]: nextMessages,
+        }))
+
+        return nextMessages
+      }
+
+      try {
+        if (shouldApplyReviewedOperation) {
+          await tools.applyReviewedOperation(operation)
+        }
+
+        if (
+          reviewDecision === 'rejected' &&
+          operation.status === 'applied' &&
+          operation.rollback
+        ) {
+          await tools.rollbackOperation(operation.rollback)
+        }
+
+        const nextMessages = updateReviewedOperation()
+        if (currentSessionId && nextMessages) {
           await saveAgentMessages(currentSessionId, nextMessages)
         }
+
+        const continuation = continuationRef.current
+        if (continuation?.sessionId === currentSessionId) {
+          continuation.recordReview(operationId, reviewDecision, nextStatus)
+          const hasPendingProposedOperation = nextMessages?.some((message) =>
+            message.operations?.some(
+              (item) =>
+                item.status === 'proposed' &&
+                (item.reviewDecision ?? 'pending') === 'pending'
+            )
+          )
+          if (!hasPendingProposedOperation) {
+            await continuation.resume()
+          }
+        }
+        return true
       } catch (error) {
         if (!currentSessionId) {
-          return
+          return false
+        }
+
+        if (reviewDecision === 'rejected') {
+          return false
         }
 
         await appendSessionMessages(currentSessionId, [
@@ -520,17 +1349,20 @@ export function useAgentChat() {
             content:
               error instanceof Error
                 ? error.message
-                : 'Rollback failed because the document changed.',
+                : 'Patch could not be applied because the document changed.',
             createdAt: now(),
           },
         ])
+        return false
       }
     },
     [
       appendSessionMessages,
       currentSessionId,
+      flushSessionMessages,
       messagesBySession,
       pendingOperations,
+      setMessagesBySessionState,
       tools,
     ]
   )
@@ -540,18 +1372,10 @@ export function useAgentChat() {
       return
     }
 
+    abortControllerRef.current?.abort()
     setStatus('cancelled')
     setPendingOperations([])
-    await appendSessionMessages(currentSessionId, [
-      {
-        id: createId('msg'),
-        role: 'system',
-        kind: 'status',
-        content: 'Agent run cancelled.',
-        createdAt: now(),
-      },
-    ])
-  }, [appendSessionMessages, currentSessionId])
+  }, [currentSessionId])
 
   return {
     sessions,
@@ -560,13 +1384,17 @@ export function useAgentChat() {
     messages,
     status,
     pendingOperations,
+    permissionMode,
+    agentMode,
+    runtimeSession,
     runId,
     createNewSession,
     deleteSession,
     selectSession,
+    setPermissionMode,
+    setAgentMode,
     showSessionList,
     sendMessage,
-    applyPendingOperations,
     cancelRun,
     reviewOperation,
   }
