@@ -22,6 +22,8 @@ import {
 } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 import {
+  collectComposerShortIds,
+  createComposerShortIdAllocator,
   getComposerShortIdPrefix,
   type ComposerShortIdPrefix,
 } from '@/features/block-structure/utils/composer-block-id-pool'
@@ -270,6 +272,18 @@ export function buildComposerDocument(params: {
       summary,
     ])
   )
+  const topLevelFileIdAllocator = createComposerShortIdAllocator(
+    collectComposerShortIds(
+      (extractions ?? []).flatMap(extraction => [
+        ...(extraction.sections ?? []).map(section => section.id),
+        ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
+        ...(extraction.includedFiles ?? []).map(
+          includedFile => includedFile.markerId
+        ),
+        extraction.includeMarkerId,
+      ])
+    )
+  )
   ;(extractions ?? []).forEach(docExtraction => {
     sourceDocuments[docExtraction.docId] = {
       docId: docExtraction.docId,
@@ -292,7 +306,9 @@ export function buildComposerDocument(params: {
     }
   }): ComposerFileBlock => {
     const { id, docExtraction, parentId, order, include } = params
-    const sourceBlockId = include ? getSourceBackedBlockId(id, 'file') : id
+    const sourceBlockId = include
+      ? getSourceBackedBlockId(id, 'file')
+      : topLevelFileIdAllocator.allocate('file')
     if (!sourceBlockId) {
       throw new Error('Included file block is missing a valid short ID.')
     }
