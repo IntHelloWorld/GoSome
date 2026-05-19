@@ -109,39 +109,6 @@ async function deleteProjectSummaries(req, res, next) {
   }
 }
 
-async function generateSummary(req, res, next) {
-  try {
-    const { project_id, doc_id, paragraph_id } = req.params
-    const { paragraphText, sectionTitle, language, aiConfig } = req.body
-
-    const generatedSummary = await AiSummaryService.generateSummary(
-      paragraphText,
-      sectionTitle,
-      language || 'en',
-      aiConfig
-    )
-
-    const result = await SchemaSummaryHandler.promises.upsertSummary(
-      project_id,
-      doc_id,
-      paragraph_id,
-      {
-        summary: generatedSummary,
-        sectionTitle,
-        language: language || 'en',
-        from: 0,
-        to: 0,
-        status: 'completed',
-        syncStatus: 'synced',
-      }
-    )
-
-    res.json({ summary: result })
-  } catch (error) {
-    next(error)
-  }
-}
-
 async function generateSummaryStream(req, res, next) {
   const abortController = new AbortController()
   req.on('close', () => abortController.abort())
@@ -187,23 +154,6 @@ async function generateSummaryStream(req, res, next) {
     if (!res.headersSent) {
       next(error)
     }
-  }
-}
-
-async function generateDocument(req, res, next) {
-  try {
-    const { paragraph_id } = req.params
-    const { summary, sectionTitle, aiConfig } = req.body
-
-    const generatedContent = await AiSummaryService.generateDocument(
-      summary,
-      sectionTitle,
-      aiConfig
-    )
-
-    res.json({ documentContent: generatedContent })
-  } catch (error) {
-    next(error)
   }
 }
 
@@ -271,8 +221,6 @@ export default {
   updateSyncStatus: expressify(updateSyncStatus),
   deleteSummary: expressify(deleteSummary),
   deleteProjectSummaries: expressify(deleteProjectSummaries),
-  generateSummary: expressify(generateSummary),
   generateSummaryStream,
-  generateDocument: expressify(generateDocument),
   generateDocumentStream,
 }

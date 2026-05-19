@@ -156,44 +156,6 @@ async function closeAgentSession(req, res) {
   res.json(state)
 }
 
-async function runAgentTurn(req, res) {
-  const parsed = agentRequestSchema.safeParse(req.body ?? {})
-  if (!parsed.success) {
-    logger.warn(
-      {
-        issues: parsed.error.issues,
-        systemLength:
-          typeof req.body?.system === 'string' ? req.body.system.length : null,
-        messageCount: Array.isArray(req.body?.messages)
-          ? req.body.messages.length
-          : null,
-        messageLengths: Array.isArray(req.body?.messages)
-          ? req.body.messages.map((message) =>
-              typeof message?.content === 'string'
-                ? message.content.length
-                : null
-            )
-          : null,
-      },
-      'Invalid agent request'
-    )
-    return res.status(400).json({ error: 'Invalid agent request.' })
-  }
-
-  try {
-    const response = await AgentService.runTurn(parsed.data)
-    res.json(response)
-  } catch (error) {
-    if (isAiConfigurationError(error)) {
-      logger.warn({ err: error }, 'Agent AI configuration is invalid')
-      return res.status(400).json({ error: error.message })
-    }
-
-    logger.error({ err: error }, 'Failed to run agent AI turn')
-    res.status(500).json({ error: getUserVisibleAiErrorMessage(error) })
-  }
-}
-
 function writeStreamEvent(res, event) {
   if (res.writableEnded || res.destroyed) {
     return
@@ -408,6 +370,5 @@ export default {
   closeAgentSession: expressify(closeAgentSession),
   heartbeatAgentSession: expressify(heartbeatAgentSession),
   openAgentSession: expressify(openAgentSession),
-  runAgentTurn: expressify(runAgentTurn),
   runAgentTurnStream: expressify(runAgentTurnStream),
 }

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import classnames from 'classnames'
+import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
@@ -49,7 +50,13 @@ const ACCESS_OPTIONS: Array<{
     icon: 'bolt',
   },
 ]
-const MODEL_OPTIONS = ['GPT-5', 'GPT-5 Mini', 'GPT-4.1']
+const MODEL_OPTIONS: Array<{
+  label: string
+  value: string
+}> = [
+  { label: 'GPT-5.4', value: 'gpt-5.4' },
+  { label: 'GPT-5.5', value: 'gpt-5.5' },
+]
 const TEXTAREA_MIN_ROWS = 3
 const TEXTAREA_MAX_ROWS = 10
 const MIN_SCROLL_THUMB_HEIGHT = 24
@@ -171,13 +178,15 @@ function AgentStatusPanel({
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
 }) {
-  const [model, setModel] = useState('GPT-5')
+  const { model, setConfig } = useAiConfig()
   const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const selectedAccess = ACCESS_OPTIONS.find(
     option => option.value === permissionMode
   )
   const selectedMode = MODE_OPTIONS.find(option => option.value === agentMode)
+  const selectedModel =
+    MODEL_OPTIONS.find(option => option.value === model) ?? MODEL_OPTIONS[0]
   const contextPercent = formatPercent(contextBudget?.usedRatio)
   const contextRingValue =
     typeof contextBudget?.usedRatio === 'number'
@@ -316,7 +325,9 @@ function AgentStatusPanel({
             aria-expanded={openMenu === 'model'}
           >
             <MaterialIcon type="memory" />
-            <span className="agent-status-panel__value">{model}</span>
+            <span className="agent-status-panel__value">
+              {selectedModel.label}
+            </span>
           </button>
         </OLTooltip>
         {openMenu === 'model' && (
@@ -324,7 +335,7 @@ function AgentStatusPanel({
             activeValue={model}
             options={MODEL_OPTIONS}
             onSelect={value => {
-              setModel(value)
+              setConfig({ model: value })
               setOpenMenu(null)
             }}
           />

@@ -59,21 +59,6 @@ export function closeAgentRuntimeSession(
   )
 }
 
-export function runAgentTurn(
-  projectId: string,
-  body: {
-    system: string
-    messages: AgentTurnMessage[]
-    mode?: AgentMode
-    aiConfig?: Record<string, unknown>
-  }
-) {
-  return postJSON<AgentRunTurnResponse>(
-    `/project/${projectId}/agent/run-turn`,
-    { body }
-  )
-}
-
 function parseSseEvents(buffer: string) {
   const frames = buffer.split(/\n\n/)
   return {

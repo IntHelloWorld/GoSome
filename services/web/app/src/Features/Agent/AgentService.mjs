@@ -154,71 +154,6 @@ function getResponseOutputItems(response) {
   return Array.isArray(response?.output) ? response.output : []
 }
 
-function getResponseText(response) {
-  if (typeof response?.output_text === 'string' && response.output_text) {
-    return response.output_text
-  }
-
-  return getResponseOutputItems(response)
-    .flatMap((item) => (Array.isArray(item.content) ? item.content : []))
-    .filter(
-      (part) => part.type === 'output_text' && typeof part.text === 'string'
-    )
-    .map((part) => part.text)
-    .join('')
-}
-
-function getResponseTextByPhase(response) {
-  return getResponseOutputItems(response)
-    .filter((item) => item.type === 'message')
-    .reduce(
-      (textByPhase, item) => {
-        const phase =
-          item.phase === 'commentary' ? 'commentary' : 'final_answer'
-        const text = Array.isArray(item.content)
-          ? item.content
-              .filter(
-                (part) =>
-                  part.type === 'output_text' && typeof part.text === 'string'
-              )
-              .map((part) => part.text)
-              .join('')
-          : ''
-
-        textByPhase[phase] += text
-        return textByPhase
-      },
-      {
-        commentary: '',
-        final_answer: '',
-      }
-    )
-}
-
-function normalizeResponseToolCalls(response) {
-  return getResponseOutputItems(response)
-    .filter((item) => item.type === 'function_call')
-    .map((item, index) => ({
-      id: item.call_id || item.id || `call_${index}`,
-      name: item.name,
-      input: parseJsonText(item.arguments),
-    }))
-    .filter((call) => typeof call.name === 'string')
-}
-
-function normalizeResponseApplyPatchCalls(response) {
-  return getResponseOutputItems(response)
-    .filter((item) => item.type === 'apply_patch_call')
-    .map((item, index) => ({
-      id: item.call_id || item.id || `call_${index}`,
-      type: 'apply_patch_call',
-      status: item.status || 'completed',
-      call_id: item.call_id || item.id || `call_${index}`,
-      operation: item.operation,
-    }))
-    .filter((call) => call.operation?.type === 'update_file')
-}
-
 function normalizeResponseStreamToolCall(event) {
   if (event.type !== 'response.output_item.done') {
     return null
@@ -282,50 +217,6 @@ function logFullLlmPrompt({
     },
     'Agent AI full LLM prompt'
   )
-}
-
-export async function runTurn({ system, messages, aiConfig, mode }) {
-  const finalSystem = `${system}\n\n${jsonResponseInstruction}`
-  const finalMessages = normalizeMessages(messages)
-  const tools = buildPaperAgentTools(mode)
-
-  logFullLlmPrompt({
-    aiConfig,
-    finalSystem,
-    finalMessages,
-    tools,
-    stream: false,
-  })
-
-  const result = await AiService.generateAiText({
-    aiConfig,
-    instructions: finalSystem,
-    messages: finalMessages,
-    tools,
-  })
-  const textByPhase = getResponseTextByPhase(result)
-  const text =
-    textByPhase.final_answer ||
-    textByPhase.commentary ||
-    getResponseText(result)
-  const toolCalls = normalizeResponseToolCalls(result)
-  const applyPatchCalls = normalizeResponseApplyPatchCalls(result)
-  const hasToolCalls = toolCalls.length > 0 || applyPatchCalls.length > 0
-  const final = toolCalls.length === 0 && applyPatchCalls.length === 0
-  const phase = hasToolCalls || !final ? 'commentary' : 'final_answer'
-  const model = AiService.getAiModelName(aiConfig)
-  const contextBudget = buildContextBudget({ model, usage: result.usage })
-
-  return {
-    message: text.trim(),
-    phase,
-    toolCalls,
-    applyPatchCalls,
-    final,
-    rawText: text,
-    contextBudget,
-    outputItems: getResponseOutputItems(result),
-  }
 }
 
 export async function runTurnStream({
@@ -486,6 +377,5 @@ export async function runTurnStream({
 }
 
 export default {
-  runTurn,
   runTurnStream,
 }

@@ -4,6 +4,7 @@ import SchemaSummariesController from './SchemaSummariesController.mjs'
 import ComposerController from './ComposerController.mjs'
 import AgentController from './AgentController.mjs'
 import AgentTurnController from '../../../../app/src/Features/Agent/AgentController.mjs'
+import AiController from '../../../../app/src/Features/AI/AiController.mjs'
 import AuthorizationMiddleware from '../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
 
 export default {
@@ -48,15 +49,15 @@ export default {
     )
 
     webRouter.post(
-      '/project/:project_id/agent/run-turn',
-      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      AgentTurnController.runAgentTurn
-    )
-
-    webRouter.post(
       '/project/:project_id/agent/run-turn-stream',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       AgentTurnController.runAgentTurnStream
+    )
+
+    webRouter.post(
+      '/project/:project_id/ai/test-model',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AiController.testModel
     )
 
     // Delete all summaries for a project
@@ -92,20 +93,6 @@ export default {
       '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/sync-status',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaSummariesController.updateSyncStatus
-    )
-
-    // Generate summary for a paragraph
-    webRouter.post(
-      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate',
-      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      SchemaSummariesController.generateSummary
-    )
-
-    // Generate document from summary
-    webRouter.post(
-      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate-doc',
-      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      SchemaSummariesController.generateDocument
     )
 
     // Generate summary stream for a paragraph

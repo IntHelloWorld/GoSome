@@ -9,6 +9,9 @@ interface AiConfig {
   setConfig: (config: Partial<Omit<AiConfig, 'setConfig'>>) => void
 }
 
+const AI_MODEL_OPTIONS = new Set(['gpt-5.4', 'gpt-5.5'])
+const DEFAULT_AI_MODEL = 'gpt-5.4'
+
 // localStorage keys
 export const AI_CONFIG_STORAGE_KEYS = {
   model: 'schema-panel-ai-model',
@@ -55,8 +58,14 @@ function getServerAiConfigVersion() {
 }
 
 export function readStoredAiConfig() {
+  const storedModel = localStorage.getItem(AI_CONFIG_STORAGE_KEYS.model)
+
   return {
-    model: localStorage.getItem(AI_CONFIG_STORAGE_KEYS.model),
+    model: storedModel
+      ? AI_MODEL_OPTIONS.has(storedModel)
+        ? storedModel
+        : DEFAULT_AI_MODEL
+      : null,
     baseUrl: localStorage.getItem(AI_CONFIG_STORAGE_KEYS.baseUrl),
     apiKey: localStorage.getItem(AI_CONFIG_STORAGE_KEYS.apiKey),
   }
@@ -64,7 +73,10 @@ export function readStoredAiConfig() {
 
 function writeAiConfig(config: Partial<Omit<AiConfig, 'setConfig'>>) {
   if (config.model !== undefined) {
-    localStorage.setItem(AI_CONFIG_STORAGE_KEYS.model, config.model)
+    localStorage.setItem(
+      AI_CONFIG_STORAGE_KEYS.model,
+      AI_MODEL_OPTIONS.has(config.model) ? config.model : DEFAULT_AI_MODEL
+    )
   }
 
   if (config.baseUrl !== undefined) {
@@ -92,7 +104,10 @@ export function useAiConfig(): AiConfig {
   // Get default config from backend settings via meta tags
   const metaConfig = getMeta('ol-aiConfig')
   const defaultEnabled = metaConfig?.enabled ?? false
-  const defaultModel = metaConfig?.model ?? 'gpt-4o-mini'
+  const defaultModel =
+    metaConfig?.model && AI_MODEL_OPTIONS.has(metaConfig.model)
+      ? metaConfig.model
+      : DEFAULT_AI_MODEL
   const defaultBaseUrl = metaConfig?.baseUrl ?? 'https://api.openai.com/v1'
 
   const setConfig = useCallback(

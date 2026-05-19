@@ -11,7 +11,7 @@ export function getAiApiKey(customConfig) {
 }
 
 export function getAiModelName(customConfig) {
-  return customConfig?.model || Settings.ai?.model || 'gpt-4o-mini'
+  return customConfig?.model || Settings.ai?.model || 'gpt-5.4'
 }
 
 export function createAiClient(customConfig) {
@@ -32,64 +32,6 @@ export function assertAiConfigured(customConfig) {
 
   if (!getAiApiKey(customConfig)) {
     throw new Error('AI API key is not configured')
-  }
-}
-
-export async function generateAiText({
-  prompt,
-  messages,
-  instructions,
-  tools,
-  toolChoice,
-  aiConfig,
-  abortSignal,
-}) {
-  assertAiConfigured(aiConfig)
-  const client = createAiClient(aiConfig)
-  const request = {
-    model: getAiModelName(aiConfig),
-    input: messages ?? prompt,
-    instructions,
-    tools,
-    tool_choice: toolChoice,
-  }
-
-  logger.info(
-    {
-      model: request.model,
-      stream: false,
-      request,
-    },
-    'AI responses.create request started'
-  )
-
-  try {
-    const response = await client.responses.create(request, {
-      signal: abortSignal,
-    })
-    logger.info(
-      {
-        model: request.model,
-        stream: false,
-        responseId: response?.id,
-        status: response?.status,
-        outputItemCount: Array.isArray(response?.output)
-          ? response.output.length
-          : undefined,
-      },
-      'AI responses.create request completed'
-    )
-    return response
-  } catch (error) {
-    logger.error(
-      {
-        err: error,
-        model: request.model,
-        stream: false,
-      },
-      'AI responses.create request failed'
-    )
-    throw error
   }
 }
 
@@ -147,10 +89,70 @@ export async function streamAiText({
   }
 }
 
+export async function testAiModel({ aiConfig, abortSignal }) {
+  assertAiConfigured(aiConfig)
+  const client = createAiClient(aiConfig)
+  const model = getAiModelName(aiConfig)
+  const request = {
+    model,
+    input: 'Hi',
+    stream: true,
+    max_output_tokens: 1,
+  }
+
+  logger.info(
+    {
+      model,
+      stream: true,
+      request,
+    },
+    'AI model test request started'
+  )
+
+  try {
+    const stream = await client.responses.create(request, {
+      signal: abortSignal,
+    })
+    let responseId
+
+    for await (const event of stream) {
+      if (event.type === 'response.completed') {
+        responseId = event.response?.id
+        break
+      }
+    }
+
+    if (!responseId) {
+      throw new Error('AI model test stream ended before completion.')
+    }
+
+    logger.info(
+      {
+        model,
+        stream: true,
+        responseId,
+      },
+      'AI model test request completed'
+    )
+
+    return { model }
+  } catch (error) {
+    logger.error(
+      {
+        err: error,
+        model,
+        stream: true,
+      },
+      'AI model test request failed'
+    )
+    throw error
+  }
+}
+
 export default {
   assertAiConfigured,
   createAiClient,
-  generateAiText,
   getAiModelName,
   streamAiText,
+  testAiModel,
 }

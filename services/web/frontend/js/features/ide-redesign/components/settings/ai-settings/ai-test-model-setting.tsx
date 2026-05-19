@@ -1,8 +1,16 @@
 import React, { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
+import { postJSON, FetchError } from '@/infrastructure/fetch-json'
+import getMeta from '@/utils/meta'
 import OLButton from '@/shared/components/ol/ol-button'
 import MaterialIcon from '@/shared/components/material-icon'
+
+interface TestModelResponse {
+    ok: boolean
+    model: string
+    elapsedMs: number
+}
 
 export default function AiTestModelSetting() {
     const { t } = useTranslation()
@@ -15,7 +23,7 @@ export default function AiTestModelSetting() {
     } | null>(null)
 
     const testModel = useCallback(async () => {
-        if (!apiKey || !model) {
+        if (!model) {
             setTestResult({
                 success: false,
                 message: t('ai_test_model_no_config'),
@@ -26,57 +34,41 @@ export default function AiTestModelSetting() {
         setTesting(true)
         setTestResult(null)
 
-        const startTime = Date.now()
-        const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), 5000)
-
         try {
-            const url = baseUrl.replace(/\/+$/, '')
-
-            const response = await fetch(`${url}/chat/completions`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${apiKey}`,
-                    'Content-Type': 'application/json',
+            const projectId = getMeta('ol-project_id')
+            const response = await postJSON<TestModelResponse>(
+                `/project/${projectId}/ai/test-model`,
+                {
+                    body: {
+                        aiConfig: {
+                            model,
+                            baseUrl,
+                            apiKey: apiKey ?? undefined,
+                        },
+                    },
                 },
-                body: JSON.stringify({
-                    model,
-                    messages: [{ role: 'user', content: 'Hi' }],
-                    max_tokens: 1,
+            )
+
+            setTestResult({
+                success: response.ok,
+                message: t('ai_test_model_success', {
+                    model: response.model,
+                    time: response.elapsedMs.toString(),
                 }),
-                signal: controller.signal,
             })
-
-            clearTimeout(timeoutId)
-            const elapsed = Date.now() - startTime
-
-            if (response.ok) {
-                setTestResult({
-                    success: true,
-                    message: t('ai_test_model_success', {
-                        model,
-                        time: elapsed.toString(),
-                    }),
-                })
-            } else {
-                const errorData = await response.json().catch(() => ({}))
-                setTestResult({
-                    success: false,
-                    message:
-                        errorData.error?.message ||
-                        t('ai_test_model_failed_status', {
-                            status: response.status.toString(),
-                        }),
-                })
-            }
         } catch (error) {
-            clearTimeout(timeoutId)
+            const providerMessage =
+                error instanceof FetchError && typeof error.data?.error === 'string'
+                    ? error.data.error
+                    : undefined
+            const errorMessage =
+                providerMessage ||
+                (error instanceof Error ? error.message : undefined)
             setTestResult({
                 success: false,
-                message:
-                    error instanceof Error
-                        ? t('ai_test_model_failed_error', { error: error.message })
-                        : t('ai_test_model_failed_unknown'),
+                message: errorMessage
+                    ? t('ai_test_model_failed_error', { error: errorMessage })
+                    : t('ai_test_model_failed_unknown'),
             })
         } finally {
             setTesting(false)

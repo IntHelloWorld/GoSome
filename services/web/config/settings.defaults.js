@@ -740,7 +740,7 @@ module.exports = {
   // ----------------
   ai: {
     enabled: process.env.AI_ENABLED === 'true',
-    model: process.env.AI_MODEL || 'gpt-4o-mini',
+    model: process.env.AI_MODEL || 'gpt-5.4',
     baseUrl: process.env.AI_BASE_URL || 'https://api.openai.com/v1',
     apiKey: process.env.AI_API_KEY,
   },
