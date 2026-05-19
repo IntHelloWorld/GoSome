@@ -1,0 +1,254 @@
+const SESSION_TTL_MS = 60 * 60 * 1000
+const CLIENT_TIMEOUT_MS = 90 * 1000
+
+const sessions = new Map()
+
+function now() {
+  return Date.now()
+}
+
+function buildKey({ projectId, userId, sessionId }) {
+  return `${projectId}:${userId}:${sessionId}`
+}
+
+function getUserId(user) {
+  return String(user?._id ?? 'anonymous')
+}
+
+function createState({ projectId, userId, sessionId, system, mode }) {
+  const timestamp = now()
+  return {
+    projectId,
+    userId,
+    sessionId,
+    activeClientIds: new Set(),
+    clientHeartbeats: new Map(),
+    ownerClientId: undefined,
+    stateVersion: 1,
+    system,
+    mode,
+    rollingSummary: '',
+    recentMessages: [],
+    openTasks: [],
+    lastUsage: undefined,
+    contextWindowTokens: undefined,
+    projectContextHash: undefined,
+    currentRunId: undefined,
+    updatedAt: timestamp,
+    expiresAt: timestamp + SESSION_TTL_MS,
+  }
+}
+
+function cleanupClients(state) {
+  const cutoff = now() - CLIENT_TIMEOUT_MS
+  for (const [clientId, lastSeenAt] of state.clientHeartbeats.entries()) {
+    if (lastSeenAt < cutoff) {
+      state.clientHeartbeats.delete(clientId)
+      state.activeClientIds.delete(clientId)
+      if (state.ownerClientId === clientId) {
+        state.ownerClientId = undefined
+      }
+    }
+  }
+}
+
+function cleanupExpiredSessions() {
+  const timestamp = now()
+  for (const [key, state] of sessions.entries()) {
+    cleanupClients(state)
+    if (
+      state.expiresAt < timestamp &&
+      state.activeClientIds.size === 0 &&
+      !state.currentRunId
+    ) {
+      sessions.delete(key)
+    }
+  }
+}
+
+function touch(state) {
+  const timestamp = now()
+  state.updatedAt = timestamp
+  state.expiresAt = timestamp + SESSION_TTL_MS
+}
+
+function assignOwner(state, clientInstanceId) {
+  if (!state.ownerClientId && state.activeClientIds.has(clientInstanceId)) {
+    state.ownerClientId = clientInstanceId
+  }
+}
+
+function publicState(state, clientInstanceId) {
+  return {
+    sessionId: state.sessionId,
+    stateVersion: state.stateVersion,
+    ownerClientId: state.ownerClientId,
+    isOwner: state.ownerClientId === clientInstanceId,
+    contextBudget: state.lastUsage,
+  }
+}
+
+export function openSession({
+  projectId,
+  user,
+  sessionId,
+  clientInstanceId,
+  system,
+  mode,
+  messages,
+  contextBudget,
+}) {
+  cleanupExpiredSessions()
+  const userId = getUserId(user)
+  const key = buildKey({ projectId, userId, sessionId })
+  let state = sessions.get(key)
+  if (!state) {
+    state = createState({ projectId, userId, sessionId, system, mode })
+    sessions.set(key, state)
+  }
+
+  cleanupClients(state)
+  state.activeClientIds.add(clientInstanceId)
+  state.clientHeartbeats.set(clientInstanceId, now())
+  if (system) {
+    state.system = system
+  }
+  if (mode) {
+    state.mode = mode
+  }
+  if (Array.isArray(messages) && state.recentMessages.length === 0) {
+    state.recentMessages = messages
+  }
+  if (!state.lastUsage && contextBudget) {
+    state.lastUsage = contextBudget
+  }
+  assignOwner(state, clientInstanceId)
+  touch(state)
+  return publicState(state, clientInstanceId)
+}
+
+export function heartbeatSession({
+  projectId,
+  user,
+  sessionId,
+  clientInstanceId,
+}) {
+  cleanupExpiredSessions()
+  const userId = getUserId(user)
+  const state = sessions.get(buildKey({ projectId, userId, sessionId }))
+  if (!state) {
+    return null
+  }
+
+  cleanupClients(state)
+  state.activeClientIds.add(clientInstanceId)
+  state.clientHeartbeats.set(clientInstanceId, now())
+  assignOwner(state, clientInstanceId)
+  touch(state)
+  return publicState(state, clientInstanceId)
+}
+
+export function closeSession({
+  projectId,
+  user,
+  sessionId,
+  clientInstanceId,
+}) {
+  cleanupExpiredSessions()
+  const userId = getUserId(user)
+  const key = buildKey({ projectId, userId, sessionId })
+  const state = sessions.get(key)
+  if (!state) {
+    return { closed: true }
+  }
+
+  state.clientHeartbeats.delete(clientInstanceId)
+  state.activeClientIds.delete(clientInstanceId)
+  if (state.ownerClientId === clientInstanceId) {
+    state.ownerClientId = undefined
+  }
+
+  cleanupClients(state)
+  if (state.activeClientIds.size === 0 && !state.currentRunId) {
+    sessions.delete(key)
+    return { closed: true }
+  }
+
+  touch(state)
+  return publicState(state, clientInstanceId)
+}
+
+export function getSessionForRun({
+  projectId,
+  user,
+  sessionId,
+  clientInstanceId,
+}) {
+  cleanupExpiredSessions()
+  const userId = getUserId(user)
+  const state = sessions.get(buildKey({ projectId, userId, sessionId }))
+  if (!state) {
+    const error = new Error('Agent session cache is not open.')
+    error.code = 'SESSION_NOT_OPEN'
+    throw error
+  }
+
+  cleanupClients(state)
+  if (!state.activeClientIds.has(clientInstanceId)) {
+    const error = new Error('Agent session is not active in this tab.')
+    error.code = 'SESSION_CLIENT_INACTIVE'
+    throw error
+  }
+
+  assignOwner(state, clientInstanceId)
+  if (state.ownerClientId !== clientInstanceId) {
+    const error = new Error('Agent session is active in another tab.')
+    error.code = 'SESSION_OWNED_BY_ANOTHER_TAB'
+    throw error
+  }
+
+  if (state.currentRunId) {
+    const error = new Error('Agent is already running in this session.')
+    error.code = 'RUN_IN_PROGRESS'
+    throw error
+  }
+
+  state.clientHeartbeats.set(clientInstanceId, now())
+  touch(state)
+  return state
+}
+
+export function startRun(state, runId) {
+  state.currentRunId = runId
+  touch(state)
+}
+
+export function finishRun(state, { messages, usage, mode }) {
+  state.currentRunId = undefined
+  if (mode) {
+    state.mode = mode
+  }
+  if (messages?.length) {
+    state.recentMessages = [...state.recentMessages, ...messages]
+  }
+  if (usage) {
+    state.lastUsage = usage
+  }
+  state.stateVersion += 1
+  touch(state)
+}
+
+export function failRun(state) {
+  state.currentRunId = undefined
+  touch(state)
+}
+
+export default {
+  closeSession,
+  failRun,
+  finishRun,
+  getSessionForRun,
+  heartbeatSession,
+  openSession,
+  startRun,
+}

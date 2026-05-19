@@ -30,9 +30,33 @@ export default {
     )
 
     webRouter.post(
+      '/project/:project_id/agent/session/open',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AgentTurnController.openAgentSession
+    )
+
+    webRouter.post(
+      '/project/:project_id/agent/session/heartbeat',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AgentTurnController.heartbeatAgentSession
+    )
+
+    webRouter.post(
+      '/project/:project_id/agent/session/close',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AgentTurnController.closeAgentSession
+    )
+
+    webRouter.post(
       '/project/:project_id/agent/run-turn',
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       AgentTurnController.runAgentTurn
+    )
+
+    webRouter.post(
+      '/project/:project_id/agent/run-turn-stream',
+      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+      AgentTurnController.runAgentTurnStream
     )
 
     // Delete all summaries for a project

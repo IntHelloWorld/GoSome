@@ -5,6 +5,77 @@ import {
   buildSummaryPrompt,
 } from './SchemaPanelPrompts.mjs'
 
+function getResponseText(response) {
+  if (typeof response?.output_text === 'string') {
+    return response.output_text
+  }
+
+  return Array.isArray(response?.output)
+    ? response.output
+        .flatMap(item => (Array.isArray(item.content) ? item.content : []))
+        .filter(
+          part => part.type === 'output_text' && typeof part.text === 'string'
+        )
+        .map(part => part.text)
+        .join('')
+    : ''
+}
+
+function getStreamTextDelta(event) {
+  if (event?.type === 'response.output_text.delta') {
+    return event.delta
+  }
+
+  return ''
+}
+
+function toTextStreamResult(openaiStream) {
+  const encoder = new TextEncoder()
+  let text = ''
+  let started = false
+
+  let resolveText
+  let rejectText
+  const textPromise = new Promise((resolve, reject) => {
+    resolveText = resolve
+    rejectText = reject
+  })
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      started = true
+      try {
+        for await (const event of openaiStream) {
+          const delta = getStreamTextDelta(event)
+          if (!delta) {
+            continue
+          }
+
+          text += delta
+          controller.enqueue(encoder.encode(delta))
+        }
+        controller.close()
+        resolveText(text)
+      } catch (error) {
+        controller.error(error)
+        rejectText(error)
+      }
+    },
+  })
+
+  return {
+    get text() {
+      if (!started) {
+        stream.getReader().read().catch(() => {})
+      }
+      return textPromise
+    },
+    toTextStreamResponse() {
+      return new Response(stream)
+    },
+  }
+}
+
 /**
  * Generates a concise summary of a paragraph using AI
  * @param {string} paragraphText - The paragraph text to summarize
@@ -19,7 +90,7 @@ export async function generateSummary(paragraphText, sectionTitle, language, cus
       prompt: buildSummaryPrompt({ paragraphText, sectionTitle, language }),
     })
 
-    return result.text.trim()
+    return getResponseText(result).trim()
   } catch (error) {
     logger.error(
       { err: error, sectionTitle, language },
@@ -42,7 +113,7 @@ export async function generateDocument(summary, sectionTitle, customConfig) {
       prompt: buildDocumentFromSummaryPrompt({ summary, sectionTitle }),
     })
 
-    return result.text.trim()
+    return getResponseText(result).trim()
   } catch (error) {
     logger.error(
       { err: error, sectionTitle },
@@ -68,7 +139,7 @@ export async function generateSummaryStream(paragraphText, sectionTitle, languag
       abortSignal: customConfig?.abortSignal,
     })
 
-    return result
+    return toTextStreamResult(result)
   } catch (error) {
     logger.error(
       { err: error, sectionTitle, language },
@@ -93,7 +164,7 @@ export async function generateDocumentStream(summary, sectionTitle, customConfig
       abortSignal: customConfig?.abortSignal,
     })
 
-    return result
+    return toTextStreamResult(result)
   } catch (error) {
     logger.error(
       { err: error, sectionTitle },
