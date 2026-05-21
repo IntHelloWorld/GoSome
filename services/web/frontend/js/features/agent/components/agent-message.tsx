@@ -1,5 +1,8 @@
 import MaterialIcon from '@/shared/components/material-icon'
+import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import type { AgentChatMessage, AgentToolActivity } from '../types/agent'
+import { AgentCopyButton } from './agent-copy-button'
 import { AgentDiffCard } from './agent-diff-card'
 import { AgentMarkdown } from './agent-markdown'
 
@@ -116,12 +119,16 @@ function AgentStatusMessage({
 export function AgentMessage({
   message,
   onReviewOperation,
+  copyContent,
+  onEdit,
 }: {
   message: AgentChatMessage
   onReviewOperation?: (
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
   ) => boolean | Promise<boolean>
+  copyContent?: string
+  onEdit?: () => void
 }) {
   if (message.kind === 'text' && !message.content?.trim()) {
     return null
@@ -160,6 +167,33 @@ export function AgentMessage({
               onReviewDecision={onReviewOperation}
             />
           ))}
+        </div>
+      )}
+
+      {(copyContent || onEdit) && (
+        <div className="agent-message__actions agent-message__actions--user">
+          {onEdit && (
+            <OLTooltip
+              id={`agent-edit-message-${message.id}`}
+              description="Edit"
+              overlayProps={{ delay: 250 }}
+            >
+              <OLIconButton
+                onClick={onEdit}
+                variant="link"
+                size="sm"
+                accessibilityLabel="Edit"
+                className="agent-message-action-button"
+                icon="edit"
+              />
+            </OLTooltip>
+          )}
+          {copyContent && (
+            <AgentCopyButton
+              content={copyContent}
+              tooltipId={`agent-copy-message-${message.id}`}
+            />
+          )}
         </div>
       )}
     </div>

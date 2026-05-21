@@ -128,3 +128,27 @@ export async function saveAgentMessages(
     transaction.done,
   ])
 }
+
+export async function replaceAgentMessages(
+  sessionId: string,
+  messages: AgentChatMessage[]
+) {
+  const database = await databasePromise
+  const messageIds = await database.getAllKeysFromIndex(
+    MESSAGE_STORE,
+    SESSION_ID_INDEX,
+    sessionId
+  )
+  const transaction = database.transaction(MESSAGE_STORE, 'readwrite')
+
+  await Promise.all([
+    ...messageIds.map(messageId => transaction.store.delete(messageId)),
+    ...messages.map(message =>
+      transaction.store.put({
+        ...message,
+        sessionId,
+      })
+    ),
+    transaction.done,
+  ])
+}

@@ -26,6 +26,7 @@ import {
   deleteAgentSession,
   listAgentSessions,
   loadAgentMessages,
+  replaceAgentMessages,
   saveAgentMessages,
   saveAgentSession,
 } from '../storage/agent-session-store'
@@ -108,6 +109,13 @@ function createSession(projectId: string): AgentSession {
     updatedAt: createdAt,
     messageCount: 0,
   }
+}
+
+function cloneMessagesForFork(messages: AgentChatMessage[]) {
+  return messages.map(message => ({
+    ...message,
+    id: createId('msg'),
+  }))
 }
 
 function sortSessions(sessions: AgentSession[]) {
@@ -467,6 +475,43 @@ export function useAgentChat() {
     [setMessagesBySessionState, updateSessionAfterMessages]
   )
 
+  const replaceSessionMessages = useCallback(
+    async (sessionId: string, nextMessages: AgentChatMessage[]) => {
+      setMessagesBySessionState((previous) => ({
+        ...previous,
+        [sessionId]: nextMessages,
+      }))
+      await replaceAgentMessages(sessionId, nextMessages)
+
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
+      if (!session) {
+        return
+      }
+
+      const lastMessage = nextMessages[nextMessages.length - 1]
+      const firstUserMessage = nextMessages.find(
+        (message) => message.role === 'user' && message.content?.trim()
+      )
+      const nextSession: AgentSession = {
+        ...session,
+        title: firstUserMessage
+          ? getSessionTitle(firstUserMessage.content ?? '')
+          : session.title,
+        updatedAt: lastMessage?.createdAt ?? now(),
+        lastMessagePreview: getSessionPreview(nextMessages),
+        messageCount: nextMessages.length,
+      }
+      setSessions(
+        sortSessions([
+          nextSession,
+          ...sessionsRef.current.filter((item) => item.id !== sessionId),
+        ])
+      )
+      await saveAgentSession(nextSession)
+    },
+    [setMessagesBySessionState, setSessions]
+  )
+
   const updateSessionMessage = useCallback(
     async (
       sessionId: string,
@@ -508,6 +553,57 @@ export function useAgentChat() {
     setPendingOperations([])
     return session.id
   }, [context.projectId, setMessagesBySessionState, upsertSession])
+
+  const forkSessionThroughMessage = useCallback(
+    async (messageId: string) => {
+      const sourceSessionId = currentSessionId
+      if (!sourceSessionId) {
+        return null
+      }
+
+      const sourceMessages = messagesBySessionRef.current[sourceSessionId] ?? []
+      const messageIndex = sourceMessages.findIndex(
+        message => message.id === messageId
+      )
+      if (messageIndex === -1) {
+        return null
+      }
+
+      const forkedMessages = cloneMessagesForFork(
+        sourceMessages.slice(0, messageIndex + 1)
+      )
+      const session = createSession(context.projectId)
+      const firstUserMessage = forkedMessages.find(
+        message => message.role === 'user' && message.content?.trim()
+      )
+      const forkedSession: AgentSession = {
+        ...session,
+        title: firstUserMessage
+          ? getSessionTitle(firstUserMessage.content ?? '')
+          : session.title,
+        updatedAt: session.createdAt,
+        lastMessagePreview: getSessionPreview(forkedMessages),
+        messageCount: forkedMessages.length,
+      }
+
+      await upsertSession(forkedSession)
+      setMessagesBySessionState(previous => ({
+        ...previous,
+        [forkedSession.id]: forkedMessages,
+      }))
+      await saveAgentMessages(forkedSession.id, forkedMessages)
+      setCurrentSessionId(forkedSession.id)
+      setStatus('idle')
+      setPendingOperations([])
+      return forkedSession.id
+    },
+    [
+      context.projectId,
+      currentSessionId,
+      setMessagesBySessionState,
+      upsertSession,
+    ]
+  )
 
   const selectSession = useCallback(
     async (sessionId: string) => {
@@ -585,7 +681,10 @@ export function useAgentChat() {
   )
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (
+      content: string,
+      options: { historyMessages?: AgentChatMessage[] } = {}
+    ) => {
       const trimmed = content.trim()
       if (!trimmed || status === 'running' || status === 'applying') {
         return
@@ -616,9 +715,34 @@ export function useAgentChat() {
       abortControllerRef.current = abortController
       continuationRef.current = null
       setPendingOperations([])
-      await appendSessionMessages(sessionId, [userMessage])
-
       try {
+        if (options.historyMessages) {
+          await replaceSessionMessages(sessionId, [
+            ...options.historyMessages,
+            userMessage,
+          ])
+
+          const clientInstanceId = clientInstanceIdRef.current
+          if (clientInstanceId) {
+            const runtimeState = await openAgentRuntimeSession(
+              context.projectId,
+              {
+                sessionId,
+                clientInstanceId,
+                system: buildAgentSystemPrompt(contextRef.current, agentMode),
+                messages: buildAgentTurnMessages(options.historyMessages),
+                mode: agentMode,
+                contextBudget: sessionsRef.current.find(
+                  (session) => session.id === sessionId
+                )?.contextBudget,
+              }
+            )
+            setRuntimeSessionState(runtimeState)
+          }
+        } else {
+          await appendSessionMessages(sessionId, [userMessage])
+        }
+
         const runLoop = async (startStep: number): Promise<void> => {
           for (let step = startStep; step < MAX_AGENT_STEPS; step += 1) {
             agentDebug('runLoop step started', {
@@ -1243,9 +1367,42 @@ export function useAgentChat() {
       setRuntimeSessionState,
       status,
       tools,
+      replaceSessionMessages,
       updateSessionContextBudget,
       updateSessionMessage,
     ]
+  )
+
+  const editLastUserMessage = useCallback(
+    async (content: string) => {
+      if (
+        !currentSessionId ||
+        status === 'running' ||
+        status === 'applying' ||
+        status === 'waiting_confirmation'
+      ) {
+        return
+      }
+
+      const sessionMessages =
+        messagesBySessionRef.current[currentSessionId] ?? []
+      let lastUserMessageIndex = -1
+      for (let index = sessionMessages.length - 1; index >= 0; index -= 1) {
+        const message = sessionMessages[index]
+        if (message.role === 'user' && message.kind === 'text') {
+          lastUserMessageIndex = index
+          break
+        }
+      }
+      if (lastUserMessageIndex === -1) {
+        return
+      }
+
+      await sendMessage(content, {
+        historyMessages: sessionMessages.slice(0, lastUserMessageIndex),
+      })
+    },
+    [currentSessionId, sendMessage, status]
   )
 
   const reviewOperation = useCallback(
@@ -1389,12 +1546,14 @@ export function useAgentChat() {
     runtimeSession,
     runId,
     createNewSession,
+    forkSessionThroughMessage,
     deleteSession,
     selectSession,
     setPermissionMode,
     setAgentMode,
     showSessionList,
     sendMessage,
+    editLastUserMessage,
     cancelRun,
     reviewOperation,
   }

@@ -153,10 +153,10 @@ function QuotaDetails() {
     <span className="agent-status-tooltip-detail">
       <span className="agent-status-tooltip-detail__title">Model quota</span>
       <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--week">
-        Weekly: 72% remaining
+        Weekly: -% remaining
       </span>
       <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--month">
-        Monthly: 46% remaining
+        Monthly: -% remaining
       </span>
       <span>Resets are workspace-level estimates.</span>
     </span>
@@ -357,18 +357,18 @@ function AgentStatusPanel({
             <MaterialIcon type="speed" />
             <span className="agent-status-panel__quota-values">
               <span className="agent-status-panel__quota-value agent-status-panel__quota-value--week">
-                72%
+                -%
               </span>
               <span className="agent-status-panel__quota-value agent-status-panel__quota-value--month">
-                46%
+                -%
               </span>
             </span>
             <span
               className="agent-status-panel__quota-ring"
               style={
                 {
-                  '--agent-week-quota': '72%',
-                  '--agent-month-quota': '46%',
+                  '--agent-week-quota': '0%',
+                  '--agent-month-quota': '0%',
                 } as CSSProperties
               }
               aria-hidden="true"

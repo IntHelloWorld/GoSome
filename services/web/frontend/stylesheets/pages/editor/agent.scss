@@ -291,6 +291,156 @@
   max-width: 100%;
 }
 
+.agent-message-run {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+}
+
+.agent-message-run--assistant {
+  align-items: flex-start;
+}
+
+.agent-message-with-edit {
+  width: 100%;
+  max-width: 100%;
+}
+
+.agent-message-run__copy,
+.agent-message__actions {
+  display: flex;
+  height: 14px;
+  margin-top: 0;
+}
+
+.agent-message-run__copy {
+  justify-content: flex-start;
+}
+
+.agent-message__actions--user {
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.agent-message-run__copy .agent-copy-button,
+.agent-message__actions .agent-copy-button,
+.agent-message__actions .agent-message-action-button {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 0;
+  color: var(--agent-panel-color-secondary);
+  opacity: 0;
+  pointer-events: none;
+  text-decoration: none;
+  transition:
+    opacity 0.12s ease;
+}
+
+.agent-message-run__copy .agent-copy-button:hover,
+.agent-message-run__copy .agent-copy-button:focus,
+.agent-message-run__copy .agent-copy-button:focus-visible,
+.agent-message__actions .agent-copy-button:hover,
+.agent-message__actions .agent-copy-button:focus,
+.agent-message__actions .agent-copy-button:focus-visible,
+.agent-message__actions .agent-message-action-button:hover,
+.agent-message__actions .agent-message-action-button:focus,
+.agent-message__actions .agent-message-action-button:focus-visible {
+  color: var(--agent-panel-color-secondary);
+  text-decoration: none;
+}
+
+.agent-message-run__copy .agent-copy-button .material-symbols,
+.agent-message__actions .agent-copy-button .material-symbols,
+.agent-message__actions .agent-message-action-button .material-symbols {
+  font-size: 12px;
+}
+
+.agent-message-run:hover .agent-message-run__copy .agent-copy-button,
+.agent-message-run:focus-within .agent-message-run__copy .agent-copy-button,
+.agent-message:hover .agent-message__actions .agent-copy-button,
+.agent-message:focus-within .agent-message__actions .agent-copy-button,
+.agent-message:hover .agent-message__actions .agent-message-action-button,
+.agent-message:focus-within .agent-message__actions .agent-message-action-button {
+  opacity: 0.68;
+  pointer-events: auto;
+}
+
+.agent-message-run__copy .agent-copy-button:hover,
+.agent-message-run__copy .agent-copy-button:focus-visible,
+.agent-message__actions .agent-copy-button:hover,
+.agent-message__actions .agent-copy-button:focus-visible,
+.agent-message__actions .agent-message-action-button:hover,
+.agent-message__actions .agent-message-action-button:focus-visible {
+  opacity: 1;
+}
+
+.agent-message-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-02);
+  width: 100%;
+  max-width: 100%;
+  padding: var(--spacing-02);
+  border: 1px solid var(--agent-panel-border);
+  border-radius: 8px;
+  background: var(--agent-panel-surface);
+}
+
+.agent-message-edit__textarea {
+  width: 100%;
+  max-height: 220px;
+  resize: none;
+  border: 0;
+  outline: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--agent-panel-color);
+  font-size: var(--font-size-01);
+  line-height: 1.45;
+}
+
+.agent-message-edit__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-01);
+}
+
+.agent-message-edit__button {
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px solid var(--agent-panel-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--agent-panel-color-secondary);
+  font-size: var(--font-size-00);
+  line-height: 1.25;
+}
+
+.agent-message-edit__button:hover:not(:disabled),
+.agent-message-edit__button:focus-visible:not(:disabled) {
+  background: var(--agent-panel-surface-muted);
+  color: var(--agent-panel-color);
+}
+
+.agent-message-edit__button--send {
+  border-color: var(--agent-panel-accent);
+  background: var(--agent-panel-accent);
+  color: #ffffff;
+}
+
+.agent-message-edit__button--send:hover:not(:disabled),
+.agent-message-edit__button--send:focus-visible:not(:disabled) {
+  background: color-mix(in srgb, var(--agent-panel-accent) 86%, #000000);
+  color: #ffffff;
+}
+
+.agent-message-edit__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .agent-message--user {
   align-items: flex-end;
 }

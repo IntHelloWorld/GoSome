@@ -2,11 +2,21 @@ import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-
 import OLIconButton from '@/shared/components/ol/ol-icon-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
-import { useLayoutEffect, useRef } from 'react'
+import { useModalsContext } from '@/features/ide-react/context/modals-context'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useAgentChat } from '../hooks/use-agent-chat'
+import { AgentCopyButton } from './agent-copy-button'
 import { AgentInput } from './agent-input'
 import { AgentMessage } from './agent-message'
-import type { AgentSession } from '../types/agent'
+import type { AgentChatMessage, AgentSession } from '../types/agent'
 
 function formatSessionMeta(session: AgentSession) {
   const updatedAt = new Date(session.updatedAt)
@@ -98,7 +108,237 @@ function AgentThreadHeader({
   )
 }
 
+function getMessageCopyContent(message: AgentChatMessage) {
+  return message.content?.trim() ?? ''
+}
+
+function getAssistantTurnCopyContent(messages: AgentChatMessage[]) {
+  return messages
+    .map(getMessageCopyContent)
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+function buildMessageRuns(messages: AgentChatMessage[]) {
+  const runs: AgentChatMessage[][] = []
+
+  for (const message of messages) {
+    const previousRun = runs[runs.length - 1]
+    const previousMessage = previousRun?.[previousRun.length - 1]
+
+    if (
+      previousRun &&
+      previousMessage?.role === 'assistant' &&
+      message.role === 'assistant'
+    ) {
+      previousRun.push(message)
+      continue
+    }
+
+    runs.push([message])
+  }
+
+  return runs
+}
+
+function AgentEditMessageForm({
+  initialValue,
+  disabled,
+  onCancel,
+  onSubmit,
+}: {
+  initialValue: string
+  disabled?: boolean
+  onCancel: () => void
+  onSubmit: (content: string) => void
+}) {
+  const [value, setValue] = useState(initialValue)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const resizeTextarea = () => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    textarea.style.height = 'auto'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }
+
+  useLayoutEffect(() => {
+    resizeTextarea()
+  }, [value])
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    resizeTextarea()
+    textarea.focus()
+    textarea.selectionStart = textarea.value.length
+    textarea.selectionEnd = textarea.value.length
+  }, [])
+
+  const submit = () => {
+    const trimmed = value.trim()
+    if (!trimmed || disabled) {
+      return
+    }
+    onSubmit(trimmed)
+  }
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    submit()
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return
+    }
+
+    event.preventDefault()
+    submit()
+  }
+
+  return (
+    <form className="agent-message-edit" onSubmit={handleSubmit}>
+      <textarea
+        ref={textareaRef}
+        className="agent-message-edit__textarea"
+        value={value}
+        onChange={event => setValue(event.currentTarget.value)}
+        onKeyDown={handleKeyDown}
+        disabled={disabled}
+        rows={1}
+      />
+      <div className="agent-message-edit__actions">
+        <button
+          className="agent-message-edit__button agent-message-edit__button--cancel"
+          type="button"
+          onClick={onCancel}
+          disabled={disabled}
+        >
+          Cancel
+        </button>
+        <button
+          className="agent-message-edit__button agent-message-edit__button--send"
+          type="submit"
+          disabled={disabled || !value.trim()}
+        >
+          Send
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function AgentMessageRun({
+  messages,
+  onReviewOperation,
+  lastEditableUserMessageId,
+  editingMessageId,
+  editValue,
+  editDisabled,
+  onStartEdit,
+  onCancelEdit,
+  onSubmitEdit,
+  onFork,
+}: {
+  messages: AgentChatMessage[]
+  onReviewOperation: (
+    operationId: string,
+    reviewDecision: 'approved' | 'rejected'
+  ) => boolean | Promise<boolean>
+  lastEditableUserMessageId?: string
+  editingMessageId: string | null
+  editValue: string
+  editDisabled?: boolean
+  onStartEdit: (message: AgentChatMessage) => void
+  onCancelEdit: () => void
+  onSubmitEdit: (content: string) => void
+  onFork: (messageId: string) => void
+}) {
+  const firstMessage = messages[0]
+
+  if (firstMessage?.role !== 'assistant') {
+    return (
+      <>
+        {messages.map(message => (
+          <div className="agent-message-with-edit" key={message.id}>
+            {editingMessageId === message.id ? (
+              <AgentEditMessageForm
+                initialValue={editValue}
+                disabled={editDisabled}
+                onCancel={onCancelEdit}
+                onSubmit={onSubmitEdit}
+              />
+            ) : (
+              <AgentMessage
+                message={message}
+                onReviewOperation={onReviewOperation}
+                copyContent={
+                  message.role === 'user' ? getMessageCopyContent(message) : ''
+                }
+                onEdit={
+                  message.id === lastEditableUserMessageId
+                    ? () => onStartEdit(message)
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        ))}
+      </>
+    )
+  }
+
+  const copyContent = getAssistantTurnCopyContent(messages)
+
+  return (
+    <div className="agent-message-run agent-message-run--assistant">
+      {messages.map(message => (
+        <AgentMessage
+          message={message}
+          key={message.id}
+          onReviewOperation={onReviewOperation}
+        />
+      ))}
+      <div className="agent-message-run__copy">
+        {copyContent && (
+          <AgentCopyButton
+            content={copyContent}
+            tooltipId={`agent-copy-turn-${messages[messages.length - 1].id}`}
+          />
+        )}
+        <OLTooltip
+          id={`agent-fork-turn-${messages[messages.length - 1].id}`}
+          description="Fork session"
+          overlayProps={{ delay: 250 }}
+        >
+          <OLIconButton
+            onClick={() => onFork(messages[messages.length - 1].id)}
+            variant="link"
+            size="sm"
+            accessibilityLabel="Fork session"
+            className="agent-copy-button"
+            icon="call_split"
+            unfilled
+          />
+        </OLTooltip>
+      </div>
+    </div>
+  )
+}
+
 export default function AgentPanel() {
+  const { showGenericConfirmModal } = useModalsContext()
   const {
     sessions,
     currentSession,
@@ -109,21 +349,43 @@ export default function AgentPanel() {
     permissionMode,
     agentMode,
     createNewSession,
+    forkSessionThroughMessage,
     deleteSession,
     selectSession,
     showSessionList,
     sendMessage,
+    editLastUserMessage,
     cancelRun,
     reviewOperation,
     setPermissionMode,
     setAgentMode,
   } = useAgentChat()
   const threadScrollRef = useRef<HTMLDivElement>(null)
+  const messageRuns = useMemo(() => buildMessageRuns(messages), [messages])
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
+  const [editValue, setEditValue] = useState('')
 
   const busy =
     status === 'running' ||
     status === 'applying' ||
     status === 'waiting_confirmation'
+  const lastEditableUserMessage = useMemo(
+    () =>
+      [...messages]
+        .reverse()
+        .find(message => message.role === 'user' && message.kind === 'text'),
+    [messages]
+  )
+
+  useEffect(() => {
+    if (
+      editingMessageId &&
+      !messages.some(message => message.id === editingMessageId)
+    ) {
+      setEditingMessageId(null)
+      setEditValue('')
+    }
+  }, [editingMessageId, messages])
 
   useLayoutEffect(() => {
     const scrollElement = threadScrollRef.current
@@ -182,11 +444,41 @@ export default function AgentPanel() {
                 <AgentEmptyThread />
               ) : (
                 <div className="agent-thread">
-                  {messages.map(message => (
-                    <AgentMessage
-                      message={message}
-                      key={message.id}
+                  {messageRuns.map(messageRun => (
+                    <AgentMessageRun
+                      messages={messageRun}
+                      key={messageRun[0].id}
                       onReviewOperation={reviewOperation}
+                      lastEditableUserMessageId={
+                        busy ? undefined : lastEditableUserMessage?.id
+                      }
+                      editingMessageId={editingMessageId}
+                      editValue={editValue}
+                      editDisabled={busy}
+                      onStartEdit={message => {
+                        setEditingMessageId(message.id)
+                        setEditValue(message.content ?? '')
+                      }}
+                      onCancelEdit={() => {
+                        setEditingMessageId(null)
+                        setEditValue('')
+                      }}
+                      onSubmitEdit={content => {
+                        setEditingMessageId(null)
+                        setEditValue('')
+                        void editLastUserMessage(content)
+                      }}
+                      onFork={messageId => {
+                        showGenericConfirmModal({
+                          title: 'Fork session',
+                          message:
+                            'Context may have changed since this response was generated, which may affect Agent performance.',
+                          confirmLabel: 'Fork',
+                          onConfirm: () => {
+                            void forkSessionThroughMessage(messageId)
+                          },
+                        })
+                      }}
                     />
                   ))}
                 </div>
