@@ -437,6 +437,7 @@
 }
 
 .composer-block-node__textarea {
+  field-sizing: content;
   min-height: calc(1.45em + 2px);
   resize: none;
   overflow: hidden;

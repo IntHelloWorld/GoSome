@@ -21,13 +21,21 @@ export function useSchemaPanelStyles(): CSSProperties {
     }))
   }, [])
 
-  const updateContentDomVariables = useCallback((element: HTMLDivElement) => {
-    const height = element.scrollHeight
-
+  const setContentDomHeight = useCallback((height: number) => {
     setStyles(value => ({
       ...value,
       '--schema-panel-height': `${height}px`,
     }))
+  }, [])
+
+  const updateContentDomVariables = useCallback((element: HTMLDivElement) => {
+    const height = element.scrollHeight
+
+    setContentDomHeight(height)
+  }, [setContentDomHeight])
+
+  const getResizeObserverHeight = useCallback((entry: ResizeObserverEntry) => {
+    return entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
   }, [])
 
   const updateComposerVariables = useCallback(() => {
@@ -92,8 +100,23 @@ export function useSchemaPanelStyles(): CSSProperties {
           return
         }
 
-        const observer = new window.ResizeObserver(() => {
-          updateComposerVariables()
+        const observer = new window.ResizeObserver(entries => {
+          const composerEntry = entries.find(
+            entry => entry.target === composerElement
+          )
+          const contentEntry = entries.find(
+            entry => entry.target === composerContentElement
+          )
+
+          if (composerEntry) {
+            updateScrollDomVariables(composerEntry.target as HTMLDivElement)
+          }
+
+          if (contentEntry) {
+            setContentDomHeight(getResizeObserverHeight(contentEntry))
+          } else if (composerEntry && !composerContentElement) {
+            setContentDomHeight(getResizeObserverHeight(composerEntry))
+          }
         })
 
         observedElements.forEach(element => observer.observe(element))
@@ -111,9 +134,12 @@ export function useSchemaPanelStyles(): CSSProperties {
       )
       scrollDomObserver.observe(view.scrollDOM)
 
-      const contentDomObserver = new window.ResizeObserver(entries =>
-        updateContentDomVariables(entries[0]?.target as HTMLDivElement)
-      )
+      const contentDomObserver = new window.ResizeObserver(entries => {
+        const entry = entries[0]
+        if (entry) {
+          setContentDomHeight(getResizeObserverHeight(entry))
+        }
+      })
       contentDomObserver.observe(view.contentDOM)
 
       return () => {
@@ -127,6 +153,8 @@ export function useSchemaPanelStyles(): CSSProperties {
     updateComposerVariables,
     updateScrollDomVariables,
     updateContentDomVariables,
+    getResizeObserverHeight,
+    setContentDomHeight,
   ])
 
   return styles

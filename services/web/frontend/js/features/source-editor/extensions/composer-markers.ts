@@ -28,6 +28,7 @@ import {
   parseContentEndMarker,
   parseContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
+import { requestFigurePreview } from '@/features/schema-panel/utils/figure-preview'
 
 const composerMarkerMutation = Annotation.define<boolean>()
 
@@ -42,6 +43,8 @@ interface MarkerLineRange {
 
 interface ComposerParagraphRange {
   id: string
+  type: 'paragraph' | 'figure' | 'table'
+  previewPath: string | null
   markerLines: MarkerLineRange[]
   contentFrom: number
   contentTo: number
@@ -74,7 +77,14 @@ class ComposerParagraphControlsWidget extends WidgetType {
   constructor(
     private readonly paragraph: Pick<
       ComposerParagraphRange,
-      'id' | 'deleteFrom' | 'deleteTo' | 'markerLines'
+      | 'id'
+      | 'type'
+      | 'previewPath'
+      | 'contentFrom'
+      | 'contentTo'
+      | 'deleteFrom'
+      | 'deleteTo'
+      | 'markerLines'
     >
   ) {
     super()
@@ -83,6 +93,10 @@ class ComposerParagraphControlsWidget extends WidgetType {
   eq(other: ComposerParagraphControlsWidget) {
     return (
       this.paragraph.id === other.paragraph.id &&
+      this.paragraph.type === other.paragraph.type &&
+      this.paragraph.previewPath === other.paragraph.previewPath &&
+      this.paragraph.contentFrom === other.paragraph.contentFrom &&
+      this.paragraph.contentTo === other.paragraph.contentTo &&
       this.paragraph.deleteFrom === other.paragraph.deleteFrom &&
       this.paragraph.deleteTo === other.paragraph.deleteTo
     )
@@ -92,11 +106,33 @@ class ComposerParagraphControlsWidget extends WidgetType {
     const wrap = document.createElement('span')
     wrap.className = 'ol-cm-composer-controls'
 
+    const figurePreviewPath = this.paragraph.previewPath
+    if (figurePreviewPath) {
+      const previewLabel = view.state.phrase('preview')
+      const previewButton = document.createElement('button')
+      previewButton.type = 'button'
+      previewButton.className =
+        'ol-cm-composer-controls-button ol-cm-composer-controls-button--preview'
+      previewButton.textContent = previewLabel
+      previewButton.title = previewLabel
+      previewButton.setAttribute('aria-label', previewLabel)
+      previewButton.addEventListener('click', event => {
+        event.preventDefault()
+        event.stopPropagation()
+        requestFigurePreview(figurePreviewPath)
+      })
+      wrap.appendChild(previewButton)
+      wrap.appendChild(createControlsSeparator())
+    }
+
+    const deleteLabel = view.state.phrase('delete')
     const deleteButton = document.createElement('button')
     deleteButton.type = 'button'
     deleteButton.className =
       'ol-cm-composer-controls-button ol-cm-composer-controls-button--delete'
-    deleteButton.textContent = 'Delete'
+    deleteButton.textContent = deleteLabel
+    deleteButton.title = deleteLabel
+    deleteButton.setAttribute('aria-label', deleteLabel)
     deleteButton.addEventListener('click', event => {
       event.preventDefault()
       event.stopPropagation()
@@ -112,17 +148,16 @@ class ComposerParagraphControlsWidget extends WidgetType {
     })
     wrap.appendChild(deleteButton)
 
-    const separator = document.createElement('span')
-    separator.className = 'ol-cm-composer-controls-separator'
-    separator.textContent = '|'
-    separator.setAttribute('aria-hidden', 'true')
-    wrap.appendChild(separator)
+    wrap.appendChild(createControlsSeparator())
 
+    const unlinkLabel = view.state.phrase('unlink')
     const unlinkButton = document.createElement('button')
     unlinkButton.type = 'button'
     unlinkButton.className =
       'ol-cm-composer-controls-button ol-cm-composer-controls-button--unlink'
-    unlinkButton.textContent = 'Unlink'
+    unlinkButton.textContent = unlinkLabel
+    unlinkButton.title = unlinkLabel
+    unlinkButton.setAttribute('aria-label', unlinkLabel)
     unlinkButton.addEventListener('click', event => {
       event.preventDefault()
       event.stopPropagation()
@@ -153,6 +188,33 @@ class ComposerParagraphControlsWidget extends WidgetType {
   }
 }
 
+function createControlsSeparator() {
+  const separator = document.createElement('span')
+  separator.className = 'ol-cm-composer-controls-separator'
+  separator.textContent = '|'
+  separator.setAttribute('aria-hidden', 'true')
+  return separator
+}
+
+function getComposerFigurePreviewPath(
+  state: EditorState,
+  paragraph: Pick<ComposerParagraphRange, 'type' | 'contentFrom' | 'contentTo'>
+) {
+  if (paragraph.type !== 'figure') {
+    return null
+  }
+
+  const content = state.doc.sliceString(
+    paragraph.contentFrom,
+    paragraph.contentTo
+  )
+  const match = content.match(
+    /\\(?:includegraphics|includesvg)(?:\s*\[[^\]]*])?\s*\{([^{}]+)\}/
+  )
+  const path = match?.[1]?.trim()
+  return path || null
+}
+
 function getProtectedLineEnd(state: EditorState, lineTo: number) {
   return lineTo < state.doc.length ? lineTo + 1 : lineTo
 }
@@ -164,6 +226,7 @@ function getComposerParagraphRanges(
   let currentStart:
     | {
         id: string
+        type: ComposerParagraphRange['type']
         markerLine: MarkerLineRange
       }
     | null = null
@@ -175,6 +238,7 @@ function getComposerParagraphRanges(
     if (startMarker) {
       currentStart = {
         id: startMarker.id,
+        type: 'type' in startMarker ? startMarker.type : 'paragraph',
         markerLine: {
           from: line.from,
           to: getProtectedLineEnd(state, line.to),
@@ -195,14 +259,18 @@ function getComposerParagraphRanges(
     const contentFrom = currentStart.markerLine.to
     const contentTo = line.from > contentFrom ? line.from - 1 : contentFrom
 
-    paragraphs.push({
+    const paragraph: ComposerParagraphRange = {
       id: currentStart.id,
+      type: currentStart.type,
+      previewPath: null,
       markerLines: [currentStart.markerLine, endMarkerLine],
       contentFrom,
       contentTo,
       deleteFrom: currentStart.markerLine.from,
       deleteTo: endMarkerLine.to,
-    })
+    }
+    paragraph.previewPath = getComposerFigurePreviewPath(state, paragraph)
+    paragraphs.push(paragraph)
 
     currentStart = null
   }
@@ -1012,6 +1080,13 @@ const composerMarkerTheme = EditorView.baseTheme({
   '.ol-cm-composer-controls-button--delete': {
     color: '#d78a8a',
   },
+  '.ol-cm-composer-controls-button--preview': {
+    color: 'color-mix(in srgb, var(--schema-panel-highlight-color, #098842) 72%, white)',
+  },
+  '.ol-cm-composer-controls-button--preview:hover, .ol-cm-composer-controls-button--preview:focus-visible':
+    {
+      color: 'color-mix(in srgb, var(--schema-panel-highlight-color, #098842) 86%, white)',
+    },
   '.ol-cm-composer-controls-button--unlink': {
     color: '#b78c6a',
   },

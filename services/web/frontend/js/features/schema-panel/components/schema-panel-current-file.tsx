@@ -29,6 +29,8 @@ interface LayoutViewport {
   center: number
 }
 
+const entryVerticalMargins = new WeakMap<HTMLDivElement, number>()
+
 function areNumberMapsEqual(a: Map<string, number>, b: Map<string, number>) {
   if (a === b) return true
   if (a.size !== b.size) return false
@@ -44,13 +46,28 @@ function isViewportEqual(a: LayoutViewport, b: LayoutViewport) {
   return a.top === b.top && a.bottom === b.bottom && a.center === b.center
 }
 
-function getEntryOuterHeight(element: HTMLDivElement) {
-  const rectHeight = Math.ceil(element.getBoundingClientRect().height)
+function getEntryVerticalMargins(element: HTMLDivElement) {
+  const cachedMargins = entryVerticalMargins.get(element)
+  if (cachedMargins !== undefined) {
+    return cachedMargins
+  }
+
   const style = window.getComputedStyle(element)
   const marginTop = Math.ceil(parseFloat(style.marginTop) || 0)
   const marginBottom = Math.ceil(parseFloat(style.marginBottom) || 0)
+  const margins = marginTop + marginBottom
+  entryVerticalMargins.set(element, margins)
 
-  return rectHeight + marginTop + marginBottom
+  return margins
+}
+
+function getEntryOuterHeight(entry: ResizeObserverEntry) {
+  const borderBoxSize = entry.borderBoxSize?.[0]
+  const height = borderBoxSize?.blockSize ?? entry.contentRect.height
+
+  return (
+    Math.ceil(height) + getEntryVerticalMargins(entry.target as HTMLDivElement)
+  )
 }
 
 function getComposerBlockDeletionChange(
@@ -86,6 +103,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   view,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
+  const containerPaddingTopRef = useRef<number | null>(null)
   const {
     getBlocksByDoc,
     getSummaryByParagraphId,
@@ -290,8 +308,12 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
 
     view.requestMeasure({
       read: () => {
-        const containerStyle = window.getComputedStyle(container)
-        const containerPaddingTop = parseFloat(containerStyle.paddingTop) || 0
+        if (containerPaddingTopRef.current === null) {
+          const containerStyle = window.getComputedStyle(container)
+          containerPaddingTopRef.current =
+            parseFloat(containerStyle.paddingTop) || 0
+        }
+        const containerPaddingTop = containerPaddingTopRef.current
 
         const viewportTop = view.scrollDOM.scrollTop - containerPaddingTop
         const viewportBottom = viewportTop + view.scrollDOM.clientHeight
@@ -402,7 +424,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
         for (const entry of entries) {
           const element = entry.target as HTMLDivElement
           const paragraphId = element.dataset.paragraphId
-          const height = getEntryOuterHeight(element)
+          const height = getEntryOuterHeight(entry)
 
           if (!paragraphId || height <= 0 || next.get(paragraphId) === height) {
             continue
@@ -419,19 +441,6 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     const entries = container.querySelectorAll('.schema-panel-entry')
     entries.forEach(entry => {
       resizeObserver.observe(entry)
-
-      const paragraphId = entry.getAttribute('data-paragraph-id')
-      const height = getEntryOuterHeight(entry as HTMLDivElement)
-      if (!paragraphId || height <= 0) return
-
-      setEntryHeights(prev => {
-        if (prev.get(paragraphId) === height) {
-          return prev
-        }
-        const next = new Map(prev)
-        next.set(paragraphId, height)
-        return next
-      })
     })
 
     return () => {

@@ -40,6 +40,11 @@ import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import useCodeMirrorScope from '../hooks/use-codemirror-scope'
 import { ProjectStructureSyncBridge } from '@/features/block-structure'
+import { useFigurePreviewOpener } from '@/features/schema-panel/hooks/use-figure-preview-opener'
+import {
+  FIGURE_PREVIEW_REQUEST_EVENT,
+  type FigurePreviewRequestDetail,
+} from '@/features/schema-panel/utils/figure-preview'
 
 // TODO: remove this when definitely no longer used
 export * from './codemirror-context'
@@ -111,12 +116,32 @@ function CodeMirrorEditorContent() {
   const newEditor = useIsNewEditorEnabled()
   const { selectedTab, isOpen, openTab, setIsOpen } = useRailContext()
   const { setView: setSchemaPanelView } = useSchemaPanelView()
+  const openFigurePreview = useFigurePreviewOpener()
   const { showHeader: showReviewPanelHeader } = useReviewPanelLayout()
   const { showHeader: showSchemaPanelHeader, showPanel: showSchemaPanel } =
     useSchemaPanelLayout()
   const previousShowVisualRef = useRef(showVisual)
 
   useCodeMirrorScope(view)
+
+  useEffect(() => {
+    const handleFigurePreviewRequest = (event: Event) => {
+      const { path } = (event as CustomEvent<FigurePreviewRequestDetail>).detail
+      openFigurePreview(path)
+    }
+
+    window.addEventListener(
+      FIGURE_PREVIEW_REQUEST_EVENT,
+      handleFigurePreviewRequest
+    )
+
+    return () => {
+      window.removeEventListener(
+        FIGURE_PREVIEW_REQUEST_EVENT,
+        handleFigurePreviewRequest
+      )
+    }
+  }, [openFigurePreview])
 
   useEffect(() => {
     setView(view)

@@ -8,36 +8,10 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
-import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
-import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
-import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import MaterialIcon from '@/shared/components/material-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import type { SummaryView } from '../utils/project-block-views'
-
-const FIGURE_PREVIEW_EXTENSIONS = [
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.pdf',
-  '.svg',
-  '.PNG',
-  '.JPG',
-  '.JPEG',
-  '.PDF',
-  '.SVG',
-]
-
-function getFigurePreviewPathCandidates(path: string) {
-  if (/\.[^/]+$/.test(path)) {
-    return [path]
-  }
-
-  return [
-    path,
-    ...FIGURE_PREVIEW_EXTENSIONS.map(extension => `${path}${extension}`),
-  ]
-}
+import { useFigurePreviewOpener } from '../hooks/use-figure-preview-opener'
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -58,8 +32,6 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   onInsertChunk,
   onDeleteEntry,
 }) => {
-  const COLLAPSED_MAX_LINES = 8
-  const COLLAPSED_HEIGHT_EPSILON = 3
   const [summaryText, setSummaryText] = useState('')
   const [currentText, setCurrentText] = useState('')
   const [isContentExpanded, setIsContentExpanded] = useState(false)
@@ -78,9 +50,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   } = useProjectBlocks()
   const { t } = useTranslation()
   const { showGenericConfirmModal } = useModalsContext()
-  const { openFileWithId } = useEditorManagerContext()
-  const { findEntityByPath } = useFileTreePathContext()
-  const { openTab: openRailTab } = useRailContext()
+  const openFigurePreview = useFigurePreviewOpener()
 
   const syncStatus = summary?.syncStatus ?? 'empty'
   const displayStatus =
@@ -206,16 +176,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         return
       }
 
-      for (const path of getFigurePreviewPathCandidates(figurePreviewPath)) {
-        const result = findEntityByPath(path)
-        if (result?.type === 'fileRef') {
-          openRailTab('file-tree')
-          openFileWithId(result.entity._id)
-          return
-        }
-      }
+      openFigurePreview(figurePreviewPath)
     },
-    [figurePreviewPath, findEntityByPath, openFileWithId, openRailTab]
+    [figurePreviewPath, openFigurePreview]
   )
 
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -316,41 +279,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [environmentCaption, isEditable, summary])
 
-  const syncEditableHeight = useCallback(() => {
-    const textarea = editableRef.current
-    if (!textarea) {
-      return false
-    }
-
-    textarea.style.height = 'auto'
-
-    const styles = window.getComputedStyle(textarea)
-    const lineHeight = Number.parseFloat(styles.lineHeight) || 24
-    const paddingTop = Number.parseFloat(styles.paddingTop) || 0
-    const paddingBottom = Number.parseFloat(styles.paddingBottom) || 0
-    const borderTop = Number.parseFloat(styles.borderTopWidth) || 0
-    const borderBottom = Number.parseFloat(styles.borderBottomWidth) || 0
-    const minHeight =
-      lineHeight * 3 + paddingTop + paddingBottom + borderTop + borderBottom
-    const collapsedMaxHeight =
-      lineHeight * COLLAPSED_MAX_LINES +
-      paddingTop +
-      paddingBottom +
-      borderTop +
-      borderBottom -
-      COLLAPSED_HEIGHT_EPSILON
-    const fullHeight = Math.max(textarea.scrollHeight, minHeight)
-    const nextHeight = isContentExpanded
-      ? fullHeight
-      : Math.min(fullHeight, collapsedMaxHeight)
-
-    textarea.style.height = `${nextHeight}px`
-    textarea.style.overflowY = isContentExpanded ? 'auto' : 'hidden'
-    return fullHeight > collapsedMaxHeight + 1
-  }, [COLLAPSED_HEIGHT_EPSILON, COLLAPSED_MAX_LINES, isContentExpanded])
-
-  const measureStaticOverflow = useCallback(() => {
-    const element = streamingRef.current ?? contentRef.current
+  const measureContentOverflow = useCallback(() => {
+    const element =
+      editableRef.current ?? streamingRef.current ?? contentRef.current
     if (!element) {
       return false
     }
@@ -359,7 +290,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   }, [])
 
   useLayoutEffect(() => {
-    const overflowing = syncEditableHeight() || measureStaticOverflow()
+    const overflowing = measureContentOverflow()
     setIsContentOverflowing(overflowing)
   }, [
     currentText,
@@ -370,8 +301,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     isContentExpanded,
     isStreaming,
     showEmptyState,
-    syncEditableHeight,
-    measureStaticOverflow,
+    measureContentOverflow,
   ])
 
   const renderExpandToggle = () => {
@@ -412,8 +342,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           <button
             type="button"
             className="schema-panel-summary__preview-btn"
-            title="预览"
-            aria-label="预览"
+            title={t('preview')}
+            aria-label={t('preview')}
             onClick={handleFigurePreview}
           >
             <MaterialIcon type="visibility" />

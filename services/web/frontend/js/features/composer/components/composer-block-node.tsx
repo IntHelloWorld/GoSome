@@ -1,7 +1,6 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -11,6 +10,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
+import { useFigurePreviewOpener } from '@/features/schema-panel/hooks/use-figure-preview-opener'
 import {
   COMPOSER_BLOCK_TYPE,
   isComposerCaptionBlock,
@@ -117,6 +117,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const autosaveTimerRef = useRef<number | null>(null)
   const { activeTargetId, setActiveTargetId, focusRequest } =
     useComposerOverviewSync()
+  const openFigurePreview = useFigurePreviewOpener()
   const isFile = isComposerFileBlock(block)
   const isSection = isComposerSectionBlock(block)
   const isCaptionBlock = isComposerCaptionBlock(block)
@@ -131,6 +132,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const canNavigateToSource = Boolean(
     block.docId && (isFile || block.sourceLinks.length > 0)
   )
+  const figurePreviewPath =
+    block.type === COMPOSER_BLOCK_TYPE.FIGURE
+      ? block.imagePaths?.[0]
+      : undefined
   const syncTargetId = getComposerOverviewBlockTargetId(block)
 
   useEffect(() => {
@@ -138,20 +143,6 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       setDraftValue(getEditableValue(block))
     }
   }, [block, isFocused])
-
-  useLayoutEffect(() => {
-    if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-      return
-    }
-
-    const textarea = paragraphInputRef.current
-    if (!textarea) {
-      return
-    }
-
-    textarea.style.height = '0px'
-    textarea.style.height = `${textarea.scrollHeight}px`
-  }, [block.type, draftValue])
 
   useEffect(() => {
     if (!isFocused || !syncTargetId || activeTargetId === syncTargetId) {
@@ -307,6 +298,16 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     [block, onNavigateToSource]
   )
 
+  const handlePreviewClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      if (figurePreviewPath) {
+        openFigurePreview(figurePreviewPath)
+      }
+    },
+    [figurePreviewPath, openFigurePreview]
+  )
+
   const handleDeleteClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation()
@@ -435,6 +436,18 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         >
           {displayText || t('composer_block_empty')}
         </div>
+      )}
+
+      {figurePreviewPath && (
+        <button
+          type="button"
+          className="composer-block-node__source-link"
+          onClick={handlePreviewClick}
+          title={t('preview')}
+          aria-label={t('preview')}
+        >
+          <MaterialIcon type="visibility" />
+        </button>
       )}
 
       {canDelete && (

@@ -45,6 +45,13 @@ type OrderedSectionChild =
   | { kind: 'entry'; from: number; entry: OverviewEntry }
   | { kind: 'section'; from: number; section: SectionNode }
 
+function getSectionNodeId(section: SectionInfo): string {
+  return (
+    section.id ??
+    `${section.level}:${section.from}:${section.to}:${section.title ?? ''}`
+  )
+}
+
 /**
  * Build a section tree from backend-provided sections.
  * Paragraphs are placed into the section they belong to
@@ -68,7 +75,7 @@ function buildStructureTree(
     const normalizedLevel = section.level - minLevel + 1
 
     const node: SectionNode = {
-      id: section.id,
+      id: getSectionNodeId(section),
       title: section.title || '',
       level: normalizedLevel,
       from: section.from,

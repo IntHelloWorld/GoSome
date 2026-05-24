@@ -11,7 +11,10 @@ export const SchemaPanelEmptyState: React.FC = () => {
         <div className="schema-panel-empty-state-icon">
           <MaterialIcon type="summarize" />
         </div>
-        <p>{t('no_summaries_generated_yet')}</p>
+        <p>
+          <strong>{t('no_summaries_generated_yet')}</strong>
+        </p>
+        <p>{t('schema_panel_empty_state_hint')}</p>
       </div>
     </div>
   )

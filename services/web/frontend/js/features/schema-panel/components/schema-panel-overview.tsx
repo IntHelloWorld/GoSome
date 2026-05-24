@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
+import { SchemaPanelEmptyState } from './schema-panel-empty-state'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
 
@@ -124,9 +125,7 @@ export const SchemaPanelOverview: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className="schema-panel-overview-empty">
-            <p>{t('no_schema_summaries')}</p>
-          </div>
+          <SchemaPanelEmptyState />
         )}
       </div>
     </div>

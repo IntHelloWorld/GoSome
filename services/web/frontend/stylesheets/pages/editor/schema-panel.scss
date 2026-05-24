@@ -14,6 +14,7 @@ $highlight-color: #098842;
   --schema-panel-footer-bg-color: var(--bg-light-primary);
   --schema-panel-entry-bg-color: var(--bg-light-primary);
   --schema-panel-button-hover-bg-color: var(--bg-light-tertiary);
+  --schema-panel-empty-state-bg-color: var(--bg-light-primary);
   --schema-panel-highlight-color: #{$highlight-color};
   --schema-panel-highlight-bg: rgba(9, 136, 66, 0.15);
   --schema-panel-header-height: #{$header-height};
@@ -33,6 +34,7 @@ $highlight-color: #098842;
       --schema-panel-footer-bg-color: var(--bg-dark-primary);
       --schema-panel-entry-bg-color: var(--bg-dark-primary);
       --schema-panel-button-hover-bg-color: var(--bg-dark-tertiary);
+      --schema-panel-empty-state-bg-color: var(--bg-dark-primary);
       --schema-panel-highlight-bg: rgba(9, 136, 66, 0.25);
       --schema-panel-color-scheme: dark;
     }
@@ -409,6 +411,7 @@ $highlight-color: #098842;
   }
 
   &__content {
+    field-sizing: content;
     color: var(--schema-panel-color);
     word-wrap: break-word;
     white-space: pre-wrap;
@@ -716,6 +719,7 @@ $highlight-color: #098842;
   }
 
   &__empty-state-textarea {
+    field-sizing: content;
     width: 100%;
     min-height: 60px;
     padding: var(--spacing-03);
@@ -925,29 +929,25 @@ $highlight-color: #098842;
   justify-content: center;
   align-items: center;
   flex-direction: column;
-  color: var(--schema-panel-color-secondary);
-  gap: var(--spacing-04);
 
   p {
     margin-bottom: 0;
     text-align: center;
-    font-size: var(--font-size-02);
   }
 }
 
 .schema-panel-empty-state-icon {
   width: 80px;
   height: 80px;
-  background-color: var(--schema-panel-button-hover-bg-color);
+  background-color: var(--schema-panel-empty-state-bg-color);
   border-radius: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--spacing-04);
+  margin-bottom: var(--spacing-06);
 
   .material-symbols {
     font-size: 32px;
-    color: var(--schema-panel-highlight-color);
   }
 }
 
@@ -990,8 +990,7 @@ $highlight-color: #098842;
 
 // Overview loading & error states
 .schema-panel-overview-loading,
-.schema-panel-overview-error,
-.schema-panel-overview-empty {
+.schema-panel-overview-error {
   display: flex;
   flex-direction: column;
   align-items: center;
