@@ -7,6 +7,50 @@ import type {
   SourceDocumentAccessContext,
 } from './types'
 
+async function awaitSavedOpenDocumentOps(
+  context: SourceDocumentAccessContext,
+  timeoutMs = 5000
+) {
+  const abortController = new AbortController()
+  let timedOut = false
+  const timeout = globalThis.setTimeout(() => {
+    timedOut = true
+    abortController.abort()
+  }, timeoutMs)
+
+  try {
+    await context.openDocs.awaitBufferedOps(abortController.signal)
+  } finally {
+    globalThis.clearTimeout(timeout)
+  }
+
+  if (timedOut) {
+    throw new Error('Timed out waiting for the source document edit to save.')
+  }
+}
+
+function syncActiveEditorFromDocumentSnapshot(
+  context: SourceDocumentAccessContext,
+  docId: string,
+  text: string
+) {
+  const editor = context.currentDocument?.doc_id === docId
+    ? context.currentDocument.cm6
+    : undefined
+  if (!editor || editor.getValue() === text) {
+    return
+  }
+
+  editor.cmChange(
+    {
+      from: 0,
+      to: editor.view.state.doc.length,
+      insert: text,
+    },
+    'remote'
+  )
+}
+
 export async function ensureSourceDocumentAccess(
   context: SourceDocumentAccessContext,
   docId: string,
@@ -14,25 +58,10 @@ export async function ensureSourceDocumentAccess(
 ): Promise<SourceDocumentAccess> {
   const { currentDocument, openDocs } = context
 
-  if (currentDocument?.doc_id === docId && currentDocument.cm6?.view) {
-    const view = currentDocument.cm6.view
-    return {
-      docId,
-      path,
-      text: view.state.doc.toString(),
-      applyFullText(nextText) {
-        view.dispatch({
-          changes: {
-            from: 0,
-            to: view.state.doc.length,
-            insert: nextText,
-          },
-        })
-      },
-    }
-  }
-
-  const document = openDocs.getDocument(docId)
+  const document =
+    currentDocument?.doc_id === docId
+      ? currentDocument
+      : openDocs.getDocument(docId)
   if (!document) {
     throw new Error('Unable to open the source document in the background.')
   }
@@ -47,8 +76,14 @@ export async function ensureSourceDocumentAccess(
     docId,
     path,
     text: snapshot,
-    applyFullText(nextText) {
+    async applyFullText(nextText) {
       dispatchFullTextReplacement(document, nextText)
+      await awaitSavedOpenDocumentOps(context)
+      syncActiveEditorFromDocumentSnapshot(
+        context,
+        docId,
+        document.getSnapshot() ?? nextText
+      )
     },
   }
 }

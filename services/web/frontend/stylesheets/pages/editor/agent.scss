@@ -324,6 +324,7 @@
 }
 
 .agent-message-run__copy .agent-copy-button,
+.agent-message-run__copy .agent-message-run-error-button,
 .agent-message__actions .agent-copy-button,
 .agent-message__actions .agent-message-action-button {
   min-width: 14px;
@@ -341,6 +342,9 @@
 .agent-message-run__copy .agent-copy-button:hover,
 .agent-message-run__copy .agent-copy-button:focus,
 .agent-message-run__copy .agent-copy-button:focus-visible,
+.agent-message-run__copy .agent-message-run-error-button:hover,
+.agent-message-run__copy .agent-message-run-error-button:focus,
+.agent-message-run__copy .agent-message-run-error-button:focus-visible,
 .agent-message__actions .agent-copy-button:hover,
 .agent-message__actions .agent-copy-button:focus,
 .agent-message__actions .agent-copy-button:focus-visible,
@@ -352,13 +356,16 @@
 }
 
 .agent-message-run__copy .agent-copy-button .material-symbols,
+.agent-message-run__copy .agent-message-run-error-button .material-symbols,
 .agent-message__actions .agent-copy-button .material-symbols,
 .agent-message__actions .agent-message-action-button .material-symbols {
   font-size: 12px;
 }
 
 .agent-message-run:hover .agent-message-run__copy .agent-copy-button,
+.agent-message-run:hover .agent-message-run__copy .agent-message-run-error-button,
 .agent-message-run:focus-within .agent-message-run__copy .agent-copy-button,
+.agent-message-run:focus-within .agent-message-run__copy .agent-message-run-error-button,
 .agent-message:hover .agent-message__actions .agent-copy-button,
 .agent-message:focus-within .agent-message__actions .agent-copy-button,
 .agent-message:hover .agent-message__actions .agent-message-action-button,
@@ -369,11 +376,29 @@
 
 .agent-message-run__copy .agent-copy-button:hover,
 .agent-message-run__copy .agent-copy-button:focus-visible,
+.agent-message-run__copy .agent-message-run-error-button:hover,
+.agent-message-run__copy .agent-message-run-error-button:focus-visible,
 .agent-message__actions .agent-copy-button:hover,
 .agent-message__actions .agent-copy-button:focus-visible,
 .agent-message__actions .agent-message-action-button:hover,
 .agent-message__actions .agent-message-action-button:focus-visible {
   opacity: 1;
+}
+
+.agent-message-run__copy .agent-message-run-error-button {
+  color: #ffffff;
+}
+
+.agent-run-failure-tooltip {
+  display: block;
+  max-width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.agent-run-failure-tooltip-wrapper .tooltip-inner {
+  max-width: 280px;
 }
 
 .agent-message-edit {

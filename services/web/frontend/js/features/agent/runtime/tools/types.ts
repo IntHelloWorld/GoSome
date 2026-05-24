@@ -10,7 +10,7 @@ export interface SourceDocumentAccess {
   docId: string
   text: string
   path?: string
-  applyFullText: (nextText: string) => void
+  applyFullText: (nextText: string) => Promise<void>
 }
 
 export interface BlockSourceRange {

@@ -73,7 +73,7 @@ export async function applyPatchCallTool(
   const access = await ensureSourceDocumentAccess(resolved.docId, resolved.path)
   const applied = applyUnifiedPatchToText(access.text, call.operation.diff)
   if (mode === 'apply') {
-    access.applyFullText(applied.nextText)
+    await access.applyFullText(applied.nextText)
   }
 
   return {

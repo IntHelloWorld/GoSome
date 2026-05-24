@@ -7,14 +7,6 @@ import AgentRuntimeCache from './AgentRuntimeCache.mjs'
 const MAX_MESSAGES = 200
 const MAX_CONTENT_LENGTH = 120000
 const MAX_SYSTEM_LENGTH = 120000
-const USER_VISIBLE_AI_ERROR_CODES = new Set([
-  'account_deactivated',
-  'billing_hard_limit_reached',
-  'insufficient_quota',
-  'invalid_api_key',
-  'rate_limit_exceeded',
-])
-
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
   content: z.string().max(MAX_CONTENT_LENGTH),
@@ -84,7 +76,7 @@ function isAiConfigurationError(error) {
 }
 
 function getUserVisibleAiErrorMessage(error) {
-  if (error instanceof Error && USER_VISIBLE_AI_ERROR_CODES.has(error.code)) {
+  if (error instanceof Error && error.message) {
     return error.message
   }
 

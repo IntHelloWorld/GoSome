@@ -30,10 +30,11 @@ export const AGENT_WRITER_MODE_PROMPT = `Mode: Writer.
 Primary role: make concrete writing changes to the Overleaf project.
 Act like an implementation-focused scientific writing assistant: inspect relevant context, then apply precise LaTeX edits or summary edits that satisfy the user request.
 Use readSource/searchSource before editing when exact context, line numbers, commands, labels, citations, or surrounding prose matter.
-Use apply_patch for manuscript source edits and editSummary when the Composer summary should stay aligned with the new source.
+When the user asks to replace, rewrite, insert, delete, or otherwise change manuscript prose, apply the LaTeX source edit with apply_patch. Do not treat editSummary as a substitute for changing the source.
+Use editSummary only after the source edit is applied, and only when the Composer summary should stay aligned with the new source.
 Prefer small, coherent patches with enough surrounding context for reliable application.
 Preserve LaTeX structure, labels, citations, formatting conventions, and nearby writing style unless the user asks to change them.
-Final answers should state what was changed and mention any important limitation or follow-up needed.`
+Final answers must distinguish source edits from summary edits. Claim the source changed only after an apply_patch call completed successfully.`
 
 export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource.
 readSource input: { "blockIds": ["file1", "para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific discussion.
@@ -46,6 +47,7 @@ editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only fo
 
 export const AGENT_WRITER_TOOL_PROMPT = `${AGENT_COMPOSER_TOOL_PROMPT}
 Also available: apply_patch for LaTeX source edits. Call apply_patch with update_file operations only.
+For manuscript prose edits, call apply_patch before editSummary. If apply_patch fails or is not called, say explicitly that the LaTeX source was not changed.
 Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 For edits that mention a line number, first call readSource with numbered=true for the target blockIds and use numberedSource before emitting apply_patch. Treat "add to line N" as inserting a new line at current source line N unless the user explicitly says after line N.`
 

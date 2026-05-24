@@ -1405,6 +1405,39 @@ export function useAgentChat() {
     [currentSessionId, sendMessage, status]
   )
 
+  const retryLastUserMessage = useCallback(async () => {
+    if (
+      !currentSessionId ||
+      status === 'running' ||
+      status === 'applying' ||
+      status === 'waiting_confirmation'
+    ) {
+      return
+    }
+
+    const sessionMessages = messagesBySessionRef.current[currentSessionId] ?? []
+    let lastUserMessageIndex = -1
+    for (let index = sessionMessages.length - 1; index >= 0; index -= 1) {
+      const message = sessionMessages[index]
+      if (message.role === 'user' && message.kind === 'text') {
+        lastUserMessageIndex = index
+        break
+      }
+    }
+    if (lastUserMessageIndex === -1) {
+      return
+    }
+
+    const content = sessionMessages[lastUserMessageIndex].content?.trim()
+    if (!content) {
+      return
+    }
+
+    await sendMessage(content, {
+      historyMessages: sessionMessages.slice(0, lastUserMessageIndex),
+    })
+  }, [currentSessionId, sendMessage, status])
+
   const reviewOperation = useCallback(
     async (operationId: string, reviewDecision: 'approved' | 'rejected') => {
       const operation = pendingOperations.find(
@@ -1554,6 +1587,7 @@ export function useAgentChat() {
     showSessionList,
     sendMessage,
     editLastUserMessage,
+    retryLastUserMessage,
     cancelRun,
     reviewOperation,
   }

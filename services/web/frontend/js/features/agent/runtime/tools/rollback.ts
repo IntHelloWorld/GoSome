@@ -27,5 +27,5 @@ export async function rollbackOperationTool(
     access.text.slice(0, index) +
     rollback.beforeText +
     access.text.slice(index + rollback.afterText.length)
-  access.applyFullText(nextText)
+  await access.applyFullText(nextText)
 }

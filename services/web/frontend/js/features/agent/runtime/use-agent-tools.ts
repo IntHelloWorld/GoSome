@@ -158,11 +158,12 @@ export function useAgentTools(agentMode: AgentMode) {
         throw new Error('Patch could not be applied because the document changed.')
       }
 
-      access.applyFullText(
+      const nextText =
         access.text.slice(0, index) +
-          operation.rollback.afterText +
-          access.text.slice(index + operation.rollback.beforeText.length)
-      )
+        operation.rollback.afterText +
+        access.text.slice(index + operation.rollback.beforeText.length)
+
+      await access.applyFullText(nextText)
       auditLogRef.current = [...auditLogRef.current, operation]
     },
     [ensureSourceDocumentAccess]
