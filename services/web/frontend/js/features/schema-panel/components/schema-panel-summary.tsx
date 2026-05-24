@@ -8,9 +8,36 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
+import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
+import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import MaterialIcon from '@/shared/components/material-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import type { SummaryView } from '../utils/project-block-views'
+
+const FIGURE_PREVIEW_EXTENSIONS = [
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.pdf',
+  '.svg',
+  '.PNG',
+  '.JPG',
+  '.JPEG',
+  '.PDF',
+  '.SVG',
+]
+
+function getFigurePreviewPathCandidates(path: string) {
+  if (/\.[^/]+$/.test(path)) {
+    return [path]
+  }
+
+  return [
+    path,
+    ...FIGURE_PREVIEW_EXTENSIONS.map(extension => `${path}${extension}`),
+  ]
+}
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -51,6 +78,9 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   } = useProjectBlocks()
   const { t } = useTranslation()
   const { showGenericConfirmModal } = useModalsContext()
+  const { openFileWithId } = useEditorManagerContext()
+  const { findEntityByPath } = useFileTreePathContext()
+  const { openTab: openRailTab } = useRailContext()
 
   const syncStatus = summary?.syncStatus ?? 'empty'
   const displayStatus =
@@ -90,6 +120,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   // Text entries are always editable, environment entries are read-only
   const isEditable = paragraph.type === 'paragraph'
+  const environmentCaption = paragraph.caption?.trim() ?? ''
+  const isFigure =
+    paragraph.type === 'environment' && paragraph.environmentType === 'figure'
+  const figurePreviewPath = isFigure ? paragraph.imagePaths?.[0] : undefined
 
   const clearPendingAutoSave = useCallback(() => {
     if (pendingAutoSaveRef.current) {
@@ -163,6 +197,26 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       retrySummary(paragraph.id, paragraph.text)
     }
   }, [canRetry, retrySummary, paragraph.id, paragraph.text])
+
+  const handleFigurePreview = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation()
+
+      if (!figurePreviewPath) {
+        return
+      }
+
+      for (const path of getFigurePreviewPathCandidates(figurePreviewPath)) {
+        const result = findEntityByPath(path)
+        if (result?.type === 'fileRef') {
+          openRailTab('file-tree')
+          openFileWithId(result.entity._id)
+          return
+        }
+      }
+    },
+    [figurePreviewPath, findEntityByPath, openFileWithId, openRailTab]
+  )
 
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value
@@ -255,10 +309,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       return
     }
 
-    if (contentRef.current.innerText !== summary.summary) {
-      contentRef.current.innerText = summary.summary
+    const content = isEditable ? summary.summary : environmentCaption
+
+    if (contentRef.current.innerText !== content) {
+      contentRef.current.innerText = content
     }
-  }, [summary])
+  }, [environmentCaption, isEditable, summary])
 
   const syncEditableHeight = useCallback(() => {
     const textarea = editableRef.current
@@ -310,6 +366,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     summaryText,
     summary?.summary,
     summary?.streamingText,
+    environmentCaption,
     isContentExpanded,
     isStreaming,
     showEmptyState,
@@ -351,6 +408,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         )}
       </div>
       <div className="schema-panel-summary__actions">
+        {isFigure && figurePreviewPath && (
+          <button
+            type="button"
+            className="schema-panel-summary__preview-btn"
+            title="预览"
+            aria-label="预览"
+            onClick={handleFigurePreview}
+          >
+            <MaterialIcon type="visibility" />
+          </button>
+        )}
         <SchemaPanelStatusIcon
           status={displayStatus}
           size={14}
@@ -423,28 +491,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   }
 
   if (showEmptyState) {
-    if (paragraph.type === 'environment') {
-      return (
-        <div className={classnames('schema-panel-summary', {
-          'schema-panel-summary--environment': paragraph.type === 'environment',
-        })}>
-          <div className="schema-panel-summary__header">
-            {renderHeader()}
-          </div>
-          <div
-            className="schema-panel-summary__content"
-            ref={contentRef}
-          >
-            {paragraph.text}
-          </div>
-        </div>
-      )
-    }
-
     return (
-      <div className={classnames('schema-panel-summary', {
-        'schema-panel-summary--environment': paragraph.type === 'environment',
-      })}>
+      <div className="schema-panel-summary">
         <div className="schema-panel-summary__header">
           {renderHeader()}
         </div>
@@ -454,12 +502,14 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             'schema-panel-summary__empty-state-textarea',
             'schema-panel-summary__content--collapsible',
             {
+              'schema-panel-summary__empty-state-textarea--readonly': !isEditable,
               'schema-panel-summary__content--collapsed': !isContentExpanded,
             }
           )}
-          placeholder={t('schema_panel_edit_placeholder')}
-          value={summaryText}
+          placeholder={isEditable ? t('schema_panel_edit_placeholder') : undefined}
+          value={isEditable ? summaryText : environmentCaption}
           onChange={(e) => {
+            if (!isEditable) return
             handleTextareaChange(e)
             setCurrentText(e.target.value)
           }}
@@ -468,7 +518,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               setIsContentExpanded(true)
             }
           }}
-          disabled={!isEditable}
+          readOnly={!isEditable}
+          aria-readonly={!isEditable}
           rows={3}
         />
         {renderExpandToggle()}
@@ -491,9 +542,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   if (summary.errorTarget) {
     return (
-      <div className={classnames('schema-panel-summary', {
-        'schema-panel-summary--environment': paragraph.type === 'environment',
-      })}>
+      <div className="schema-panel-summary">
         <div className="schema-panel-summary__header">
           {renderHeader()}
         </div>
@@ -528,7 +577,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             )}
             ref={contentRef}
           >
-            {summary.summary}
+            {environmentCaption}
           </div>
         )}
         {renderExpandToggle()}
@@ -567,7 +616,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           )}
           ref={streamingRef}
         >
-          {summary.streamingText || ''}
+          {isEditable ? summary.streamingText || '' : environmentCaption}
         </div>
         {renderExpandToggle()}
         {paragraph.type === 'paragraph' && (
@@ -588,9 +637,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   }
 
   return (
-    <div className={classnames('schema-panel-summary', {
-      'schema-panel-summary--environment': paragraph.type === 'environment',
-    })}>
+    <div className="schema-panel-summary">
       <div className="schema-panel-summary__header">
         {renderHeader()}
       </div>
@@ -625,7 +672,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           )}
           ref={contentRef}
         >
-          {summary.summary}
+          {environmentCaption}
         </div>
       )}
       {renderExpandToggle()}

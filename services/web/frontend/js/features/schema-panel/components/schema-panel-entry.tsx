@@ -82,7 +82,6 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   }
 
   const entryClassName = classnames('schema-panel-entry', {
-    'schema-panel-entry--environment': paragraph.type === 'environment',
     'schema-panel-entry--hovered': isHovered,
     'schema-panel-entry--active': isActive,
   })

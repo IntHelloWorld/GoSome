@@ -206,10 +206,6 @@ $highlight-color: #098842;
     border-color: color-mix(in srgb, var(--schema-panel-border-color) 55%, var(--schema-panel-highlight-color));
   }
 
-  &--environment {
-    border-left: 3px solid var(--schema-panel-highlight-color);
-  }
-
   &--hovered {
     @include shadow-md;
     z-index: 20;
@@ -262,10 +258,6 @@ $highlight-color: #098842;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-02);
-
-  &--environment {
-    margin-bottom: var(--spacing-01);
-  }
 
   &__header {
     display: flex;
@@ -332,6 +324,41 @@ $highlight-color: #098842;
     &:focus-visible {
       opacity: 1;
       transform: scale(1.03);
+      outline: 2px solid color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+      outline-offset: 2px;
+    }
+  }
+
+  &__preview-btn {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 50%, transparent);
+    color: var(--schema-panel-color);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background-color 0.16s ease, border-color 0.16s ease,
+      color 0.16s ease, transform 0.16s ease;
+
+    .material-symbols {
+      font-size: 15px;
+      font-variation-settings: 'OPSZ' 20;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 84%, var(--schema-panel-entry-bg-color));
+      border-color: color-mix(in srgb, var(--schema-panel-border-color) 92%, transparent);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
       outline: 2px solid color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
       outline-offset: 2px;
     }
@@ -716,6 +743,16 @@ $highlight-color: #098842;
       outline: none;
       background: transparent;
       border-color: color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+    }
+
+    &--readonly {
+      cursor: default;
+
+      &:hover,
+      &:focus {
+        background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 42%, transparent);
+        border-color: transparent;
+      }
     }
 
     &:disabled {
