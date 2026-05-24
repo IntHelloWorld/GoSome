@@ -4,6 +4,10 @@ import { useEditorManagerContext } from '@/features/ide-react/context/editor-man
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import {
+  COMPOSER_BLOCK_TYPE,
+  getComposerIdentityId,
+} from '@/features/composer/types/composer'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import type {
   AgentApplyPatchCall,
@@ -26,9 +30,101 @@ export function useAgentTools(agentMode: AgentMode) {
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
-  const { blocksById, document: composerDocument, saveParagraphSummary } =
-    useProjectBlocks()
+  const {
+    blocksById,
+    document: composerDocument,
+    saveParagraphSummary,
+    setParagraphSyncStatus,
+  } = useProjectBlocks()
   const auditLogRef = useRef<AgentOperation[]>([])
+  const sourceEditedParagraphIdsRef = useRef(new Set<string>())
+  const summaryEditedParagraphIdsRef = useRef(new Set<string>())
+
+  const getSourceEditedParagraphIds = useCallback(
+    (operation: AgentOperation) => {
+      if (operation.type !== 'patch-doc') {
+        return []
+      }
+
+      return Object.values(blocksById)
+        .filter(block => {
+          if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+            return false
+          }
+
+          const sourceLinks =
+            block.sourceLinks.length > 0
+              ? block.sourceLinks
+              : [
+                  {
+                    docId: block.docId,
+                    from: block.from,
+                    to: block.to,
+                  },
+                ]
+
+          return sourceLinks.some(link => {
+            if (
+              !link.docId ||
+              link.docId !== operation.docId ||
+              link.from === undefined ||
+              link.to === undefined
+            ) {
+              return false
+            }
+
+            return operation.from <= link.to && operation.to >= link.from
+          })
+        })
+        .map(block => getComposerIdentityId(block, 'paragraph'))
+        .filter((paragraphId): paragraphId is string => !!paragraphId)
+    },
+    [blocksById]
+  )
+
+  const recordAppliedOperationForSyncSettlement = useCallback(
+    (operation: AgentOperation) => {
+      if (operation.status !== 'applied') {
+        return
+      }
+
+      if (operation.type === 'update-summary') {
+        const block = blocksById[operation.blockId]
+        const paragraphId = block
+          ? getComposerIdentityId(block, 'paragraph')
+          : null
+        if (paragraphId) {
+          summaryEditedParagraphIdsRef.current.add(paragraphId)
+        }
+        return
+      }
+
+      for (const paragraphId of getSourceEditedParagraphIds(operation)) {
+        sourceEditedParagraphIdsRef.current.add(paragraphId)
+      }
+    },
+    [blocksById, getSourceEditedParagraphIds]
+  )
+
+  const beginSyncSettlement = useCallback(() => {
+    sourceEditedParagraphIdsRef.current.clear()
+    summaryEditedParagraphIdsRef.current.clear()
+  }, [])
+
+  const finalizeSyncSettlement = useCallback(async () => {
+    const syncedParagraphIds = [...sourceEditedParagraphIdsRef.current].filter(
+      paragraphId => summaryEditedParagraphIdsRef.current.has(paragraphId)
+    )
+
+    sourceEditedParagraphIdsRef.current.clear()
+    summaryEditedParagraphIdsRef.current.clear()
+
+    await Promise.all(
+      syncedParagraphIds.map(paragraphId =>
+        setParagraphSyncStatus(paragraphId, 'synced')
+      )
+    )
+  }, [setParagraphSyncStatus])
 
   const resolveDocByPath = useCallback(
     (path: string) => {
@@ -101,6 +197,7 @@ export function useAgentTools(agentMode: AgentMode) {
           createOperationId: () => createId('op'),
         })
         auditLogRef.current = [...auditLogRef.current, result.operation]
+        recordAppliedOperationForSyncSettlement(result.operation)
         return result
       }
 
@@ -113,6 +210,7 @@ export function useAgentTools(agentMode: AgentMode) {
       ensureSourceDocumentAccess,
       openDocs,
       projectSnapshot,
+      recordAppliedOperationForSyncSettlement,
       saveParagraphSummary,
     ]
   )
@@ -137,10 +235,16 @@ export function useAgentTools(agentMode: AgentMode) {
       )
       if (!options.preview) {
         auditLogRef.current = [...auditLogRef.current, operation]
+        recordAppliedOperationForSyncSettlement(operation)
       }
       return operation
     },
-    [agentMode, ensureSourceDocumentAccess, resolveDocByPath]
+    [
+      agentMode,
+      ensureSourceDocumentAccess,
+      recordAppliedOperationForSyncSettlement,
+      resolveDocByPath,
+    ]
   )
 
   const applyReviewedOperation = useCallback(
@@ -165,8 +269,12 @@ export function useAgentTools(agentMode: AgentMode) {
 
       await access.applyFullText(nextText)
       auditLogRef.current = [...auditLogRef.current, operation]
+      recordAppliedOperationForSyncSettlement({
+        ...operation,
+        status: 'applied',
+      })
     },
-    [ensureSourceDocumentAccess]
+    [ensureSourceDocumentAccess, recordAppliedOperationForSyncSettlement]
   )
 
   const rollbackOperation = useCallback(
@@ -184,6 +292,8 @@ export function useAgentTools(agentMode: AgentMode) {
     auditLog: auditLogRef.current,
     applyPatchCall,
     applyReviewedOperation,
+    beginSyncSettlement,
+    finalizeSyncSettlement,
     parseUnifiedPatch,
     rollbackOperation,
     runToolCall,

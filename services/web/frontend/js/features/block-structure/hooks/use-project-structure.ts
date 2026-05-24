@@ -378,6 +378,13 @@ export function useProjectStructure(
 
       const live = liveStateRef.current
       if (live.extraction) {
+        if (live.docId !== changedDocId || live.docObj !== update.startState.doc) {
+          doLiveExtract(update.view)
+          scheduleNormalizationPass(update.view, 300)
+          scheduleStructureRefetch(generation)
+          return
+        }
+
         const nextText = update.state.doc.toString()
         const affectedParagraphIds = getAffectedParagraphIds(
           update.changes,

@@ -715,6 +715,7 @@ export function useAgentChat() {
       abortControllerRef.current = abortController
       continuationRef.current = null
       setPendingOperations([])
+      tools.beginSyncSettlement()
       try {
         if (options.historyMessages) {
           await replaceSessionMessages(sessionId, [
@@ -1292,15 +1293,18 @@ export function useAgentChat() {
                 ])
               }
               await flushSessionMessages(sessionId)
-              setPendingOperations(appliedOperations)
-              setStatus(
+              const nextStatus =
                 permissionMode === 'interactive' &&
-                  appliedOperations.some(
-                    (operation) => operation.status === 'proposed'
-                  )
+                appliedOperations.some(
+                  (operation) => operation.status === 'proposed'
+                )
                   ? 'waiting_confirmation'
                   : 'completed'
-              )
+              if (nextStatus === 'completed') {
+                await tools.finalizeSyncSettlement()
+              }
+              setPendingOperations(appliedOperations)
+              setStatus(nextStatus)
               abortControllerRef.current = null
               return
             }
