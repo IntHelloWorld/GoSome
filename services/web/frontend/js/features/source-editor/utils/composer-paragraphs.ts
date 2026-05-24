@@ -3,9 +3,12 @@ import { EditorView } from '@codemirror/view'
 import {
   formatContentEndMarker,
   formatContentStartMarker,
+  parseBlockEnvironmentEndMarker,
+  parseBlockEnvironmentStartMarker,
   parseContentEndMarker,
   parseContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
+import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 export interface ComposerParagraphBlock {
   id: string
@@ -41,6 +44,19 @@ function getProtectedLineEnd(state: EditorState, lineTo: number) {
   return lineTo < state.doc.length ? lineTo + 1 : lineTo
 }
 
+function parseComposerBlockStartMarker(lineText: string) {
+  return (
+    parseContentStartMarker(lineText) ??
+    parseBlockEnvironmentStartMarker(lineText)
+  )
+}
+
+function parseComposerBlockEndMarker(lineText: string) {
+  return (
+    parseContentEndMarker(lineText) ?? parseBlockEnvironmentEndMarker(lineText)
+  )
+}
+
 export function getComposerParagraphBlocks(
   state: EditorState
 ): ComposerParagraphBlock[] {
@@ -55,7 +71,7 @@ export function getComposerParagraphBlocks(
 
   for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber++) {
     const line = state.doc.line(lineNumber)
-    const startMarker = parseContentStartMarker(line.text)
+    const startMarker = parseComposerBlockStartMarker(line.text)
 
     if (startMarker) {
       currentStart = {
@@ -66,7 +82,7 @@ export function getComposerParagraphBlocks(
       continue
     }
 
-    const endMarker = parseContentEndMarker(line.text)
+    const endMarker = parseComposerBlockEndMarker(line.text)
     if (!currentStart || !endMarker || endMarker.id !== currentStart.id) {
       continue
     }
@@ -175,6 +191,7 @@ export function convertSelectionToComposerParagraph(view: EditorView) {
       to: blockRange.to,
       insert,
     },
+    annotations: composerGeneratedSourceAnnotation.of(true),
     selection: EditorSelection.range(contentFrom, contentTo),
     scrollIntoView: true,
   })
@@ -296,6 +313,7 @@ export function insertComposerParagraphRelativeToSource(
       to: pos,
       insert,
     },
+    annotations: composerGeneratedSourceAnnotation.of(true),
     selection: EditorSelection.cursor(contentPos),
     scrollIntoView: true,
   })
@@ -322,6 +340,7 @@ export function insertComposerParagraph(view: EditorView) {
       to: insertion.pos,
       insert,
     },
+    annotations: composerGeneratedSourceAnnotation.of(true),
     selection: EditorSelection.cursor(contentPos),
     scrollIntoView: true,
   })

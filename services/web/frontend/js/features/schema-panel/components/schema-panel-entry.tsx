@@ -96,7 +96,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
         transition: 'top .3s, left .1s, right .1s',
         left: 0,
         right: 0,
-        top: top ?? 0,
+        ...(top === undefined ? {} : { top }),
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
