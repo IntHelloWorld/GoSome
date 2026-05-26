@@ -4,12 +4,8 @@ import { PanelHeading } from '@/shared/components/panel-heading'
 import { useAiConfig } from '../hooks/use-ai-config'
 import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
-import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import OLButton from '@/shared/components/ol/ol-button'
-import { OLToast } from '@/shared/components/ol/ol-toast'
-import { OLToastContainer } from '@/shared/components/ol/ol-toast-container'
 import useSchemaPanelLayout from '../hooks/use-schema-panel-layout'
-import { useComposerInit } from '@/features/composer/hooks/use-composer-init'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import {
@@ -22,22 +18,12 @@ const SchemaPanelHeader: React.FC = () => {
   const { currentDocumentId } = useEditorOpenDocContext()
   const { t } = useTranslation()
   const newEditor = useIsNewEditorEnabled()
-  const { showGenericConfirmModal } = useModalsContext()
   const { enabled: aiEnabled } = useAiConfig()
   const { getBlocksByDoc, getSummaryByParagraphId, generateSummary } =
     useProjectBlocks()
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
   const [generatedCount, setGeneratedCount] = useState(0)
   const [isConfirming, setIsConfirming] = useState(false)
-  const {
-    hasAnyComposerFile,
-    initializing,
-    initialized,
-    error: composerInitError,
-    initializeComposer,
-    clearInitialized,
-    clearError,
-  } = useComposerInit()
 
   const docId = currentDocumentId || 'default'
   const paragraphs = getBlocksByDoc(docId)
@@ -101,47 +87,11 @@ const SchemaPanelHeader: React.FC = () => {
 
   // Don't show button if AI is not enabled or no paragraphs need summaries
   const showGenerateAllButton = aiEnabled && paragraphsNeedingSummaries > 0 && !newEditor
-  const composerButtonLabel = hasAnyComposerFile
-    ? t('schema_panel_reinitialize_composer')
-    : t('schema_panel_initialize_composer')
-
-  const handleComposerInitClick = useCallback(() => {
-    if (!hasAnyComposerFile) {
-      initializeComposer()
-      return
-    }
-
-    showGenericConfirmModal({
-      title: t('schema_panel_reinitialize_composer_confirm_title'),
-      message: t('schema_panel_reinitialize_composer_confirm_message'),
-      confirmLabel: t('schema_panel_reinitialize_composer_confirm_button'),
-      primaryVariant: 'danger',
-      onConfirm: initializeComposer,
-    })
-  }, [hasAnyComposerFile, initializeComposer, showGenericConfirmModal, t])
 
   return (
     <div className="schema-panel-header">
       {newEditor ? (
-        <RailPanelHeader
-          title={t('schema_panel')}
-          actions={
-            [
-                <OLButton
-                  key="composer-init"
-                  variant={hasAnyComposerFile ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={handleComposerInitClick}
-                  isLoading={initializing}
-                  disabled={initializing}
-                >
-                  {initializing
-                    ? t('schema_panel_initializing_composer')
-                    : composerButtonLabel}
-                </OLButton>,
-              ]
-          }
-        />
+        <RailPanelHeader title={t('schema_panel')} />
       ) : (
         <PanelHeading title={t('schema_panel')} handleClose={closeSchemaPanel}>
           {isConfirming ? (
@@ -171,17 +121,6 @@ const SchemaPanelHeader: React.FC = () => {
             </div>
           ) : (
             <div className="d-flex gap-2">
-              <OLButton
-                variant="secondary"
-                size="sm"
-                onClick={handleComposerInitClick}
-                isLoading={initializing}
-                disabled={initializing}
-              >
-                {initializing
-                  ? t('schema_panel_initializing_composer')
-                  : composerButtonLabel}
-              </OLButton>
               {showGenerateAllButton && (
                 <OLButton
                   variant="primary"
@@ -199,31 +138,6 @@ const SchemaPanelHeader: React.FC = () => {
           )}
         </PanelHeading>
       )}
-
-      <OLToastContainer className="mt-2">
-        {initialized && (
-          <OLToast
-            type="success"
-            content={t(
-              hasAnyComposerFile
-                ? 'schema_panel_composer_files_reinitialized'
-                : 'schema_panel_composer_files_created'
-            )}
-            autoHide
-            delay={1500}
-            onDismiss={clearInitialized}
-          />
-        )}
-        {composerInitError && (
-          <OLToast
-            type="error"
-            content={composerInitError}
-            autoHide
-            delay={2500}
-            onDismiss={clearError}
-          />
-        )}
-      </OLToastContainer>
     </div>
   )
 }

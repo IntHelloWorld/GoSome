@@ -332,6 +332,7 @@ export class MarkerNormalizationVisitor {
     const markersByLineStart = new Map(
       this.includeMarkers.map(marker => [marker.from, marker])
     )
+    const visitedIncludeCommandLineStarts = new Set<number>()
 
     this.tree.iterate({
       enter: nodeRef => {
@@ -348,6 +349,11 @@ export class MarkerNormalizationVisitor {
 
         const lineStart = getLineStart(this.text, nodeRef.from)
         const lineEnd = getLineEnd(this.text, nodeRef.to)
+        if (visitedIncludeCommandLineStarts.has(lineStart)) {
+          return false
+        }
+        visitedIncludeCommandLineStarts.add(lineStart)
+
         const markerLineStart =
           lineEnd < this.text.length ? lineEnd + 1 : this.text.length + 1
         this.includeCommands.push({
@@ -594,7 +600,10 @@ export class MarkerNormalizationVisitor {
       if (!matchedDoc) continue
 
       const currentId = commandLine.marker?.id
-      const nextId = allocator.claimOrAllocate(currentId, 'file')
+      const nextId = allocator.claimOrAllocate(
+        currentId ?? matchedDoc.includeMarkerId,
+        'file'
+      )
       const insertionPoint =
         commandLine.to === this.text.length ? this.text.length : commandLine.to + 1
 

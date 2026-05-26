@@ -16,7 +16,8 @@ interface SourceOp {
 }
 
 const normalizedDocumentHashes = new Map<string, string>()
-const MAX_SOURCE_OPS_PER_REQUEST = 2
+const projectNormalizationRequests = new Map<string, Promise<boolean>>()
+const MAX_SOURCE_OPS_PER_REQUEST = 1
 
 function hashText(text: string) {
   let hash = 0
@@ -39,7 +40,9 @@ function collectStructuralIds(extraction: DocExtraction) {
     ...(extraction.includeMarkerId ? [extraction.includeMarkerId] : []),
     ...(extraction.paragraphs ?? [])
       .filter(
-        paragraph => paragraph.type === 'figure' || paragraph.type === 'table'
+        paragraph =>
+          paragraph.environmentType === 'figure' ||
+          paragraph.environmentType === 'table'
       )
       .map(paragraph => paragraph.id),
   ])
@@ -169,7 +172,7 @@ async function postSourceOps(projectId: string, ops: SourceOp[]) {
   }
 }
 
-export async function normalizeProjectStructuralMarkers(
+async function runProjectStructuralMarkerNormalization(
   projectId: string,
   docs: ProjectSourceDocument[],
   extractions: DocExtraction[]
@@ -202,4 +205,30 @@ export async function normalizeProjectStructuralMarkers(
     clearProjectSourceDocumentCache(projectId, op.docId)
   }
   return true
+}
+
+export async function normalizeProjectStructuralMarkers(
+  projectId: string,
+  docs: ProjectSourceDocument[],
+  extractions: DocExtraction[]
+) {
+  const existingRequest = projectNormalizationRequests.get(projectId)
+  if (existingRequest) {
+    return await existingRequest
+  }
+
+  const request = runProjectStructuralMarkerNormalization(
+    projectId,
+    docs,
+    extractions
+  )
+  projectNormalizationRequests.set(projectId, request)
+
+  try {
+    return await request
+  } finally {
+    if (projectNormalizationRequests.get(projectId) === request) {
+      projectNormalizationRequests.delete(projectId)
+    }
+  }
 }

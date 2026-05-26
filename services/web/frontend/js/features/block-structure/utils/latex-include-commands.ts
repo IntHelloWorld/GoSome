@@ -136,6 +136,7 @@ export function scanIncludeCommands(
     scanIncludeMarkerLines(text).map(marker => [marker.from, marker])
   )
   const commandLines: IncludeCommandLine[] = []
+  const visitedIncludeCommandLineStarts = new Set<number>()
 
   tree.iterate({
     enter: nodeRef => {
@@ -154,6 +155,11 @@ export function scanIncludeCommands(
 
       const lineStart = getLineStart(text, nodeRef.from)
       const lineEnd = getLineEnd(text, nodeRef.to)
+      if (visitedIncludeCommandLineStarts.has(lineStart)) {
+        return false
+      }
+      visitedIncludeCommandLineStarts.add(lineStart)
+
       const markerLineStart =
         lineEnd < text.length ? lineEnd + 1 : text.length + 1
       commandLines.push({
@@ -169,4 +175,3 @@ export function scanIncludeCommands(
 
   return commandLines
 }
-

@@ -225,6 +225,7 @@ export async function fetchProjectSourceDocuments(
       name: doc.name,
       path: doc.path,
       content: doc.content,
+      version: doc.version,
       tree,
       includedByDocId: inclusion?.parentDocId ?? null,
       includeCommandFrom: inclusion?.from,
