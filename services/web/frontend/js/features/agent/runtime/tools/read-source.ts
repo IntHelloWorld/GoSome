@@ -1,12 +1,17 @@
 import type { AgentToolCall } from '../../types/agent'
 import type { ReadSourceContext } from './types'
-import { getLineNumberAtOffset, numberSourceLines } from './source-utils'
+import { signalWithTimeout } from '@/utils/abort-signal'
+import {
+  getLineNumberAtOffset,
+  normalizeProjectPath,
+  numberSourceLines,
+} from './source-utils'
 
 export async function readSourceTool(
   toolCall: AgentToolCall,
   context: ReadSourceContext
 ) {
-  const { blocksById, sourceDocuments, ensureSourceDocumentAccess } = context
+  const { blocksById, sourceDocuments, openDocs, projectSnapshot } = context
   const numbered = toolCall.input.numbered === true
   const blockIds = Array.isArray(toolCall.input.blockIds)
     ? toolCall.input.blockIds.filter(
@@ -25,6 +30,11 @@ export async function readSourceTool(
     blockIds,
     numbered,
   })
+  await openDocs.awaitBufferedOps(
+    signalWithTimeout(new AbortController().signal, 5000)
+  )
+  await projectSnapshot.refresh()
+
   const results = []
   for (const blockId of blockIds) {
     const blockStartedAt = performance.now()
@@ -44,17 +54,32 @@ export async function readSourceTool(
     }
 
     const path = sourceDocuments[docId]?.path
-    console.debug('[agent-debug]', 'readSource opening source document', {
+    if (!path) {
+      console.debug('[agent-debug]', 'readSource block has no source path', {
+        blockId,
+        docId,
+      })
+      results.push({ blockId, error: 'Block has no source path.' })
+      continue
+    }
+
+    const normalizedPath = normalizeProjectPath(path)
+    const text = projectSnapshot.getDocContents(normalizedPath)
+    if (text === null) {
+      console.debug('[agent-debug]', 'readSource source document missing', {
+        blockId,
+        docId,
+        path: normalizedPath,
+      })
+      results.push({ blockId, error: 'Source document not found.' })
+      continue
+    }
+
+    console.debug('[agent-debug]', 'readSource source document loaded', {
       blockId,
       docId,
-      path,
-    })
-    const access = await ensureSourceDocumentAccess(docId, path)
-    console.debug('[agent-debug]', 'readSource source document opened', {
-      blockId,
-      docId,
-      path,
-      textLength: access.text.length,
+      path: normalizedPath,
+      textLength: text.length,
     })
     const from = block.from ?? sourceLink?.from
     const to = block.to ?? sourceLink?.to
@@ -68,14 +93,14 @@ export async function readSourceTool(
     }
 
     const sourceFrom = from ?? 0
-    const sourceTo = to ?? access.text.length
-    const source = access.text.slice(sourceFrom, sourceTo)
+    const sourceTo = to ?? text.length
+    const source = text.slice(sourceFrom, sourceTo)
     results.push({
       blockId,
       type: block.type,
       identity: block.identity,
       docId,
-      path,
+      path: normalizedPath,
       from: sourceFrom,
       to: sourceTo,
       source,
@@ -83,7 +108,7 @@ export async function readSourceTool(
         ? {
             numberedSource: numberSourceLines(
               source,
-              getLineNumberAtOffset(access.text, sourceFrom)
+              getLineNumberAtOffset(text, sourceFrom)
             ),
           }
         : {}),
@@ -91,7 +116,7 @@ export async function readSourceTool(
     console.debug('[agent-debug]', 'readSource block completed', {
       blockId,
       type: block.type,
-      path,
+      path: normalizedPath,
       from: sourceFrom,
       to: sourceTo,
       sourceLength: source.length,

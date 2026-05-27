@@ -46,7 +46,8 @@ export interface SourceDocumentAccessContext {
 export interface ReadSourceContext {
   blocksById: Record<string, ComposerBlock>
   sourceDocuments: ComposerDocument['sourceDocuments']
-  ensureSourceDocumentAccess: EnsureSourceDocumentAccess
+  openDocs: OpenDocuments
+  projectSnapshot: ProjectSnapshot
 }
 
 export interface SearchSourceContext {

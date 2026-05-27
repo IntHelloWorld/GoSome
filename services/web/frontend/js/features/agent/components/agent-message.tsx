@@ -52,13 +52,20 @@ function AgentToolActivities({
   activities: AgentToolActivity[]
 }) {
   const running = activities.some(activity => activity.status === 'running')
+  const getActivityIcon = (activity: AgentToolActivity) => {
+    if (activity.status === 'running') {
+      return 'sync'
+    }
+
+    return activity.status === 'failed' ? 'error' : 'build'
+  }
 
   return (
     <div className="agent-tool-activity-list">
       {activities.map(activity => (
         <div className="agent-tool-activity" key={activity.id}>
           <MaterialIcon
-            type={activity.status === 'running' ? 'sync' : 'build'}
+            type={getActivityIcon(activity)}
             className={
               activity.status === 'running'
                 ? 'agent-tool-activity__sync'
@@ -138,7 +145,13 @@ export function AgentMessage({
     <div className={`agent-message agent-message--${message.role}`}>
       {message.kind === 'text' && (
         <div className="agent-message__content">
-          <AgentMarkdown content={message.content ?? ''} />
+          {message.role === 'user' ? (
+            <span className="agent-message__plain-text">
+              {message.content ?? ''}
+            </span>
+          ) : (
+            <AgentMarkdown content={message.content ?? ''} />
+          )}
         </div>
       )}
 

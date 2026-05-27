@@ -164,7 +164,8 @@ export function useAgentTools(agentMode: AgentMode) {
         return await readSourceTool(toolCall, {
           blocksById,
           sourceDocuments: composerDocument.sourceDocuments,
-          ensureSourceDocumentAccess,
+          openDocs,
+          projectSnapshot,
         })
       }
 
@@ -207,7 +208,6 @@ export function useAgentTools(agentMode: AgentMode) {
       agentMode,
       blocksById,
       composerDocument.sourceDocuments,
-      ensureSourceDocumentAccess,
       openDocs,
       projectSnapshot,
       recordAppliedOperationForSyncSettlement,

@@ -28,7 +28,7 @@ export interface AgentToolActivity {
   id: string
   name: PaperAgentTool | 'apply_patch'
   input?: Record<string, unknown>
-  status: 'running' | 'completed'
+  status: 'running' | 'completed' | 'failed'
 }
 
 export type AgentOperationResource =

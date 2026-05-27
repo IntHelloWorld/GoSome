@@ -26,7 +26,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'searchSource',
     description:
-      'Search LaTeX source across Composer blocks using a regular expression. Results are returned as concise text lines with path, block ID, line number, and line text.',
+      'Search LaTeX source with JavaScript RegExp syntax; no inline flags like (?s).',
     parameters: {
       type: 'object',
       additionalProperties: false,

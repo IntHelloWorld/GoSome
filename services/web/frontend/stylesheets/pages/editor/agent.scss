@@ -16,6 +16,7 @@
   --agent-panel-diff-card-header-bg: #2b2c30;
   --agent-panel-diff-card-content-bg: #17181b;
   --agent-panel-diff-card-color: #f1f3f4;
+  --agent-panel-diff-card-link: #8ab4f8;
   --agent-panel-diff-card-muted: #bdc1c6;
   --agent-panel-diff-card-border: rgba(255, 255, 255, 0.1);
   --agent-panel-diff-added-bg: rgba(9, 136, 66, 0.22);
@@ -739,6 +740,22 @@
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.agent-diff-card__title-button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-diff-card__title-button:hover,
+.agent-diff-card__title-button:focus-visible {
+  color: var(--agent-panel-diff-card-link);
+  text-decoration: underline;
 }
 
 .agent-diff-card__header-actions {

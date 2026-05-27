@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import classnames from 'classnames'
 import MaterialIcon from '@/shared/components/material-icon'
+import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { findEntityByPath } from '@/features/file-tree/util/path'
+import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import type { AgentOperation } from '../types/agent'
 
 type DiffDecision = 'pending' | 'approved' | 'rejected'
@@ -111,6 +114,14 @@ function createDiffLines(operation: AgentOperation): DiffLine[] {
   }
 }
 
+function normalizeDiffTargetPath(path: string) {
+  return path.replace(/^\/+/, '')
+}
+
+function getJumpLine(lines: DiffLine[]) {
+  return lines.find(line => typeof line.lineNumber === 'number')?.lineNumber ?? 1
+}
+
 export function AgentDiffCard({
   operation,
   onReviewDecision,
@@ -126,12 +137,45 @@ export function AgentDiffCard({
   const [reviewing, setReviewing] = useState(false)
   const [showRejectHint, setShowRejectHint] = useState(false)
   const rejectHintTimeoutRef = useRef<number | null>(null)
+  const { fileTreeData } = useFileTreeData()
+  const { openDoc, openDocWithId } = useEditorManagerContext()
   const target = getOperationTarget(operation)
   const lines = createDiffLines(operation)
+  const jumpLine = getJumpLine(lines)
+  const targetDoc = useMemo(() => {
+    if (target.type !== 'latex' || !fileTreeData) {
+      return null
+    }
+
+    if (operation.type === 'patch-doc') {
+      return { kind: 'doc-id' as const, docId: operation.docId }
+    }
+
+    const result = findEntityByPath(
+      fileTreeData,
+      normalizeDiffTargetPath(target.absolutePath)
+    )
+    return result?.type === 'doc'
+      ? { kind: 'doc' as const, doc: result.entity }
+      : null
+  }, [fileTreeData, operation, target.absolutePath, target.type])
   const decision =
     operation.reviewDecision && operation.reviewDecision !== 'pending'
       ? operation.reviewDecision
       : localDecision
+
+  const handleOpenTarget = useCallback(async () => {
+    if (!targetDoc) {
+      return
+    }
+
+    if (targetDoc.kind === 'doc-id') {
+      await openDocWithId(targetDoc.docId, { gotoLine: jumpLine })
+      return
+    }
+
+    await openDoc(targetDoc.doc, { gotoLine: jumpLine })
+  }, [jumpLine, openDoc, openDocWithId, targetDoc])
 
   const handleDecision = async (nextDecision: DiffDecision) => {
     if (nextDecision === 'pending' || reviewing) {
@@ -179,7 +223,20 @@ export function AgentDiffCard({
     >
       <div className="agent-diff-card__header">
         <span className="agent-diff-card__header-main">
-          <span className="agent-diff-card__title">{target.absolutePath}</span>
+          {targetDoc ? (
+            <button
+              className="agent-diff-card__title agent-diff-card__title-button"
+              type="button"
+              onClick={handleOpenTarget}
+              title={`Open ${target.absolutePath}:${jumpLine}`}
+            >
+              {target.absolutePath}
+            </button>
+          ) : (
+            <span className="agent-diff-card__title">
+              {target.absolutePath}
+            </span>
+          )}
         </span>
 
         <span className="agent-diff-card__header-actions">

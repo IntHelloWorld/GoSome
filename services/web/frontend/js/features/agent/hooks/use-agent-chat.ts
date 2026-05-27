@@ -202,6 +202,30 @@ function completeToolActivity(
   )
 }
 
+function settleRunningToolActivities(
+  messages: AgentChatMessage[],
+  status: Exclude<AgentToolActivity['status'], 'running'>
+) {
+  let changed = false
+  const nextMessages = messages.map((message) => {
+    if (
+      !message.toolActivities?.some(activity => activity.status === 'running')
+    ) {
+      return message
+    }
+
+    changed = true
+    return {
+      ...message,
+      toolActivities: message.toolActivities.map(activity =>
+        activity.status === 'running' ? { ...activity, status } : activity
+      ),
+    }
+  })
+
+  return { changed, messages: nextMessages }
+}
+
 type StreamedTurnResponse = {
   message: string
   phase?: 'commentary' | 'final_answer'
@@ -528,6 +552,35 @@ export function useAgentChat() {
       const nextMessages = nextMessagesBySession[sessionId] ?? []
 
       if (options.persist !== false && nextMessages.length) {
+        await saveAgentMessages(sessionId, nextMessages)
+      }
+    },
+    [setMessagesBySessionState]
+  )
+
+  const settleSessionRunningToolActivities = useCallback(
+    async (
+      sessionId: string,
+      status: Exclude<AgentToolActivity['status'], 'running'>
+    ) => {
+      const nextMessagesBySession = setMessagesBySessionState((previous) => {
+        const result = settleRunningToolActivities(
+          previous[sessionId] ?? [],
+          status
+        )
+
+        if (!result.changed) {
+          return previous
+        }
+
+        return {
+          ...previous,
+          [sessionId]: result.messages,
+        }
+      })
+
+      const nextMessages = nextMessagesBySession[sessionId] ?? []
+      if (nextMessages.length) {
         await saveAgentMessages(sessionId, nextMessages)
       }
     },
@@ -1245,14 +1298,20 @@ export function useAgentChat() {
                     try {
                       await runLoop(step + 1)
                     } catch (error) {
+                      const aborted =
+                        error instanceof DOMException &&
+                        error.name === 'AbortError'
+                      await settleSessionRunningToolActivities(
+                        sessionId,
+                        aborted ? 'completed' : 'failed'
+                      )
                       await appendSessionMessages(sessionId, [
                         {
                           id: createId('msg'),
                           role: 'assistant',
                           kind: 'status',
                           content:
-                            error instanceof DOMException &&
-                            error.name === 'AbortError'
+                            aborted
                               ? 'Agent run cancelled.'
                               : 'Agent run failed.',
                           createdAt: now(),
@@ -1260,12 +1319,7 @@ export function useAgentChat() {
                       ])
                       await flushSessionMessages(sessionId)
                       setPendingOperations(appliedOperations)
-                      setStatus(
-                        error instanceof DOMException &&
-                          error.name === 'AbortError'
-                          ? 'cancelled'
-                          : 'error'
-                      )
+                      setStatus(aborted ? 'cancelled' : 'error')
                       abortControllerRef.current = null
                     }
                   },
@@ -1317,6 +1371,7 @@ export function useAgentChat() {
       } catch (error) {
         agentError('sendMessage failed', error)
         if (error instanceof DOMException && error.name === 'AbortError') {
+          await settleSessionRunningToolActivities(sessionId, 'completed')
           await appendSessionMessages(sessionId, [
             {
               id: createId('msg'),
@@ -1332,6 +1387,7 @@ export function useAgentChat() {
           return
         }
 
+        await settleSessionRunningToolActivities(sessionId, 'failed')
         await appendSessionMessages(sessionId, [
           {
             id: createId('msg'),
@@ -1372,6 +1428,7 @@ export function useAgentChat() {
       status,
       tools,
       replaceSessionMessages,
+      settleSessionRunningToolActivities,
       updateSessionContextBudget,
       updateSessionMessage,
     ]

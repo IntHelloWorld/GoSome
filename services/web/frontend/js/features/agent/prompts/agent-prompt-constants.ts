@@ -38,11 +38,11 @@ Final answers must distinguish source edits from summary edits. Claim the source
 
 export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource.
 readSource input: { "blockIds": ["file1", "para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific discussion.
-searchSource input: { "query": "regular expression", "maxResults": 20 }. Use a case-insensitive JavaScript regular expression. Choose maxResults based on how many matches you need. Results are returned as text lines: Path | Block | Line | Text.`
+searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.`
 
 export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary.
 readSource input: { "blockIds": ["file1", "para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific work.
-searchSource input: { "query": "regular expression", "maxResults": 20 }. Use a case-insensitive JavaScript regular expression. Choose maxResults based on how many matches you need. Results are returned as text lines: Path | Block | Line | Text.
+searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
 editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.`
 
 export const AGENT_WRITER_TOOL_PROMPT = `${AGENT_COMPOSER_TOOL_PROMPT}
