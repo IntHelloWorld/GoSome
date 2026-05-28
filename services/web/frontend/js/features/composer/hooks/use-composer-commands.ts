@@ -47,6 +47,10 @@ export type ComposerCommand =
       blockId: string
     }
   | {
+      type: 'delete-section-header'
+      blockId: string
+    }
+  | {
       type: 'move-block'
       draggedBlockId: string
       targetBlockId: string
@@ -444,7 +448,12 @@ export function useComposerCommands({
           return { ok: true }
         }
 
-        const mutationResult = await applyMutation(block, { type: 'delete-block' })
+        const mutationResult = await applyMutation(block, {
+          type:
+            command.type === 'delete-section-header'
+              ? 'delete-section-header'
+              : 'delete-block',
+        })
         const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
         const sourceLink = currentBlock.sourceLinks[0]
         if (

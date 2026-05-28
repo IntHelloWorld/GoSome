@@ -38,6 +38,7 @@ interface ComposerBlockNodeProps {
   dropIndicator: ComposerBlockMoveSlot | null
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
+  onDeleteSectionHeader: (block: ComposerBlock) => void
   onNavigateToSource: (block: ComposerBlock) => void
   onInsertBlock: (
     targetBlock: ComposerBlock,
@@ -119,6 +120,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   dropIndicator,
   onUpdateBlock,
   onDeleteBlock,
+  onDeleteSectionHeader,
   onNavigateToSource,
   onInsertBlock,
   isDraft = false,
@@ -476,6 +478,14 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     [block, onDeleteBlock]
   )
 
+  const handleDeleteSectionHeaderClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      onDeleteSectionHeader(block)
+    },
+    [block, onDeleteSectionHeader]
+  )
+
   const handleDragHandleClick = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -781,6 +791,17 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           title={t('delete')}
         >
           <MaterialIcon type="delete" />
+        </button>
+      )}
+
+      {canDelete && isSection && (
+        <button
+          type="button"
+          className="composer-block-node__source-link"
+          onClick={handleDeleteSectionHeaderClick}
+          title={t('composer_delete_section_header')}
+        >
+          <MaterialIcon type="playlist_remove" />
         </button>
       )}
 

@@ -223,6 +223,39 @@ export function findSectionDeletionRange(
   }
 }
 
+export function findSectionHeaderDeletionRange(
+  docText: string,
+  block: ComposerBlock
+): ComposerSourceRange | null {
+  if (!isComposerSectionBlock(block)) {
+    return null
+  }
+
+  const identity = getBlockSourceIdentity(block)
+  if (!identity?.sourceEntityId) {
+    return null
+  }
+
+  const sectionRange = resolveSectionRangeFromIdentity(docText, identity)
+  const markerRange = findSectionMarkerById(docText, identity.sourceEntityId)
+  if (!sectionRange || !markerRange) {
+    return null
+  }
+
+  const deleteFrom = Math.min(sectionRange.from, markerRange.from)
+  let deleteTo = Math.max(sectionRange.to, markerRange.to)
+
+  if (docText[deleteTo] === '\n') {
+    deleteTo += 1
+  }
+
+  return {
+    docId: identity.docId,
+    from: deleteFrom,
+    to: deleteTo,
+  }
+}
+
 function findCurrentFileIncludeRange(
   docText: string,
   block: ComposerBlock

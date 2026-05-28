@@ -21,6 +21,7 @@ import {
 import {
   expandParagraphMarkerDeletionRange,
   findSectionDeletionRange,
+  findSectionHeaderDeletionRange,
 } from '../utils/composer-source-ranges'
 import {
   formatContentEndMarker,
@@ -44,6 +45,7 @@ export type ComposerSourceMutation =
   | { type: 'rename-section'; nextTitle: string }
   | { type: 'update-caption'; nextCaption: string }
   | { type: 'delete-block' }
+  | { type: 'delete-section-header' }
   | {
       type: 'insert-block'
       position: 'before' | 'after'
@@ -403,10 +405,11 @@ export function useComposerSourceMutations(params: {
           ...baseDeletionRange,
           ...markerDeletionRange,
         }
-      } else if (
-        isComposerSectionBlock(latestBlock)
-      ) {
-        const sectionDeletionRange = findSectionDeletionRange(docText, latestBlock)
+      } else if (isComposerSectionBlock(latestBlock)) {
+        const sectionDeletionRange =
+          mutation.type === 'delete-section-header'
+            ? findSectionHeaderDeletionRange(docText, latestBlock)
+            : findSectionDeletionRange(docText, latestBlock)
         if (!sectionDeletionRange) {
           throw new Error('Unable to determine the section deletion range in source.')
         }

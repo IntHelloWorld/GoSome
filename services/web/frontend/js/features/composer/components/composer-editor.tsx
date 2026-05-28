@@ -428,6 +428,25 @@ function ComposerEditor() {
     })
   }
 
+  const handleDeleteSectionHeader = (block: ComposerBlock) => {
+    if (!isComposerSectionBlock(block)) {
+      return
+    }
+
+    showGenericConfirmModal({
+      title: t('composer_delete_section_header'),
+      message: t('composer_confirm_delete_section_header'),
+      confirmLabel: t('delete'),
+      primaryVariant: 'danger',
+      onConfirm: () => {
+        void dispatchComposerCommand({
+          type: 'delete-section-header',
+          blockId: block.id,
+        })
+      },
+    })
+  }
+
   const handleMoveBlock = async (
     draggedBlockId: string,
     targetBlockId: string,
@@ -509,6 +528,7 @@ function ComposerEditor() {
                   moveDisabled={isMoveSyncing}
                   onMoveBlocked={showMoveBlockedError}
                   onDeleteBlock={handleDeleteBlock}
+                  onDeleteSectionHeader={handleDeleteSectionHeader}
                   draftBlock={draftBlock}
                   onInsertBlock={createDraftBlock}
                   onCommitDraftBlock={handleCommitDraftBlock}
