@@ -78,6 +78,7 @@ interface ProjectBlocksContextValue {
   ) => Promise<void>
   saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
   createSummary: (params: {
+    docId?: string
     paragraphId: string
     summary: string
     sectionTitle?: string
@@ -517,6 +518,7 @@ export const ProjectBlocksProvider: React.FC<{
 
   const createSummary = useCallback(
     async (params: {
+      docId?: string
       paragraphId: string
       summary: string
       sectionTitle?: string
@@ -524,9 +526,22 @@ export const ProjectBlocksProvider: React.FC<{
       from: number
       to: number
     }) => {
+      if (params.docId && params.docId !== activeSummaryDocId) {
+        await saveSummary(projectId, params.docId, params.paragraphId, {
+          summary: params.summary,
+          sectionTitle: params.sectionTitle,
+          sectionLevel: params.sectionLevel,
+          from: params.from,
+          to: params.to,
+          language: 'en',
+          syncStatus: 'summary_unsynced',
+        })
+        return
+      }
+
       await summaryActions.createSummary(params)
     },
-    [summaryActions]
+    [activeSummaryDocId, projectId, summaryActions]
   )
 
   const createEmptySummary = useCallback(

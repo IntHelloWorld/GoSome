@@ -19,14 +19,48 @@ import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
 import { useComposerCommands } from '../hooks/use-composer-commands'
 import {
   COMPOSER_BLOCK_TYPE,
+  createComposerBlockIdentity,
   isComposerCaptionBlock,
+  isComposerFileBlock,
   isComposerSectionBlock,
   type ComposerBlock,
+  type ComposerBlockType,
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
+import { createComposerShortIdAllocator } from '@/features/block-structure/utils/composer-block-id-pool'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
+import type { ComposerInsertBlockType } from './composer-block-node'
+
+type DraftComposerBlock = ComposerBlock & {
+  sourceId: string
+  targetBlockId: string
+  insertPosition: 'before' | 'after'
+}
+
+function getInsertIdPrefix(blockType: ComposerInsertBlockType) {
+  if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
+    return 'subsec'
+  }
+  if (blockType === COMPOSER_BLOCK_TYPE.SUBSUBSECTION) {
+    return 'subsubsec'
+  }
+  if (blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+    return 'para'
+  }
+  return 'sec'
+}
+
+function getSectionLevel(blockType: ComposerInsertBlockType) {
+  if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
+    return 4
+  }
+  if (blockType === COMPOSER_BLOCK_TYPE.SUBSUBSECTION) {
+    return 5
+  }
+  return 3
+}
 
 function ComposerEditor() {
   const { t } = useTranslation()
@@ -45,6 +79,7 @@ function ComposerEditor() {
     clearBlockPatch,
     markBlockTextUnsynced,
     saveParagraphSummary,
+    createSummary,
     migrateSummariesToDoc,
     loading,
     error: summariesError,
@@ -66,11 +101,13 @@ function ComposerEditor() {
       updateBlock,
       clearBlockPatch,
       saveParagraphSummary,
+      createSummary,
       migrateSummariesToDoc,
       refetchSummaries: reloadSummaries,
     })
   const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
   const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
+  const [draftBlock, setDraftBlock] = useState<DraftComposerBlock | null>(null)
   const composerDocumentRef = useRef(composerDocument)
   const currentDocumentIdRef = useRef(currentDocumentId)
   const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
@@ -91,6 +128,23 @@ function ComposerEditor() {
   useEffect(() => {
     markBlockTextUnsyncedRef.current = markBlockTextUnsynced
   }, [markBlockTextUnsynced])
+
+  useEffect(() => {
+    if (!draftBlock || !composerDocument) {
+      return
+    }
+
+    const realBlock = Object.values(composerDocument.blocks).find(
+      block =>
+        block.identity.kind === draftBlock.identity.kind &&
+        block.identity.id === draftBlock.sourceId
+    )
+    if (!realBlock) {
+      return
+    }
+
+    setDraftBlock(null)
+  }, [composerDocument, draftBlock])
 
   useEffect(() => {
     if (!commandError) {
@@ -258,6 +312,107 @@ function ComposerEditor() {
     })
   }
 
+  const createDraftBlock = (
+    targetBlock: ComposerBlock,
+    position: 'before' | 'after',
+    blockType: ComposerInsertBlockType
+  ) => {
+    const insertsInsideFile =
+      isComposerFileBlock(targetBlock) && targetBlock.sourceLinks.length === 0
+    const parentId = insertsInsideFile
+      ? targetBlock.id
+      : targetBlock.parentId
+
+    if (!composerDocument || !parentId) {
+      return
+    }
+
+    const allocator = createComposerShortIdAllocator(
+      Object.values(composerDocument.blocks).map(block => block.identity.id)
+    )
+    const sourceId = allocator.allocate(getInsertIdPrefix(blockType))
+    const draftId = `draft:${sourceId}:${Date.now()}`
+    const now = new Date().toISOString()
+    const isParagraph = blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH
+    const block = {
+      id: draftId,
+      type: blockType,
+      identity: createComposerBlockIdentity({
+        kind: isParagraph ? 'paragraph' : 'section',
+        id: draftId,
+      }),
+      sourceId,
+      targetBlockId: targetBlock.id,
+      insertPosition: position,
+      parentId,
+      childIds: [],
+      order:
+        insertsInsideFile
+          ? position === 'before'
+            ? -0.5
+            : targetBlock.childIds.length + 0.5
+          : position === 'before'
+            ? targetBlock.order - 0.5
+            : targetBlock.order + 0.5,
+      docId: targetBlock.docId,
+      sectionLevel: isParagraph ? targetBlock.sectionLevel : getSectionLevel(blockType),
+      title: '',
+      summary: {
+        text: '',
+        hasRecord: false,
+      },
+      sourceLinks: [],
+      lastImportedAt: now,
+      ...(isParagraph
+        ? {
+            syncStatus: 'empty' as const,
+          }
+        : {
+            sectionTitle: '',
+          }),
+    } as DraftComposerBlock
+
+    setDraftBlock(block)
+  }
+
+  const handleCancelDraftBlock = () => {
+    setDraftBlock(null)
+  }
+
+  const handleCommitDraftBlock = async (
+    id: string,
+    patch: Partial<ComposerBlock>
+  ) => {
+    if (!draftBlock || draftBlock.id !== id) {
+      return
+    }
+
+    const content =
+      draftBlock.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
+        ? patch.summary?.text?.trim()
+        : patch.title?.trim()
+
+    if (!content) {
+      setDraftBlock(null)
+      return
+    }
+
+    const result = await dispatchComposerCommand({
+      type: 'insert-block',
+      targetBlockId: draftBlock.targetBlockId,
+      position: draftBlock.insertPosition,
+      blockType: draftBlock.type as ComposerBlockType,
+      sourceId: draftBlock.sourceId,
+      content,
+    })
+
+    if (!result.ok) {
+      return
+    }
+
+    setDraftBlock(null)
+  }
+
   const handleDeleteBlock = (block: ComposerBlock) => {
     showGenericConfirmModal({
       title: t('composer_delete_block'),
@@ -354,6 +509,10 @@ function ComposerEditor() {
                   moveDisabled={isMoveSyncing}
                   onMoveBlocked={showMoveBlockedError}
                   onDeleteBlock={handleDeleteBlock}
+                  draftBlock={draftBlock}
+                  onInsertBlock={createDraftBlock}
+                  onCommitDraftBlock={handleCommitDraftBlock}
+                  onCancelDraftBlock={handleCancelDraftBlock}
                 />
               ) : (
                 <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">

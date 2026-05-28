@@ -50,6 +50,7 @@ export function useComposerSourceSync(document: ComposerDocument | null) {
   const applyMutation = useComposerSourceMutations({
     composerDocumentRef,
     deleteSummaryInDoc,
+    ensureSourceDocumentAccess,
     refreshVisibleSourceDocument,
     resolveLatestBlockSourceAccess,
     waitForDocsSaved,

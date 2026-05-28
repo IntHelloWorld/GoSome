@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
 import {
+  COMPOSER_BLOCK_TYPE,
   isComposerSectionBlock,
+  type ComposerBlockType,
   type ComposerBlock,
   type ComposerDocument,
 } from '../types/composer'
@@ -52,6 +54,14 @@ export type ComposerCommand =
       expectedDraggedParentId: string | null
       expectedTargetParentId: string | null
     }
+  | {
+      type: 'insert-block'
+      targetBlockId: string
+      position: 'before' | 'after'
+      blockType: ComposerBlockType
+      sourceId: string
+      content: string
+    }
 
 export type ComposerCommandResult =
   | {
@@ -77,6 +87,29 @@ type MigrateSummariesToDoc = (
   targetDocId: string,
   paragraphIds: string[]
 ) => Promise<void>
+type CreateSummary = (params: {
+  docId?: string
+  paragraphId: string
+  summary: string
+  sectionTitle?: string
+  sectionLevel?: number
+  from: number
+  to: number
+}) => Promise<void>
+
+function getInsertedParagraphSectionContext(block: ComposerBlock) {
+  if (isComposerSectionBlock(block)) {
+    return {
+      sectionTitle: block.title,
+      sectionLevel: block.sectionLevel,
+    }
+  }
+
+  return {
+    sectionTitle: block.sectionTitle,
+    sectionLevel: block.sectionLevel,
+  }
+}
 
 function collectSubtreeParagraphIds(
   document: ComposerDocument,
@@ -143,6 +176,7 @@ interface UseComposerCommandsOptions {
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
   saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  createSummary: CreateSummary
   migrateSummariesToDoc: MigrateSummariesToDoc
   refetchSummaries: () => Promise<void>
 }
@@ -154,6 +188,7 @@ export function useComposerCommands({
   updateBlock,
   clearBlockPatch,
   saveParagraphSummary,
+  createSummary,
   migrateSummariesToDoc,
   refetchSummaries,
 }: UseComposerCommandsOptions) {
@@ -166,6 +201,7 @@ export function useComposerCommands({
     refetch: refetchProjectStructure,
     setLiveMergeSuppressed,
     invalidateLiveExtraction,
+    normalizeCurrentDocumentMarkers,
   } = useProjectStructureContext()
   const [commandError, setCommandError] = useState<string | null>(null)
   const [commandErrorVersion, setCommandErrorVersion] = useState(0)
@@ -299,6 +335,52 @@ export function useComposerCommands({
           }
         }
 
+        if (command.type === 'insert-block') {
+          const targetBlock = latestDocument.blocks[command.targetBlockId]
+          if (!targetBlock) {
+            showCommandError(
+              'The insert target was changed or removed by another collaborator.'
+            )
+            return { ok: false }
+          }
+
+          const mutationResult = await applyMutation(targetBlock, {
+            type: 'insert-block',
+            position: command.position,
+            blockType: command.blockType,
+            sourceId: command.sourceId,
+            content: command.content,
+          })
+
+          if (
+            command.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
+            mutationResult.insertedRange
+          ) {
+            await createSummary({
+              docId: mutationResult.insertedRange.docId,
+              paragraphId: command.sourceId,
+              summary: command.content,
+              ...getInsertedParagraphSectionContext(targetBlock),
+              from: mutationResult.insertedRange.from,
+              to: mutationResult.insertedRange.to,
+            })
+            await refetchSummaries()
+          }
+
+          normalizeCurrentDocumentMarkers()
+
+          try {
+            await refetchProjectStructure()
+          } catch (error) {
+            console.error(
+              '[ComposerCommands] Failed to refetch structure after insert:',
+              error
+            )
+          }
+
+          return { ok: true }
+        }
+
         const block = latestDocument.blocks[command.blockId]
         if (!block) {
           showCommandError(
@@ -381,6 +463,16 @@ export function useComposerCommands({
           }
         }
 
+        try {
+          await refetchProjectStructure()
+          invalidateLiveExtraction()
+        } catch (error) {
+          console.error(
+            '[ComposerCommands] Failed to refetch structure after delete:',
+            error
+          )
+        }
+
         return { ok: true }
       } catch (error) {
         if (
@@ -412,6 +504,7 @@ export function useComposerCommands({
       applyMutation,
       applyMoveIntent,
       clearBlockPatch,
+      createSummary,
       migrateSummariesToDoc,
       refetchSummaries,
       refetchProjectStructure,
@@ -425,6 +518,7 @@ export function useComposerCommands({
       updateExtractedParagraph,
       updateExtractedSection,
       invalidateLiveExtraction,
+      normalizeCurrentDocumentMarkers,
     ]
   )
 

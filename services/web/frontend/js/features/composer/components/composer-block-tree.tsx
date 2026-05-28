@@ -7,7 +7,10 @@ import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import { ComposerBlockDragLayer } from './composer-block-drag-layer'
-import { ComposerBlockNode } from './composer-block-node'
+import {
+  ComposerBlockNode,
+  type ComposerInsertBlockType,
+} from './composer-block-node'
 import {
   isComposerFileBlock,
   type ComposerBlock,
@@ -32,6 +35,14 @@ interface ComposerBlockTreeProps {
   moveDisabled?: boolean
   onMoveBlocked?: () => void
   onDeleteBlock: (block: ComposerBlock) => void
+  draftBlock?: ComposerBlock | null
+  onInsertBlock: (
+    targetBlock: ComposerBlock,
+    position: 'before' | 'after',
+    blockType: ComposerInsertBlockType
+  ) => void
+  onCommitDraftBlock: (id: string, patch: Partial<ComposerBlock>) => void
+  onCancelDraftBlock: () => void
 }
 
 const STAT_ITEMS = [
@@ -75,6 +86,10 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   moveDisabled = false,
   onMoveBlocked,
   onDeleteBlock,
+  draftBlock = null,
+  onInsertBlock,
+  onCommitDraftBlock,
+  onCancelDraftBlock,
 }) => {
   const { openDocWithId } = useEditorManagerContext()
   const { setShowVisual } = useEditorPropertiesContext()
@@ -123,34 +138,45 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   const renderChildren = useCallback(
     (parentId: string, depth: number) => {
       const children = getOrderedChildren(parentId)
-      return children.map(child => {
+      const visibleChildren =
+        draftBlock?.parentId === parentId
+          ? [...children, draftBlock].sort((left, right) => left.order - right.order)
+          : children
+
+      return visibleChildren.map(child => {
+        const isDraft = draftBlock?.id === child.id
         const dropIndicator =
-          dragState?.targetBlockId === child.id ? dragState.slot : null
+          !isDraft && dragState?.targetBlockId === child.id ? dragState.slot : null
 
         return (
           <React.Fragment key={child.id}>
             <ComposerBlockNode
               block={child}
               depth={depth}
-              canDrag={canDragBlock(composerDocument, child)}
+              canDrag={!isDraft && canDragBlock(composerDocument, child)}
               isDragSource={dragState?.blockId === child.id}
               isDragActive={Boolean(dragState)}
               dropIndicator={dropIndicator}
-              onUpdateBlock={onUpdateBlock}
+              onUpdateBlock={isDraft ? onCommitDraftBlock : onUpdateBlock}
               onDeleteBlock={onDeleteBlock}
               onNavigateToSource={handleNavigateToSource}
+              onInsertBlock={onInsertBlock}
+              isDraft={isDraft}
+              autoFocus={isDraft}
+              onCancelDraft={isDraft ? onCancelDraftBlock : undefined}
               onDragStart={handleDragStart}
               onDragEnter={handleDragEnter}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
             />
-            {child.childIds.length > 0 && renderChildren(child.id, depth + 1)}
+            {!isDraft && child.childIds.length > 0 && renderChildren(child.id, depth + 1)}
           </React.Fragment>
         )
       })
     },
     [
       dragState,
+      draftBlock,
       composerDocument,
       getOrderedChildren,
       handleDragEnter,
@@ -158,7 +184,10 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       handleDragStart,
       handleDrop,
       handleNavigateToSource,
+      onCancelDraftBlock,
       onDeleteBlock,
+      onInsertBlock,
+      onCommitDraftBlock,
       onUpdateBlock,
     ]
   )

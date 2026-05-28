@@ -6,9 +6,11 @@ import {
   COMPOSER_BLOCK_TYPE,
   getComposerSourceIdentity,
   isComposerCaptionBlock,
+  isComposerFileBlock,
   isComposerRootBlock,
   isComposerSectionBlock,
   type ComposerBlock,
+  type ComposerBlockType,
   type ComposerDocument,
 } from '../types/composer'
 import {
@@ -20,8 +22,17 @@ import {
   expandParagraphMarkerDeletionRange,
   findSectionDeletionRange,
 } from '../utils/composer-source-ranges'
+import {
+  formatContentEndMarker,
+  formatContentStartMarker,
+  formatSectionMarker,
+  type SectionMarkerKind,
+} from '@/features/block-structure/utils/composer-marker-lines'
 import { createMutationError } from './composer-source-sync-errors'
-import type { ResolvedBlockSourceAccess } from './use-composer-source-documents'
+import type {
+  ComposerSourceDocumentAccess,
+  ResolvedBlockSourceAccess,
+} from './use-composer-source-documents'
 
 interface ComposerSourceOpsResult {
   ok: true
@@ -33,9 +44,21 @@ export type ComposerSourceMutation =
   | { type: 'rename-section'; nextTitle: string }
   | { type: 'update-caption'; nextCaption: string }
   | { type: 'delete-block' }
+  | {
+      type: 'insert-block'
+      position: 'before' | 'after'
+      blockType: ComposerBlockType
+      sourceId: string
+      content: string
+    }
 
 export interface ComposerMutationResult {
   deletedRange?: {
+    docId: string
+    from: number
+    to: number
+  }
+  insertedRange?: {
     docId: string
     from: number
     to: number
@@ -51,6 +74,29 @@ function hasSameBlockIdentity(current: ComposerBlock, expected: ComposerBlock) {
   )
 }
 
+function getInsertedSectionSource(params: {
+  blockType: ComposerBlockType
+  sourceId: string
+  content: string
+}) {
+  const { blockType, sourceId, content } = params
+  let sectionCommand = 'section'
+  let markerKind: SectionMarkerKind = 'sec'
+
+  if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
+    sectionCommand = 'subsection'
+    markerKind = 'subsec'
+  } else if (blockType === COMPOSER_BLOCK_TYPE.SUBSUBSECTION) {
+    sectionCommand = 'subsubsection'
+    markerKind = 'subsubsec'
+  }
+
+  return [
+    `\\${sectionCommand}{${content}}`,
+    formatSectionMarker(sourceId, markerKind),
+  ].join('\n')
+}
+
 export function useComposerSourceMutations(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
   deleteSummaryInDoc: (docId: string, paragraphId: string) => Promise<void>
@@ -58,6 +104,10 @@ export function useComposerSourceMutations(params: {
   resolveLatestBlockSourceAccess: (
     block: ComposerBlock
   ) => Promise<ResolvedBlockSourceAccess>
+  ensureSourceDocumentAccess: (
+    docId: string,
+    offset?: number
+  ) => Promise<ComposerSourceDocumentAccess>
   waitForDocsSaved: (
     docIds: string[],
     expectedTexts?: Map<string, string>
@@ -68,6 +118,7 @@ export function useComposerSourceMutations(params: {
     deleteSummaryInDoc,
     refreshVisibleSourceDocument,
     resolveLatestBlockSourceAccess,
+    ensureSourceDocumentAccess,
     waitForDocsSaved,
   } = params
   const { projectId } = useProjectContext()
@@ -110,6 +161,45 @@ export function useComposerSourceMutations(params: {
     [projectId]
   )
 
+  const buildInsertedSource = useCallback(
+    (
+      mutation: Extract<ComposerSourceMutation, { type: 'insert-block' }>
+    ) => {
+      if (mutation.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+        return [
+          formatContentStartMarker(mutation.sourceId),
+          '',
+          formatContentEndMarker(mutation.sourceId),
+        ].join('\n')
+      }
+
+      return getInsertedSectionSource({
+        blockType: mutation.blockType,
+        sourceId: mutation.sourceId,
+        content: mutation.content,
+      })
+    },
+    []
+  )
+
+  const insertSourceAt = useCallback(
+    (docText: string, insertAt: number, source: string) => {
+      const prefix = insertAt > 0 && docText[insertAt - 1] !== '\n' ? '\n' : ''
+      const suffix = insertAt < docText.length && docText[insertAt] !== '\n'
+        ? '\n'
+        : ''
+      return (
+        docText.slice(0, insertAt) +
+        prefix +
+        source +
+        '\n' +
+        suffix +
+        docText.slice(insertAt)
+      )
+    },
+    []
+  )
+
   return useCallback(
     async (
       block: ComposerBlock,
@@ -136,6 +226,91 @@ export function useComposerSourceMutations(params: {
           'block-identity-changed',
           'This block changed while the command was pending.'
         )
+      }
+
+      if (mutation.type === 'insert-block') {
+        const resolveFileAccess = async () => {
+          if (
+            !isComposerFileBlock(latestBlock) ||
+            latestBlock.sourceLinks.length > 0 ||
+            !latestBlock.docId
+          ) {
+            return null
+          }
+
+          const access = await ensureSourceDocumentAccess(latestBlock.docId)
+          return {
+            access,
+            docText: access.text,
+            range: {
+              docId: latestBlock.docId,
+              from: 0,
+              to: access.text.length,
+            },
+          }
+        }
+
+        const resolved =
+          (await resolveFileAccess()) ??
+          (await resolveLatestBlockSourceAccess(latestBlock))
+        const { access, docText, range } = resolved
+        const sourceVersion = access.version
+        let insertAt = mutation.position === 'before' ? range.from : range.to
+
+        if (mutation.position === 'after') {
+          if (latestBlock.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+            const markerRange = expandParagraphMarkerDeletionRange(
+              docText,
+              range.from,
+              range.to
+            )
+            insertAt = markerRange?.to ?? range.to
+          } else if (isComposerSectionBlock(latestBlock)) {
+            const sectionRange = findSectionDeletionRange(docText, latestBlock)
+            insertAt = sectionRange?.to ?? range.to
+          }
+        }
+
+        const insertedSource = buildInsertedSource(mutation)
+        const nextDocText = insertSourceAt(docText, insertAt, insertedSource)
+        const op = buildReplaceOp(docText, nextDocText)
+        if (op.length === 0) {
+          return {}
+        }
+
+        await postSourceOp(
+          `composer-insert-block:${latestBlock.id}:${Date.now()}`,
+          range.docId,
+          sourceVersion,
+          op
+        )
+        await refreshVisibleSourceDocument(range.docId, insertAt)
+        await waitForDocsSaved(
+          [range.docId],
+          new Map([[range.docId, nextDocText]])
+        )
+
+        const insertedRange =
+          mutation.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH
+            ? {
+                docId: range.docId,
+                from:
+                  insertAt +
+                  (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
+                  formatContentStartMarker(mutation.sourceId).length +
+                  1,
+                to:
+                  insertAt +
+                  (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
+                  formatContentStartMarker(mutation.sourceId).length +
+                  1,
+              }
+            : undefined
+
+        return {
+          insertedRange,
+          needsStructureRefetch: true,
+        }
       }
 
       const { access, docText, range } =
@@ -273,6 +448,9 @@ export function useComposerSourceMutations(params: {
     [
       composerDocumentRef,
       deleteSummaryInDoc,
+      buildInsertedSource,
+      ensureSourceDocumentAccess,
+      insertSourceAt,
       postSourceOp,
       refreshVisibleSourceDocument,
       resolveLatestBlockSourceAccess,

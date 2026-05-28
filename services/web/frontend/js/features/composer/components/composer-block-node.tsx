@@ -23,6 +23,12 @@ import {
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { getComposerBlockIcon } from '../utils/composer-block-icons'
 
+export type ComposerInsertBlockType =
+  | typeof COMPOSER_BLOCK_TYPE.SECTION
+  | typeof COMPOSER_BLOCK_TYPE.SUBSECTION
+  | typeof COMPOSER_BLOCK_TYPE.SUBSUBSECTION
+  | typeof COMPOSER_BLOCK_TYPE.PARAGRAPH
+
 interface ComposerBlockNodeProps {
   block: ComposerBlock
   depth: number
@@ -33,6 +39,14 @@ interface ComposerBlockNodeProps {
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
   onNavigateToSource: (block: ComposerBlock) => void
+  onInsertBlock: (
+    targetBlock: ComposerBlock,
+    position: 'before' | 'after',
+    blockType: ComposerInsertBlockType
+  ) => void
+  isDraft?: boolean
+  autoFocus?: boolean
+  onCancelDraft?: () => void
   onDragStart: (block: ComposerBlock, event: React.DragEvent<HTMLButtonElement>) => void
   onDragEnter: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
   onDragOver: (block: ComposerBlock, event: React.DragEvent<HTMLDivElement>) => void
@@ -41,6 +55,8 @@ interface ComposerBlockNodeProps {
 
 const INDENT_PX = 16
 const AUTOSAVE_DELAY_MS = 800
+const INSERT_MENU_ESTIMATED_HEIGHT = 132
+const INSERT_MENU_GAP_PX = 8
 
 function hasStatus(
   block: ComposerBlock
@@ -104,6 +120,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   onUpdateBlock,
   onDeleteBlock,
   onNavigateToSource,
+  onInsertBlock,
+  isDraft = false,
+  autoFocus = false,
+  onCancelDraft,
   onDragStart,
   onDragEnter,
   onDragOver,
@@ -112,8 +132,14 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const { t } = useTranslation()
   const [isFocused, setIsFocused] = useState(false)
   const [draftValue, setDraftValue] = useState('')
+  const [insertMenu, setInsertMenu] = useState<'before' | 'after' | null>(null)
+  const [insertMenuPlacement, setInsertMenuPlacement] = useState<
+    'above' | 'below'
+  >('below')
   const textInputRef = useRef<HTMLInputElement>(null)
   const paragraphInputRef = useRef<HTMLTextAreaElement>(null)
+  const beforeInsertButtonRef = useRef<HTMLButtonElement>(null)
+  const afterInsertButtonRef = useRef<HTMLButtonElement>(null)
   const autosaveTimerRef = useRef<number | null>(null)
   const { activeTargetId, setActiveTargetId, focusRequest } =
     useComposerOverviewSync()
@@ -121,28 +147,55 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   const isFile = isComposerFileBlock(block)
   const isSection = isComposerSectionBlock(block)
   const isCaptionBlock = isComposerCaptionBlock(block)
-  const showStatus = hasStatus(block)
+  const showStatus = !isDraft && hasStatus(block)
   const displayText = getDisplayText(block)
   const icon = getComposerBlockIcon(block.type)
   const canEditInline =
     isSection || isCaptionBlock || block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
   const showDragHandle = canDrag
   const dragHandleTitle = t('drag')
-  const canDelete = !isComposerRootBlock(block) && !isFile
+  const canDelete = !isDraft && !isComposerRootBlock(block) && !isFile
+  const canShowInsertControls = !isComposerRootBlock(block) && !isDraft
   const canNavigateToSource = Boolean(
-    block.docId && (isFile || block.sourceLinks.length > 0)
+    !isDraft && block.docId && (isFile || block.sourceLinks.length > 0)
   )
   const figurePreviewPath =
     block.type === COMPOSER_BLOCK_TYPE.FIGURE
       ? block.imagePaths?.[0]
       : undefined
   const syncTargetId = getComposerOverviewBlockTargetId(block)
+  const insertOptions: Array<{
+    type: ComposerInsertBlockType
+    label: string
+  }> = [
+    { type: COMPOSER_BLOCK_TYPE.SECTION, label: 'Section' },
+    { type: COMPOSER_BLOCK_TYPE.SUBSECTION, label: 'Subsection' },
+    { type: COMPOSER_BLOCK_TYPE.SUBSUBSECTION, label: 'Subsubsection' },
+    { type: COMPOSER_BLOCK_TYPE.PARAGRAPH, label: 'Paragraph' },
+  ]
 
   useEffect(() => {
     if (!isFocused) {
       setDraftValue(getEditableValue(block))
     }
   }, [block, isFocused])
+
+  useEffect(() => {
+    if (!autoFocus) {
+      return
+    }
+
+    const input =
+      isSection || isCaptionBlock ? textInputRef.current : paragraphInputRef.current
+
+    if (!input) {
+      return
+    }
+
+    input.focus()
+    input.setSelectionRange(0, input.value.length)
+    setIsFocused(true)
+  }, [autoFocus, isCaptionBlock, isSection])
 
   useEffect(() => {
     if (!isFocused || !syncTargetId || activeTargetId === syncTargetId) {
@@ -154,6 +207,29 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
 
   const persistDraft = useCallback(() => {
     const nextValue = draftValue.trim()
+    if (isDraft) {
+      if (!nextValue) {
+        onCancelDraft?.()
+        return
+      }
+
+      if (isComposerSectionBlock(block)) {
+        onUpdateBlock(block.id, { title: nextValue })
+        return
+      }
+
+      if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+        onUpdateBlock(block.id, {
+          summary: {
+            ...block.summary,
+            text: nextValue,
+            hasRecord: true,
+          },
+        } as Partial<ComposerBlock>)
+      }
+      return
+    }
+
     if (!nextValue) return
 
     if (
@@ -184,10 +260,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     ) {
       onUpdateBlock(block.id, { caption: nextValue })
     }
-  }, [block, draftValue, onUpdateBlock])
+  }, [block, draftValue, isDraft, onCancelDraft, onUpdateBlock])
 
   useEffect(() => {
-    if (!isFocused || !canEditInline) {
+    if (isDraft || !isFocused || !canEditInline) {
       return
     }
 
@@ -209,16 +285,20 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         autosaveTimerRef.current = null
       }
     }
-  }, [block, canEditInline, draftValue, isFocused, persistDraft])
+  }, [block, canEditInline, draftValue, isDraft, isFocused, persistDraft])
 
   const cancelEdit = useCallback(() => {
     if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current)
       autosaveTimerRef.current = null
     }
+    if (isDraft) {
+      onCancelDraft?.()
+      return
+    }
     setDraftValue(getEditableValue(block))
     setIsFocused(false)
-  }, [block])
+  }, [block, isDraft, onCancelDraft])
 
   const flushPendingSave = useCallback(() => {
     if (autosaveTimerRef.current !== null) {
@@ -236,6 +316,86 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       }
     }
   }, [])
+
+  const closeInsertMenu = useCallback(() => {
+    const activeButton =
+      insertMenu === 'before'
+        ? beforeInsertButtonRef.current
+        : insertMenu === 'after'
+          ? afterInsertButtonRef.current
+          : null
+
+    activeButton?.blur()
+    setInsertMenu(null)
+  }, [insertMenu])
+
+  const resolveInsertMenuPlacement = useCallback(
+    (position: 'before' | 'after', button: HTMLElement) => {
+      const buttonRect = button.getBoundingClientRect()
+      const scrollContainer = button.closest('.composer-block-tree__scroll')
+      const boundaryRect = scrollContainer?.getBoundingClientRect()
+      const boundaryTop = boundaryRect?.top ?? 0
+      const boundaryBottom = boundaryRect?.bottom ?? window.innerHeight
+      const spaceAbove = buttonRect.top - boundaryTop
+      const spaceBelow = boundaryBottom - buttonRect.bottom
+      const preferredPlacement = position === 'before' ? 'below' : 'above'
+
+      if (
+        preferredPlacement === 'below' &&
+        spaceBelow < INSERT_MENU_ESTIMATED_HEIGHT + INSERT_MENU_GAP_PX &&
+        spaceAbove > spaceBelow
+      ) {
+        return 'above'
+      }
+
+      if (
+        preferredPlacement === 'above' &&
+        spaceAbove < INSERT_MENU_ESTIMATED_HEIGHT + INSERT_MENU_GAP_PX &&
+        spaceBelow > spaceAbove
+      ) {
+        return 'below'
+      }
+
+      return preferredPlacement
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (!insertMenu) {
+      return
+    }
+
+    const getActiveInsertButton = () =>
+      insertMenu === 'before'
+        ? beforeInsertButtonRef.current
+        : afterInsertButtonRef.current
+
+    const closeIfOutside = (target: EventTarget | null) => {
+      const activeButton = getActiveInsertButton()
+      if (target instanceof Node && activeButton?.contains(target)) {
+        return
+      }
+
+      closeInsertMenu()
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      closeIfOutside(event.target)
+    }
+
+    const handleFocusIn = (event: FocusEvent) => {
+      closeIfOutside(event.target)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    document.addEventListener('focusin', handleFocusIn, true)
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      document.removeEventListener('focusin', handleFocusIn, true)
+    }
+  }, [closeInsertMenu, insertMenu])
 
   useEffect(() => {
     if (!syncTargetId || focusRequest?.targetId !== syncTargetId) {
@@ -320,6 +480,57 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     e.preventDefault()
     e.stopPropagation()
   }, [])
+
+  const handleInsertPreviewClick = useCallback(
+    (position: 'before' | 'after', e: React.MouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const target = e.target
+      if (
+        e.detail !== 0 &&
+        target instanceof Element &&
+        !target.closest('.material-symbols')
+      ) {
+        return
+      }
+      const button = e.currentTarget
+
+      setInsertMenu(current => {
+        if (current === position) {
+          button.blur()
+          return null
+        }
+
+        setInsertMenuPlacement(resolveInsertMenuPlacement(position, button))
+        return position
+      })
+    },
+    [resolveInsertMenuPlacement]
+  )
+
+  const handleInsertOptionClick = useCallback(
+    (position: 'before' | 'after', blockType: ComposerInsertBlockType) => {
+      closeInsertMenu()
+      onInsertBlock(block, position, blockType)
+    },
+    [block, closeInsertMenu, onInsertBlock]
+  )
+
+  const handleInsertMouseLeave = useCallback((position: 'before' | 'after') => {
+    setInsertMenu(current => {
+      if (current !== position) {
+        return current
+      }
+
+      const activeButton =
+        position === 'before'
+          ? beforeInsertButtonRef.current
+          : afterInsertButtonRef.current
+      activeButton?.blur()
+      return null
+    })
+  }, [])
+
   const visualDepth =
     isSection && typeof block.sectionLevel === 'number'
       ? Math.max(depth, Math.max(1, block.sectionLevel - 2))
@@ -335,6 +546,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         'composer-block-node--editing': isFocused,
         'composer-block-node--dragging': isDragSource,
         'composer-block-node--drag-active': isDragActive,
+        'composer-block-node--insert-menu-open': Boolean(insertMenu),
         'composer-block-node--drop-after-sibling':
           dropIndicator === 'after-sibling',
         'composer-block-node--drop-first-child': dropIndicator === 'first-child',
@@ -350,6 +562,117 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       onDragOver={event => onDragOver(block, event)}
       onDrop={event => onDrop(block, event)}
     >
+      {canShowInsertControls && (
+        <>
+          <button
+            ref={beforeInsertButtonRef}
+            type="button"
+            className={classnames(
+              'composer-block-node__insert',
+              'composer-block-node__insert--before',
+              {
+                'composer-block-node__insert--active': insertMenu === 'before',
+              }
+            )}
+            title={t('add')}
+            aria-label={t('add')}
+            onClick={event => handleInsertPreviewClick('before', event)}
+            onMouseLeave={() => handleInsertMouseLeave('before')}
+          >
+            <MaterialIcon type="add" />
+            {insertMenu === 'before' && (
+              <span
+                className={classnames(
+                  'composer-block-node__insert-menu',
+                  `composer-block-node__insert-menu--${insertMenuPlacement}`
+                )}
+              >
+                {insertOptions.map(option => (
+                  <span
+                    key={option.type}
+                    role="button"
+                    tabIndex={0}
+                    className="composer-block-node__insert-option"
+                    onClick={event => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      handleInsertOptionClick('before', option.type)
+                    }}
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' && event.key !== ' ') {
+                        return
+                      }
+                      event.preventDefault()
+                      event.stopPropagation()
+                      handleInsertOptionClick('before', option.type)
+                    }}
+                  >
+                    <MaterialIcon
+                      type={getComposerBlockIcon(option.type)}
+                      className="composer-block-node__insert-option-icon composer-block-node__type-icon"
+                    />
+                    <span>{option.label}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+          </button>
+          <button
+            ref={afterInsertButtonRef}
+            type="button"
+            className={classnames(
+              'composer-block-node__insert',
+              'composer-block-node__insert--after',
+              {
+                'composer-block-node__insert--active': insertMenu === 'after',
+              }
+            )}
+            title={t('add')}
+            aria-label={t('add')}
+            onClick={event => handleInsertPreviewClick('after', event)}
+            onMouseLeave={() => handleInsertMouseLeave('after')}
+          >
+            <MaterialIcon type="add" />
+            {insertMenu === 'after' && (
+              <span
+                className={classnames(
+                  'composer-block-node__insert-menu',
+                  `composer-block-node__insert-menu--${insertMenuPlacement}`
+                )}
+              >
+                {insertOptions.map(option => (
+                  <span
+                    key={option.type}
+                    role="button"
+                    tabIndex={0}
+                    className="composer-block-node__insert-option"
+                    onClick={event => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      handleInsertOptionClick('after', option.type)
+                    }}
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' && event.key !== ' ') {
+                        return
+                      }
+                      event.preventDefault()
+                      event.stopPropagation()
+                      handleInsertOptionClick('after', option.type)
+                    }}
+                  >
+                    <MaterialIcon
+                      type={getComposerBlockIcon(option.type)}
+                      className="composer-block-node__insert-option-icon composer-block-node__type-icon"
+                    />
+                    <span>{option.label}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+          </button>
+        </>
+      )}
+
       {indentGuides.length > 0 && (
         <span className="composer-block-node__indent-guides" aria-hidden="true">
           {indentGuides.map(index => (
