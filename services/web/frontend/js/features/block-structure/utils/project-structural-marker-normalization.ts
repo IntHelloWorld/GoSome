@@ -6,6 +6,15 @@ import {
   type ProjectSourceDocument,
 } from './project-structure-extraction'
 import { collectComposerShortIds } from './composer-block-id-pool'
+import {
+  parseBlockEnvironmentEndMarker,
+  parseBlockEnvironmentStartMarker,
+  parseContentEndMarker,
+  parseContentStartMarker,
+  parseIncludeMarker,
+  parseSectionMarker,
+  scanLines,
+} from './composer-marker-lines'
 import { clearProjectSourceDocumentCache } from './project-source-documents'
 import { getMarkerNormalizationChanges } from './marker-normalization-visitor'
 
@@ -33,28 +42,25 @@ function getDocNormalizationCacheKey(projectId: string, docId: string) {
   return `${projectId}:${docId}`
 }
 
-function collectStructuralIds(extraction: DocExtraction) {
+function collectMarkerIds(extraction: DocExtraction) {
   return collectComposerShortIds([
     ...(extraction.sections ?? []).map(section => section.id),
     ...(extraction.includedFiles ?? []).map(includedFile => includedFile.markerId),
-    ...(extraction.includeMarkerId ? [extraction.includeMarkerId] : []),
-    ...(extraction.paragraphs ?? [])
-      .filter(
-        paragraph =>
-          paragraph.environmentType === 'figure' ||
-          paragraph.environmentType === 'table'
-      )
-      .map(paragraph => paragraph.id),
+    ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
   ])
 }
 
-function collectReservedStructuralIds(
-  extractions: DocExtraction[],
-  currentDocId: string
-) {
-  return extractions
-    .filter(extraction => extraction.docId !== currentDocId)
-    .flatMap(collectStructuralIds)
+function collectMarkerIdsFromText(text: string) {
+  return collectComposerShortIds(
+    scanLines(text).flatMap(line => [
+      parseContentStartMarker(line.text)?.id,
+      parseContentEndMarker(line.text)?.id,
+      parseBlockEnvironmentStartMarker(line.text)?.id,
+      parseBlockEnvironmentEndMarker(line.text)?.id,
+      parseSectionMarker(line.text)?.id,
+      parseIncludeMarker(line.text)?.id,
+    ])
+  )
 }
 
 function applyChanges(
@@ -121,6 +127,10 @@ function buildStructuralMarkerOps(
   const extractionsByDocId = new Map(
     extractions.map(extraction => [extraction.docId, extraction])
   )
+  const markerIdsByDocId = new Map(
+    extractions.map(extraction => [extraction.docId, collectMarkerIds(extraction)])
+  )
+  const processedIds = new Set<string>()
   const ops: SourceOp[] = []
 
   for (const doc of docs) {
@@ -129,7 +139,15 @@ function buildStructuralMarkerOps(
       continue
     }
 
-    const reservedIds = collectReservedStructuralIds(extractions, doc.docId)
+    const reservedIds = new Set(processedIds)
+    for (const [docId, ids] of markerIdsByDocId) {
+      if (docId === doc.docId) {
+        continue
+      }
+
+      ids.forEach(id => reservedIds.add(id))
+    }
+
     const includeCandidates = getIncludeMarkerCandidates(extractions, doc.docId)
     const changes = getMarkerNormalizationChanges({
       text: doc.content,
@@ -137,7 +155,8 @@ function buildStructuralMarkerOps(
       sections: extraction.sections,
       hostPath: doc.path,
       includeCandidates,
-      reservedIds,
+      reservedIds: Array.from(reservedIds),
+      normalizeParagraphs: true,
       normalizeBlockEnvironments: ['figure', 'table'],
       normalizeSections: true,
       normalizeIncludes: true,
@@ -152,6 +171,9 @@ function buildStructuralMarkerOps(
         op,
       })
     }
+
+    markerIdsByDocId.delete(doc.docId)
+    collectMarkerIdsFromText(nextContent).forEach(id => processedIds.add(id))
   }
 
   return ops

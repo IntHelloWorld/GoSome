@@ -37,11 +37,11 @@ Preserve LaTeX structure, labels, citations, formatting conventions, and nearby 
 Final answers must distinguish source edits from summary edits. Claim the source changed only after an apply_patch call completed successfully.`
 
 export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource.
-readSource input: { "blockIds": ["file1", "para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific discussion.
+readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific discussion.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.`
 
 export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary.
-readSource input: { "blockIds": ["file1", "para1", "sec1"] }. Add "numbered": true only when you need numberedSource for line-specific work.
+readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific work.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
 editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.`
 

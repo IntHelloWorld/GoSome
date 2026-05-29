@@ -8,7 +8,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'readSource',
     description:
-      'Read exact LaTeX source by short Composer block IDs like file1/para1/sec1.',
+      'Read exact LaTeX source by Composer block IDs from the project skeleton. Source-backed block IDs match marker IDs like para1/sec1/file1; top-level file block IDs are file:<docId>.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -44,7 +44,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'editSummary',
     description:
-      'Edit the Composer summary for a short paragraph block ID like para1. The browser applies, audits, and can roll back this change.',
+      'Edit the Composer summary for a paragraph block ID from the project skeleton, usually a marker ID like para1. The browser applies, audits, and can roll back this change.',
     parameters: {
       type: 'object',
       additionalProperties: false,

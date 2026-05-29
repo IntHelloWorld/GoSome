@@ -22,8 +22,6 @@ import {
 } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 import {
-  collectComposerShortIds,
-  createComposerShortIdAllocator,
   getComposerShortIdPrefix,
   type ComposerShortIdPrefix,
 } from '@/features/block-structure/utils/composer-block-id-pool'
@@ -124,22 +122,25 @@ function getSourceBackedBlockId(
   return prefixes.includes(prefix) ? candidateId : null
 }
 
-function getUniqueBlockId(
+function createTopLevelFileBlockId(docId: string) {
+  return `file:${docId}`
+}
+
+function claimSourceBackedBlockId(
   blocks: Record<string, ComposerBlock>,
   candidateId: string,
-  docId: string
+  context: {
+    kind: ComposerBlock['identity']['kind']
+    docId: string
+  }
 ) {
   if (!blocks[candidateId]) {
     return candidateId
   }
 
-  let suffix = 1
-  let nextId = `${candidateId}:${docId}`
-  while (blocks[nextId]) {
-    suffix += 1
-    nextId = `${candidateId}:${docId}:${suffix}`
-  }
-  return nextId
+  throw new Error(
+    `Duplicate Composer marker id "${candidateId}" for ${context.kind} block in document "${context.docId}".`
+  )
 }
 
 function getInitialSyncStatus(
@@ -272,18 +273,6 @@ export function buildComposerDocument(params: {
       summary,
     ])
   )
-  const topLevelFileIdAllocator = createComposerShortIdAllocator(
-    collectComposerShortIds(
-      (extractions ?? []).flatMap(extraction => [
-        ...(extraction.sections ?? []).map(section => section.id),
-        ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
-        ...(extraction.includedFiles ?? []).map(
-          includedFile => includedFile.markerId
-        ),
-        extraction.includeMarkerId,
-      ])
-    )
-  )
   ;(extractions ?? []).forEach(docExtraction => {
     sourceDocuments[docExtraction.docId] = {
       docId: docExtraction.docId,
@@ -308,12 +297,15 @@ export function buildComposerDocument(params: {
     const { id, docExtraction, parentId, order, include } = params
     const sourceBlockId = include
       ? getSourceBackedBlockId(id, 'file')
-      : topLevelFileIdAllocator.allocate('file')
+      : createTopLevelFileBlockId(docExtraction.docId)
     if (!sourceBlockId) {
       throw new Error('Included file block is missing a valid short ID.')
     }
     const blockId = include
-      ? getUniqueBlockId(blocks, sourceBlockId, include.hostDocId)
+      ? claimSourceBackedBlockId(blocks, sourceBlockId, {
+          kind: 'include',
+          docId: include.hostDocId,
+        })
       : sourceBlockId
     const fileBlock: ComposerFileBlock = {
       id: blockId,
@@ -422,10 +414,13 @@ export function buildComposerDocument(params: {
         if (!sourceSectionId) {
           return
         }
-        const sectionId = getUniqueBlockId(
+        const sectionId = claimSourceBackedBlockId(
           blocks,
           sourceSectionId,
-          docExtraction.docId
+          {
+            kind: 'section',
+            docId: docExtraction.docId,
+          }
         )
 
         while (
@@ -535,10 +530,13 @@ export function buildComposerDocument(params: {
       if (!sourceBlockId) {
         return
       }
-      const blockId = getUniqueBlockId(
+      const blockId = claimSourceBackedBlockId(
         blocks,
         sourceBlockId,
-        docExtraction.docId
+        {
+          kind: 'paragraph',
+          docId: docExtraction.docId,
+        }
       )
       const baseBlock = {
         id: blockId,

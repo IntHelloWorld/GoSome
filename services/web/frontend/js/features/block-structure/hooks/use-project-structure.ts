@@ -35,7 +35,6 @@ function collectComposerBlockIdsFromExtraction(extraction: DocExtraction) {
       ...(extraction.sections ?? []).map(section => section.id),
       ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
       ...(extraction.includedFiles ?? []).map(includedFile => includedFile.markerId),
-      ...(extraction.includeMarkerId ? [extraction.includeMarkerId] : []),
     ]
   )
 }
