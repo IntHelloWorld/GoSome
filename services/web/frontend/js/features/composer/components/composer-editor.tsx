@@ -122,23 +122,6 @@ function ComposerEditor() {
   }, [composerDocument])
 
   useEffect(() => {
-    if (!composerDocument) {
-      return
-    }
-
-    console.debug(
-      '[ComposerEditor] composer document block keys',
-      Object.entries(composerDocument.blocks).map(([key, block]) => ({
-        key,
-        blockId: block.id,
-        kind: block.identity.kind,
-        markerId: block.identity.id,
-        sourceDocId: block.sourceLinks[0]?.docId ?? block.docId,
-      }))
-    )
-  }, [composerDocument])
-
-  useEffect(() => {
     currentDocumentIdRef.current = currentDocumentId
   }, [currentDocumentId])
 

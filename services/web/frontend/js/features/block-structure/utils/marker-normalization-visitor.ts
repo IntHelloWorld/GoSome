@@ -24,6 +24,7 @@ import {
   type SectionMarkerKind,
 } from './composer-marker-lines'
 import {
+  type ComposerShortIdAllocator,
   createComposerShortIdAllocator,
   getComposerShortIdPrefix,
 } from './composer-block-id-pool'
@@ -202,6 +203,7 @@ export class MarkerNormalizationVisitor {
   private readonly normalizeBlockEnvironments: Array<'figure' | 'table'>
   private readonly normalizeSections: boolean
   private readonly normalizeIncludes: boolean
+  private markerIdAllocator!: ComposerShortIdAllocator
 
   private readonly lines: ComposerMarkerLine[]
   private readonly sectionMarkers: SectionMarkerLine[] = []
@@ -235,6 +237,7 @@ export class MarkerNormalizationVisitor {
 
   buildChanges() {
     this.collect()
+    this.markerIdAllocator = createComposerShortIdAllocator(this.reservedIds)
     const changes: MarkerNormalizationChange[] = []
 
     if (this.normalizeParagraphs) {
@@ -370,7 +373,6 @@ export class MarkerNormalizationVisitor {
 
   private buildParagraphMarkerChanges() {
     const changes: MarkerNormalizationChange[] = []
-    const allocator = createComposerShortIdAllocator(this.reservedIds)
     let currentStart: ContentStartMarkerLine | null = null
 
     for (const line of this.lines) {
@@ -385,7 +387,10 @@ export class MarkerNormalizationVisitor {
       const endMarker = parseContentEndMarker(line.text)
       if (!endMarker) continue
 
-      const nextId = allocator.claimOrAllocate(currentStart.id, 'para')
+      const nextId = this.markerIdAllocator.claimOrAllocate(
+        currentStart.id,
+        'para'
+      )
       if (
         currentStart.id !== nextId ||
         currentStart.text.trim() !== formatContentStartMarker(nextId)
@@ -417,7 +422,6 @@ export class MarkerNormalizationVisitor {
     const envName = type === 'figure' ? 'figure\\*?' : 'table\\*?'
     const changes: MarkerNormalizationChange[] = []
     const typedRegions = this.contentRegions.filter(region => region.type === type)
-    const existingMarkerAllocator = createComposerShortIdAllocator(this.reservedIds)
     let currentStart: BlockMarkerLine | null = null
 
     for (const line of this.lines) {
@@ -456,7 +460,7 @@ export class MarkerNormalizationVisitor {
         continue
       }
 
-      const nextId = existingMarkerAllocator.claimOrAllocate(
+      const nextId = this.markerIdAllocator.claimOrAllocate(
         getComposerShortIdPrefix(currentStart.id ?? '') === prefix
           ? currentStart.id
           : null,
@@ -485,10 +489,9 @@ export class MarkerNormalizationVisitor {
       currentStart = null
     }
 
-    const missingMarkerAllocator = createComposerShortIdAllocator([
-      ...this.reservedIds,
-      ...typedRegions.map(region => region.id),
-    ])
+    for (const region of typedRegions) {
+      this.markerIdAllocator.reserve(region.id)
+    }
 
     for (const environment of findCompleteUncommentedLatexEnvironments(
       this.text,
@@ -516,7 +519,7 @@ export class MarkerNormalizationVisitor {
       const endMarker = parseBlockEnvironmentEndMarker(nextLine)
       if (startMarker?.type === type && endMarker?.type === type) continue
 
-      const id = missingMarkerAllocator.allocate(prefix)
+      const id = this.markerIdAllocator.allocate(prefix)
       changes.push({
         from,
         insert: `${formatBlockEnvironmentStartMarker(id, type)}\n`,
@@ -536,7 +539,6 @@ export class MarkerNormalizationVisitor {
       this.sectionMarkers.map(marker => [marker.from, marker])
     )
     const attachedMarkerStarts = new Set<number>()
-    const allocator = createComposerShortIdAllocator(this.reservedIds)
 
     for (const section of this.sections) {
       const sectionLineEnd = getLineEnd(this.text, section.to)
@@ -545,7 +547,10 @@ export class MarkerNormalizationVisitor {
       const marker = markersByLineStart.get(insertionPoint)
       const currentId = marker?.id
       const kind = getSectionMarkerKind(section.level)
-      const nextId = allocator.claimOrAllocate(currentId ?? section.id, kind)
+      const nextId = this.markerIdAllocator.claimOrAllocate(
+        currentId ?? section.id,
+        kind
+      )
 
       if (!marker) {
         changes.push({
@@ -591,7 +596,6 @@ export class MarkerNormalizationVisitor {
       )
     )
     const attachedMarkerStarts = new Set<number>()
-    const allocator = createComposerShortIdAllocator(this.reservedIds)
 
     for (const commandLine of this.includeCommands) {
       const matchedDoc = commandLine.resolvedPath
@@ -600,7 +604,7 @@ export class MarkerNormalizationVisitor {
       if (!matchedDoc) continue
 
       const currentId = commandLine.marker?.id
-      const nextId = allocator.claimOrAllocate(
+      const nextId = this.markerIdAllocator.claimOrAllocate(
         currentId ?? matchedDoc.includeMarkerId,
         'file'
       )

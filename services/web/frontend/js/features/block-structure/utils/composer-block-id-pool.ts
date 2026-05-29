@@ -19,6 +19,19 @@ const PREFIXES: ComposerShortIdPrefix[] = [
 
 const ID_PATTERN = /^(file|sec|subsec|subsubsec|para|fig|tbl)([1-9][0-9]*)$/
 
+export interface ComposerShortIdAllocator {
+  claim(
+    id: string | null | undefined,
+    prefix: ComposerShortIdPrefix
+  ): string | null
+  allocate(prefix: ComposerShortIdPrefix): string
+  claimOrAllocate(
+    id: string | null | undefined,
+    prefix: ComposerShortIdPrefix
+  ): string
+  reserve(id: string | null | undefined): void
+}
+
 export function getComposerShortIdPrefix(id: string) {
   return id.match(ID_PATTERN)?.[1] as ComposerShortIdPrefix | undefined
 }
@@ -30,18 +43,26 @@ export function isComposerShortIdForPrefix(
   return Boolean(id?.match(ID_PATTERN)?.[1] === prefix)
 }
 
-export function createComposerShortIdAllocator(initialUsedIds: Iterable<string>) {
+export function createComposerShortIdAllocator(
+  initialUsedIds: Iterable<string>
+): ComposerShortIdAllocator {
   const used = new Set<string>()
   const usedNumbers = new Map<ComposerShortIdPrefix, Set<number>>(
     PREFIXES.map(prefix => [prefix, new Set<number>()])
   )
 
-  for (const id of initialUsedIds) {
+  const reserve = (id: string | null | undefined) => {
+    if (!id) return
     const match = id.match(ID_PATTERN)
-    if (!match) continue
+    if (!match || used.has(id)) return
+
     const prefix = match[1] as ComposerShortIdPrefix
     used.add(id)
     usedNumbers.get(prefix)?.add(Number(match[2]))
+  }
+
+  for (const id of initialUsedIds) {
+    reserve(id)
   }
 
   const claim = (id: string | null | undefined, prefix: ComposerShortIdPrefix) => {
@@ -74,6 +95,7 @@ export function createComposerShortIdAllocator(initialUsedIds: Iterable<string>)
     claimOrAllocate(id: string | null | undefined, prefix: ComposerShortIdPrefix) {
       return claim(id, prefix) ?? allocate(prefix)
     },
+    reserve,
   }
 }
 
