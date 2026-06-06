@@ -30,7 +30,7 @@ describe('ConnectedUsersManager', function () {
     }
     ctx.rClient = {
       auth() {},
-      getdel: sinon.stub(),
+      eval: sinon.stub(),
       scard: sinon.stub(),
       set: sinon.stub(),
       setex: sinon.stub(),
@@ -458,13 +458,15 @@ describe('ConnectedUsersManager', function () {
       it('should clear the projectNotEmptySince key when empty and skip metric if not set', async function (ctx) {
         await new Promise((resolve, reject) => {
           ctx.rClient.exec.yields(null, [1, 0])
-          ctx.rClient.getdel.yields(null, '')
+          ctx.rClient.eval.yields(null, '')
           ctx.ConnectedUsersManager.markUserAsDisconnected(
             ctx.project_id,
             ctx.client_id,
             err => {
               if (err) return reject(err)
-              expect(ctx.rClient.getdel).to.have.been.calledWith(
+              expect(ctx.rClient.eval).to.have.been.calledWith(
+                sinon.match.string,
+                1,
                 `projectNotEmptySince:{${ctx.project_id}}`
               )
               expect(ctx.Metrics.histogram).to.not.have.been.called
@@ -477,13 +479,15 @@ describe('ConnectedUsersManager', function () {
         await new Promise((resolve, reject) => {
           ctx.rClient.exec.onFirstCall().yields(null, [1, 0])
           tk.freeze(1_234_000)
-          ctx.rClient.getdel.yields(null, '1230')
+          ctx.rClient.eval.yields(null, '1230')
           ctx.ConnectedUsersManager.markUserAsDisconnected(
             ctx.project_id,
             ctx.client_id,
             err => {
               if (err) return reject(err)
-              expect(ctx.rClient.getdel).to.have.been.calledWith(
+              expect(ctx.rClient.eval).to.have.been.calledWith(
+                sinon.match.string,
+                1,
                 `projectNotEmptySince:{${ctx.project_id}}`
               )
               expect(ctx.Metrics.histogram).to.have.been.calledWith(

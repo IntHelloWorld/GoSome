@@ -7,6 +7,10 @@ import OLButton from '@/shared/components/ol/ol-button'
 import OLNotification from '@/shared/components/ol/ol-notification'
 import { FullSizeLoadingSpinner } from '@/shared/components/loading-spinner'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
+import {
+  type FigureModalInsertData,
+  FigureModalSource,
+} from '@/features/source-editor/components/figure-modal/figure-modal-context'
 import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
@@ -40,6 +44,12 @@ type DraftComposerBlock = ComposerBlock & {
 }
 
 function getInsertIdPrefix(blockType: ComposerInsertBlockType) {
+  if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
+    return 'fig'
+  }
+  if (blockType === COMPOSER_BLOCK_TYPE.TABLE) {
+    return 'tbl'
+  }
   if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
     return 'subsec'
   }
@@ -60,6 +70,15 @@ function getSectionLevel(blockType: ComposerInsertBlockType) {
     return 5
   }
   return 3
+}
+
+type ComposerInsertBlockPayload = {
+  figureSource?: FigureModalSource
+  figure?: FigureModalInsertData
+  table?: {
+    columns: number
+    rows: number
+  }
 }
 
 function ComposerEditor() {
@@ -315,8 +334,30 @@ function ComposerEditor() {
   const createDraftBlock = (
     targetBlock: ComposerBlock,
     position: 'before' | 'after',
-    blockType: ComposerInsertBlockType
+    blockType: ComposerInsertBlockType,
+    payload?: ComposerInsertBlockPayload
   ) => {
+    if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
+      window.dispatchEvent(
+        new CustomEvent('figure-modal:open', {
+          detail: {
+            source: payload?.figureSource ?? FigureModalSource.FILE_UPLOAD,
+            onInsert: (figure: FigureModalInsertData) => {
+              void insertEnvironmentBlock(targetBlock, position, blockType, {
+                figure,
+              })
+            },
+          },
+        })
+      )
+      return
+    }
+
+    if (blockType === COMPOSER_BLOCK_TYPE.TABLE) {
+      void insertEnvironmentBlock(targetBlock, position, blockType, payload)
+      return
+    }
+
     const insertsInsideFile =
       isComposerFileBlock(targetBlock) && targetBlock.sourceLinks.length === 0
     const parentId = insertsInsideFile
@@ -373,6 +414,39 @@ function ComposerEditor() {
     } as DraftComposerBlock
 
     setDraftBlock(block)
+  }
+
+  const insertEnvironmentBlock = async (
+    targetBlock: ComposerBlock,
+    position: 'before' | 'after',
+    blockType:
+      | typeof COMPOSER_BLOCK_TYPE.FIGURE
+      | typeof COMPOSER_BLOCK_TYPE.TABLE,
+    payload?: ComposerInsertBlockPayload
+  ) => {
+    if (!composerDocument) {
+      return
+    }
+
+    const allocator = createComposerShortIdAllocator(
+      Object.values(composerDocument.blocks).map(block => block.identity.id)
+    )
+    const sourceId = allocator.allocate(getInsertIdPrefix(blockType))
+    const caption =
+      blockType === COMPOSER_BLOCK_TYPE.FIGURE
+        ? 'Enter Caption'
+        : 'Caption'
+
+    await dispatchComposerCommand({
+      type: 'insert-block',
+      targetBlockId: targetBlock.id,
+      position,
+      blockType,
+      sourceId,
+      content: caption,
+      figure: payload?.figure,
+      table: payload?.table,
+    })
   }
 
   const handleCancelDraftBlock = () => {

@@ -17,33 +17,42 @@ export const FigureModalSourcePicker: FC = () => {
   } = getMeta('ol-ExposedSettings')
 
   const { write } = usePermissionsContext()
+  const { onInsert } = useFigureModalContext()
 
   return (
     <div className="figure-modal-source-button-grid">
       {write && (
         <FigureModalSourceButton
           type={FigureModalSource.FILE_UPLOAD}
-          title={t('replace_from_computer')}
+          title={
+            onInsert ? t('upload_from_computer') : t('replace_from_computer')
+          }
           icon="upload"
         />
       )}
       <FigureModalSourceButton
         type={FigureModalSource.FILE_TREE}
-        title={t('replace_from_project_files')}
+        title={
+          onInsert ? t('from_project_files') : t('replace_from_project_files')
+        }
         icon="inbox"
       />
       {write &&
         (hasLinkedProjectFileFeature || hasLinkedProjectOutputFileFeature) && (
           <FigureModalSourceButton
             type={FigureModalSource.OTHER_PROJECT}
-            title={t('replace_from_another_project')}
+            title={
+              onInsert
+                ? t('from_another_project')
+                : t('replace_from_another_project')
+            }
             icon="folder_open"
           />
         )}
       {write && hasLinkUrlFeature && (
         <FigureModalSourceButton
           type={FigureModalSource.FROM_URL}
-          title={t('replace_from_url')}
+          title={onInsert ? t('from_url') : t('replace_from_url')}
           icon="public"
         />
       )}

@@ -194,11 +194,11 @@ export function useComposerSourceDocuments(params: {
       }
 
       await waitForDocumentClean(activeDocument)
+      clearProjectSourceDocumentCache(projectId, docId)
       await openDocWithId(docId, {
         gotoOffset: offset ?? 0,
         forceReopen: true,
       })
-      clearProjectSourceDocumentCache(projectId, docId)
     },
     [currentDocumentRef, openDocWithId, projectId]
   )
@@ -282,7 +282,6 @@ export function useComposerSourceDocuments(params: {
   const waitForDocsSaved = useCallback(
     async (
       docIds: string[],
-      expectedTexts?: Map<string, string>,
       timeoutMs = SOURCE_DOC_SAVE_TIMEOUT_MS
     ) => {
       const pendingDocIds = new Set(docIds.filter(Boolean))
@@ -292,7 +291,6 @@ export function useComposerSourceDocuments(params: {
 
       const startedAt = Date.now()
       await sleep(0)
-      const verifiedDocIds = new Set<string>()
 
       while (pendingDocIds.size > 0) {
         for (const docId of Array.from(pendingDocIds)) {
@@ -303,34 +301,6 @@ export function useComposerSourceDocuments(params: {
             .some(doc => doc.doc_id === docId)
 
           if (document?.hasBufferedOps() || isUnsaved) {
-            continue
-          }
-
-          const expectedText = expectedTexts?.get(docId)
-          if (expectedText !== undefined && !verifiedDocIds.has(docId)) {
-            if (document?.getSnapshot() === expectedText) {
-              verifiedDocIds.add(docId)
-            } else {
-              try {
-                const savedDoc = await fetchProjectSourceDocumentFresh(
-                  projectId,
-                  docId
-                )
-                if (savedDoc.content !== expectedText) {
-                  continue
-                }
-                verifiedDocIds.add(docId)
-              } catch (error) {
-                console.warn(
-                  '[ComposerSourceSync] Failed to verify saved source document:',
-                  error
-                )
-                continue
-              }
-            }
-          }
-
-          if (expectedText !== undefined && !verifiedDocIds.has(docId)) {
             continue
           }
 

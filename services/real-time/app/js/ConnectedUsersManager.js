@@ -13,6 +13,13 @@ const FOUR_DAYS_IN_S = ONE_DAY_IN_S * 4
 
 const USER_TIMEOUT_IN_S = ONE_HOUR_IN_S / 4
 const REFRESH_TIMEOUT_IN_S = 10 // only show clients which have responded to a refresh request in the last 10 seconds
+const GET_AND_DELETE_SCRIPT = `
+local value = redis.call("GET", KEYS[1])
+if value then
+  redis.call("DEL", KEYS[1])
+end
+return value
+`
 
 function recordProjectNotEmptySinceMetric(res, status) {
   const diff = Date.now() / 1000 - parseInt(res, 10)
@@ -26,6 +33,10 @@ function recordProjectNotEmptySinceMetric(res, status) {
     30 * ONE_DAY_IN_S,
   ]
   Metrics.histogram('project_not_empty_since', diff, BUCKETS, { status })
+}
+
+function getAndDelete(key, callback) {
+  rclient.eval(GET_AND_DELETE_SCRIPT, 1, key, callback)
 }
 
 export default {
@@ -151,7 +162,7 @@ export default {
         status,
       })
       if (status === 'empty') {
-        rclient.getdel(Keys.projectNotEmptySince({ projectId }), (err, res) => {
+        getAndDelete(Keys.projectNotEmptySince({ projectId }), (err, res) => {
           if (err) {
             logger.warn(
               { err, projectId },

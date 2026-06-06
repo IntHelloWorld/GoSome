@@ -12,6 +12,14 @@ export enum FigureModalSource {
 }
 /* eslint-enable no-unused-vars */
 
+export type FigureModalInsertData = {
+  path: string
+  isSvg: boolean
+  width: number | undefined
+  includeCaption: boolean
+  includeLabel: boolean
+}
+
 type FigureModalState = {
   source: FigureModalSource
   helpShown: boolean
@@ -23,6 +31,7 @@ type FigureModalState = {
   error?: string
   pastedImageData?: PastedImageData
   selectedItemId?: string
+  onInsert?: (data: FigureModalInsertData) => void | Promise<void>
 }
 
 type FigureModalStateUpdate = Partial<FigureModalState>
@@ -57,6 +66,7 @@ const reducer = (prev: FigureModalState, action: Partial<FigureModalState>) => {
       helpShown: false,
       sourcePickerShown: false,
       getPath: undefined,
+      onInsert: undefined,
       error: undefined,
       pastedImageData: undefined,
       ...action,

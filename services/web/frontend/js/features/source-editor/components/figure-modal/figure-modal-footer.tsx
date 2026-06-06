@@ -62,7 +62,13 @@ const FigureModalAction: FC<{
   onDelete: () => void
 }> = ({ onInsert, onDelete }) => {
   const { t } = useTranslation()
-  const { helpShown, getPath, source, sourcePickerShown } =
+  const {
+    helpShown,
+    getPath,
+    source,
+    sourcePickerShown,
+    onInsert: customOnInsert,
+  } =
     useFigureModalContext()
 
   if (helpShown) {
@@ -70,6 +76,10 @@ const FigureModalAction: FC<{
   }
 
   if (sourcePickerShown) {
+    if (customOnInsert) {
+      return null
+    }
+
     return (
       <OLButton variant="danger" onClick={onDelete}>
         {t('delete_figure')}

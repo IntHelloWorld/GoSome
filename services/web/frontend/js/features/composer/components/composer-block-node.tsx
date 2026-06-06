@@ -8,6 +8,7 @@ import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import MaterialIcon from '@/shared/components/material-icon'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
+import { FigureModalSource } from '@/features/source-editor/components/figure-modal/figure-modal-context'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
 import { getComposerOverviewBlockTargetId } from '@/features/schema-panel/utils/composer-overview-sync'
 import { useFigurePreviewOpener } from '@/features/schema-panel/hooks/use-figure-preview-opener'
@@ -22,12 +23,25 @@ import {
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { getComposerBlockIcon } from '../utils/composer-block-icons'
+import { TableInserterDropdown } from '@/features/source-editor/components/toolbar/table-inserter-dropdown'
+import getMeta from '@/utils/meta'
+import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
 
 export type ComposerInsertBlockType =
   | typeof COMPOSER_BLOCK_TYPE.SECTION
   | typeof COMPOSER_BLOCK_TYPE.SUBSECTION
   | typeof COMPOSER_BLOCK_TYPE.SUBSUBSECTION
   | typeof COMPOSER_BLOCK_TYPE.PARAGRAPH
+  | typeof COMPOSER_BLOCK_TYPE.FIGURE
+  | typeof COMPOSER_BLOCK_TYPE.TABLE
+
+export type ComposerInsertBlockPayload = {
+  figureSource?: FigureModalSource
+  table?: {
+    columns: number
+    rows: number
+  }
+}
 
 interface ComposerBlockNodeProps {
   block: ComposerBlock
@@ -43,7 +57,8 @@ interface ComposerBlockNodeProps {
   onInsertBlock: (
     targetBlock: ComposerBlock,
     position: 'before' | 'after',
-    blockType: ComposerInsertBlockType
+    blockType: ComposerInsertBlockType,
+    payload?: ComposerInsertBlockPayload
   ) => void
   isDraft?: boolean
   autoFocus?: boolean
@@ -132,6 +147,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   onDrop,
 }) => {
   const { t } = useTranslation()
+  const { write } = usePermissionsContext()
   const [isFocused, setIsFocused] = useState(false)
   const [draftValue, setDraftValue] = useState('')
   const [insertMenu, setInsertMenu] = useState<'before' | 'after' | null>(null)
@@ -166,6 +182,11 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       ? block.imagePaths?.[0]
       : undefined
   const syncTargetId = getComposerOverviewBlockTargetId(block)
+  const {
+    hasLinkedProjectFileFeature,
+    hasLinkedProjectOutputFileFeature,
+    hasLinkUrlFeature,
+  } = getMeta('ol-ExposedSettings')
   const insertOptions: Array<{
     type: ComposerInsertBlockType
     label: string
@@ -174,6 +195,43 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     { type: COMPOSER_BLOCK_TYPE.SUBSECTION, label: 'Subsection' },
     { type: COMPOSER_BLOCK_TYPE.SUBSUBSECTION, label: 'Subsubsection' },
     { type: COMPOSER_BLOCK_TYPE.PARAGRAPH, label: 'Paragraph' },
+    { type: COMPOSER_BLOCK_TYPE.FIGURE, label: 'Figure' },
+    { type: COMPOSER_BLOCK_TYPE.TABLE, label: 'Table' },
+  ]
+  const figureSourceOptions = [
+    ...(write
+      ? [
+          {
+            source: FigureModalSource.FILE_UPLOAD,
+            label: t('upload_from_computer'),
+            icon: 'upload',
+          },
+        ]
+      : []),
+    {
+      source: FigureModalSource.FILE_TREE,
+      label: t('from_project_files'),
+      icon: 'inbox',
+    },
+    ...(write &&
+    (hasLinkedProjectFileFeature || hasLinkedProjectOutputFileFeature)
+      ? [
+          {
+            source: FigureModalSource.OTHER_PROJECT,
+            label: t('from_another_project'),
+            icon: 'folder_open',
+          },
+        ]
+      : []),
+    ...(write && hasLinkUrlFeature
+      ? [
+          {
+            source: FigureModalSource.FROM_URL,
+            label: t('from_url'),
+            icon: 'public',
+          },
+        ]
+      : []),
   ]
 
   useEffect(() => {
@@ -520,8 +578,38 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
 
   const handleInsertOptionClick = useCallback(
     (position: 'before' | 'after', blockType: ComposerInsertBlockType) => {
+      if (
+        blockType === COMPOSER_BLOCK_TYPE.FIGURE ||
+        blockType === COMPOSER_BLOCK_TYPE.TABLE
+      ) {
+        return
+      }
+
       closeInsertMenu()
       onInsertBlock(block, position, blockType)
+    },
+    [block, closeInsertMenu, onInsertBlock]
+  )
+
+  const handleFigureSourceSelected = useCallback(
+    (
+      position: 'before' | 'after',
+      figureSource: FigureModalSource
+    ) => {
+      closeInsertMenu()
+      onInsertBlock(block, position, COMPOSER_BLOCK_TYPE.FIGURE, {
+        figureSource,
+      })
+    },
+    [block, closeInsertMenu, onInsertBlock]
+  )
+
+  const handleTableSizeSelected = useCallback(
+    (position: 'before' | 'after', columns: number, rows: number) => {
+      closeInsertMenu()
+      onInsertBlock(block, position, COMPOSER_BLOCK_TYPE.TABLE, {
+        table: { columns, rows },
+      })
     },
     [block, closeInsertMenu, onInsertBlock]
   )
@@ -546,6 +634,104 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       ? Math.max(depth, Math.max(1, block.sectionLevel - 2))
       : depth
   const indentGuides = Array.from({ length: visualDepth }, (_, index) => index)
+  const renderInsertOptions = (position: 'before' | 'after') =>
+    insertOptions.map(option => {
+      const isFigure = option.type === COMPOSER_BLOCK_TYPE.FIGURE
+      const isTable = option.type === COMPOSER_BLOCK_TYPE.TABLE
+
+      return (
+        <React.Fragment key={option.type}>
+          <span
+            role="button"
+            tabIndex={0}
+            className={classnames('composer-block-node__insert-option', {
+              'composer-block-node__insert-option--submenu': isFigure || isTable,
+            })}
+            onClick={event => {
+              event.preventDefault()
+              event.stopPropagation()
+              handleInsertOptionClick(position, option.type)
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') {
+                return
+              }
+              event.preventDefault()
+              event.stopPropagation()
+              handleInsertOptionClick(position, option.type)
+            }}
+          >
+            <MaterialIcon
+              type={getComposerBlockIcon(option.type)}
+              className="composer-block-node__insert-option-icon composer-block-node__type-icon"
+            />
+            <span>{option.label}</span>
+            {isFigure && (
+              <>
+                <MaterialIcon
+                  type="chevron_right"
+                  className="composer-block-node__insert-option-chevron"
+                />
+                <span className="composer-block-node__figure-submenu">
+                  {figureSourceOptions.map(sourceOption => (
+                    <span
+                      key={sourceOption.source}
+                      role="button"
+                      tabIndex={0}
+                      className="composer-block-node__insert-option"
+                      onClick={event => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        handleFigureSourceSelected(
+                          position,
+                          sourceOption.source
+                        )
+                      }}
+                      onKeyDown={event => {
+                        if (event.key !== 'Enter' && event.key !== ' ') {
+                          return
+                        }
+                        event.preventDefault()
+                        event.stopPropagation()
+                        handleFigureSourceSelected(
+                          position,
+                          sourceOption.source
+                        )
+                      }}
+                    >
+                      <MaterialIcon
+                        type={sourceOption.icon}
+                        className="composer-block-node__insert-option-icon composer-block-node__type-icon"
+                      />
+                      <span>{sourceOption.label}</span>
+                    </span>
+                  ))}
+                </span>
+              </>
+            )}
+            {isTable && (
+              <>
+                <MaterialIcon
+                  type="chevron_right"
+                  className="composer-block-node__insert-option-chevron"
+                />
+                <span
+                  className="composer-block-node__table-picker"
+                  onClick={event => event.stopPropagation()}
+                  onMouseDown={event => event.stopPropagation()}
+                >
+                  <TableInserterDropdown
+                    onSizeSelected={(columns, rows) =>
+                      handleTableSizeSelected(position, columns, rows)
+                    }
+                  />
+                </span>
+              </>
+            )}
+          </span>
+        </React.Fragment>
+      )
+    })
 
   return (
     <div
@@ -557,6 +743,8 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         'composer-block-node--dragging': isDragSource,
         'composer-block-node--drag-active': isDragActive,
         'composer-block-node--insert-menu-open': Boolean(insertMenu),
+        'composer-block-node--drop-before-sibling':
+          dropIndicator === 'before-sibling',
         'composer-block-node--drop-after-sibling':
           dropIndicator === 'after-sibling',
         'composer-block-node--drop-first-child': dropIndicator === 'first-child',
@@ -597,33 +785,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
                   `composer-block-node__insert-menu--${insertMenuPlacement}`
                 )}
               >
-                {insertOptions.map(option => (
-                  <span
-                    key={option.type}
-                    role="button"
-                    tabIndex={0}
-                    className="composer-block-node__insert-option"
-                    onClick={event => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      handleInsertOptionClick('before', option.type)
-                    }}
-                    onKeyDown={event => {
-                      if (event.key !== 'Enter' && event.key !== ' ') {
-                        return
-                      }
-                      event.preventDefault()
-                      event.stopPropagation()
-                      handleInsertOptionClick('before', option.type)
-                    }}
-                  >
-                    <MaterialIcon
-                      type={getComposerBlockIcon(option.type)}
-                      className="composer-block-node__insert-option-icon composer-block-node__type-icon"
-                    />
-                    <span>{option.label}</span>
-                  </span>
-                ))}
+                {renderInsertOptions('before')}
               </span>
             )}
           </button>
@@ -650,33 +812,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
                   `composer-block-node__insert-menu--${insertMenuPlacement}`
                 )}
               >
-                {insertOptions.map(option => (
-                  <span
-                    key={option.type}
-                    role="button"
-                    tabIndex={0}
-                    className="composer-block-node__insert-option"
-                    onClick={event => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      handleInsertOptionClick('after', option.type)
-                    }}
-                    onKeyDown={event => {
-                      if (event.key !== 'Enter' && event.key !== ' ') {
-                        return
-                      }
-                      event.preventDefault()
-                      event.stopPropagation()
-                      handleInsertOptionClick('after', option.type)
-                    }}
-                  >
-                    <MaterialIcon
-                      type={getComposerBlockIcon(option.type)}
-                      className="composer-block-node__insert-option-icon composer-block-node__type-icon"
-                    />
-                    <span>{option.label}</span>
-                  </span>
-                ))}
+                {renderInsertOptions('after')}
               </span>
             )}
           </button>

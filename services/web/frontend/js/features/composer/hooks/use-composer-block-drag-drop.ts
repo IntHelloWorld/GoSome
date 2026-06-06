@@ -92,45 +92,67 @@ export function useComposerBlockDragDrop({
   }, [dragState])
 
   const getDropSlot = useCallback(
-    (block: ComposerBlock, element: HTMLDivElement, clientX: number) => {
+    (
+      block: ComposerBlock,
+      element: HTMLDivElement,
+      clientX: number,
+      clientY: number
+    ) => {
+      const rect = element.getBoundingClientRect()
       if (!canTargetAcceptFirstChild(block)) {
-        return 'after-sibling' as const
+        return clientY < rect.top + rect.height / 2
+          ? 'before-sibling'
+          : 'after-sibling'
       }
 
-      const rect = element.getBoundingClientRect()
       const paddingLeft = Number.parseFloat(
         window.getComputedStyle(element).paddingLeft || '0'
       )
       const firstChildThreshold = rect.left + paddingLeft + 12
 
-      return clientX >= firstChildThreshold ? 'first-child' : 'after-sibling'
+      if (clientX >= firstChildThreshold) {
+        return 'first-child'
+      }
+
+      return clientY < rect.top + rect.height / 2
+        ? 'before-sibling'
+        : 'after-sibling'
     },
     []
   )
+
+  const getFallbackSlots = useCallback((preferredSlot: ComposerBlockMoveSlot) => {
+    if (preferredSlot === 'first-child') {
+      return ['after-sibling', 'before-sibling'] as const
+    }
+
+    return preferredSlot === 'before-sibling'
+      ? (['after-sibling', 'first-child'] as const)
+      : (['before-sibling', 'first-child'] as const)
+  }, [])
 
   const resolveDropSlot = useCallback(
     (
       draggedBlock: ComposerBlock,
       targetBlock: ComposerBlock,
       element: HTMLDivElement,
-      clientX: number
+      clientX: number,
+      clientY: number
     ) => {
-      const preferredSlot = getDropSlot(targetBlock, element, clientX)
+      const preferredSlot = getDropSlot(targetBlock, element, clientX, clientY)
       if (canMoveBlock(document, draggedBlock, targetBlock, preferredSlot)) {
         return preferredSlot
       }
 
-      if (!canTargetAcceptFirstChild(targetBlock)) {
-        return null
+      for (const fallbackSlot of getFallbackSlots(preferredSlot)) {
+        if (canMoveBlock(document, draggedBlock, targetBlock, fallbackSlot)) {
+          return fallbackSlot
+        }
       }
 
-      const fallbackSlot =
-        preferredSlot === 'first-child' ? 'after-sibling' : 'first-child'
-      return canMoveBlock(document, draggedBlock, targetBlock, fallbackSlot)
-        ? fallbackSlot
-        : null
+      return null
     },
-    [document, getDropSlot]
+    [document, getDropSlot, getFallbackSlots]
   )
 
   const clearInvalidDropTarget = useCallback((sessionId: number) => {
@@ -215,7 +237,8 @@ export function useComposerBlockDragDrop({
         draggedBlock,
         block,
         event.currentTarget,
-        event.clientX
+        event.clientX,
+        event.clientY
       )
 
       if (!slot) {
@@ -269,7 +292,8 @@ export function useComposerBlockDragDrop({
         draggedBlock,
         block,
         event.currentTarget,
-        event.clientX
+        event.clientX,
+        event.clientY
       )
 
       if (!slot) {

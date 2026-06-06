@@ -9,6 +9,7 @@ import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel
 import { ComposerBlockDragLayer } from './composer-block-drag-layer'
 import {
   ComposerBlockNode,
+  type ComposerInsertBlockPayload,
   type ComposerInsertBlockType,
 } from './composer-block-node'
 import {
@@ -40,7 +41,8 @@ interface ComposerBlockTreeProps {
   onInsertBlock: (
     targetBlock: ComposerBlock,
     position: 'before' | 'after',
-    blockType: ComposerInsertBlockType
+    blockType: ComposerInsertBlockType,
+    payload?: ComposerInsertBlockPayload
   ) => void
   onCommitDraftBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onCancelDraftBlock: () => void

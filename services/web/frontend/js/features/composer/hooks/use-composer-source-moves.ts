@@ -201,11 +201,11 @@ export function useComposerSourceMoves(params: {
     docId: string,
     offset?: number
   ) => Promise<ComposerSourceDocumentAccess>
-  refreshVisibleSourceDocument: (docId: string, offset?: number) => Promise<void>
-  waitForDocsSaved: (
-    docIds: string[],
-    expectedTexts?: Map<string, string>
+  refreshVisibleSourceDocument: (
+    docId: string,
+    offset?: number
   ) => Promise<void>
+  waitForDocsSaved: (docIds: string[]) => Promise<void>
 }) {
   const {
     composerDocumentRef,
@@ -457,11 +457,11 @@ export function useComposerSourceMoves(params: {
       await postSourceOps(plan.moveId, [
         { docId: plan.source.docId, version: sourceVersion, op },
       ])
-      await refreshVisibleSourceDocument(plan.source.docId, plan.target.insertAt)
-      await waitForDocsSaved(
-        [plan.source.docId],
-        new Map([[plan.source.docId, finalDocText]])
+      await refreshVisibleSourceDocument(
+        plan.source.docId,
+        plan.target.insertAt
       )
+      await waitForDocsSaved([plan.source.docId])
       return true
     },
     [
@@ -518,19 +518,15 @@ export function useComposerSourceMoves(params: {
         return { needsStructureRefetch: false }
       }
       await postSourceOps(plan.moveId, ops)
-      await refreshVisibleSourceDocument(plan.source.docId, plan.source.range.from)
-      await refreshVisibleSourceDocument(plan.target.docId, plan.target.insertAt)
-      await waitForDocsSaved(
-        ops.map(item => item.docId),
-        new Map(
-          ops.map(item => [
-            item.docId,
-            item.docId === plan.source.docId
-              ? removal.nextDocText
-              : finalTargetDocText,
-          ])
-        )
+      await refreshVisibleSourceDocument(
+        plan.source.docId,
+        plan.source.range.from
       )
+      await refreshVisibleSourceDocument(
+        plan.target.docId,
+        plan.target.insertAt
+      )
+      await waitForDocsSaved(ops.map(item => item.docId))
       return {
         needsStructureRefetch: true,
       }

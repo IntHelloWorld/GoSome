@@ -24,6 +24,8 @@ import {
   findSectionHeaderDeletionRange,
 } from '../utils/composer-source-ranges'
 import {
+  formatBlockEnvironmentEndMarker,
+  formatBlockEnvironmentStartMarker,
   formatContentEndMarker,
   formatContentStartMarker,
   formatSectionMarker,
@@ -52,6 +54,17 @@ export type ComposerSourceMutation =
       blockType: ComposerBlockType
       sourceId: string
       content: string
+      figure?: {
+        path: string
+        isSvg: boolean
+        width: number | undefined
+        includeCaption: boolean
+        includeLabel: boolean
+      }
+      table?: {
+        columns: number
+        rows: number
+      }
     }
 
 export interface ComposerMutationResult {
@@ -102,7 +115,10 @@ function getInsertedSectionSource(params: {
 export function useComposerSourceMutations(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
   deleteSummaryInDoc: (docId: string, paragraphId: string) => Promise<void>
-  refreshVisibleSourceDocument: (docId: string, offset?: number) => Promise<void>
+  refreshVisibleSourceDocument: (
+    docId: string,
+    offset?: number
+  ) => Promise<void>
   resolveLatestBlockSourceAccess: (
     block: ComposerBlock
   ) => Promise<ResolvedBlockSourceAccess>
@@ -110,10 +126,7 @@ export function useComposerSourceMutations(params: {
     docId: string,
     offset?: number
   ) => Promise<ComposerSourceDocumentAccess>
-  waitForDocsSaved: (
-    docIds: string[],
-    expectedTexts?: Map<string, string>
-  ) => Promise<void>
+  waitForDocsSaved: (docIds: string[]) => Promise<void>
 }) {
   const {
     composerDocumentRef,
@@ -172,6 +185,59 @@ export function useComposerSourceMutations(params: {
           formatContentStartMarker(mutation.sourceId),
           '',
           formatContentEndMarker(mutation.sourceId),
+        ].join('\n')
+      }
+
+      if (mutation.blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
+        if (!mutation.figure) {
+          throw new Error('Cannot insert figure without figure data.')
+        }
+
+        const widthArgument =
+          mutation.figure.width !== undefined
+            ? `[width=${mutation.figure.width}\\linewidth]`
+            : ''
+        const caption = mutation.figure.includeCaption
+          ? `\n\t\\caption{${mutation.content || 'Enter Caption'}}`
+          : ''
+        const label = mutation.figure.includeLabel
+          ? '\n\t\\label{fig:placeholder}'
+          : ''
+        const graphicsCommand = mutation.figure.isSvg
+          ? 'includesvg'
+          : 'includegraphics'
+        return [
+          formatBlockEnvironmentStartMarker(mutation.sourceId, 'figure'),
+          '\\begin{figure}',
+          '\t\\centering',
+          `\t\\${graphicsCommand}${widthArgument}{${mutation.figure.path}}${caption}${label}`,
+          '\\end{figure}',
+          formatBlockEnvironmentEndMarker(mutation.sourceId, 'figure'),
+        ].join('\n')
+      }
+
+      if (mutation.blockType === COMPOSER_BLOCK_TYPE.TABLE) {
+        if (!mutation.table) {
+          throw new Error('Cannot insert table without table dimensions.')
+        }
+
+        const columns = mutation.table.columns
+        const rows = mutation.table.rows
+        const tableRows = Array.from({ length: rows }, () =>
+          `\t\t${Array.from({ length: columns }, () => '').join(' & ')}\\\\`
+        )
+
+        return [
+          formatBlockEnvironmentStartMarker(mutation.sourceId, 'table'),
+          '\\begin{table}',
+          '\t\\centering',
+          `\t\\begin{tabular}{${'c'.repeat(columns)}}`,
+          ...tableRows,
+          '\t\\end{tabular}',
+          `\t\\caption{${mutation.content || 'Caption'}}`,
+          '\t\\label{tab:placeholder}',
+          '\\end{table}',
+          formatBlockEnvironmentEndMarker(mutation.sourceId, 'table'),
         ].join('\n')
       }
 
@@ -287,10 +353,7 @@ export function useComposerSourceMutations(params: {
           op
         )
         await refreshVisibleSourceDocument(range.docId, insertAt)
-        await waitForDocsSaved(
-          [range.docId],
-          new Map([[range.docId, nextDocText]])
-        )
+        await waitForDocsSaved([range.docId])
 
         const insertedRange =
           mutation.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH
@@ -347,10 +410,7 @@ export function useComposerSourceMutations(params: {
           op
         )
         await refreshVisibleSourceDocument(range.docId, range.from)
-        await waitForDocsSaved(
-          [range.docId],
-          new Map([[range.docId, nextDocText]])
-        )
+        await waitForDocsSaved([range.docId])
         return {}
       }
 
@@ -375,10 +435,7 @@ export function useComposerSourceMutations(params: {
           op
         )
         await refreshVisibleSourceDocument(range.docId, range.from)
-        await waitForDocsSaved(
-          [range.docId],
-          new Map([[range.docId, nextDocText]])
-        )
+        await waitForDocsSaved([range.docId])
         return {}
       }
 
@@ -439,11 +496,11 @@ export function useComposerSourceMutations(params: {
           console.error('[ComposerSourceSync] Failed to delete summary:', error)
         }
       }
-      await refreshVisibleSourceDocument(deletionRange.docId, deletionRange.from)
-      await waitForDocsSaved(
-        [deletionRange.docId],
-        new Map([[deletionRange.docId, nextDocText]])
+      await refreshVisibleSourceDocument(
+        deletionRange.docId,
+        deletionRange.from
       )
+      await waitForDocsSaved([deletionRange.docId])
       return {
         deletedRange: deletionRange,
       }

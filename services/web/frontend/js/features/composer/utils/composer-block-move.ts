@@ -8,7 +8,10 @@ import {
   type ComposerDocument,
 } from '../types/composer'
 
-export type ComposerBlockMoveSlot = 'after-sibling' | 'first-child'
+export type ComposerBlockMoveSlot =
+  | 'before-sibling'
+  | 'after-sibling'
+  | 'first-child'
 
 export interface ComposerResolvedMoveDestination {
   parentId: string
@@ -101,7 +104,7 @@ function isSectionMoveTargetAllowed(
   const draggedLevel = getSectionLevel(draggedBlock)
   const targetLevel = getSectionLevel(targetBlock)
 
-  if (slot === 'after-sibling') {
+  if (slot === 'before-sibling' || slot === 'after-sibling') {
     if (!isComposerSectionBlock(targetBlock)) {
       return false
     }
@@ -149,7 +152,10 @@ function isFileOrLeafMoveTargetAllowed(
     return true
   }
 
-  return slot !== 'after-sibling' || !isComposerSectionBlock(targetBlock)
+  return (
+    (slot !== 'before-sibling' && slot !== 'after-sibling') ||
+    !isComposerSectionBlock(targetBlock)
+  )
 }
 
 function getDropParent(
@@ -191,7 +197,11 @@ function getMoveInsertIndex(
   }
 
   const targetIndex = parent.childIds.indexOf(targetBlock.id)
-  return targetIndex === -1 ? null : targetIndex + 1
+  if (targetIndex === -1) {
+    return null
+  }
+
+  return slot === 'before-sibling' ? targetIndex : targetIndex + 1
 }
 
 function isMoveSourceAllowed(
@@ -309,6 +319,9 @@ export function resolveMoveDestination(
       ? context.insertIndex - 1
       : context.insertIndex
   const insertIndex = Math.min(adjustedInsertIndex, siblingIds.length)
+  if (draggedBlock.parentId === parent.id && insertIndex === draggedIndex) {
+    return null
+  }
 
   return {
     parentId: parent.id,

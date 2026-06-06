@@ -7,6 +7,7 @@ import {
 } from '@/shared/components/ol/ol-modal'
 import {
   FigureModalProvider,
+  type FigureModalInsertData,
   FigureModalSource,
   useFigureModalContext,
   useFigureModalExistingFigureContext,
@@ -71,6 +72,7 @@ const FigureModalContent = () => {
     includeCaption,
     includeLabel,
     sourcePickerShown,
+    onInsert,
   } = useFigureModalContext()
 
   const listener = useCallback(
@@ -79,11 +81,17 @@ const FigureModalContent = () => {
         source: FigureModalSource
         fileId?: string
         filePath?: string
+        onInsert?: (data: FigureModalInsertData) => void | Promise<void>
+        sourcePickerShown?: boolean
       }>
       dispatch({
         source: detail.source,
         selectedItemId: detail.fileId,
         getPath: detail.filePath ? async () => detail.filePath! : undefined,
+        onInsert: detail.onInsert,
+        ...(detail.sourcePickerShown === undefined
+          ? {}
+          : { sourcePickerShown: detail.sourcePickerShown }),
       })
     },
     [dispatch]
@@ -280,6 +288,18 @@ const FigureModalContent = () => {
     // For SVG files, strip the .svg extension as \includesvg expects it without
     const insertPath = isSvg ? path.replace(/\.svg$/i, '') : path
 
+    if (onInsert) {
+      await onInsert({
+        path: insertPath,
+        isSvg,
+        width,
+        includeCaption,
+        includeLabel,
+      })
+      hide()
+      return
+    }
+
     if (figure) {
       // Updating existing figure
       const changes: ChangeSpec[] = []
@@ -309,7 +329,7 @@ const FigureModalContent = () => {
     }
 
     hide()
-  }, [getPath, view, hide, includeCaption, includeLabel, width, dispatch])
+  }, [getPath, view, hide, includeCaption, includeLabel, width, dispatch, onInsert])
 
   const onDelete = useCallback(() => {
     const figure = view.state.field<FigureData>(editFigureData, false)
@@ -350,7 +370,9 @@ const FigureModalContent = () => {
           {helpShown
             ? t('help')
             : sourcePickerShown
-              ? t('replace_figure')
+              ? onInsert
+                ? t('insert_image')
+                : t('replace_figure')
               : getTitle(source)}{' '}
         </OLModalTitle>
       </OLModalHeader>

@@ -65,6 +65,17 @@ export type ComposerCommand =
       blockType: ComposerBlockType
       sourceId: string
       content: string
+      figure?: {
+        path: string
+        isSvg: boolean
+        width: number | undefined
+        includeCaption: boolean
+        includeLabel: boolean
+      }
+      table?: {
+        columns: number
+        rows: number
+      }
     }
 
 export type ComposerCommandResult =
@@ -354,6 +365,8 @@ export function useComposerCommands({
             blockType: command.blockType,
             sourceId: command.sourceId,
             content: command.content,
+            figure: command.figure,
+            table: command.table,
           })
 
           if (
@@ -371,6 +384,7 @@ export function useComposerCommands({
             await refetchSummaries()
           }
 
+          invalidateLiveExtraction()
           normalizeCurrentDocumentMarkers()
 
           try {
@@ -454,6 +468,7 @@ export function useComposerCommands({
               ? 'delete-section-header'
               : 'delete-block',
         })
+        invalidateLiveExtraction()
         const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
         const sourceLink = currentBlock.sourceLinks[0]
         if (
@@ -474,7 +489,6 @@ export function useComposerCommands({
 
         try {
           await refetchProjectStructure()
-          invalidateLiveExtraction()
         } catch (error) {
           console.error(
             '[ComposerCommands] Failed to refetch structure after delete:',

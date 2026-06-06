@@ -91,7 +91,8 @@ export function useProjectStructure(
   )
   const dirtyParagraphIdsRef = useRef(new Set<string>())
   const [liveTick, setLiveTick] = useState(0)
-  const [liveMergeSuppressed, setLiveMergeSuppressed] = useState(false)
+  const [liveMergeSuppressed, setLiveMergeSuppressedState] = useState(false)
+  const liveMergeSuppressedRef = useRef(false)
   const normalizationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const structureRefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -137,6 +138,8 @@ export function useProjectStructure(
     projectBlockIdRegistryRef.current = new Map()
     liveStateRef.current = createEmptyLiveProjectStructureState()
     dirtyParagraphIdsRef.current.clear()
+    liveMergeSuppressedRef.current = false
+    setLiveMergeSuppressedState(false)
   }, [projectId])
 
   useEffect(() => {
@@ -146,6 +149,14 @@ export function useProjectStructure(
   const getNextGeneration = useCallback(() => {
     structureGenerationRef.current += 1
     return structureGenerationRef.current
+  }, [])
+  const setLiveMergeSuppressed = useCallback((suppressed: boolean) => {
+    liveMergeSuppressedRef.current = suppressed
+    if (suppressed && structureRefetchTimerRef.current) {
+      clearTimeout(structureRefetchTimerRef.current)
+      structureRefetchTimerRef.current = null
+    }
+    setLiveMergeSuppressedState(suppressed)
   }, [])
   const refetchStructures = useCallback(
     (generation = structureGenerationRef.current) => fetchStructures(generation),
@@ -309,6 +320,10 @@ export function useProjectStructure(
     if (!view) return
 
     const scheduleStructureRefetch = (generation = structureGenerationRef.current) => {
+      if (liveMergeSuppressedRef.current) {
+        return
+      }
+
       if (structureRefetchTimerRef.current) {
         clearTimeout(structureRefetchTimerRef.current)
       }
