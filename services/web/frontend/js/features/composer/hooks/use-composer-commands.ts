@@ -373,9 +373,12 @@ export function useComposerCommands({
             command.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
             mutationResult.insertedRange
           ) {
+            if (!mutationResult.insertedSourceId) {
+              throw new Error('Inserted paragraph source id is missing.')
+            }
             await createSummary({
               docId: mutationResult.insertedRange.docId,
-              paragraphId: command.sourceId,
+              paragraphId: mutationResult.insertedSourceId,
               summary: command.content,
               ...getInsertedParagraphSectionContext(targetBlock),
               from: mutationResult.insertedRange.from,

@@ -31,6 +31,7 @@ interface OpenDoc {
 
 interface OpenDocs {
   getDocument: (docId: string) => DocumentContainer | undefined
+  getOpenDocument: (docId: string) => DocumentContainer | undefined
   unsavedDocs: () => OpenDoc[]
 }
 
@@ -294,7 +295,11 @@ export function useComposerSourceDocuments(params: {
 
       while (pendingDocIds.size > 0) {
         for (const docId of Array.from(pendingDocIds)) {
-          const document = openDocs.getDocument(docId)
+          const activeDocument = currentDocumentRef.current
+          const document =
+            activeDocument?.doc_id === docId
+              ? activeDocument
+              : openDocs.getOpenDocument(docId)
           document?.flush()
           const isUnsaved = openDocs
             .unsavedDocs()
@@ -321,7 +326,7 @@ export function useComposerSourceDocuments(params: {
         await sleep(50)
       }
     },
-    [openDocs, projectId]
+    [currentDocumentRef, openDocs, projectId]
   )
 
   return {
