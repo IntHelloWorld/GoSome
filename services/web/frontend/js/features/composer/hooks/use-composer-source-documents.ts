@@ -90,7 +90,7 @@ export function useComposerSourceDocuments(params: {
     options?: { gotoOffset?: number; forceReopen?: boolean }
   ) => Promise<Doc | undefined>
   openDocs: OpenDocs
-  normalizeDocumentMarkers: (view: EditorView) => void
+  normalizeDocumentMarkers: (view: EditorView) => void | Promise<unknown>
 }) {
   const {
     currentDocumentRef,
@@ -106,17 +106,24 @@ export function useComposerSourceDocuments(params: {
       offset?: number
     ): Promise<ComposerSourceDocumentAccess> => {
       void offset
-      const activeDocument = currentDocumentRef.current
-      const activeView =
+      let activeDocument = currentDocumentRef.current
+      let activeView =
         activeDocument?.doc_id === docId ? activeDocument.cm6?.view : undefined
 
       if (activeView) {
+        await normalizeDocumentMarkers(activeView)
+        activeDocument = currentDocumentRef.current
+        activeView =
+          activeDocument?.doc_id === docId ? activeDocument.cm6?.view : undefined
+        if (!activeView) {
+          throw new Error('The source document editor is not available.')
+        }
+
         const version = activeDocument.getVersion()
         if (version === undefined) {
           throw new Error('The source document version is not available.')
         }
 
-        normalizeDocumentMarkers(activeView)
         return {
           docId,
           text: activeView.state.doc.toString(),

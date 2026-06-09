@@ -6,6 +6,7 @@ const DocumentManager = require('./DocumentManager')
 const MAX_OPS = 2
 const MAX_OP_COMPONENTS = 1000
 const MAX_OP_JSON_BYTES = 1024 * 1024
+const BLOCK_ID_PLACEHOLDER_REGEX = /@blockid:__composer_id_[1-9][0-9]*__/
 
 class VersionConflictError extends Error {
   constructor(docId) {
@@ -60,6 +61,15 @@ function validateSourceOpsRequest({ moveId, ops }) {
     }
     if (Buffer.byteLength(JSON.stringify(item.op), 'utf8') > MAX_OP_JSON_BYTES) {
       throw new ValidationError('Op too large')
+    }
+    for (const component of item.op) {
+      if (
+        component &&
+        typeof component.i === 'string' &&
+        BLOCK_ID_PLACEHOLDER_REGEX.test(component.i)
+      ) {
+        throw new ValidationError('Unallocated composer block id placeholder')
+      }
     }
   }
 }

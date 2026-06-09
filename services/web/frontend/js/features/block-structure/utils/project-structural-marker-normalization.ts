@@ -1,21 +1,15 @@
-import { postJSON } from '@/infrastructure/fetch-json'
+import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import type { AnyOperation } from '../../../../../types/change'
 import type { DocExtraction } from '../types/document-extraction'
 import {
+  buildProjectExtractions,
   getIncludeMarkerCandidates,
   type ProjectSourceDocument,
 } from './project-structure-extraction'
-import { collectComposerShortIds } from './composer-block-id-pool'
 import {
-  parseBlockEnvironmentEndMarker,
-  parseBlockEnvironmentStartMarker,
-  parseContentEndMarker,
-  parseContentStartMarker,
-  parseIncludeMarker,
-  parseSectionMarker,
-  scanLines,
-} from './composer-marker-lines'
-import { clearProjectSourceDocumentCache } from './project-source-documents'
+  clearProjectSourceDocumentCache,
+  fetchProjectSourceDocuments,
+} from './project-source-documents'
 import { getMarkerNormalizationChanges } from './marker-normalization-visitor'
 
 interface SourceOp {
@@ -27,6 +21,17 @@ interface SourceOp {
 const normalizedDocumentHashes = new Map<string, string>()
 const projectNormalizationRequests = new Map<string, Promise<boolean>>()
 const MAX_SOURCE_OPS_PER_REQUEST = 1
+const MAX_MARKER_NORMALIZATION_ATTEMPTS = 2
+
+export interface ProjectStructuralMarkerNormalizationResult {
+  docs: ProjectSourceDocument[]
+  extractions: DocExtraction[]
+  didNormalize: boolean
+}
+
+function isSourceOpConflict(error: unknown) {
+  return error instanceof FetchError && error.response?.status === 409
+}
 
 function hashText(text: string) {
   let hash = 0
@@ -40,27 +45,6 @@ function hashText(text: string) {
 
 function getDocNormalizationCacheKey(projectId: string, docId: string) {
   return `${projectId}:${docId}`
-}
-
-function collectMarkerIds(extraction: DocExtraction) {
-  return collectComposerShortIds([
-    ...(extraction.sections ?? []).map(section => section.id),
-    ...(extraction.includedFiles ?? []).map(includedFile => includedFile.markerId),
-    ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
-  ])
-}
-
-function collectMarkerIdsFromText(text: string) {
-  return collectComposerShortIds(
-    scanLines(text).flatMap(line => [
-      parseContentStartMarker(line.text)?.id,
-      parseContentEndMarker(line.text)?.id,
-      parseBlockEnvironmentStartMarker(line.text)?.id,
-      parseBlockEnvironmentEndMarker(line.text)?.id,
-      parseSectionMarker(line.text)?.id,
-      parseIncludeMarker(line.text)?.id,
-    ])
-  )
 }
 
 function applyChanges(
@@ -127,25 +111,12 @@ function buildStructuralMarkerOps(
   const extractionsByDocId = new Map(
     extractions.map(extraction => [extraction.docId, extraction])
   )
-  const markerIdsByDocId = new Map(
-    extractions.map(extraction => [extraction.docId, collectMarkerIds(extraction)])
-  )
-  const processedIds = new Set<string>()
   const ops: SourceOp[] = []
 
   for (const doc of docs) {
     const extraction = extractionsByDocId.get(doc.docId)
     if (!extraction || doc.version === undefined) {
       continue
-    }
-
-    const reservedIds = new Set(processedIds)
-    for (const [docId, ids] of markerIdsByDocId) {
-      if (docId === doc.docId) {
-        continue
-      }
-
-      ids.forEach(id => reservedIds.add(id))
     }
 
     const includeCandidates = getIncludeMarkerCandidates(extractions, doc.docId)
@@ -155,7 +126,6 @@ function buildStructuralMarkerOps(
       sections: extraction.sections,
       hostPath: doc.path,
       includeCandidates,
-      reservedIds: Array.from(reservedIds),
       normalizeParagraphs: true,
       normalizeBlockEnvironments: ['figure', 'table'],
       normalizeSections: true,
@@ -171,9 +141,6 @@ function buildStructuralMarkerOps(
         op,
       })
     }
-
-    markerIdsByDocId.delete(doc.docId)
-    collectMarkerIdsFromText(nextContent).forEach(id => processedIds.add(id))
   }
 
   return ops
@@ -253,4 +220,54 @@ export async function normalizeProjectStructuralMarkers(
       projectNormalizationRequests.delete(projectId)
     }
   }
+}
+
+export async function normalizeProjectStructuralMarkersWithRetry(
+  projectId: string,
+  docs: ProjectSourceDocument[],
+  extractions: DocExtraction[]
+): Promise<ProjectStructuralMarkerNormalizationResult> {
+  let currentDocs = docs
+  let currentExtractions = extractions
+  let didNormalize = false
+
+  for (
+    let attempt = 1;
+    attempt <= MAX_MARKER_NORMALIZATION_ATTEMPTS;
+    attempt++
+  ) {
+    try {
+      didNormalize =
+        (await normalizeProjectStructuralMarkers(
+          projectId,
+          currentDocs,
+          currentExtractions
+        )) || didNormalize
+      return { docs: currentDocs, extractions: currentExtractions, didNormalize }
+    } catch (error) {
+      if (
+        !isSourceOpConflict(error) ||
+        attempt === MAX_MARKER_NORMALIZATION_ATTEMPTS
+      ) {
+        throw error
+      }
+
+      currentDocs = await fetchProjectSourceDocuments(projectId, {
+        fresh: true,
+      })
+      currentExtractions = buildProjectExtractions(currentDocs)
+    }
+  }
+
+  return { docs: currentDocs, extractions: currentExtractions, didNormalize }
+}
+
+export async function normalizeFreshProjectStructuralMarkers(projectId: string) {
+  const docs = await fetchProjectSourceDocuments(projectId, { fresh: true })
+  const extractions = buildProjectExtractions(docs)
+  return await normalizeProjectStructuralMarkersWithRetry(
+    projectId,
+    docs,
+    extractions
+  )
 }

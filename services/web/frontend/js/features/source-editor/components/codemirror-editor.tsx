@@ -1,4 +1,11 @@
-import { ElementType, memo, useEffect, useRef, useState } from 'react'
+import {
+  ElementType,
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import classNames from 'classnames'
 import useIsMounted from '../../../shared/hooks/use-is-mounted'
 import { EditorView } from '@codemirror/view'
@@ -30,6 +37,7 @@ import ComposerEditor, {
 } from '@/features/composer/components/composer-editor'
 import EditorContextMenu from './editor-context-menu'
 import EditorSwitch from './editor-switch'
+import OLButton from '@/shared/components/ol/ol-button'
 import { useToolbarMenuBarEditorCommands } from '@/features/ide-redesign/hooks/use-toolbar-menu-editor-commands'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
@@ -39,7 +47,11 @@ import { useEditorViewContext } from '@/features/ide-react/context/editor-view-c
 import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
 import useCodeMirrorScope from '../hooks/use-codemirror-scope'
-import { ProjectStructureSyncBridge } from '@/features/block-structure'
+import {
+  ProjectStructureSyncBridge,
+  useProjectStructureContext,
+} from '@/features/block-structure'
+import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { useFigurePreviewOpener } from '@/features/schema-panel/hooks/use-figure-preview-opener'
 import {
   FIGURE_PREVIEW_REQUEST_EVENT,
@@ -52,6 +64,47 @@ export * from './codemirror-context'
 const sourceEditorComponents = importOverleafModules(
   'sourceEditorComponents'
 ) as { import: { default: ElementType }; path: string }[]
+
+function ProjectInitializationButton() {
+  const { initializeProjectMarkers } = useProjectStructureContext()
+  const { showGenericMessageModal } = useModalsContext()
+  const [isInitializing, setIsInitializing] = useState(false)
+
+  const handleClick = useCallback(async () => {
+    if (isInitializing) {
+      return
+    }
+
+    setIsInitializing(true)
+    try {
+      await initializeProjectMarkers()
+    } catch (error) {
+      console.error('[Composer] Failed to initialize project markers:', error)
+      showGenericMessageModal(
+        'Project initialization failed',
+        error instanceof Error
+          ? error.message
+          : 'Failed to initialize project markers.'
+      )
+    } finally {
+      setIsInitializing(false)
+    }
+  }, [initializeProjectMarkers, isInitializing, showGenericMessageModal])
+
+  return (
+    <OLButton
+      id="composer-project-initialization"
+      variant="secondary"
+      size="sm"
+      disabled={isInitializing}
+      isLoading={isInitializing}
+      loadingLabel="Initializing..."
+      onClick={handleClick}
+    >
+      Project Initialization
+    </OLButton>
+  )
+}
 
 function CodeMirrorEditor() {
   // create the initial state
@@ -206,6 +259,9 @@ function CodeMirrorEditorContent() {
             >
               <div className="composer-mode-toolbar">
                 <EditorSwitch />
+                <div className="composer-mode-toolbar__actions">
+                  <ProjectInitializationButton />
+                </div>
               </div>
               <ComposerEditorTopBar />
             </div>

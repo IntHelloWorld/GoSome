@@ -1,4 +1,4 @@
-export const COMPOSER_MARKER_ID = '[A-Za-z]+[1-9][0-9]*'
+export const COMPOSER_MARKER_ID = '[A-Za-z][A-Za-z0-9]*'
 
 const BLOCK_ID_PART = `(?<id>${COMPOSER_MARKER_ID})`
 const CONTENT_START_MARKER = new RegExp(

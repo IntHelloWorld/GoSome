@@ -35,6 +35,7 @@ addConnectionDrainer('mongodb', async () => {
 const internalDb = mongoClient.db()
 export const db = {
   contacts: internalDb.collection('contacts'),
+  composerBlockIdCounters: internalDb.collection('composerBlockIdCounters'),
   deletedProjects: internalDb.collection('deletedProjects'),
   deletedSubscriptions: internalDb.collection('deletedSubscriptions'),
   deletedUsers: internalDb.collection('deletedUsers'),

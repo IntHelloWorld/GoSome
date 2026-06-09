@@ -499,6 +499,17 @@
   z-index: 10;
 }
 
+.composer-mode-toolbar__actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  min-width: 0;
+
+  .btn {
+    white-space: nowrap;
+  }
+}
+
 .composer-mode-toolbar-stack {
   display: flex;
   flex: 1;

@@ -1,6 +1,7 @@
 import logger from '@overleaf/logger'
 import DocumentUpdaterHandler from './DocumentUpdaterHandler.mjs'
 import ProjectLocator from '../Project/ProjectLocator.mjs'
+import { replaceComposerBlockIdPlaceholders } from './ComposerBlockIdAllocator.mjs'
 import { plainTextResponse } from '../../infrastructure/Response.mjs'
 import { expressify } from '@overleaf/promise-utils'
 
@@ -56,7 +57,8 @@ async function getProjectRanges(req, res) {
 
 async function applyComposerSourceOps(req, res) {
   const projectId = req.params.Project_id
-  const { moveId, ops } = req.body ?? {}
+  const body = req.body ?? {}
+  const { moveId, ops } = body
 
   if (
     typeof moveId !== 'string' ||
@@ -89,9 +91,15 @@ async function applyComposerSourceOps(req, res) {
       })
     }
 
+    const { ops: finalOps, allocatedIds } =
+      await replaceComposerBlockIdPlaceholders(projectId, ops)
+
     const result = await DocumentUpdaterHandler.promises.applyComposerSourceOps(
       projectId,
-      req.body
+      {
+        ...body,
+        ops: finalOps,
+      }
     )
 
     if (result?.ok === false && result.code === 'version-conflict') {
@@ -101,7 +109,7 @@ async function applyComposerSourceOps(req, res) {
       return res.sendStatus(400)
     }
 
-    res.json(result)
+    res.json({ ...result, allocatedIds })
   } catch (error) {
     if (error.name === 'NotFoundError') {
       return res.sendStatus(404)

@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FetchError } from '@/infrastructure/fetch-json'
 import type {
   DocExtraction,
   RemoveSectionParams,
   UpdateParagraphParams,
   UpdateSectionParams,
 } from '../types/document-extraction'
-import {
-  buildProjectExtractions,
-  type ProjectSourceDocument,
-} from '../utils/project-structure-extraction'
+import { buildProjectExtractions } from '../utils/project-structure-extraction'
 import { fetchProjectSourceDocuments } from '../utils/project-source-documents'
-import { normalizeProjectStructuralMarkers } from '../utils/project-structural-marker-normalization'
+import { normalizeProjectStructuralMarkersWithRetry } from '../utils/project-structural-marker-normalization'
+import { hasDuplicateMarkerIds } from '../utils/project-structure-live'
 
 interface ProjectStructureState {
   extractions: DocExtraction[]
@@ -27,51 +24,6 @@ interface FetchStructuresOptions {
 
 const projectStructureCache = new Map<string, DocExtraction[]>()
 const EMPTY_EXTRACTIONS: DocExtraction[] = []
-const MAX_MARKER_NORMALIZATION_ATTEMPTS = 2
-
-function isSourceOpConflict(error: unknown) {
-  return error instanceof FetchError && error.response?.status === 409
-}
-
-async function normalizeProjectStructuralMarkersWithRetry(
-  projectId: string,
-  docs: ProjectSourceDocument[],
-  extractions: DocExtraction[]
-) {
-  let currentDocs = docs
-  let currentExtractions = extractions
-  let didNormalize = false
-
-  for (
-    let attempt = 1;
-    attempt <= MAX_MARKER_NORMALIZATION_ATTEMPTS;
-    attempt++
-  ) {
-    try {
-      didNormalize =
-        (await normalizeProjectStructuralMarkers(
-          projectId,
-          currentDocs,
-          currentExtractions
-        )) || didNormalize
-      return { docs: currentDocs, extractions: currentExtractions, didNormalize }
-    } catch (error) {
-      if (
-        !isSourceOpConflict(error) ||
-        attempt === MAX_MARKER_NORMALIZATION_ATTEMPTS
-      ) {
-        throw error
-      }
-
-      currentDocs = await fetchProjectSourceDocuments(projectId, {
-        fresh: true,
-      })
-      currentExtractions = buildProjectExtractions(currentDocs)
-    }
-  }
-
-  return { docs: currentDocs, extractions: currentExtractions, didNormalize }
-}
 
 export function useProjectStructureData(
   projectId: string,
@@ -84,8 +36,11 @@ export function useProjectStructureData(
   } = {}
 ) {
   const { isGenerationCurrent, onUpdateDocExtraction } = options
+  const rawCachedExtractions = projectStructureCache.get(projectId)
   const cachedExtractions =
-    projectStructureCache.get(projectId) ?? EMPTY_EXTRACTIONS
+    rawCachedExtractions && !hasDuplicateMarkerIds(rawCachedExtractions)
+      ? rawCachedExtractions
+      : EMPTY_EXTRACTIONS
   const [state, setState] = useState<ProjectStructureState>({
     extractions: cachedExtractions,
     generation: 0,
@@ -139,22 +94,15 @@ export function useProjectStructureData(
         let newExtractions = buildProjectExtractions(docs)
         let didNormalize = false
         if (options.normalizeMarkers) {
-          try {
-            const normalizationResult =
-              await normalizeProjectStructuralMarkersWithRetry(
-                projectId,
-                docs,
-                newExtractions
-              )
-            docs = normalizationResult.docs
-            newExtractions = normalizationResult.extractions
-            didNormalize = normalizationResult.didNormalize
-          } catch (error) {
-            console.warn(
-              '[useProjectStructure] Failed to normalize structural markers:',
-              error
+          const normalizationResult =
+            await normalizeProjectStructuralMarkersWithRetry(
+              projectId,
+              docs,
+              newExtractions
             )
-          }
+          docs = normalizationResult.docs
+          newExtractions = normalizationResult.extractions
+          didNormalize = normalizationResult.didNormalize
         }
 
         if (didNormalize) {
@@ -162,6 +110,14 @@ export function useProjectStructureData(
             fresh: true,
           })
           newExtractions = buildProjectExtractions(docs)
+        }
+
+        if (hasDuplicateMarkerIds(newExtractions)) {
+          throw new Error(
+            options.normalizeMarkers
+              ? 'Project structure contains duplicate marker ids after normalization.'
+              : 'Project structure contains duplicate marker ids.'
+          )
         }
 
         if (
@@ -199,7 +155,9 @@ export function useProjectStructureData(
   )
 
   useEffect(() => {
-    fetchStructures(0, { fresh: true, normalizeMarkers: true })
+    fetchStructures(0, {
+      fresh: true,
+    })
   }, [fetchStructures])
 
   const updateDocExtraction = useCallback(

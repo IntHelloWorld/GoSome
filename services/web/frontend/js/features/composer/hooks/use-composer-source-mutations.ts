@@ -2,7 +2,6 @@ import { useCallback, type MutableRefObject } from 'react'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
 import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
-import { createComposerShortIdAllocator } from '@/features/block-structure/utils/composer-block-id-pool'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerSourceIdentity,
@@ -34,9 +33,6 @@ import {
   parseBlockEnvironmentStartMarker,
   parseContentEndMarker,
   parseContentStartMarker,
-  parseIncludeMarker,
-  parseSectionMarker,
-  scanLines,
   type SectionMarkerKind,
 } from '@/features/block-structure/utils/composer-marker-lines'
 import { createMutationError } from './composer-source-sync-errors'
@@ -49,6 +45,7 @@ interface ComposerSourceOpsResult {
   ok: true
   changedDocIds: string[]
   versions: Record<string, number>
+  allocatedIds: Record<string, string>
 }
 
 export type ComposerSourceMutation =
@@ -119,55 +116,6 @@ function getInsertedSectionSource(params: {
     `\\${sectionCommand}{${content}}`,
     formatSectionMarker(sourceId, markerKind),
   ].join('\n')
-}
-
-function getInsertIdPrefix(blockType: ComposerBlockType) {
-  if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
-    return 'fig'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.TABLE) {
-    return 'tbl'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
-    return 'subsec'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.SUBSUBSECTION) {
-    return 'subsubsec'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-    return 'para'
-  }
-  return 'sec'
-}
-
-function collectSourceMarkerIds(docText: string) {
-  return scanLines(docText)
-    .flatMap(line => [
-      parseContentStartMarker(line.text)?.id,
-      parseContentEndMarker(line.text)?.id,
-      parseBlockEnvironmentStartMarker(line.text)?.id,
-      parseBlockEnvironmentEndMarker(line.text)?.id,
-      parseSectionMarker(line.text)?.id,
-      parseIncludeMarker(line.text)?.id,
-    ])
-    .filter((id): id is string => Boolean(id))
-}
-
-function resolveInsertedSourceId(params: {
-  composerDocument: ComposerDocument
-  docText: string
-  mutation: Extract<ComposerSourceMutation, { type: 'insert-block' }>
-}) {
-  const { composerDocument, docText, mutation } = params
-  const allocator = createComposerShortIdAllocator([
-    ...Object.values(composerDocument.blocks).map(block => block.id),
-    ...Object.values(composerDocument.blocks).map(block => block.identity.id),
-    ...collectSourceMarkerIds(docText),
-  ])
-  return allocator.claimOrAllocate(
-    mutation.sourceId,
-    getInsertIdPrefix(mutation.blockType)
-  )
 }
 
 export function useComposerSourceMutations(params: {
@@ -381,11 +329,7 @@ export function useComposerSourceMutations(params: {
           (await resolveLatestBlockSourceAccess(latestBlock))
         const { access, docText, range } = resolved
         const sourceVersion = access.version
-        const sourceId = resolveInsertedSourceId({
-          composerDocument: latestDocument,
-          docText,
-          mutation,
-        })
+        const sourceId = mutation.sourceId
         const resolvedMutation = {
           ...mutation,
           sourceId,
@@ -413,12 +357,16 @@ export function useComposerSourceMutations(params: {
           return {}
         }
 
-        await postSourceOp(
+        const sourceOpResult = await postSourceOp(
           `composer-insert-block:${latestBlock.id}:${Date.now()}`,
           range.docId,
           sourceVersion,
           op
         )
+        const insertedSourceId = sourceOpResult.allocatedIds[sourceId]
+        if (!insertedSourceId) {
+          throw new Error('Composer source op did not allocate a block id.')
+        }
         await refreshVisibleSourceDocument(range.docId, insertAt)
         await waitForDocsSaved([range.docId])
 
@@ -429,19 +377,19 @@ export function useComposerSourceMutations(params: {
                 from:
                   insertAt +
                   (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
-                  formatContentStartMarker(sourceId).length +
+                  formatContentStartMarker(insertedSourceId).length +
                   1,
                 to:
                   insertAt +
                   (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
-                  formatContentStartMarker(sourceId).length +
+                  formatContentStartMarker(insertedSourceId).length +
                   1,
               }
             : undefined
 
         return {
           insertedRange,
-          insertedSourceId: sourceId,
+          insertedSourceId,
           needsStructureRefetch: true,
         }
       }

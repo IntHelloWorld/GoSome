@@ -31,7 +31,7 @@ import {
   type ComposerBlockType,
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
-import { createComposerShortIdAllocator } from '@/features/block-structure/utils/composer-block-id-pool'
+import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
 import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
@@ -41,25 +41,6 @@ type DraftComposerBlock = ComposerBlock & {
   sourceId: string
   targetBlockId: string
   insertPosition: 'before' | 'after'
-}
-
-function getInsertIdPrefix(blockType: ComposerInsertBlockType) {
-  if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
-    return 'fig'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.TABLE) {
-    return 'tbl'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
-    return 'subsec'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.SUBSUBSECTION) {
-    return 'subsubsec'
-  }
-  if (blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-    return 'para'
-  }
-  return 'sec'
 }
 
 function getSectionLevel(blockType: ComposerInsertBlockType) {
@@ -368,10 +349,7 @@ function ComposerEditor() {
       return
     }
 
-    const allocator = createComposerShortIdAllocator(
-      Object.values(composerDocument.blocks).map(block => block.identity.id)
-    )
-    const sourceId = allocator.allocate(getInsertIdPrefix(blockType))
+    const sourceId = createComposerBlockIdPlaceholder()
     const draftId = `draft:${sourceId}:${Date.now()}`
     const now = new Date().toISOString()
     const isParagraph = blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH
@@ -428,10 +406,7 @@ function ComposerEditor() {
       return
     }
 
-    const allocator = createComposerShortIdAllocator(
-      Object.values(composerDocument.blocks).map(block => block.identity.id)
-    )
-    const sourceId = allocator.allocate(getInsertIdPrefix(blockType))
+    const sourceId = createComposerBlockIdPlaceholder()
     const caption =
       blockType === COMPOSER_BLOCK_TYPE.FIGURE
         ? 'Enter Caption'

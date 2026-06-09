@@ -18,6 +18,7 @@ const PREFIXES: ComposerShortIdPrefix[] = [
 ]
 
 const ID_PATTERN = /^(file|sec|subsec|subsubsec|para|fig|tbl)([1-9][0-9]*)$/
+let nextComposerPlaceholderId = 1
 
 export interface ComposerShortIdAllocator {
   claim(
@@ -103,4 +104,10 @@ export function collectComposerShortIds(values: Iterable<string | null | undefin
   return Array.from(values).filter((value): value is string =>
     Boolean(value && getComposerShortIdPrefix(value))
   )
+}
+
+export function createComposerBlockIdPlaceholder() {
+  const id = `__composer_id_${nextComposerPlaceholderId}__`
+  nextComposerPlaceholderId += 1
+  return id
 }

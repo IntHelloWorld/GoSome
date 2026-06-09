@@ -21,10 +21,6 @@ import {
   type ComposerBlock,
 } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
-import {
-  getComposerShortIdPrefix,
-  type ComposerShortIdPrefix,
-} from '@/features/block-structure/utils/composer-block-id-pool'
 
 function createEmptySummary(): ComposerSummary {
   return {
@@ -107,19 +103,8 @@ function getParagraphBlockType(environmentType?: string): ComposerBlockType {
   return COMPOSER_BLOCK_TYPE.PARAGRAPH
 }
 
-function getSourceBackedBlockId(
-  candidateId: string,
-  expectedPrefixes: ComposerShortIdPrefix | ComposerShortIdPrefix[]
-) {
-  const prefix = getComposerShortIdPrefix(candidateId)
-  if (!prefix) {
-    return null
-  }
-
-  const prefixes = Array.isArray(expectedPrefixes)
-    ? expectedPrefixes
-    : [expectedPrefixes]
-  return prefixes.includes(prefix) ? candidateId : null
+function getSourceBackedBlockId(candidateId: string | null | undefined) {
+  return candidateId || null
 }
 
 function createTopLevelFileBlockId(docId: string) {
@@ -296,10 +281,10 @@ export function buildComposerDocument(params: {
   }): ComposerFileBlock => {
     const { id, docExtraction, parentId, order, include } = params
     const sourceBlockId = include
-      ? getSourceBackedBlockId(id, 'file')
+      ? getSourceBackedBlockId(id)
       : createTopLevelFileBlockId(docExtraction.docId)
     if (!sourceBlockId) {
-      throw new Error('Included file block is missing a valid short ID.')
+      throw new Error('Included file block is missing a source marker ID.')
     }
     const blockId = include
       ? claimSourceBackedBlockId(blocks, sourceBlockId, {
@@ -406,11 +391,7 @@ export function buildComposerDocument(params: {
 
         const type = getSectionBlockType(section.level)
         const sectionEntityId = section.id
-        const sourceSectionId =
-          getSourceBackedBlockId(
-            sectionEntityId,
-            ['sec', 'subsec', 'subsubsec']
-          )
+        const sourceSectionId = getSourceBackedBlockId(sectionEntityId)
         if (!sourceSectionId) {
           return
         }
@@ -522,11 +503,7 @@ export function buildComposerDocument(params: {
           ? sectionStack[sectionStack.length - 1].id
           : fileBlockId
       const blockType = getParagraphBlockType(paragraph.environmentType)
-      const sourceBlockId =
-        getSourceBackedBlockId(
-          paragraphId,
-          ['para', 'fig', 'tbl']
-        )
+      const sourceBlockId = getSourceBackedBlockId(paragraphId)
       if (!sourceBlockId) {
         return
       }

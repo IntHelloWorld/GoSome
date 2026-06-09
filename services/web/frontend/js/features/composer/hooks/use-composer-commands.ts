@@ -388,7 +388,7 @@ export function useComposerCommands({
           }
 
           invalidateLiveExtraction()
-          normalizeCurrentDocumentMarkers()
+          await normalizeCurrentDocumentMarkers()
 
           try {
             await refetchProjectStructure()

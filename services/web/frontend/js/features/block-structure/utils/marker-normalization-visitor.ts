@@ -24,9 +24,8 @@ import {
   type SectionMarkerKind,
 } from './composer-marker-lines'
 import {
-  type ComposerShortIdAllocator,
-  createComposerShortIdAllocator,
-  getComposerShortIdPrefix,
+  createComposerBlockIdPlaceholder,
+  type ComposerShortIdPrefix,
 } from './composer-block-id-pool'
 import {
   findCompleteUncommentedLatexEnvironments,
@@ -47,7 +46,7 @@ export interface MarkerNormalizationParams {
   sections?: SectionInfo[]
   hostPath?: string
   includeCandidates?: IncludeExtractorCandidate[]
-  reservedIds?: Iterable<string>
+  allocateMissingIds?: boolean
   normalizeParagraphs?: boolean
   normalizeBlockEnvironments?: Array<'figure' | 'table'>
   normalizeSections?: boolean
@@ -198,13 +197,11 @@ export class MarkerNormalizationVisitor {
   private readonly sections: SectionInfo[]
   private readonly hostPath?: string
   private readonly includeCandidates: IncludeExtractorCandidate[]
-  private readonly reservedIds: string[]
+  private readonly allocateMissingIds: boolean
   private readonly normalizeParagraphs: boolean
   private readonly normalizeBlockEnvironments: Array<'figure' | 'table'>
   private readonly normalizeSections: boolean
   private readonly normalizeIncludes: boolean
-  private markerIdAllocator!: ComposerShortIdAllocator
-
   private readonly lines: ComposerMarkerLine[]
   private readonly sectionMarkers: SectionMarkerLine[] = []
   private readonly includeMarkers: IncludeMarkerLine[] = []
@@ -218,12 +215,21 @@ export class MarkerNormalizationVisitor {
     this.sections = params.sections ?? []
     this.hostPath = params.hostPath
     this.includeCandidates = params.includeCandidates ?? []
-    this.reservedIds = Array.from(params.reservedIds ?? [])
+    this.allocateMissingIds = params.allocateMissingIds ?? true
     this.normalizeParagraphs = params.normalizeParagraphs ?? false
     this.normalizeBlockEnvironments = params.normalizeBlockEnvironments ?? []
     this.normalizeSections = params.normalizeSections ?? false
     this.normalizeIncludes = params.normalizeIncludes ?? false
     this.lines = scanLines(params.text)
+  }
+
+  private allocateBlockId(prefix: ComposerShortIdPrefix) {
+    void prefix
+    if (!this.allocateMissingIds) {
+      return null
+    }
+
+    return createComposerBlockIdPlaceholder()
   }
 
   collect() {
@@ -237,7 +243,6 @@ export class MarkerNormalizationVisitor {
 
   buildChanges() {
     this.collect()
-    this.markerIdAllocator = createComposerShortIdAllocator(this.reservedIds)
     const changes: MarkerNormalizationChange[] = []
 
     if (this.normalizeParagraphs) {
@@ -387,10 +392,11 @@ export class MarkerNormalizationVisitor {
       const endMarker = parseContentEndMarker(line.text)
       if (!endMarker) continue
 
-      const nextId = this.markerIdAllocator.claimOrAllocate(
-        currentStart.id,
-        'para'
-      )
+      const nextId = currentStart.id ?? endMarker.id ?? this.allocateBlockId('para')
+      if (!nextId) {
+        currentStart = null
+        continue
+      }
       if (
         currentStart.id !== nextId ||
         currentStart.text.trim() !== formatContentStartMarker(nextId)
@@ -460,12 +466,11 @@ export class MarkerNormalizationVisitor {
         continue
       }
 
-      const nextId = this.markerIdAllocator.claimOrAllocate(
-        getComposerShortIdPrefix(currentStart.id ?? '') === prefix
-          ? currentStart.id
-          : null,
-        prefix
-      )
+      const nextId = currentStart.id ?? endMarker.id ?? this.allocateBlockId(prefix)
+      if (!nextId) {
+        currentStart = null
+        continue
+      }
       if (
         currentStart.id !== nextId ||
         currentStart.text.trim() !== formatBlockEnvironmentStartMarker(nextId, type)
@@ -487,10 +492,6 @@ export class MarkerNormalizationVisitor {
         })
       }
       currentStart = null
-    }
-
-    for (const region of typedRegions) {
-      this.markerIdAllocator.reserve(region.id)
     }
 
     for (const environment of findCompleteUncommentedLatexEnvironments(
@@ -519,7 +520,9 @@ export class MarkerNormalizationVisitor {
       const endMarker = parseBlockEnvironmentEndMarker(nextLine)
       if (startMarker?.type === type && endMarker?.type === type) continue
 
-      const id = this.markerIdAllocator.allocate(prefix)
+      const id = this.allocateBlockId(prefix)
+      if (!id) continue
+
       changes.push({
         from,
         insert: `${formatBlockEnvironmentStartMarker(id, type)}\n`,
@@ -547,12 +550,11 @@ export class MarkerNormalizationVisitor {
       const marker = markersByLineStart.get(insertionPoint)
       const currentId = marker?.id
       const kind = getSectionMarkerKind(section.level)
-      const nextId = this.markerIdAllocator.claimOrAllocate(
-        currentId ?? section.id,
-        kind
-      )
+      const nextId = currentId ?? this.allocateBlockId(kind)
 
       if (!marker) {
+        if (!nextId) continue
+
         changes.push({
           from: insertionPoint,
           insert: getMarkerInsertionText(
@@ -565,6 +567,12 @@ export class MarkerNormalizationVisitor {
       }
 
       attachedMarkerStarts.add(marker.from)
+      if (!nextId) {
+        const { from, to } = getMarkerDeletionRange(this.text, marker)
+        changes.push({ from, to, insert: '' })
+        continue
+      }
+
       if (
         currentId !== nextId ||
         marker.kind !== kind ||
@@ -604,14 +612,13 @@ export class MarkerNormalizationVisitor {
       if (!matchedDoc) continue
 
       const currentId = commandLine.marker?.id
-      const nextId = this.markerIdAllocator.claimOrAllocate(
-        currentId ?? matchedDoc.includeMarkerId,
-        'file'
-      )
+      const nextId = currentId ?? this.allocateBlockId('file')
       const insertionPoint =
         commandLine.to === this.text.length ? this.text.length : commandLine.to + 1
 
       if (!commandLine.marker) {
+        if (!nextId) continue
+
         changes.push({
           from: insertionPoint,
           insert: getMarkerInsertionText(
@@ -624,6 +631,12 @@ export class MarkerNormalizationVisitor {
       }
 
       attachedMarkerStarts.add(commandLine.marker.from)
+      if (!nextId) {
+        const { from, to } = getMarkerDeletionRange(this.text, commandLine.marker)
+        changes.push({ from, to, insert: '' })
+        continue
+      }
+
       if (
         currentId !== nextId ||
         commandLine.marker.text.trim() !== formatIncludeMarker(nextId)

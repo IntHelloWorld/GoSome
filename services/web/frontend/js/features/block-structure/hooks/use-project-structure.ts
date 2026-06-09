@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { EditorView } from '@codemirror/view'
-import { Annotation, StateEffect } from '@codemirror/state'
+import { StateEffect, Transaction } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
-import { deleteJSON } from '@/infrastructure/fetch-json'
+import { deleteJSON, FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { dispatchComposerSummaryDeleted } from '@/features/composer/utils/composer-summary-events'
 import type { DocExtraction } from '../types/document-extraction'
 import {
@@ -13,48 +13,193 @@ import {
   parseLatex,
 } from '../utils/latex-structure-extraction'
 import { getMarkerNormalizationChanges } from '../utils/marker-normalization-visitor'
+import {
+  getLineEnd,
+  isSectionMarkerLine,
+  scanLines,
+} from '../utils/composer-marker-lines'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
 import { getIncludeMarkerCandidates } from '../utils/project-structure-extraction'
 import { clearProjectSourceDocumentCache } from '../utils/project-source-documents'
+import { normalizeFreshProjectStructuralMarkers } from '../utils/project-structural-marker-normalization'
+import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
 import {
   createEmptyLiveProjectStructureState,
   getAffectedParagraphIds,
   mapLiveStateThroughDocumentChange,
   mergeLiveExtractionIntoExtractions,
+  hasDuplicateMarkerIds,
   type LiveProjectStructureState,
 } from '../utils/project-structure-live'
-import { collectComposerShortIds } from '../utils/composer-block-id-pool'
+import { buildReplaceOp } from '@/features/composer/utils/composer-source-edits'
+import { signalWithTimeout } from '@/utils/abort-signal'
 
-const structureNormalizationAnnotation = Annotation.define<boolean>()
 const STRUCTURE_REFETCH_DEBOUNCE_MS = 1200
+const STRUCTURE_NORMALIZATION_SAVE_TIMEOUT_MS = 10000
+const PROJECT_INITIALIZATION_SAVE_TIMEOUT_MS = 10000
 
-function collectComposerBlockIdsFromExtraction(extraction: DocExtraction) {
-  return collectComposerShortIds(
-    [
-      ...(extraction.sections ?? []).map(section => section.id),
-      ...(extraction.paragraphs ?? []).map(paragraph => paragraph.id),
-      ...(extraction.includedFiles ?? []).map(includedFile => includedFile.markerId),
-    ]
-  )
+interface ComposerSourceOpsResult {
+  ok: true
+  changedDocIds: string[]
+  versions: Record<string, number>
+  allocatedIds: Record<string, string>
 }
 
-function buildProjectBlockIdRegistry(extractions: DocExtraction[]) {
-  return new Map(
-    extractions.map(extraction => [
-      extraction.docId,
-      collectComposerBlockIdsFromExtraction(extraction),
-    ])
-  )
+function sleep(ms: number) {
+  return new Promise(resolve => window.setTimeout(resolve, ms))
 }
 
-function collectReservedComposerBlockIds(
-  registry: Map<string, string[]>,
-  currentDocId: string
+function findMatchingBrace(text: string, openIndex: number) {
+  let depth = 0
+
+  for (let index = openIndex; index < text.length; index++) {
+    const char = text[index]
+    if (char === '\\') {
+      index += 1
+      continue
+    }
+
+    if (char === '{') {
+      depth += 1
+      continue
+    }
+
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0) {
+        return index
+      }
+    }
+  }
+
+  return -1
+}
+
+function hasIncompleteSectionCommand(text: string) {
+  const sectionCommandPattern =
+    /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?/g
+  let match: RegExpExecArray | null
+
+  while ((match = sectionCommandPattern.exec(text))) {
+    let index = match.index + match[0].length
+    while (index < text.length && /\s/.test(text[index])) {
+      index += 1
+    }
+
+    if (text[index] === '[') {
+      const optionalEnd = text.indexOf(']', index + 1)
+      if (optionalEnd === -1) {
+        return true
+      }
+      index = optionalEnd + 1
+      while (index < text.length && /\s/.test(text[index])) {
+        index += 1
+      }
+    }
+
+    if (text[index] !== '{' || findMatchingBrace(text, index) === -1) {
+      return true
+    }
+  }
+
+  return false
+}
+
+function getLineDeletionRange(
+  text: string,
+  line: { from: number; to: number }
 ) {
-  return Array.from(registry.entries())
-    .filter(([docId]) => docId !== currentDocId)
-    .flatMap(([, ids]) => ids)
+  let from = line.from
+  let to = line.to
+
+  if (text[to] === '\n') {
+    to += 1
+  } else if (from > 0 && text[from - 1] === '\n') {
+    from -= 1
+  }
+
+  return { from, to }
+}
+
+function getIncompleteSectionMarkerDeletionChanges(text: string) {
+  const changes: Array<{ from: number; to: number; insert: string }> = []
+  const markerLinesByStart = new Map(
+    scanLines(text)
+      .filter(line => isSectionMarkerLine(line.text))
+      .map(line => [line.from, line] as const)
+  )
+  const deletedMarkerStarts = new Set<number>()
+  const sectionCommandPattern =
+    /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?/g
+  let match: RegExpExecArray | null
+
+  while ((match = sectionCommandPattern.exec(text))) {
+    let index = match.index + match[0].length
+    while (index < text.length && /\s/.test(text[index])) {
+      index += 1
+    }
+
+    if (text[index] === '[') {
+      const optionalEnd = text.indexOf(']', index + 1)
+      if (optionalEnd === -1) {
+        index = getLineEnd(text, index)
+      } else {
+        index = optionalEnd + 1
+        while (index < text.length && /\s/.test(text[index])) {
+          index += 1
+        }
+      }
+    }
+
+    if (text[index] !== '{') {
+      continue
+    }
+
+    if (findMatchingBrace(text, index) !== -1) {
+      continue
+    }
+
+    const lineEnd = getLineEnd(text, index)
+    const markerStart = lineEnd < text.length ? lineEnd + 1 : lineEnd
+    const marker = markerLinesByStart.get(markerStart)
+    if (!marker || deletedMarkerStarts.has(marker.from)) {
+      continue
+    }
+
+    deletedMarkerStarts.add(marker.from)
+    changes.push({
+      ...getLineDeletionRange(text, marker),
+      insert: '',
+    })
+  }
+
+  return changes
+}
+
+function isUserInputTransaction(transaction: Transaction) {
+  const userEvent = transaction.annotation(Transaction.userEvent)
+  return (
+    userEvent?.startsWith('input') === true ||
+    userEvent?.startsWith('delete') === true
+  )
+}
+
+async function waitForDocumentClean(
+  document: DocumentContainer,
+  timeoutMs = STRUCTURE_NORMALIZATION_SAVE_TIMEOUT_MS
+) {
+  const startedAt = Date.now()
+  document.flush()
+
+  while (document.hasBufferedOps()) {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error('Timed out while waiting for the source document to save.')
+    }
+
+    await sleep(50)
+    document.flush()
+  }
 }
 
 function getRemovedParagraphIds(
@@ -82,10 +227,11 @@ export function useProjectStructure(
   activationKey?: unknown
 ) {
   const { projectId } = useProjectContext()
-  const { getCurrentDocumentId } = useEditorManagerContext()
+  const { getCurrentDocumentId, openDocWithId, openDocs } =
+    useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
   const structureGenerationRef = useRef(0)
-  const projectBlockIdRegistryRef = useRef(new Map<string, string[]>())
+  const normalizationRequestRef = useRef<Promise<boolean> | null>(null)
   const liveStateRef = useRef<LiveProjectStructureState>(
     createEmptyLiveProjectStructureState()
   )
@@ -135,16 +281,11 @@ export function useProjectStructure(
 
   useEffect(() => {
     structureGenerationRef.current = 0
-    projectBlockIdRegistryRef.current = new Map()
     liveStateRef.current = createEmptyLiveProjectStructureState()
     dirtyParagraphIdsRef.current.clear()
     liveMergeSuppressedRef.current = false
     setLiveMergeSuppressedState(false)
   }, [projectId])
-
-  useEffect(() => {
-    projectBlockIdRegistryRef.current = buildProjectBlockIdRegistry(state.extractions)
-  }, [state.extractions])
 
   const getNextGeneration = useCallback(() => {
     structureGenerationRef.current += 1
@@ -159,7 +300,10 @@ export function useProjectStructure(
     setLiveMergeSuppressedState(suppressed)
   }, [])
   const refetchStructures = useCallback(
-    (generation = structureGenerationRef.current) => fetchStructures(generation),
+    (
+      generation = structureGenerationRef.current,
+      options?: Parameters<typeof fetchStructures>[1]
+    ) => fetchStructures(generation, options),
     [fetchStructures]
   )
   const deleteParagraphSummaries = useCallback(
@@ -256,65 +400,133 @@ export function useProjectStructure(
       extraction: nextExtraction,
       includedFiles,
     }
-    projectBlockIdRegistryRef.current = new Map(
-      projectBlockIdRegistryRef.current
-    ).set(docId, collectComposerBlockIdsFromExtraction(nextExtraction))
     deleteParagraphSummaries(docId, removedParagraphIds)
     setLiveTick(t => t + 1)
   }, [deleteParagraphSummaries])
 
-  const normalizeDocumentMarkers = useCallback((editorView: EditorView) => {
+  const normalizeDocumentMarkers = useCallback(async (editorView: EditorView) => {
     const currentDocId = getDocIdRef.current()
     if (!currentDocId) {
       return false
     }
 
-    const text = editorView.state.doc.toString()
-    const tree =
-      ensureSyntaxTree(editorView.state, editorView.state.doc.length, 200) ||
-      parseLatex(text)
-    const { sections } = extractLatexStructure({
-      text,
-      tree,
-      docId: currentDocId,
-    })
-    const reservedIds = collectReservedComposerBlockIds(
-      projectBlockIdRegistryRef.current,
-      currentDocId
-    )
-    const hostExtraction = extractionsRef.current.find(
-      extraction => extraction.docId === currentDocId
-    )
-    const hostPath = hostExtraction?.path ?? liveStateRef.current.extraction?.path
-    const changes = getMarkerNormalizationChanges({
-      text,
-      tree,
-      sections,
-      reservedIds,
-      normalizeParagraphs: true,
-      normalizeBlockEnvironments: ['figure', 'table'],
-      normalizeSections: true,
-      normalizeIncludes: Boolean(hostPath),
-      hostPath,
-      includeCandidates: hostPath
-        ? getIncludeMarkerCandidates(extractionsRef.current, currentDocId)
-        : [],
-    })
+    if (normalizationRequestRef.current) {
+      return normalizationRequestRef.current
+    }
 
-    if (changes.length === 0) {
+    const document = openDocs.getOpenDocument(currentDocId)
+    if (!document) {
       return false
     }
 
-    editorView.dispatch({
-      annotations: [
-        composerGeneratedSourceAnnotation.of(true),
-        structureNormalizationAnnotation.of(true),
-      ],
-      changes,
-    })
+    const request = (async () => {
+      await waitForDocumentClean(document)
+      const snapshot = document.getSnapshot()
+      const version = document.getVersion()
+      if (snapshot === undefined || version === undefined) {
+        throw new Error('The source document is not ready for normalization.')
+      }
 
-    return true
-  }, [])
+      const changes = hasIncompleteSectionCommand(snapshot)
+        ? getIncompleteSectionMarkerDeletionChanges(snapshot)
+        : (() => {
+            const tree = parseLatex(snapshot)
+            const { sections } = extractLatexStructure({
+              text: snapshot,
+              tree,
+              docId: currentDocId,
+            })
+            const hostExtraction = extractionsRef.current.find(
+              extraction => extraction.docId === currentDocId
+            )
+            const hostPath =
+              hostExtraction?.path ?? liveStateRef.current.extraction?.path
+            return getMarkerNormalizationChanges({
+              text: snapshot,
+              tree,
+              sections,
+              normalizeParagraphs: true,
+              normalizeBlockEnvironments: ['figure', 'table'],
+              normalizeSections: true,
+              normalizeIncludes: Boolean(hostPath),
+              hostPath,
+              includeCandidates: hostPath
+                ? getIncludeMarkerCandidates(extractionsRef.current, currentDocId)
+                : [],
+            })
+          })()
+
+      if (changes.length === 0) {
+        return false
+      }
+
+      const nextText = [...changes]
+        .sort((left, right) => right.from - left.from)
+        .reduce(
+          (text, change) =>
+            `${text.slice(0, change.from)}${change.insert}${text.slice(
+              change.to ?? change.from
+            )}`,
+          snapshot
+        )
+      const op = buildReplaceOp(snapshot, nextText)
+      if (op.length === 0) {
+        return false
+      }
+
+      try {
+        await postJSON<ComposerSourceOpsResult>(
+          `/project/${projectId}/composer/source-ops`,
+          {
+            body: {
+              moveId: `project-structural-normalization:${currentDocId}:${Date.now()}`,
+              ops: [{ docId: currentDocId, version, op }],
+            },
+          }
+        )
+      } catch (error) {
+        if (
+          error instanceof FetchError &&
+          error.response?.status === 409 &&
+          error.data?.code === 'version-conflict'
+        ) {
+          return false
+        }
+
+        throw error
+      }
+
+      clearProjectSourceDocumentCache(projectId, currentDocId)
+      liveStateRef.current = createEmptyLiveProjectStructureState()
+      dirtyParagraphIdsRef.current.clear()
+      await openDocWithId(currentDocId, {
+        gotoOffset: editorView.state.selection.main.head,
+        forceReopen: true,
+      })
+      return true
+    })()
+
+    normalizationRequestRef.current = request
+    try {
+      return await request
+    } finally {
+      if (normalizationRequestRef.current === request) {
+        normalizationRequestRef.current = null
+      }
+    }
+  }, [openDocWithId, openDocs, projectId])
+
+  const currentDocumentHasIncompleteSectionCommand = useCallback(
+    (editorView: EditorView) => {
+      const currentDocId = getDocIdRef.current()
+      if (!currentDocId || liveStateRef.current.docId !== currentDocId) {
+        return false
+      }
+
+      return hasIncompleteSectionCommand(editorView.state.doc.toString())
+    },
+    []
+  )
 
   useEffect(() => {
     if (!view) return
@@ -334,7 +546,10 @@ export function useProjectStructure(
       }, STRUCTURE_REFETCH_DEBOUNCE_MS)
     }
 
-    const scheduleNormalizationPass = (editorView: EditorView, delayMs = 0) => {
+    const scheduleUserInputNormalizationPass = (
+      editorView: EditorView,
+      delayMs = 0
+    ) => {
       if (normalizationTimerRef.current) {
         clearTimeout(normalizationTimerRef.current)
       }
@@ -345,8 +560,6 @@ export function useProjectStructure(
         normalizeDocumentMarkers(editorView)
       }, delayMs)
     }
-
-    scheduleNormalizationPass(view)
 
     doLiveExtract(view)
 
@@ -360,13 +573,18 @@ export function useProjectStructure(
       if (changedDocId) {
         clearProjectSourceDocumentCache(projectId, changedDocId)
       }
+      const hasIncompleteSectionCommandInUpdate = hasIncompleteSectionCommand(
+        update.state.doc.toString()
+      )
+      if (hasIncompleteSectionCommandInUpdate && structureRefetchTimerRef.current) {
+        clearTimeout(structureRefetchTimerRef.current)
+        structureRefetchTimerRef.current = null
+      }
 
       const isComposerGeneratedChange = update.transactions.some(transaction =>
         Boolean(transaction.annotation(composerGeneratedSourceAnnotation))
       )
-      const isNormalizationChange = update.transactions.some(transaction =>
-        Boolean(transaction.annotation(structureNormalizationAnnotation))
-      )
+      const isUserInputChange = update.transactions.some(isUserInputTransaction)
       if (isComposerGeneratedChange) {
         const live = liveStateRef.current
         if (live.extraction) {
@@ -384,9 +602,6 @@ export function useProjectStructure(
         }
 
         doLiveExtract(update.view)
-        if (!isNormalizationChange) {
-          scheduleNormalizationPass(update.view)
-        }
         return
       }
 
@@ -394,8 +609,12 @@ export function useProjectStructure(
       if (live.extraction) {
         if (live.docId !== changedDocId || live.docObj !== update.startState.doc) {
           doLiveExtract(update.view)
-          scheduleNormalizationPass(update.view, 300)
-          scheduleStructureRefetch(generation)
+          if (isUserInputChange) {
+            scheduleUserInputNormalizationPass(update.view, 300)
+          }
+          if (!hasIncompleteSectionCommandInUpdate) {
+            scheduleStructureRefetch(generation)
+          }
           return
         }
 
@@ -427,8 +646,12 @@ export function useProjectStructure(
       debounceTimer = setTimeout(() => {
         doLiveExtract(update.view)
       }, 150)
-      scheduleNormalizationPass(update.view, 300)
-      scheduleStructureRefetch(generation)
+      if (isUserInputChange) {
+        scheduleUserInputNormalizationPass(update.view, 300)
+      }
+      if (!hasIncompleteSectionCommandInUpdate) {
+        scheduleStructureRefetch(generation)
+      }
     })
 
     view.dispatch({ effects: StateEffect.appendConfig.of(extension) })
@@ -462,14 +685,25 @@ export function useProjectStructure(
     }
 
     doLiveExtract(view)
-    normalizeDocumentMarkers(view)
-  }, [doLiveExtract, normalizeDocumentMarkers, state.extractions, view])
+    if (currentDocumentHasIncompleteSectionCommand(view)) {
+      return
+    }
+  }, [
+    currentDocumentHasIncompleteSectionCommand,
+    doLiveExtract,
+    state.extractions,
+    view,
+  ])
 
   const extractions = useMemo(() => {
+    const stateExtractions = hasDuplicateMarkerIds(state.extractions)
+      ? []
+      : state.extractions
+
     return liveMergeSuppressed
-      ? state.extractions
+      ? stateExtractions
       : mergeLiveExtractionIntoExtractions(
-          state.extractions,
+          stateExtractions,
           liveStateRef.current,
           state.generation
         )
@@ -491,6 +725,30 @@ export function useProjectStructure(
     setLiveTick(t => t + 1)
   }, [])
 
+  const initializeProjectMarkers = useCallback(async () => {
+    const abortController = new AbortController()
+    const signal = signalWithTimeout(
+      abortController.signal,
+      PROJECT_INITIALIZATION_SAVE_TIMEOUT_MS
+    )
+    await openDocs.awaitBufferedOps(signal)
+    if (signal.aborted) {
+      throw new Error('Timed out while waiting for open documents to save.')
+    }
+
+    const result = await normalizeFreshProjectStructuralMarkers(projectId)
+    clearProjectSourceDocumentCache(projectId)
+    invalidateLiveExtraction()
+    await refetchStructures(getNextGeneration(), { fresh: true })
+    return result.didNormalize
+  }, [
+    getNextGeneration,
+    invalidateLiveExtraction,
+    openDocs,
+    projectId,
+    refetchStructures,
+  ])
+
   return useMemo(
     () => ({
       extractions,
@@ -503,6 +761,7 @@ export function useProjectStructure(
       removeSection,
       setLiveMergeSuppressed,
       invalidateLiveExtraction,
+      initializeProjectMarkers,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     }),
@@ -517,6 +776,7 @@ export function useProjectStructure(
       removeSection,
       setLiveMergeSuppressed,
       invalidateLiveExtraction,
+      initializeProjectMarkers,
       normalizeDocumentMarkers,
       normalizeCurrentDocumentMarkers,
     ]

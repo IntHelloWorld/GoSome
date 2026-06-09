@@ -178,6 +178,30 @@ function orderLiveIncludedExtractions(
   ]
 }
 
+function collectExtractionMarkerIds(extraction: DocExtraction) {
+  return [
+    ...extraction.sections.map(section => section.id),
+    ...extraction.paragraphs.map(paragraph => paragraph.id),
+    ...extraction.includedFiles.map(includedFile => includedFile.markerId),
+  ].filter((id): id is string => Boolean(id))
+}
+
+export function hasDuplicateMarkerIds(extractions: DocExtraction[]) {
+  const seen = new Set<string>()
+
+  for (const extraction of extractions) {
+    for (const id of collectExtractionMarkerIds(extraction)) {
+      if (seen.has(id)) {
+        return true
+      }
+
+      seen.add(id)
+    }
+  }
+
+  return false
+}
+
 export function mergeLiveExtractionIntoExtractions(
   extractions: DocExtraction[],
   liveState: LiveProjectStructureState,
@@ -233,6 +257,10 @@ export function mergeLiveExtractionIntoExtractions(
       ...live,
       includedFiles: liveIncludedFiles,
     })
+  }
+
+  if (hasDuplicateMarkerIds(merged)) {
+    return extractions
   }
 
   return orderLiveIncludedExtractions(merged, live.docId, liveIncludedFiles)
