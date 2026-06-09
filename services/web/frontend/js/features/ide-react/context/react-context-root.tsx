@@ -33,6 +33,7 @@ import { NewEditorTourProvider } from '@/features/ide-redesign/contexts/new-edit
 import { EditorSelectionProvider } from '@/shared/context/editor-selection-context'
 import { ProjectStructureProvider } from '@/features/block-structure'
 import { ProjectBlocksProvider } from '@/features/composer/context/project-blocks-context'
+import { ComposerCommandsProvider } from '@/features/composer/context/composer-commands-context'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 
 const rootContextProviders = importOverleafModules('rootContextProviders') as {
@@ -80,6 +81,7 @@ export const ReactContextRoot: FC<
     EditorSelectionProvider,
     ProjectStructureProvider,
     ProjectBlocksProvider,
+    ComposerCommandsProvider,
     ...providers,
   }
 
@@ -120,29 +122,31 @@ export const ReactContextRoot: FC<
                                               <Providers.EditorManagerProvider>
                                                 <Providers.ProjectStructureProvider>
                                                   <Providers.ProjectBlocksProvider>
-                                                    <Providers.ReferencesProvider>
-                                                      <Providers.LocalCompileProvider>
-                                                        <Providers.DetachCompileProvider>
-                                                          <Providers.ChatProvider>
-                                                            <Providers.FileTreeOpenProvider>
-                                                              <Providers.OnlineUsersProvider>
-                                                                <Providers.MetadataProvider>
-                                                                  <Providers.OutlineProvider>
-                                                                    <Providers.CommandRegistryProvider>
-                                                                      <Providers.EditorSelectionProvider>
-                                                                        {
-                                                                          childrenWrappedWithDynamicProviders
-                                                                        }
-                                                                      </Providers.EditorSelectionProvider>
-                                                                    </Providers.CommandRegistryProvider>
-                                                                  </Providers.OutlineProvider>
-                                                                </Providers.MetadataProvider>
-                                                              </Providers.OnlineUsersProvider>
-                                                            </Providers.FileTreeOpenProvider>
-                                                          </Providers.ChatProvider>
-                                                        </Providers.DetachCompileProvider>
-                                                      </Providers.LocalCompileProvider>
-                                                    </Providers.ReferencesProvider>
+                                                    <Providers.ComposerCommandsProvider>
+                                                      <Providers.ReferencesProvider>
+                                                        <Providers.LocalCompileProvider>
+                                                          <Providers.DetachCompileProvider>
+                                                            <Providers.ChatProvider>
+                                                              <Providers.FileTreeOpenProvider>
+                                                                <Providers.OnlineUsersProvider>
+                                                                  <Providers.MetadataProvider>
+                                                                    <Providers.OutlineProvider>
+                                                                      <Providers.CommandRegistryProvider>
+                                                                        <Providers.EditorSelectionProvider>
+                                                                          {
+                                                                            childrenWrappedWithDynamicProviders
+                                                                          }
+                                                                        </Providers.EditorSelectionProvider>
+                                                                      </Providers.CommandRegistryProvider>
+                                                                    </Providers.OutlineProvider>
+                                                                  </Providers.MetadataProvider>
+                                                                </Providers.OnlineUsersProvider>
+                                                              </Providers.FileTreeOpenProvider>
+                                                            </Providers.ChatProvider>
+                                                          </Providers.DetachCompileProvider>
+                                                        </Providers.LocalCompileProvider>
+                                                      </Providers.ReferencesProvider>
+                                                    </Providers.ComposerCommandsProvider>
                                                   </Providers.ProjectBlocksProvider>
                                                 </Providers.ProjectStructureProvider>
                                               </Providers.EditorManagerProvider>

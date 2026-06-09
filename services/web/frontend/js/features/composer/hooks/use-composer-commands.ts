@@ -81,9 +81,11 @@ export type ComposerCommand =
 export type ComposerCommandResult =
   | {
       ok: true
+      insertedBlockId?: string
     }
   | {
       ok: false
+      error: string
     }
 
 type ApplyComposerSourceMutation = (
@@ -233,6 +235,14 @@ export function useComposerCommands({
     setCommandErrorVersion(version => version + 1)
   }, [])
 
+  const failCommand = useCallback(
+    (message: string): ComposerCommandResult => {
+      showCommandError(message)
+      return { ok: false, error: message }
+    },
+    [showCommandError]
+  )
+
   const showMoveBlockedError = useCallback(() => {
     showCommandError(
       getCommandErrorMessage('move-in-flight', t('something_went_wrong'))
@@ -246,19 +256,14 @@ export function useComposerCommands({
         const latestDocument = documentRef.current
 
         if (!latestDocument) {
-          showCommandError('Composer document is still loading.')
-          return { ok: false }
+          return failCommand('Composer document is still loading.')
         }
 
         if (command.type === 'move-block') {
           if (moveInFlightRef.current) {
-            showCommandError(
-              getCommandErrorMessage(
-                'move-in-flight',
-                t('something_went_wrong')
-              )
+            return failCommand(
+              getCommandErrorMessage('move-in-flight', t('something_went_wrong'))
             )
-            return { ok: false }
           }
 
           const draggedBlock = latestDocument.blocks[command.draggedBlockId]
@@ -269,12 +274,11 @@ export function useComposerCommands({
             !targetBlock ||
             command.draggedBlockId === command.targetBlockId
           ) {
-            showCommandError(
+            return failCommand(
               !draggedBlock || !targetBlock
                 ? 'The move source or target was changed by another collaborator.'
                 : 'This move is no longer valid.'
             )
-            return { ok: false }
           }
 
           if (draggedBlock.parentId !== command.expectedDraggedParentId) {
@@ -353,10 +357,9 @@ export function useComposerCommands({
         if (command.type === 'insert-block') {
           const targetBlock = latestDocument.blocks[command.targetBlockId]
           if (!targetBlock) {
-            showCommandError(
+            return failCommand(
               'The insert target was changed or removed by another collaborator.'
             )
-            return { ok: false }
           }
 
           const mutationResult = await applyMutation(targetBlock, {
@@ -399,15 +402,17 @@ export function useComposerCommands({
             )
           }
 
-          return { ok: true }
+          return {
+            ok: true,
+            insertedBlockId: mutationResult.insertedSourceId,
+          }
         }
 
         const block = latestDocument.blocks[command.blockId]
         if (!block) {
-          showCommandError(
+          return failCommand(
             'This block was changed or removed by another collaborator.'
           )
-          return { ok: false }
         }
 
         if (command.type === 'rename-section') {
@@ -512,18 +517,18 @@ export function useComposerCommands({
             code: (error as ComposerMutationError).code,
             message: error instanceof Error ? error.message : String(error),
           })
-          showCommandError(
-            getCommandErrorMessage(
-              (error as ComposerMutationError).code,
-              t('something_went_wrong')
-            )
+          const message = getCommandErrorMessage(
+            (error as ComposerMutationError).code,
+            t('something_went_wrong')
           )
+          showCommandError(message)
+          return { ok: false, error: message }
         } else {
-          showCommandError(
+          const message =
             error instanceof Error ? error.message : t('something_went_wrong')
-          )
+          showCommandError(message)
+          return { ok: false, error: message }
         }
-        return { ok: false }
       }
     },
     [
@@ -545,6 +550,7 @@ export function useComposerCommands({
       updateExtractedSection,
       invalidateLiveExtraction,
       normalizeCurrentDocumentMarkers,
+      failCommand,
     ]
   )
 

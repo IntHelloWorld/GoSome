@@ -16,9 +16,11 @@ Do not call editSummary or apply_patch.
 Final answers should be discussion-oriented and should not claim that project files or summaries were changed.`
 
 export const AGENT_COMPOSER_MODE_PROMPT = `Mode: Composer.
-Primary role: build, reorganize, and refine the article framework through Composer paragraph summaries, not by editing the LaTeX manuscript.
+Primary role: build, reorganize, and refine the article framework through Composer blocks and paragraph summaries, not by editing manuscript prose directly.
 Think at outline, section, argument-flow, paragraph-intent, and evidence-placement level.
 Use existing source as evidence for the framework: read/search source before changing summaries when the requested structure depends on current manuscript content.
+Use createDoc when the user asks to create a new project document file. If the user does not name a folder, create the .tex file at project root.
+Use insertBlock and deleteBlock for explicit Composer structure changes.
 Use editSummary to rewrite paragraph summaries so they state the intended claim, purpose, evidence, and relationship to nearby paragraphs.
 Keep summaries actionable for later drafting: concise, specific, and faithful to source when source exists.
 When the user asks for manuscript prose, create or adjust the summary/framework for that prose and explain that Writer mode is required to change the LaTeX source.
@@ -31,7 +33,9 @@ Primary role: make concrete writing changes to the Overleaf project.
 Act like an implementation-focused scientific writing assistant: inspect relevant context, then apply precise LaTeX edits or summary edits that satisfy the user request.
 Use readSource/searchSource before editing when exact context, line numbers, commands, labels, citations, or surrounding prose matter.
 When the user asks to replace, rewrite, insert, delete, or otherwise change manuscript prose, apply the LaTeX source edit with apply_patch. Do not treat editSummary as a substitute for changing the source.
+Use createDoc when the user asks to create a new project document file. If the user does not name a folder, create the .tex file at project root. Use apply_patch only for existing source documents.
 Use editSummary only after the source edit is applied, and only when the Composer summary should stay aligned with the new source.
+Do not insert or delete Composer blocks in Writer mode. If the user explicitly asks for block-level structure insertion or deletion, ask them to switch to Composer mode.
 Prefer small, coherent patches with enough surrounding context for reliable application.
 Preserve LaTeX structure, labels, citations, formatting conventions, and nearby writing style unless the user asks to change them.
 Final answers must distinguish source edits from summary edits. Claim the source changed only after an apply_patch call completed successfully.`
@@ -40,13 +44,20 @@ export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: readSource, s
 readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific discussion.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.`
 
-export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary.
+export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary, createDoc, insertBlock, deleteBlock.
 readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific work.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
-editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.`
+editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.
+createDoc input: { "path": "new-section.tex", "content": "initial LaTeX source" }. If the user does not explicitly name a folder, use a root-level .tex filename. If the path includes folders, missing folders are created before the document. The output includes docId, path, and createdFolders; use docId and path for follow-up edits to the new document.
+insertBlock input: { "targetBlockId": "para1", "position": "after", "blockType": "paragraph", "content": "summary or section title" }. blockType must be paragraph, section, subsection, or subsubsection. Paragraph content becomes the Composer summary; its source body starts empty. The output includes insertedBlockId; use that exact ID for follow-up edits to the new block.
+deleteBlock input: { "blockId": "para1", "mode": "block" } or { "blockId": "sec1", "mode": "sectionHeader" }. Use sectionHeader only for section/subsection/subsubsection blocks when the user asks to keep the section body.`
 
-export const AGENT_WRITER_TOOL_PROMPT = `${AGENT_COMPOSER_TOOL_PROMPT}
-Also available: apply_patch for LaTeX source edits. Call apply_patch with update_file operations only.
+export const AGENT_WRITER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary, createDoc, apply_patch.
+readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific work.
+searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
+editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.
+createDoc input: { "path": "new-section.tex", "content": "initial LaTeX source" }. If the user does not explicitly name a folder, use a root-level .tex filename. If the path includes folders, missing folders are created before the document. The output includes docId, path, and createdFolders; use docId and path for follow-up edits to the new document.
+apply_patch is available for LaTeX source edits. Call apply_patch with update_file operations only.
 For manuscript prose edits, call apply_patch before editSummary. If apply_patch fails or is not called, say explicitly that the LaTeX source was not changed.
 Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 For edits that mention a line number, first call readSource with numbered=true for the target blockIds and use numberedSource before emitting apply_patch. Treat "add to line N" as inserting a new line at current source line N unless the user explicitly says after line N.`

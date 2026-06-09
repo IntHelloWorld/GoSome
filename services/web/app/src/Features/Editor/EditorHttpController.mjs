@@ -134,10 +134,17 @@ function _nameIsAcceptableLength(name) {
 async function addDoc(req, res, next) {
   const projectId = req.params.Project_id
   const { name } = req.body
+  const docLines = req.body.docLines ?? []
   const parentFolderId = req.body.parent_folder_id
   const userId = SessionManager.getLoggedInUserId(req.session)
 
   if (!_nameIsAcceptableLength(name)) {
+    return res.sendStatus(400)
+  }
+  if (
+    !Array.isArray(docLines) ||
+    !docLines.every(line => typeof line === 'string')
+  ) {
     return res.sendStatus(400)
   }
   try {
@@ -145,7 +152,7 @@ async function addDoc(req, res, next) {
       projectId,
       parentFolderId,
       name,
-      [],
+      docLines,
       'editor',
       userId
     )

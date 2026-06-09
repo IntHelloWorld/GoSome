@@ -55,13 +55,76 @@ const paperAgentTools = [
       required: ['blockId', 'summary'],
     },
   },
+  {
+    type: 'function',
+    name: 'createDoc',
+    description:
+      'Create a new project LaTeX document file and write its initial content. Writer and Composer modes only. Use a root-level .tex filename when the user does not explicitly name a folder. If the path includes folders, the browser creates any missing folders before creating the document. The tool output includes docId, path, and createdFolders; use docId and path for follow-up edits.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', minLength: 1 },
+        content: { type: 'string' },
+      },
+      required: ['path', 'content'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'insertBlock',
+    description:
+      'Insert a Composer structure block near an existing block. Composer mode only. Supports paragraph, section, subsection, and subsubsection. For paragraph blocks, content becomes the Composer summary and the inserted LaTeX source block starts empty. The tool output includes insertedBlockId; use it for follow-up edits to the new block.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        targetBlockId: { type: 'string', minLength: 1 },
+        position: { type: 'string', enum: ['before', 'after'] },
+        blockType: {
+          type: 'string',
+          enum: ['paragraph', 'section', 'subsection', 'subsubsection'],
+        },
+        content: { type: 'string', minLength: 1 },
+      },
+      required: ['targetBlockId', 'position', 'blockType', 'content'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'deleteBlock',
+    description:
+      'Delete a Composer block by block ID. Composer mode only. mode=block deletes the whole block using Composer source semantics; mode=sectionHeader removes only a section/subsection/subsubsection header and keeps its body.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        blockId: { type: 'string', minLength: 1 },
+        mode: { type: 'string', enum: ['block', 'sectionHeader'] },
+      },
+      required: ['blockId', 'mode'],
+    },
+  },
   { type: 'apply_patch' },
 ]
 
 const agentModeTools = {
   reader: new Set(['readSource', 'searchSource']),
-  composer: new Set(['readSource', 'searchSource', 'editSummary']),
-  writer: new Set(['readSource', 'searchSource', 'editSummary', 'apply_patch']),
+  composer: new Set([
+    'readSource',
+    'searchSource',
+    'editSummary',
+    'createDoc',
+    'insertBlock',
+    'deleteBlock',
+  ]),
+  writer: new Set([
+    'readSource',
+    'searchSource',
+    'editSummary',
+    'createDoc',
+    'apply_patch',
+  ]),
 }
 
 function normalizeAgentMode(mode) {
@@ -152,6 +215,28 @@ function parseJsonText(value) {
 
 function getResponseOutputItems(response) {
   return Array.isArray(response?.output) ? response.output : []
+}
+
+function getResponseOutputItemKey(item) {
+  if (!item || typeof item !== 'object') {
+    return null
+  }
+
+  return item.call_id || item.id || null
+}
+
+function mergeStreamedOutputItems(outputItems, streamedOutputItems) {
+  if (streamedOutputItems.length === 0) {
+    return outputItems
+  }
+
+  const seenKeys = new Set(outputItems.map(getResponseOutputItemKey))
+  const missingItems = streamedOutputItems.filter((item) => {
+    const key = getResponseOutputItemKey(item)
+    return key && !seenKeys.has(key)
+  })
+
+  return missingItems.length ? [...outputItems, ...missingItems] : outputItems
 }
 
 function normalizeResponseStreamToolCall(event) {
@@ -260,6 +345,7 @@ export async function runTurnStream({
   }
   let usage
   let outputItems = []
+  const streamedOutputItems = []
 
   for await (const part of result) {
     if (part.type === 'response.completed') {
@@ -305,6 +391,7 @@ export async function runTurnStream({
     ) {
       seenApplyPatchCallIds.add(responseApplyPatchCall.id)
       applyPatchCalls.push(responseApplyPatchCall)
+      streamedOutputItems.push(part.item)
       logger.info(
         {
           id: responseApplyPatchCall.id,
@@ -325,6 +412,7 @@ export async function runTurnStream({
     if (responseToolCall && !seenToolCallIds.has(responseToolCall.id)) {
       seenToolCallIds.add(responseToolCall.id)
       toolCalls.push(responseToolCall)
+      streamedOutputItems.push(part.item)
       logger.info(
         {
           id: responseToolCall.id,
@@ -352,12 +440,14 @@ export async function runTurnStream({
   const phase = hasToolCalls || !final ? 'commentary' : 'final_answer'
   const model = AiService.getAiModelName(aiConfig)
   const contextBudget = buildContextBudget({ model, usage })
+  outputItems = mergeStreamedOutputItems(outputItems, streamedOutputItems)
 
   logger.info(
     {
       messageLength: responseText.length,
       toolCallCount: toolCalls.length,
       applyPatchCallCount: applyPatchCalls.length,
+      outputItemCount: outputItems.length,
       final,
       phase,
     },

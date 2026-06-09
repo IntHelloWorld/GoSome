@@ -195,10 +195,11 @@ function upsertToolActivity(
 
 function completeToolActivity(
   activities: AgentToolActivity[] | undefined,
-  id: string
+  id: string,
+  status: Exclude<AgentToolActivity['status'], 'running'> = 'completed'
 ) {
   return (activities ?? []).map((activity) =>
-    activity.id === id ? { ...activity, status: 'completed' } : activity
+    activity.id === id ? { ...activity, status } : activity
   )
 }
 
@@ -1111,8 +1112,31 @@ export function useAgentChat() {
               try {
                 result = await tools.runToolCall(toolCall)
               } catch (error) {
+                stepHadFailedToolResult = true
                 agentError('tool call failed', error)
-                throw error
+                await updateSessionMessage(
+                  sessionId,
+                  statusMessageId,
+                  (message) => ({
+                    ...message,
+                    toolActivities: completeToolActivity(
+                      message.toolActivities,
+                      toolCall.id,
+                      'failed'
+                    ),
+                  }),
+                  { persist: false }
+                )
+                nextMessages.push(
+                  toToolMessage(toolCall.name, toolCall.id, {
+                    status: 'failed',
+                    output:
+                      error instanceof Error
+                        ? error.message
+                        : 'Tool could not be applied.',
+                  })
+                )
+                continue
               }
               agentDebug('tool call completed', {
                 sessionId,

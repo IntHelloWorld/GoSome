@@ -19,8 +19,7 @@ import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-ope
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
-import { useComposerSourceSync } from '../hooks/use-composer-source-sync'
-import { useComposerCommands } from '../hooks/use-composer-commands'
+import { useComposerCommandsContext } from '../context/composer-commands-context'
 import {
   COMPOSER_BLOCK_TYPE,
   createComposerBlockIdentity,
@@ -75,36 +74,18 @@ function ComposerEditor() {
     document: composerDocument,
     stats,
     getOrderedChildren,
-    updateBlock,
-    clearBlockPatch,
     markBlockTextUnsynced,
-    saveParagraphSummary,
-    createSummary,
-    migrateSummariesToDoc,
     loading,
     error: summariesError,
     reloadSummaries,
   } = useRuntimeComposerDocument()
-  const { applyMutation, applyMoveIntent } =
-    useComposerSourceSync(composerDocument)
   const {
     commandError,
     commandErrorVersion,
     isMoveSyncing,
     showMoveBlockedError,
     dispatchComposerCommand,
-  } =
-    useComposerCommands({
-      document: composerDocument,
-      applyMutation,
-      applyMoveIntent,
-      updateBlock,
-      clearBlockPatch,
-      saveParagraphSummary,
-      createSummary,
-      migrateSummariesToDoc,
-      refetchSummaries: reloadSummaries,
-    })
+  } = useComposerCommandsContext()
   const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
   const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
   const [draftBlock, setDraftBlock] = useState<DraftComposerBlock | null>(null)

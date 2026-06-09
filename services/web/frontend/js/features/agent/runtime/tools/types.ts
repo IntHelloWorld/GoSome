@@ -1,10 +1,15 @@
 import type { ProjectSnapshot } from '@/infrastructure/project-snapshot'
 import type { OpenDocuments } from '@/features/ide-react/editor/open-documents'
 import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
+import type { Folder } from '@ol-types/folder'
 import type {
   ComposerBlock,
   ComposerDocument,
 } from '@/features/composer/types/composer'
+import type {
+  ComposerCommand,
+  ComposerCommandResult,
+} from '@/features/composer/hooks/use-composer-commands'
 
 export interface SourceDocumentAccess {
   docId: string
@@ -60,6 +65,24 @@ export interface SearchSourceContext {
 export interface EditSummaryContext {
   blocksById: Record<string, ComposerBlock>
   saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  createOperationId: () => string
+}
+
+export interface CreateDocContext {
+  projectId: string
+  fileTreeData: Folder
+  createOperationId: () => string
+  getCreatedDocId: (path: string) => string | undefined
+  registerCreatedDoc: (path: string, docId: string) => void
+  getCreatedFolder: (path: string) => Folder | undefined
+  registerCreatedFolder: (path: string, folder: Folder) => void
+}
+
+export interface ComposerBlockCommandContext {
+  blocksById: Record<string, ComposerBlock>
+  dispatchComposerCommand: (
+    command: ComposerCommand
+  ) => Promise<ComposerCommandResult>
   createOperationId: () => string
 }
 

@@ -39,6 +39,28 @@ function getToolActivityLabel(activity: AgentToolActivity) {
     return blockId ? `Editing ${blockId} summary` : 'Editing summary'
   }
 
+  if (activity.name === 'createDoc') {
+    const path =
+      typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
+    return path ? `Creating ${path}` : 'Creating document'
+  }
+
+  if (activity.name === 'insertBlock') {
+    const targetBlockId =
+      typeof activity.input?.targetBlockId === 'string'
+        ? activity.input.targetBlockId
+        : ''
+    return targetBlockId
+      ? `Inserting block near ${targetBlockId}`
+      : 'Inserting block'
+  }
+
+  if (activity.name === 'deleteBlock') {
+    const blockId =
+      typeof activity.input?.blockId === 'string' ? activity.input.blockId : ''
+    return blockId ? `Deleting ${blockId} block` : 'Deleting block'
+  }
+
   if (activity.name === 'apply_patch') {
     return 'Editing source'
   }

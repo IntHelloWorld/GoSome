@@ -47,6 +47,7 @@ export function syncMove(
 export type NewDocEntity = {
   endpoint: 'doc'
   name: string
+  docLines?: string[]
 }
 
 export type NewFolderEntity = {

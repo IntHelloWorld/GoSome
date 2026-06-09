@@ -7,7 +7,7 @@ import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import type { AgentOperation } from '../types/agent'
 
 type DiffDecision = 'pending' | 'approved' | 'rejected'
-type DiffTargetType = 'latex' | 'summary'
+type DiffTargetType = 'latex' | 'summary' | 'composer'
 type DiffLineKind = 'context' | 'added' | 'removed'
 
 interface DiffLine {
@@ -42,6 +42,18 @@ function getOperationTarget(operation: AgentOperation): {
       return {
         type: 'summary',
         absolutePath: toAbsolutePath(`summary/${operation.blockId}`),
+      }
+    case 'insert-composer-block':
+      return {
+        type: 'composer',
+        absolutePath: toAbsolutePath(
+          `composer/${operation.insertedBlockId ?? operation.targetBlockId}`
+        ),
+      }
+    case 'delete-composer-block':
+      return {
+        type: 'composer',
+        absolutePath: toAbsolutePath(`composer/${operation.blockId}`),
       }
     case 'replace-paragraph-source':
       return {
@@ -89,6 +101,27 @@ function createDiffLines(operation: AgentOperation): DiffLine[] {
         kind: 'added',
         content: line,
       }))
+    case 'insert-composer-block':
+      return [
+        {
+          id: `${operation.id}-insert`,
+          kind: 'added',
+          content: operation.insertedBlockId
+            ? `${operation.blockType} ${operation.insertedBlockId} ${operation.position} ${operation.targetBlockId}: ${operation.content}`
+            : `${operation.blockType} ${operation.position} ${operation.targetBlockId}: ${operation.content}`,
+        },
+      ]
+    case 'delete-composer-block':
+      return [
+        {
+          id: `${operation.id}-delete`,
+          kind: 'removed',
+          content:
+            operation.mode === 'sectionHeader'
+              ? `Section header only: ${operation.blockId}`
+              : `Block: ${operation.blockId}`,
+        },
+      ]
     case 'replace-paragraph-source':
       return operation.latex.split('\n').map((line, index) => ({
         id: `${operation.id}-latex-${index}`,
@@ -143,12 +176,19 @@ export function AgentDiffCard({
   const lines = createDiffLines(operation)
   const jumpLine = getJumpLine(lines)
   const targetDoc = useMemo(() => {
-    if (target.type !== 'latex' || !fileTreeData) {
+    if (target.type !== 'latex') {
       return null
     }
 
     if (operation.type === 'patch-doc') {
       return { kind: 'doc-id' as const, docId: operation.docId }
+    }
+    if (operation.type === 'create-doc' && operation.docId) {
+      return { kind: 'doc-id' as const, docId: operation.docId }
+    }
+
+    if (!fileTreeData) {
+      return null
     }
 
     const result = findEntityByPath(

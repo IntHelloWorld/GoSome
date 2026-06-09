@@ -1,9 +1,11 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
+import { useComposerCommandsContext } from '@/features/composer/context/composer-commands-context'
+import type { Folder } from '@ol-types/folder'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerIdentityId,
@@ -18,7 +20,10 @@ import type {
 } from '../types/agent'
 import { parseUnifiedPatch } from './apply-patch'
 import { applyPatchCallTool } from './tools/apply-patch-call'
+import { createDocTool } from './tools/create-doc'
+import { deleteBlockTool } from './tools/delete-block'
 import { editSummaryTool } from './tools/edit-summary'
+import { insertBlockTool } from './tools/insert-block'
 import { readSourceTool } from './tools/read-source'
 import { rollbackOperationTool } from './tools/rollback'
 import { searchSourceTool } from './tools/search-source'
@@ -26,7 +31,7 @@ import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './
 import { createId, normalizePath } from './tools/source-utils'
 
 export function useAgentTools(agentMode: AgentMode) {
-  const { projectSnapshot } = useProjectContext()
+  const { projectId, projectSnapshot } = useProjectContext()
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
@@ -36,9 +41,17 @@ export function useAgentTools(agentMode: AgentMode) {
     saveParagraphSummary,
     setParagraphSyncStatus,
   } = useProjectBlocks()
+  const { dispatchComposerCommand } = useComposerCommandsContext()
   const auditLogRef = useRef<AgentOperation[]>([])
+  const createdDocsByPathRef = useRef(new Map<string, string>())
+  const createdFoldersByPathRef = useRef(new Map<string, Folder>())
   const sourceEditedParagraphIdsRef = useRef(new Set<string>())
   const summaryEditedParagraphIdsRef = useRef(new Set<string>())
+
+  useEffect(() => {
+    createdDocsByPathRef.current.clear()
+    createdFoldersByPathRef.current.clear()
+  }, [projectId])
 
   const getSourceEditedParagraphIds = useCallback(
     (operation: AgentOperation) => {
@@ -128,11 +141,16 @@ export function useAgentTools(agentMode: AgentMode) {
 
   const resolveDocByPath = useCallback(
     (path: string) => {
+      const normalized = normalizePath(path)
+      const createdDocId = createdDocsByPathRef.current.get(normalized)
+      if (createdDocId) {
+        return { docId: createdDocId, path: normalized }
+      }
+
       if (!fileTreeData) {
         return null
       }
 
-      const normalized = normalizePath(path)
       const match = findEntityByPath(fileTreeData, normalized)
       return match?.type === 'doc'
         ? { docId: match.entity._id, path: normalized }
@@ -158,6 +176,17 @@ export function useAgentTools(agentMode: AgentMode) {
     async (toolCall: AgentToolCall) => {
       if (toolCall.name === 'editSummary' && agentMode === 'reader') {
         throw new Error('Reader mode cannot edit Composer summaries.')
+      }
+
+      if (
+        (toolCall.name === 'insertBlock' || toolCall.name === 'deleteBlock') &&
+        agentMode !== 'composer'
+      ) {
+        throw new Error('Only Composer mode can insert or delete Composer blocks.')
+      }
+
+      if (toolCall.name === 'createDoc' && agentMode === 'reader') {
+        throw new Error('Reader mode cannot create project files.')
       }
 
       if (toolCall.name === 'readSource') {
@@ -202,15 +231,61 @@ export function useAgentTools(agentMode: AgentMode) {
         return result
       }
 
+      if (toolCall.name === 'createDoc') {
+        if (!fileTreeData) {
+          throw new Error('File tree is not ready.')
+        }
+        const result = await createDocTool(toolCall, {
+          projectId,
+          fileTreeData,
+          createOperationId: () => createId('op'),
+          getCreatedDocId: path =>
+            createdDocsByPathRef.current.get(normalizePath(path)),
+          registerCreatedDoc: (path, docId) => {
+            createdDocsByPathRef.current.set(normalizePath(path), docId)
+          },
+          getCreatedFolder: path =>
+            createdFoldersByPathRef.current.get(normalizePath(path)),
+          registerCreatedFolder: (path, folder) => {
+            createdFoldersByPathRef.current.set(normalizePath(path), folder)
+          },
+        })
+        auditLogRef.current = [...auditLogRef.current, result.operation]
+        return result
+      }
+
+      if (toolCall.name === 'insertBlock') {
+        const result = await insertBlockTool(toolCall, {
+          blocksById,
+          dispatchComposerCommand,
+          createOperationId: () => createId('op'),
+        })
+        auditLogRef.current = [...auditLogRef.current, result.operation]
+        return result
+      }
+
+      if (toolCall.name === 'deleteBlock') {
+        const result = await deleteBlockTool(toolCall, {
+          blocksById,
+          dispatchComposerCommand,
+          createOperationId: () => createId('op'),
+        })
+        auditLogRef.current = [...auditLogRef.current, result.operation]
+        return result
+      }
+
       throw new Error(`Unsupported tool: ${toolCall.name}`)
     },
     [
       agentMode,
       blocksById,
       composerDocument.sourceDocuments,
+      fileTreeData,
       openDocs,
+      projectId,
       projectSnapshot,
       recordAppliedOperationForSyncSettlement,
+      dispatchComposerCommand,
       saveParagraphSummary,
     ]
   )

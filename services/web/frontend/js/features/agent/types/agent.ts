@@ -17,6 +17,9 @@ export type PaperAgentTool =
   | 'readSource'
   | 'searchSource'
   | 'editSummary'
+  | 'insertBlock'
+  | 'deleteBlock'
+  | 'createDoc'
 
 export type AgentMessageKind =
   | 'text'
@@ -43,7 +46,7 @@ export interface AgentOperationBase {
   resources: AgentOperationResource[]
   reviewDecision?: 'pending' | 'approved' | 'rejected'
   diffTarget?: {
-    type: 'latex' | 'summary'
+    type: 'latex' | 'summary' | 'composer'
     absolutePath: string
   }
   diffLines?: Array<{
@@ -59,8 +62,10 @@ export interface AgentOperationBase {
 export type AgentOperation =
   | (AgentOperationBase & {
       type: 'create-doc'
+      docId: string
       path: string
       content: string
+      createdFolders?: string[]
       includeIn?: {
         docId: string
         mode: 'input' | 'include'
@@ -76,6 +81,19 @@ export type AgentOperation =
       type: 'update-summary'
       blockId: string
       summary: string
+    })
+  | (AgentOperationBase & {
+      type: 'insert-composer-block'
+      targetBlockId: string
+      insertedBlockId?: string
+      position: 'before' | 'after'
+      blockType: ComposerBlockType
+      content: string
+    })
+  | (AgentOperationBase & {
+      type: 'delete-composer-block'
+      blockId: string
+      mode: 'block' | 'sectionHeader'
     })
   | (AgentOperationBase & {
       type: 'replace-paragraph-source'
