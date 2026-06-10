@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
+import type { DocExtraction } from '@/features/block-structure/types/document-extraction'
+import { syncDelete } from '@/features/file-tree/util/sync-mutation'
+import { useProjectContext } from '@/shared/context/project-context'
 import {
   COMPOSER_BLOCK_TYPE,
+  isComposerFileBlock,
   isComposerSectionBlock,
-  type ComposerBlockType,
+  type ComposerInsertBlockKind,
   type ComposerBlock,
   type ComposerDocument,
 } from '../types/composer'
@@ -45,6 +49,11 @@ export type ComposerCommand =
   | {
       type: 'delete-block'
       blockId: string
+      deleteIncludedFile?: boolean
+    }
+  | {
+      type: 'delete-file'
+      blockId: string
     }
   | {
       type: 'delete-section-header'
@@ -62,7 +71,7 @@ export type ComposerCommand =
       type: 'insert-block'
       targetBlockId: string
       position: 'before' | 'after'
-      blockType: ComposerBlockType
+      blockType: ComposerInsertBlockKind
       sourceId: string
       content: string
       figure?: {
@@ -82,6 +91,7 @@ export type ComposerCommandResult =
   | {
       ok: true
       insertedBlockId?: string
+      document?: ComposerDocument
     }
   | {
       ok: false
@@ -185,6 +195,9 @@ function getCommandErrorMessage(
 
 interface UseComposerCommandsOptions {
   document: ComposerDocument | null
+  buildDocumentFromExtractions: (
+    extractions: DocExtraction[]
+  ) => ComposerDocument
   applyMutation: ApplyComposerSourceMutation
   applyMoveIntent: ApplyComposerMoveIntent
   updateBlock: (id: string, patch: Partial<ComposerBlock>) => void
@@ -200,6 +213,7 @@ interface UseComposerCommandsOptions {
 
 export function useComposerCommands({
   document,
+  buildDocumentFromExtractions,
   applyMutation,
   applyMoveIntent,
   updateBlock,
@@ -210,6 +224,7 @@ export function useComposerCommands({
   refetchSummaries,
 }: UseComposerCommandsOptions) {
   const { t } = useTranslation()
+  const { projectId } = useProjectContext()
   const {
     updateSection: updateExtractedSection,
     updateParagraph: updateExtractedParagraph,
@@ -248,6 +263,17 @@ export function useComposerCommands({
       getCommandErrorMessage('move-in-flight', t('something_went_wrong'))
     )
   }, [showCommandError, t])
+
+  const refreshComposerDocumentFromStructure = useCallback(async () => {
+    const refreshedExtractions = await refetchProjectStructure()
+    if (!refreshedExtractions) {
+      return null
+    }
+
+    const refreshedDocument = buildDocumentFromExtractions(refreshedExtractions)
+    documentRef.current = refreshedDocument
+    return refreshedDocument
+  }, [buildDocumentFromExtractions, refetchProjectStructure])
 
   const dispatchComposerCommand = useCallback(
     async (command: ComposerCommand): Promise<ComposerCommandResult> => {
@@ -325,8 +351,9 @@ export function useComposerCommands({
                 }
               }
 
+              let refreshedDocument: ComposerDocument | null = null
               try {
-                await refetchProjectStructure()
+                refreshedDocument = await refreshComposerDocumentFromStructure()
                 invalidateLiveExtraction()
               } catch (error) {
                 console.error(
@@ -346,7 +373,10 @@ export function useComposerCommands({
               throw error
             }
 
-            return { ok: true }
+            return {
+              ok: true,
+              document: refreshedDocument ?? undefined,
+            }
           } finally {
             setLiveMergeSuppressed(false)
             moveInFlightRef.current = false
@@ -393,8 +423,9 @@ export function useComposerCommands({
           invalidateLiveExtraction()
           await normalizeCurrentDocumentMarkers()
 
+          let refreshedDocument: ComposerDocument | null = null
           try {
-            await refetchProjectStructure()
+            refreshedDocument = await refreshComposerDocumentFromStructure()
           } catch (error) {
             console.error(
               '[ComposerCommands] Failed to refetch structure after insert:',
@@ -405,6 +436,7 @@ export function useComposerCommands({
           return {
             ok: true,
             insertedBlockId: mutationResult.insertedSourceId,
+            document: refreshedDocument ?? undefined,
           }
         }
 
@@ -470,6 +502,31 @@ export function useComposerCommands({
           return { ok: true }
         }
 
+        if (command.type === 'delete-file') {
+          if (
+            !isComposerFileBlock(block) ||
+            block.identity.kind !== 'file' ||
+            !block.docId
+          ) {
+            throw new Error('Only top-level Composer file blocks can delete files.')
+          }
+
+          await syncDelete(projectId, 'doc', block.docId)
+          invalidateLiveExtraction()
+          let refreshedDocument: ComposerDocument | null = null
+          try {
+            refreshedDocument = await refreshComposerDocumentFromStructure()
+          } catch (error) {
+            console.error(
+              '[ComposerCommands] Failed to refetch structure after file delete:',
+              error
+            )
+          }
+          return { ok: true, document: refreshedDocument ?? undefined }
+        }
+
+        const deleteIncludedFile =
+          command.type === 'delete-block' && command.deleteIncludedFile === true
         const mutationResult = await applyMutation(block, {
           type:
             command.type === 'delete-section-header'
@@ -488,15 +545,28 @@ export function useComposerCommands({
             from: mutationResult.deletedRange.from,
             to: mutationResult.deletedRange.to,
           })
-        } else {
+        } else if (!isComposerFileBlock(currentBlock)) {
           const paragraphId = getComposerSourceIdentity(currentBlock)?.id ?? null
           if (sourceLink?.docId && paragraphId) {
             removeExtractedParagraph(sourceLink.docId, paragraphId)
           }
         }
 
+        if (deleteIncludedFile) {
+          if (
+            !isComposerFileBlock(currentBlock) ||
+            currentBlock.identity.kind !== 'include' ||
+            !currentBlock.docId
+          ) {
+            throw new Error('Only include file blocks can delete included files.')
+          }
+
+          await syncDelete(projectId, 'doc', currentBlock.docId)
+        }
+
+        let refreshedDocument: ComposerDocument | null = null
         try {
-          await refetchProjectStructure()
+          refreshedDocument = await refreshComposerDocumentFromStructure()
         } catch (error) {
           console.error(
             '[ComposerCommands] Failed to refetch structure after delete:',
@@ -504,7 +574,7 @@ export function useComposerCommands({
           )
         }
 
-        return { ok: true }
+        return { ok: true, document: refreshedDocument ?? undefined }
       } catch (error) {
         if (
           error &&
@@ -537,8 +607,9 @@ export function useComposerCommands({
       clearBlockPatch,
       createSummary,
       migrateSummariesToDoc,
+      projectId,
       refetchSummaries,
-      refetchProjectStructure,
+      refreshComposerDocumentFromStructure,
       removeExtractedParagraph,
       removeExtractedSection,
       saveParagraphSummary,

@@ -117,7 +117,11 @@ function createDiffLines(operation: AgentOperation): DiffLine[] {
           id: `${operation.id}-delete`,
           kind: 'removed',
           content:
-            operation.mode === 'sectionHeader'
+            operation.deleteProjectFile
+              ? `File: ${operation.blockId}`
+              : operation.deleteIncludedFile
+              ? `Include and file: ${operation.blockId}`
+              : operation.mode === 'sectionHeader'
               ? `Section header only: ${operation.blockId}`
               : `Block: ${operation.blockId}`,
         },

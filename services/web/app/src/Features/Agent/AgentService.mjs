@@ -74,7 +74,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'insertBlock',
     description:
-      'Insert a Composer structure block near an existing block. Composer mode only. Supports paragraph, section, subsection, and subsubsection. For paragraph blocks, content becomes the Composer summary and the inserted LaTeX source block starts empty. The tool output includes insertedBlockId; use it for follow-up edits to the new block.',
+      'Insert a Composer structure block near an existing block. Composer mode only. Supports paragraph, section, subsection, subsubsection, and include. For paragraph blocks, content becomes the Composer summary and the inserted LaTeX source block starts empty. For include blocks, content is an existing project .tex path, not the target host document. The tool output includes insertedBlockId; use it for follow-up edits to the new block.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -83,7 +83,13 @@ const paperAgentTools = [
         position: { type: 'string', enum: ['before', 'after'] },
         blockType: {
           type: 'string',
-          enum: ['paragraph', 'section', 'subsection', 'subsubsection'],
+          enum: [
+            'paragraph',
+            'section',
+            'subsection',
+            'subsubsection',
+            'include',
+          ],
         },
         content: { type: 'string', minLength: 1 },
       },
@@ -94,13 +100,14 @@ const paperAgentTools = [
     type: 'function',
     name: 'deleteBlock',
     description:
-      'Delete a Composer block by block ID. Composer mode only. mode=block deletes the whole block using Composer source semantics; mode=sectionHeader removes only a section/subsection/subsubsection header and keeps its body.',
+      'Delete a Composer block by block ID. Composer mode only. mode=block deletes the whole block using Composer source semantics. For top-level file blocks, mode=block deletes the project file. mode=sectionHeader removes only a section/subsection/subsubsection header and keeps its body. For include file blocks, mode=block deletes only the include command by default; set deleteIncludedFile=true only when the user explicitly wants the included project file deleted too.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         blockId: { type: 'string', minLength: 1 },
         mode: { type: 'string', enum: ['block', 'sectionHeader'] },
+        deleteIncludedFile: { type: 'boolean' },
       },
       required: ['blockId', 'mode'],
     },

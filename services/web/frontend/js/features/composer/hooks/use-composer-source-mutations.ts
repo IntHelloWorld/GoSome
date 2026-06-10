@@ -28,18 +28,17 @@ import {
   formatBlockEnvironmentStartMarker,
   formatContentEndMarker,
   formatContentStartMarker,
+  formatIncludeMarker,
   formatSectionMarker,
-  parseBlockEnvironmentEndMarker,
-  parseBlockEnvironmentStartMarker,
-  parseContentEndMarker,
-  parseContentStartMarker,
   type SectionMarkerKind,
 } from '@/features/block-structure/utils/composer-marker-lines'
+import { findIncludedFileMarkerById } from '@/features/block-structure/utils/include-markers'
 import { createMutationError } from './composer-source-sync-errors'
 import type {
   ComposerSourceDocumentAccess,
   ResolvedBlockSourceAccess,
 } from './use-composer-source-documents'
+import type { ComposerInsertBlockKind } from '../types/composer'
 
 interface ComposerSourceOpsResult {
   ok: true
@@ -56,7 +55,7 @@ export type ComposerSourceMutation =
   | {
       type: 'insert-block'
       position: 'before' | 'after'
-      blockType: ComposerBlockType
+      blockType: ComposerInsertBlockKind
       sourceId: string
       content: string
       figure?: {
@@ -186,6 +185,13 @@ export function useComposerSourceMutations(params: {
     (
       mutation: Extract<ComposerSourceMutation, { type: 'insert-block' }>
     ) => {
+      if (mutation.blockType === 'include') {
+        return [
+          `\\input{${mutation.content}}`,
+          formatIncludeMarker(mutation.sourceId),
+        ].join('\n')
+      }
+
       if (mutation.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
         return [
           formatContentStartMarker(mutation.sourceId),
@@ -487,6 +493,23 @@ export function useComposerSourceMutations(params: {
           throw new Error('Unable to determine the section deletion range in source.')
         }
         deletionRange = sectionDeletionRange
+      } else if (isComposerFileBlock(latestBlock)) {
+        if (latestBlock.identity.kind !== 'include') {
+          throw new Error('Top-level Composer file blocks cannot be deleted.')
+        }
+
+        const includeRange = findIncludedFileMarkerById(
+          docText,
+          latestBlock.identity.id
+        )
+        if (!includeRange) {
+          throw new Error('Unable to determine the include deletion range in source.')
+        }
+        deletionRange = {
+          docId: range.docId,
+          from: includeRange.from,
+          to: includeRange.to,
+        }
       }
 
       const nextDocText =

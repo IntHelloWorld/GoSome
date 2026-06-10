@@ -1,5 +1,7 @@
 export const COMPOSER_BLOCK_ICON: Record<string, string> = {
   file: 'description',
+  include: 'account_tree',
+  'create-file': 'note_add',
   section: 'format_h1',
   subsection: 'format_h2',
   subsubsection: 'format_h3',

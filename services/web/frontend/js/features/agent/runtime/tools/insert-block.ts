@@ -1,23 +1,42 @@
 import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
 import {
   COMPOSER_BLOCK_TYPE,
-  type ComposerBlockType,
+  isComposerFileBlock,
+  type ComposerInsertBlockKind,
 } from '@/features/composer/types/composer'
+import { getComposerIncludePath } from '@/features/composer/utils/composer-include-path'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { ComposerBlockCommandContext } from './types'
 
-const INSERTABLE_BLOCK_TYPES = new Set<ComposerBlockType>([
+const INSERTABLE_BLOCK_TYPES = new Set<ComposerInsertBlockKind>([
   COMPOSER_BLOCK_TYPE.PARAGRAPH,
   COMPOSER_BLOCK_TYPE.SECTION,
   COMPOSER_BLOCK_TYPE.SUBSECTION,
   COMPOSER_BLOCK_TYPE.SUBSUBSECTION,
+  'include',
 ])
+
+function getInsertHostDocId(
+  block: ComposerBlockCommandContext['blocksById'][string]
+) {
+  if (block.type === COMPOSER_BLOCK_TYPE.FILE) {
+    return block.sourceLinks[0]?.docId ?? block.docId ?? null
+  }
+
+  return block.docId ?? block.sourceLinks[0]?.docId ?? null
+}
 
 export async function insertBlockTool(
   toolCall: AgentToolCall,
   context: ComposerBlockCommandContext
 ) {
-  const { blocksById, dispatchComposerCommand, createOperationId } = context
+  const {
+    blocksById,
+    sourceDocuments,
+    resolveDocByPath,
+    dispatchComposerCommand,
+    createOperationId,
+  } = context
   const targetBlockId =
     typeof toolCall.input.targetBlockId === 'string'
       ? toolCall.input.targetBlockId
@@ -38,10 +57,10 @@ export async function insertBlockTool(
 
   if (
     typeof blockType !== 'string' ||
-    !INSERTABLE_BLOCK_TYPES.has(blockType as ComposerBlockType)
+    !INSERTABLE_BLOCK_TYPES.has(blockType as ComposerInsertBlockKind)
   ) {
     throw new Error(
-      'insertBlock only supports paragraph, section, subsection, and subsubsection blocks.'
+      'insertBlock only supports paragraph, section, subsection, subsubsection, and include blocks.'
     )
   }
 
@@ -49,17 +68,57 @@ export async function insertBlockTool(
     throw new Error('insertBlock requires content.')
   }
 
-  if (!blocksById[targetBlockId]) {
+  const targetBlock = blocksById[targetBlockId]
+  if (!targetBlock) {
     throw new Error('insertBlock target block was not found.')
   }
+
+  if (blockType === 'include' && !content.toLowerCase().endsWith('.tex')) {
+    throw new Error('insertBlock include content must be a .tex path.')
+  }
+
+  const includeDoc =
+    blockType === 'include' ? resolveDocByPath(content) : null
+  if (blockType === 'include' && !includeDoc) {
+    throw new Error(
+      'insertBlock include content must be an existing project .tex path.'
+    )
+  }
+
+  const hostDocId =
+    blockType === 'include' ? getInsertHostDocId(targetBlock) : null
+  if (includeDoc && includeDoc.docId === hostDocId) {
+    throw new Error('insertBlock cannot include the target host document.')
+  }
+
+  if (
+    includeDoc &&
+    Object.values(blocksById).some(
+      block =>
+        isComposerFileBlock(block) &&
+        block.identity.kind === 'include' &&
+        block.docId === includeDoc.docId
+    )
+  ) {
+    throw new Error('insertBlock cannot include a document that is already included.')
+  }
+
+  const hostPath = hostDocId ? sourceDocuments[hostDocId]?.path : null
+  const commandContent =
+    blockType === 'include' && includeDoc
+      ? getComposerIncludePath({
+          projectPath: includeDoc.path,
+          hostPath,
+        })
+      : content
 
   const result = await dispatchComposerCommand({
     type: 'insert-block',
     targetBlockId,
     position,
-    blockType: blockType as ComposerBlockType,
+    blockType: blockType as ComposerInsertBlockKind,
     sourceId: createComposerBlockIdPlaceholder(),
-    content,
+    content: commandContent,
   })
 
   if (!result.ok) {
@@ -72,10 +131,19 @@ export async function insertBlockTool(
     targetBlockId,
     insertedBlockId: result.insertedBlockId,
     position,
-    blockType: blockType as ComposerBlockType,
-    content,
+    blockType: blockType as ComposerInsertBlockKind,
+    content: commandContent,
     resources: [
       { kind: 'composer-block', blockId: targetBlockId, access: 'write' },
+      ...(includeDoc
+        ? [
+            {
+              kind: 'doc' as const,
+              id: includeDoc.docId,
+              access: 'read' as const,
+            },
+          ]
+        : []),
       ...(result.insertedBlockId
         ? [
             {
@@ -96,8 +164,8 @@ export async function insertBlockTool(
       {
         kind: 'added',
         content: result.insertedBlockId
-          ? `${blockType} ${result.insertedBlockId} ${position} ${targetBlockId}: ${content}`
-          : `${blockType} ${position} ${targetBlockId}: ${content}`,
+          ? `${blockType} ${result.insertedBlockId} ${position} ${targetBlockId}: ${commandContent}`
+          : `${blockType} ${position} ${targetBlockId}: ${commandContent}`,
       },
     ],
   }
@@ -107,8 +175,8 @@ export async function insertBlockTool(
     insertedBlockId: result.insertedBlockId,
     targetBlockId,
     position,
-    blockType: blockType as ComposerBlockType,
-    content,
+    blockType: blockType as ComposerInsertBlockKind,
+    content: commandContent,
     operation,
   }
 }

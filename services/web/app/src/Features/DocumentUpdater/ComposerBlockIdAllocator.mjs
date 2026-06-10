@@ -40,16 +40,18 @@ function decodeAllocatedBlockIdNumber(id) {
   return value
 }
 
-function getMaxAllocatedBlockIdNumberFromText(text) {
+function collectBlockIdStatsFromText(text) {
   let max = 0
+  const usedIds = new Set()
   for (const match of text.matchAll(BLOCK_ID_MARKER_REGEX)) {
     const id = match.groups?.id
     if (!id) {
       continue
     }
+    usedIds.add(id)
     max = Math.max(max, decodeAllocatedBlockIdNumber(id))
   }
-  return max
+  return { max, usedIds }
 }
 
 function collectPlaceholdersFromOps(ops) {
@@ -101,10 +103,11 @@ function replacePlaceholdersInOps(ops, allocatedIds) {
   }))
 }
 
-async function getProjectMaxAllocatedBlockIdNumber(projectId) {
+async function getProjectBlockIdStats(projectId) {
   const project = await ProjectGetter.promises.getProjectWithoutDocLines(projectId)
   const { docs } = ProjectEntityHandler.getAllEntitiesFromProject(project)
   let max = 0
+  const usedIds = new Set()
 
   for (const { doc } of docs) {
     const docId = doc._id.toString()
@@ -113,15 +116,35 @@ async function getProjectMaxAllocatedBlockIdNumber(projectId) {
       docId,
       -1
     )
-    max = Math.max(max, getMaxAllocatedBlockIdNumberFromText(lines.join('\n')))
+    const stats = collectBlockIdStatsFromText(lines.join('\n'))
+    max = Math.max(max, stats.max)
+    for (const id of stats.usedIds) {
+      usedIds.add(id)
+    }
   }
 
-  return max
+  return { max, usedIds }
 }
 
-async function allocateBlockIdNumbers(projectId, count) {
+async function ensureBlockIdCounterAhead(projectObjectId, nextNumber, now) {
+  await db.composerBlockIdCounters.updateOne(
+    {
+      _id: projectObjectId,
+      nextNumber: { $lt: nextNumber },
+    },
+    {
+      $set: {
+        nextNumber,
+        updatedAt: now,
+      },
+    }
+  )
+}
+
+async function allocateBlockIdNumbers(projectId, count, minimumNextNumber) {
   const projectObjectId = new ObjectId(projectId)
   const now = new Date()
+  await ensureBlockIdCounterAhead(projectObjectId, minimumNextNumber, now)
   const counter = await db.composerBlockIdCounters.findOneAndUpdate(
     { _id: projectObjectId },
     {
@@ -138,7 +161,7 @@ async function allocateBlockIdNumbers(projectId, count) {
     )
   }
 
-  const firstNumber = (await getProjectMaxAllocatedBlockIdNumber(projectId)) + 1
+  const firstNumber = minimumNextNumber
   try {
     await db.composerBlockIdCounters.insertOne({
       _id: projectObjectId,
@@ -151,16 +174,34 @@ async function allocateBlockIdNumbers(projectId, count) {
     if (error?.code !== 11000) {
       throw error
     }
-    return await allocateBlockIdNumbers(projectId, count)
+    return await allocateBlockIdNumbers(projectId, count, minimumNextNumber)
   }
 }
 
 async function allocateComposerBlockIds(projectId, placeholders) {
-  const numbers = await allocateBlockIdNumbers(projectId, placeholders.length)
+  const { max, usedIds } = await getProjectBlockIdStats(projectId)
+  const allocatedIds = []
+
+  while (allocatedIds.length < placeholders.length) {
+    const numbers = await allocateBlockIdNumbers(
+      projectId,
+      placeholders.length - allocatedIds.length,
+      max + 1
+    )
+    for (const number of numbers) {
+      const id = encodeBlockIdNumber(number)
+      if (usedIds.has(id)) {
+        continue
+      }
+      usedIds.add(id)
+      allocatedIds.push(id)
+    }
+  }
+
   return Object.fromEntries(
     placeholders.map((placeholder, index) => [
       placeholder,
-      encodeBlockIdNumber(numbers[index]),
+      allocatedIds[index],
     ])
   )
 }

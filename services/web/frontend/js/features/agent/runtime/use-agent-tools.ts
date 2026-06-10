@@ -7,6 +7,11 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import { useComposerCommandsContext } from '@/features/composer/context/composer-commands-context'
 import type { Folder } from '@ol-types/folder'
 import {
+  createEntityInTree,
+  deleteInTree,
+} from '@/features/file-tree/util/mutate-in-tree'
+import { useProjectStructureContext } from '@/features/block-structure'
+import {
   COMPOSER_BLOCK_TYPE,
   getComposerIdentityId,
 } from '@/features/composer/types/composer'
@@ -34,24 +39,37 @@ export function useAgentTools(agentMode: AgentMode) {
   const { projectId, projectSnapshot } = useProjectContext()
   const { openDocs } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
-  const { fileTreeData } = useFileTreeData()
+  const {
+    fileTreeData,
+    dispatchCreateDoc,
+    dispatchCreateFolder,
+    dispatchDelete,
+  } = useFileTreeData()
   const {
     blocksById,
     document: composerDocument,
+    buildDocumentFromExtractions,
     saveParagraphSummary,
     setParagraphSyncStatus,
   } = useProjectBlocks()
   const { dispatchComposerCommand } = useComposerCommandsContext()
+  const {
+    refetch: refetchProjectStructure,
+    invalidateLiveExtraction,
+  } = useProjectStructureContext()
   const auditLogRef = useRef<AgentOperation[]>([])
-  const createdDocsByPathRef = useRef(new Map<string, string>())
-  const createdFoldersByPathRef = useRef(new Map<string, Folder>())
+  const fileTreeDataRef = useRef<Folder | undefined>(fileTreeData)
   const sourceEditedParagraphIdsRef = useRef(new Set<string>())
   const summaryEditedParagraphIdsRef = useRef(new Set<string>())
+  const latestComposerDocumentRef = useRef(composerDocument)
 
   useEffect(() => {
-    createdDocsByPathRef.current.clear()
-    createdFoldersByPathRef.current.clear()
-  }, [projectId])
+    fileTreeDataRef.current = fileTreeData
+  }, [fileTreeData])
+
+  useEffect(() => {
+    latestComposerDocumentRef.current = composerDocument
+  }, [composerDocument])
 
   const getSourceEditedParagraphIds = useCallback(
     (operation: AgentOperation) => {
@@ -142,22 +160,44 @@ export function useAgentTools(agentMode: AgentMode) {
   const resolveDocByPath = useCallback(
     (path: string) => {
       const normalized = normalizePath(path)
-      const createdDocId = createdDocsByPathRef.current.get(normalized)
-      if (createdDocId) {
-        return { docId: createdDocId, path: normalized }
+      const latestComposerDocument = latestComposerDocumentRef.current
+      const sourceDocument = Object.values(
+        latestComposerDocument.sourceDocuments
+      ).find(document => normalizePath(document.path) === normalized)
+      if (sourceDocument) {
+        return { docId: sourceDocument.docId, path: normalized }
       }
 
-      if (!fileTreeData) {
+      const latestFileTreeData = fileTreeDataRef.current
+      if (!latestFileTreeData) {
         return null
       }
 
-      const match = findEntityByPath(fileTreeData, normalized)
+      const match = findEntityByPath(latestFileTreeData, normalized)
       return match?.type === 'doc'
         ? { docId: match.entity._id, path: normalized }
         : null
     },
-    [fileTreeData]
+    []
   )
+
+  const refreshLatestComposerDocument = useCallback(async () => {
+    invalidateLiveExtraction()
+    const refreshedExtractions = await refetchProjectStructure(undefined, {
+      fresh: true,
+    })
+    if (!refreshedExtractions) {
+      return null
+    }
+
+    const refreshedDocument = buildDocumentFromExtractions(refreshedExtractions)
+    latestComposerDocumentRef.current = refreshedDocument
+    return refreshedDocument
+  }, [
+    buildDocumentFromExtractions,
+    invalidateLiveExtraction,
+    refetchProjectStructure,
+  ])
 
   const ensureSourceDocumentAccess = useCallback(
     (docId: string, path?: string) =>
@@ -170,6 +210,17 @@ export function useAgentTools(agentMode: AgentMode) {
         path
       ),
     [currentDocument, openDocs]
+  )
+
+  const dispatchLatestComposerCommand = useCallback(
+    async (command: Parameters<typeof dispatchComposerCommand>[0]) => {
+      const result = await dispatchComposerCommand(command)
+      if (result.ok && result.document) {
+        latestComposerDocumentRef.current = result.document
+      }
+      return result
+    },
+    [dispatchComposerCommand]
   )
 
   const runToolCall = useCallback(
@@ -190,15 +241,17 @@ export function useAgentTools(agentMode: AgentMode) {
       }
 
       if (toolCall.name === 'readSource') {
+        const latestComposerDocument = latestComposerDocumentRef.current
         return await readSourceTool(toolCall, {
-          blocksById,
-          sourceDocuments: composerDocument.sourceDocuments,
+          blocksById: latestComposerDocument.blocks,
+          sourceDocuments: latestComposerDocument.sourceDocuments,
           openDocs,
           projectSnapshot,
         })
       }
 
       if (toolCall.name === 'searchSource') {
+        const latestComposerDocument = latestComposerDocumentRef.current
         const query = String(toolCall.input.query ?? '')
         if (!query.trim()) {
           throw new Error('searchSource requires query.')
@@ -212,8 +265,8 @@ export function useAgentTools(agentMode: AgentMode) {
                 : undefined,
           },
           {
-            blocksById,
-            sourceDocuments: composerDocument.sourceDocuments,
+            blocksById: latestComposerDocument.blocks,
+            sourceDocuments: latestComposerDocument.sourceDocuments,
             openDocs,
             projectSnapshot,
           }
@@ -221,8 +274,9 @@ export function useAgentTools(agentMode: AgentMode) {
       }
 
       if (toolCall.name === 'editSummary') {
+        const latestComposerDocument = latestComposerDocumentRef.current
         const result = await editSummaryTool(toolCall, {
-          blocksById,
+          blocksById: latestComposerDocument.blocks,
           saveParagraphSummary,
           createOperationId: () => createId('op'),
         })
@@ -232,32 +286,51 @@ export function useAgentTools(agentMode: AgentMode) {
       }
 
       if (toolCall.name === 'createDoc') {
-        if (!fileTreeData) {
+        const latestFileTreeData = fileTreeDataRef.current
+        if (!latestFileTreeData) {
           throw new Error('File tree is not ready.')
         }
         const result = await createDocTool(toolCall, {
           projectId,
-          fileTreeData,
+          fileTreeData: latestFileTreeData,
           createOperationId: () => createId('op'),
-          getCreatedDocId: path =>
-            createdDocsByPathRef.current.get(normalizePath(path)),
-          registerCreatedDoc: (path, docId) => {
-            createdDocsByPathRef.current.set(normalizePath(path), docId)
-          },
-          getCreatedFolder: path =>
-            createdFoldersByPathRef.current.get(normalizePath(path)),
-          registerCreatedFolder: (path, folder) => {
-            createdFoldersByPathRef.current.set(normalizePath(path), folder)
-          },
         })
+        let nextFileTreeData = latestFileTreeData
+        for (const createdFolder of result.createdFolders) {
+          dispatchCreateFolder(
+            createdFolder.parentFolderId,
+            createdFolder.folder
+          )
+          nextFileTreeData = createEntityInTree(
+            nextFileTreeData,
+            createdFolder.parentFolderId,
+            {
+              ...createdFolder.folder,
+              type: 'folder',
+            }
+          )
+        }
+        dispatchCreateDoc(result.parentFolderId, result.doc)
+        fileTreeDataRef.current = createEntityInTree(
+          nextFileTreeData,
+          result.parentFolderId,
+          {
+            ...result.doc,
+            type: 'doc',
+          }
+        )
+        await refreshLatestComposerDocument()
         auditLogRef.current = [...auditLogRef.current, result.operation]
         return result
       }
 
       if (toolCall.name === 'insertBlock') {
+        const latestComposerDocument = latestComposerDocumentRef.current
         const result = await insertBlockTool(toolCall, {
-          blocksById,
-          dispatchComposerCommand,
+          blocksById: latestComposerDocument.blocks,
+          sourceDocuments: latestComposerDocument.sourceDocuments,
+          resolveDocByPath,
+          dispatchComposerCommand: dispatchLatestComposerCommand,
           createOperationId: () => createId('op'),
         })
         auditLogRef.current = [...auditLogRef.current, result.operation]
@@ -265,11 +338,30 @@ export function useAgentTools(agentMode: AgentMode) {
       }
 
       if (toolCall.name === 'deleteBlock') {
+        const latestComposerDocument = latestComposerDocumentRef.current
         const result = await deleteBlockTool(toolCall, {
-          blocksById,
-          dispatchComposerCommand,
+          blocksById: latestComposerDocument.blocks,
+          sourceDocuments: latestComposerDocument.sourceDocuments,
+          resolveDocByPath,
+          dispatchComposerCommand: dispatchLatestComposerCommand,
           createOperationId: () => createId('op'),
         })
+        const deletedDoc = result.operation.resources.find(
+          (
+            resource
+          ): resource is Extract<
+            AgentOperation['resources'][number],
+            { kind: 'doc' }
+          > => resource.kind === 'doc'
+        )
+        const deletedDocId = deletedDoc?.id
+        if (deletedDocId && fileTreeDataRef.current) {
+          dispatchDelete(deletedDocId)
+          fileTreeDataRef.current = deleteInTree(
+            fileTreeDataRef.current,
+            deletedDocId
+          )
+        }
         auditLogRef.current = [...auditLogRef.current, result.operation]
         return result
       }
@@ -278,14 +370,16 @@ export function useAgentTools(agentMode: AgentMode) {
     },
     [
       agentMode,
-      blocksById,
-      composerDocument.sourceDocuments,
-      fileTreeData,
+      dispatchLatestComposerCommand,
+      dispatchCreateDoc,
+      dispatchCreateFolder,
+      dispatchDelete,
+      refreshLatestComposerDocument,
       openDocs,
       projectId,
       projectSnapshot,
       recordAppliedOperationForSyncSettlement,
-      dispatchComposerCommand,
+      resolveDocByPath,
       saveParagraphSummary,
     ]
   )

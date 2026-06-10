@@ -1,4 +1,7 @@
-import { isComposerSectionBlock } from '@/features/composer/types/composer'
+import {
+  isComposerFileBlock,
+  isComposerSectionBlock,
+} from '@/features/composer/types/composer'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { ComposerBlockCommandContext } from './types'
 
@@ -6,7 +9,12 @@ export async function deleteBlockTool(
   toolCall: AgentToolCall,
   context: ComposerBlockCommandContext
 ) {
-  const { blocksById, dispatchComposerCommand, createOperationId } = context
+  const {
+    blocksById,
+    sourceDocuments,
+    dispatchComposerCommand,
+    createOperationId,
+  } = context
   const blockId =
     typeof toolCall.input.blockId === 'string' ? toolCall.input.blockId : ''
   const mode =
@@ -14,6 +22,7 @@ export async function deleteBlockTool(
     toolCall.input.mode === 'sectionHeader'
       ? toolCall.input.mode
       : null
+  const deleteIncludedFile = toolCall.input.deleteIncludedFile === true
 
   if (!blockId || !mode) {
     throw new Error('deleteBlock requires blockId and mode.')
@@ -30,21 +39,69 @@ export async function deleteBlockTool(
     )
   }
 
-  const result = await dispatchComposerCommand({
-    type: mode === 'sectionHeader' ? 'delete-section-header' : 'delete-block',
-    blockId,
-  })
+  if (
+    deleteIncludedFile &&
+    (!isComposerFileBlock(block) || block.identity.kind !== 'include')
+  ) {
+    throw new Error(
+      'deleteBlock deleteIncludedFile only supports include file blocks.'
+    )
+  }
+
+  const result =
+    mode === 'sectionHeader'
+      ? await dispatchComposerCommand({
+          type: 'delete-section-header',
+          blockId,
+        })
+      : isComposerFileBlock(block) && block.identity.kind === 'file'
+        ? await dispatchComposerCommand({
+            type: 'delete-file',
+            blockId,
+          })
+      : await dispatchComposerCommand({
+          type: 'delete-block',
+          blockId,
+          ...(deleteIncludedFile ? { deleteIncludedFile: true } : {}),
+        })
 
   if (!result.ok) {
     throw new Error(result.error)
   }
 
+  const deleteProjectFile =
+    isComposerFileBlock(block) && block.identity.kind === 'file'
+  const deletesProjectFile =
+    isComposerFileBlock(block) &&
+    Boolean(block.docId) &&
+    (deleteProjectFile || deleteIncludedFile)
+
+  const deletedFilePath =
+    deletesProjectFile && isComposerFileBlock(block) && block.docId
+      ? sourceDocuments[block.docId]?.path
+      : null
   const operation: AgentOperation = {
     id: toolCall.id || createOperationId(),
     type: 'delete-composer-block',
     blockId,
     mode,
-    resources: [{ kind: 'composer-block', blockId, access: 'write' }],
+    ...(deleteIncludedFile ? { deleteIncludedFile: true } : {}),
+    ...(deleteProjectFile ? { deleteProjectFile: true } : {}),
+    resources: [
+      { kind: 'composer-block', blockId, access: 'write' },
+      ...(deletesProjectFile
+        ? [{ kind: 'file-tree' as const, access: 'write' as const }]
+        : []),
+      ...(deletesProjectFile && isComposerFileBlock(block) && block.docId
+        ? [
+            {
+              kind: 'doc' as const,
+              id: block.docId,
+              access: 'write' as const,
+            },
+          ]
+        : []),
+    ],
     reviewDecision: 'approved',
     status: 'applied',
     diffTarget: {
@@ -55,7 +112,11 @@ export async function deleteBlockTool(
       {
         kind: 'removed',
         content:
-          mode === 'sectionHeader'
+          isComposerFileBlock(block) && block.identity.kind === 'file'
+            ? `File: ${blockId}${deletedFilePath ? ` (${deletedFilePath})` : ''}`
+            : deleteIncludedFile
+            ? `Include and file: ${blockId}${deletedFilePath ? ` (${deletedFilePath})` : ''}`
+            : mode === 'sectionHeader'
             ? `Section header only: ${blockId}`
             : `Block: ${blockId}`,
       },

@@ -1,4 +1,11 @@
-import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import classnames from 'classnames'
 import { StateEffect } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -27,6 +34,7 @@ import {
   isComposerFileBlock,
   isComposerSectionBlock,
   type ComposerBlock,
+  type ComposerInsertBlockKind,
   type ComposerBlockType,
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
@@ -35,6 +43,9 @@ import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-anno
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
 import type { ComposerInsertBlockType } from './composer-block-node'
+import { ComposerCreateFileModal } from './composer-create-file-modal'
+import { ComposerIncludeFileModal } from './composer-include-file-modal'
+import { getComposerIncludePath } from '../utils/composer-include-path'
 
 type DraftComposerBlock = ComposerBlock & {
   sourceId: string
@@ -42,7 +53,7 @@ type DraftComposerBlock = ComposerBlock & {
   insertPosition: 'before' | 'after'
 }
 
-function getSectionLevel(blockType: ComposerInsertBlockType) {
+function getSectionLevel(blockType: ComposerInsertBlockKind) {
   if (blockType === COMPOSER_BLOCK_TYPE.SUBSECTION) {
     return 4
   }
@@ -59,6 +70,19 @@ type ComposerInsertBlockPayload = {
     columns: number
     rows: number
   }
+}
+
+type IncludeInsertTarget = {
+  targetBlock: ComposerBlock
+  position: 'before' | 'after'
+}
+
+function getInsertHostDocId(block: ComposerBlock) {
+  if (isComposerFileBlock(block)) {
+    return block.sourceLinks[0]?.docId ?? block.docId ?? null
+  }
+
+  return block.docId ?? block.sourceLinks[0]?.docId ?? null
 }
 
 function ComposerEditor() {
@@ -89,12 +113,28 @@ function ComposerEditor() {
   const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
   const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
   const [draftBlock, setDraftBlock] = useState<DraftComposerBlock | null>(null)
+  const [includeInsertTarget, setIncludeInsertTarget] =
+    useState<IncludeInsertTarget | null>(null)
+  const [createFileInsertTarget, setCreateFileInsertTarget] =
+    useState<IncludeInsertTarget | null>(null)
   const composerDocumentRef = useRef(composerDocument)
   const currentDocumentIdRef = useRef(currentDocumentId)
   const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
   const hasVisibleBlocks = composerDocument
     ? getOrderedChildren(composerDocument.rootId).length > 0
     : false
+  const includedDocIds = useMemo(() => {
+    if (!composerDocument) {
+      return []
+    }
+
+    return Object.values(composerDocument.blocks)
+      .filter(
+        block => isComposerFileBlock(block) && block.identity.kind === 'include'
+      )
+      .map(block => block.docId)
+      .filter((docId): docId is string => Boolean(docId))
+  }, [composerDocument])
 
   const schemaPanelEnabled = Boolean(features.schemaPanelVisible)
 
@@ -299,6 +339,16 @@ function ComposerEditor() {
     blockType: ComposerInsertBlockType,
     payload?: ComposerInsertBlockPayload
   ) => {
+    if (blockType === 'include') {
+      setIncludeInsertTarget({ targetBlock, position })
+      return
+    }
+
+    if (blockType === 'create-file') {
+      setCreateFileInsertTarget({ targetBlock, position })
+      return
+    }
+
     if (blockType === COMPOSER_BLOCK_TYPE.FIGURE) {
       window.dispatchEvent(
         new CustomEvent('figure-modal:open', {
@@ -409,6 +459,48 @@ function ComposerEditor() {
     setDraftBlock(null)
   }
 
+  const insertIncludeFileAtTarget = (
+    target: IncludeInsertTarget,
+    projectPath: string
+  ) => {
+    if (!composerDocument) {
+      return
+    }
+
+    const hostDocId = getInsertHostDocId(target.targetBlock)
+    const hostPath = hostDocId
+      ? composerDocument.sourceDocuments[hostDocId]?.path
+      : null
+    const includePath = getComposerIncludePath({ projectPath, hostPath })
+    const sourceId = createComposerBlockIdPlaceholder()
+    void dispatchComposerCommand({
+      type: 'insert-block',
+      targetBlockId: target.targetBlock.id,
+      position: target.position,
+      blockType: 'include',
+      sourceId,
+      content: includePath,
+    })
+  }
+
+  const handleInsertIncludeFile = (projectPath: string) => {
+    if (!includeInsertTarget) {
+      return
+    }
+
+    insertIncludeFileAtTarget(includeInsertTarget, projectPath)
+    setIncludeInsertTarget(null)
+  }
+
+  const handleCreateAndInsertFile = (_docId: string, projectPath: string) => {
+    if (!createFileInsertTarget) {
+      return
+    }
+
+    insertIncludeFileAtTarget(createFileInsertTarget, projectPath)
+    setCreateFileInsertTarget(null)
+  }
+
   const handleCommitDraftBlock = async (
     id: string,
     patch: Partial<ComposerBlock>
@@ -445,14 +537,47 @@ function ComposerEditor() {
 
   const handleDeleteBlock = (block: ComposerBlock) => {
     showGenericConfirmModal({
-      title: t('composer_delete_block'),
-      message: t('composer_confirm_delete_block'),
+      title:
+        isComposerFileBlock(block) && block.identity.kind === 'include'
+          ? t('composer_delete_include_command')
+          : isComposerFileBlock(block)
+            ? t('composer_delete_file')
+          : t('composer_delete_block'),
+      message:
+        isComposerFileBlock(block) && block.identity.kind === 'include'
+          ? t('composer_confirm_delete_include_command')
+          : isComposerFileBlock(block)
+            ? t('composer_confirm_delete_file')
+          : t('composer_confirm_delete_block'),
+      confirmLabel: t('delete'),
+      primaryVariant: 'danger',
+      onConfirm: () => {
+        void dispatchComposerCommand({
+          type:
+            isComposerFileBlock(block) && block.identity.kind === 'file'
+              ? 'delete-file'
+              : 'delete-block',
+          blockId: block.id,
+        })
+      },
+    })
+  }
+
+  const handleDeleteIncludeWithFile = (block: ComposerBlock) => {
+    if (!isComposerFileBlock(block) || block.identity.kind !== 'include') {
+      return
+    }
+
+    showGenericConfirmModal({
+      title: t('composer_delete_include_and_file'),
+      message: t('composer_confirm_delete_include_and_file'),
       confirmLabel: t('delete'),
       primaryVariant: 'danger',
       onConfirm: () => {
         void dispatchComposerCommand({
           type: 'delete-block',
           blockId: block.id,
+          deleteIncludedFile: true,
         })
       },
     })
@@ -521,6 +646,22 @@ function ComposerEditor() {
           {commandError}
         </div>
       )}
+      {includeInsertTarget && (
+        <ComposerIncludeFileModal
+          excludedDocIds={[
+            ...includedDocIds,
+            getInsertHostDocId(includeInsertTarget.targetBlock),
+          ].filter((docId): docId is string => Boolean(docId))}
+          onCancel={() => setIncludeInsertTarget(null)}
+          onInsert={handleInsertIncludeFile}
+        />
+      )}
+      {createFileInsertTarget && (
+        <ComposerCreateFileModal
+          onCancel={() => setCreateFileInsertTarget(null)}
+          onCreated={handleCreateAndInsertFile}
+        />
+      )}
       <div className="composer-editor__content d-flex h-100">
         {schemaPanelEnabled && showSchemaPanel && (
           <SchemaPanel view={view} />
@@ -558,6 +699,7 @@ function ComposerEditor() {
                   moveDisabled={isMoveSyncing}
                   onMoveBlocked={showMoveBlockedError}
                   onDeleteBlock={handleDeleteBlock}
+                  onDeleteIncludeWithFile={handleDeleteIncludeWithFile}
                   onDeleteSectionHeader={handleDeleteSectionHeader}
                   draftBlock={draftBlock}
                   onInsertBlock={createDraftBlock}

@@ -8,6 +8,12 @@ import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { CreateDocContext } from './types'
 import { normalizePath } from './source-utils'
 
+interface CreatedFolder {
+  path: string
+  parentFolderId: string
+  folder: Folder
+}
+
 function getPathParts(path: string) {
   const normalizedPath = normalizePath(path).trim()
   const parts = normalizedPath.split('/').filter(Boolean)
@@ -41,11 +47,10 @@ function assertNameAvailableInFolder(folder: Folder, name: string, path: string)
 async function resolveOrCreateParentFolder(
   projectId: string,
   rootFolder: Folder,
-  parentParts: string[],
-  context: CreateDocContext
+  parentParts: string[]
 ) {
   let parent = rootFolder
-  const createdFolders: string[] = []
+  const createdFolders: CreatedFolder[] = []
   const pathParts: string[] = []
 
   for (const name of parentParts) {
@@ -59,12 +64,6 @@ async function resolveOrCreateParentFolder(
       continue
     }
 
-    const createdFolder = context.getCreatedFolder(path)
-    if (createdFolder) {
-      parent = createdFolder
-      continue
-    }
-
     const blockingEntity =
       parent.docs.find(entity => entity.name === name) ||
       parent.fileRefs.find(entity => entity.name === name)
@@ -75,12 +74,16 @@ async function resolveOrCreateParentFolder(
       )
     }
 
-    parent = await syncCreateEntity(projectId, parent._id, {
+    const parentFolderId = parent._id
+    parent = await syncCreateEntity(projectId, parentFolderId, {
       endpoint: 'folder',
       name,
     })
-    context.registerCreatedFolder(path, parent)
-    createdFolders.push(path)
+    createdFolders.push({
+      path,
+      parentFolderId,
+      folder: parent,
+    })
   }
 
   return { parent, createdFolders }
@@ -100,15 +103,10 @@ export async function createDocTool(
     throw new Error('createDoc requires a valid file name.')
   }
 
-  if (context.getCreatedDocId(resolvedPath.path)) {
-    throw new Error(`createDoc target already exists: ${resolvedPath.path}`)
-  }
-
   const { parent, createdFolders } = await resolveOrCreateParentFolder(
     projectId,
     fileTreeData,
-    resolvedPath.parentParts,
-    context
+    resolvedPath.parentParts
   )
   assertNameAvailableInFolder(parent, resolvedPath.name, resolvedPath.path)
 
@@ -119,12 +117,12 @@ export async function createDocTool(
     throw new Error('createDoc cannot create a blocked root-level file name.')
   }
 
-  const doc = await syncCreateEntity(projectId, parent._id, {
+  const parentFolderId = parent._id
+  const doc = await syncCreateEntity(projectId, parentFolderId, {
     endpoint: 'doc',
     name: resolvedPath.name,
     docLines: content ? content.split('\n') : [],
   })
-  context.registerCreatedDoc(resolvedPath.path, doc._id)
 
   const operation: AgentOperation = {
     id: toolCall.id || createOperationId(),
@@ -132,7 +130,7 @@ export async function createDocTool(
     docId: doc._id,
     path: resolvedPath.path,
     content,
-    createdFolders,
+    createdFolders: createdFolders.map(folder => folder.path),
     resources: [
       { kind: 'file-tree', access: 'write' },
       { kind: 'doc', id: doc._id, access: 'write' },
@@ -153,6 +151,8 @@ export async function createDocTool(
     status: 'applied',
     docId: doc._id,
     path: resolvedPath.path,
+    parentFolderId,
+    doc,
     createdFolders,
     operation,
   }

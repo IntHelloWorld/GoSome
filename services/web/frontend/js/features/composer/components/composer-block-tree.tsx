@@ -36,6 +36,7 @@ interface ComposerBlockTreeProps {
   moveDisabled?: boolean
   onMoveBlocked?: () => void
   onDeleteBlock: (block: ComposerBlock) => void
+  onDeleteIncludeWithFile: (block: ComposerBlock) => void
   onDeleteSectionHeader: (block: ComposerBlock) => void
   draftBlock?: ComposerBlock | null
   onInsertBlock: (
@@ -89,6 +90,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
   moveDisabled = false,
   onMoveBlocked,
   onDeleteBlock,
+  onDeleteIncludeWithFile,
   onDeleteSectionHeader,
   draftBlock = null,
   onInsertBlock,
@@ -163,6 +165,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
               dropIndicator={dropIndicator}
               onUpdateBlock={isDraft ? onCommitDraftBlock : onUpdateBlock}
               onDeleteBlock={onDeleteBlock}
+              onDeleteIncludeWithFile={onDeleteIncludeWithFile}
               onDeleteSectionHeader={onDeleteSectionHeader}
               onNavigateToSource={handleNavigateToSource}
               onInsertBlock={onInsertBlock}
@@ -191,6 +194,7 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       handleNavigateToSource,
       onCancelDraftBlock,
       onDeleteBlock,
+      onDeleteIncludeWithFile,
       onDeleteSectionHeader,
       onInsertBlock,
       onCommitDraftBlock,

@@ -7,6 +7,7 @@ import React, {
 } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useProjectStructureContext } from '@/features/block-structure'
+import type { DocExtraction } from '@/features/block-structure/types/document-extraction'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
 import {
@@ -33,6 +34,9 @@ import {
 
 interface ProjectBlocksContextValue {
   document: ComposerDocument
+  buildDocumentFromExtractions: (
+    extractions: DocExtraction[]
+  ) => ComposerDocument
   blocksById: Record<string, ComposerBlock>
   rootIds: string[]
   indexByParagraphId: Map<string, string>
@@ -167,6 +171,15 @@ export const ProjectBlocksProvider: React.FC<{
         summaries,
       }),
     [extractions, projectId, summaries]
+  )
+  const buildDocumentFromExtractions = useCallback(
+    (nextExtractions: DocExtraction[]) =>
+      buildComposerDocument({
+        projectId,
+        extractions: nextExtractions,
+        summaries,
+      }),
+    [projectId, summaries]
   )
 
   const {
@@ -593,6 +606,7 @@ export const ProjectBlocksProvider: React.FC<{
   const value = useMemo<ProjectBlocksContextValue>(
     () => ({
       document,
+      buildDocumentFromExtractions,
       blocksById: document.blocks,
       rootIds: document.blocks[document.rootId]?.childIds ?? [],
       indexByParagraphId,
@@ -624,6 +638,7 @@ export const ProjectBlocksProvider: React.FC<{
     }),
     [
       document,
+      buildDocumentFromExtractions,
       indexByParagraphId,
       indexByDocId,
       getSummaryByParagraphId,

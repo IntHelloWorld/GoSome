@@ -13,6 +13,7 @@ export const ComposerCommandsProvider: React.FC<{
 }> = ({ children }) => {
   const {
     document,
+    buildDocumentFromExtractions,
     updateBlock,
     clearBlockPatch,
     saveParagraphSummary,
@@ -23,6 +24,7 @@ export const ComposerCommandsProvider: React.FC<{
   const { applyMutation, applyMoveIntent } = useComposerSourceSync(document)
   const value = useComposerCommands({
     document,
+    buildDocumentFromExtractions,
     applyMutation,
     applyMoveIntent,
     updateBlock,

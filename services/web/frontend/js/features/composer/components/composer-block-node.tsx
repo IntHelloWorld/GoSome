@@ -34,6 +34,8 @@ export type ComposerInsertBlockType =
   | typeof COMPOSER_BLOCK_TYPE.PARAGRAPH
   | typeof COMPOSER_BLOCK_TYPE.FIGURE
   | typeof COMPOSER_BLOCK_TYPE.TABLE
+  | 'include'
+  | 'create-file'
 
 export type ComposerInsertBlockPayload = {
   figureSource?: FigureModalSource
@@ -52,6 +54,7 @@ interface ComposerBlockNodeProps {
   dropIndicator: ComposerBlockMoveSlot | null
   onUpdateBlock: (id: string, patch: Partial<ComposerBlock>) => void
   onDeleteBlock: (block: ComposerBlock) => void
+  onDeleteIncludeWithFile: (block: ComposerBlock) => void
   onDeleteSectionHeader: (block: ComposerBlock) => void
   onNavigateToSource: (block: ComposerBlock) => void
   onInsertBlock: (
@@ -71,7 +74,7 @@ interface ComposerBlockNodeProps {
 
 const INDENT_PX = 16
 const AUTOSAVE_DELAY_MS = 800
-const INSERT_MENU_ESTIMATED_HEIGHT = 132
+const INSERT_MENU_ESTIMATED_HEIGHT = 154
 const INSERT_MENU_GAP_PX = 8
 
 function hasStatus(
@@ -135,6 +138,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
   dropIndicator,
   onUpdateBlock,
   onDeleteBlock,
+  onDeleteIncludeWithFile,
   onDeleteSectionHeader,
   onNavigateToSource,
   onInsertBlock,
@@ -163,16 +167,17 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     useComposerOverviewSync()
   const openFigurePreview = useFigurePreviewOpener()
   const isFile = isComposerFileBlock(block)
+  const isIncludeFile = isFile && block.identity.kind === 'include'
   const isSection = isComposerSectionBlock(block)
   const isCaptionBlock = isComposerCaptionBlock(block)
   const showStatus = !isDraft && hasStatus(block)
   const displayText = getDisplayText(block)
-  const icon = getComposerBlockIcon(block.type)
+  const icon = getComposerBlockIcon(isIncludeFile ? 'include' : block.type)
   const canEditInline =
     isSection || isCaptionBlock || block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH
   const showDragHandle = canDrag
   const dragHandleTitle = t('drag')
-  const canDelete = !isDraft && !isComposerRootBlock(block) && !isFile
+  const canDelete = !isDraft && !isComposerRootBlock(block)
   const canShowInsertControls = !isComposerRootBlock(block) && !isDraft
   const canNavigateToSource = Boolean(
     !isDraft && block.docId && (isFile || block.sourceLinks.length > 0)
@@ -195,6 +200,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     { type: COMPOSER_BLOCK_TYPE.SUBSECTION, label: 'Subsection' },
     { type: COMPOSER_BLOCK_TYPE.SUBSUBSECTION, label: 'Subsubsection' },
     { type: COMPOSER_BLOCK_TYPE.PARAGRAPH, label: 'Paragraph' },
+    { type: 'include', label: 'Include' },
+    ...(write
+      ? [{ type: 'create-file' as const, label: t('composer_create_file') }]
+      : []),
     { type: COMPOSER_BLOCK_TYPE.FIGURE, label: 'Figure' },
     { type: COMPOSER_BLOCK_TYPE.TABLE, label: 'Table' },
   ]
@@ -542,6 +551,14 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       onDeleteSectionHeader(block)
     },
     [block, onDeleteSectionHeader]
+  )
+
+  const handleDeleteIncludeWithFileClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      onDeleteIncludeWithFile(block)
+    },
+    [block, onDeleteIncludeWithFile]
   )
 
   const handleDragHandleClick = useCallback((e: React.MouseEvent) => {
@@ -924,9 +941,26 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           type="button"
           className="composer-block-node__source-link"
           onClick={handleDeleteClick}
-          title={t('delete')}
+          title={
+            isIncludeFile
+              ? t('composer_delete_include_command')
+              : isFile
+                ? t('composer_delete_file')
+              : t('delete')
+          }
         >
           <MaterialIcon type="delete" />
+        </button>
+      )}
+
+      {canDelete && isIncludeFile && (
+        <button
+          type="button"
+          className="composer-block-node__source-link"
+          onClick={handleDeleteIncludeWithFileClick}
+          title={t('composer_delete_include_and_file')}
+        >
+          <MaterialIcon type="delete_forever" />
         </button>
       )}
 

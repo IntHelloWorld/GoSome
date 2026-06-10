@@ -72,14 +72,12 @@ export interface CreateDocContext {
   projectId: string
   fileTreeData: Folder
   createOperationId: () => string
-  getCreatedDocId: (path: string) => string | undefined
-  registerCreatedDoc: (path: string, docId: string) => void
-  getCreatedFolder: (path: string) => Folder | undefined
-  registerCreatedFolder: (path: string, folder: Folder) => void
 }
 
 export interface ComposerBlockCommandContext {
   blocksById: Record<string, ComposerBlock>
+  sourceDocuments: ComposerDocument['sourceDocuments']
+  resolveDocByPath: (path: string) => ResolvedDoc | null
   dispatchComposerCommand: (
     command: ComposerCommand
   ) => Promise<ComposerCommandResult>

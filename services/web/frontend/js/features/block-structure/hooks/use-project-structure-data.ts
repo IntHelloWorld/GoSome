@@ -134,6 +134,7 @@ export function useProjectStructureData(
           loading: false,
           error: null,
         })
+        return newExtractions
       } catch (error) {
         console.error('[useProjectStructure] Failed to fetch:', error)
         if (

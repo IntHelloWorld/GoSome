@@ -1,4 +1,4 @@
-import type { ComposerBlockType } from '@/features/composer/types/composer'
+import type { ComposerInsertBlockKind } from '@/features/composer/types/composer'
 
 export type AgentRunStatus =
   | 'idle'
@@ -87,13 +87,15 @@ export type AgentOperation =
       targetBlockId: string
       insertedBlockId?: string
       position: 'before' | 'after'
-      blockType: ComposerBlockType
+      blockType: ComposerInsertBlockKind
       content: string
     })
   | (AgentOperationBase & {
       type: 'delete-composer-block'
       blockId: string
       mode: 'block' | 'sectionHeader'
+      deleteIncludedFile?: boolean
+      deleteProjectFile?: boolean
     })
   | (AgentOperationBase & {
       type: 'replace-paragraph-source'

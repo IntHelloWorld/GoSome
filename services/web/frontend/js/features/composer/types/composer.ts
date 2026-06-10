@@ -18,6 +18,8 @@ export const COMPOSER_BLOCK_TYPE = {
 export type ComposerBlockType =
   (typeof COMPOSER_BLOCK_TYPE)[keyof typeof COMPOSER_BLOCK_TYPE]
 
+export type ComposerInsertBlockKind = ComposerBlockType | 'include'
+
 export type ComposerSyncStatus = ComposerSummarySyncStatus
 
 export interface ComposerSourceLink {
