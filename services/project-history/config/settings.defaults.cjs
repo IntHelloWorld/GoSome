@@ -33,7 +33,7 @@ module.exports = {
     web: {
       url: `http://${
         process.env.WEB_API_HOST || process.env.WEB_HOST || '127.0.0.1'
-      }:${process.env.WEB_PORT || 3000}`,
+      }:${process.env.WEB_API_PORT || process.env.WEB_PORT || 3000}`,
       user: process.env.WEB_API_USER || 'overleaf',
       pass: process.env.WEB_API_PASSWORD || 'password',
       historyIdCacheSize: parseInt(
