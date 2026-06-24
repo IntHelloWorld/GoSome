@@ -2,6 +2,7 @@ import {
   Prec,
   Transaction,
   Annotation,
+  type Annotation as CodeMirrorAnnotation,
   ChangeSpec,
   Text,
   StateEffect,
@@ -122,7 +123,11 @@ export class EditorFacade extends EventEmitter {
   }
 
   // Dispatch changes to CodeMirror view
-  cmChange(changes: ChangeSpec, origin?: string) {
+  cmChange(
+    changes: ChangeSpec,
+    origin?: string,
+    annotations: readonly CodeMirrorAnnotation<unknown>[] = []
+  ) {
     const isRemote = origin === 'remote'
 
     this.view.dispatch({
@@ -130,6 +135,7 @@ export class EditorFacade extends EventEmitter {
       annotations: [
         Transaction.remote.of(isRemote),
         Transaction.addToHistory.of(!isRemote),
+        ...annotations,
       ],
       effects:
         // if this is a remote change, restore a snapshot of the current scroll position after the change has been applied

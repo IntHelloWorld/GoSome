@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { FetchError } from '@/infrastructure/fetch-json'
 import type { ComposerSummarySyncStatus } from '../types/composer-summary'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 import {
   removeSummary,
   saveSummary,
@@ -75,7 +76,10 @@ export function useComposerSummaryMutations({
     }
   }, [docId, projectId, refreshSummaries, setState, summaries])
 
-  const deleteSummary = useCallback(async (summaryId: string) => {
+  const deleteSummary = useCallback(async (
+    summaryId: string,
+    options: { origin?: ComposerHistoryOrigin } = {}
+  ) => {
     const existingSummary = summaries[summaryId]
     if (!existingSummary) return
 
@@ -87,7 +91,9 @@ export function useComposerSummaryMutations({
     )
 
     try {
-      await removeSummary(projectId, docId, existingSummary.paragraphId)
+      await removeSummary(projectId, docId, existingSummary.paragraphId, {
+        origin: options.origin,
+      })
       setState(prev => removeSummaryEntry(prev, summaryId))
     } catch (error) {
       console.error('[SchemaSummaries] deleteSummary: Failed', error)
@@ -160,6 +166,7 @@ export function useComposerSummaryMutations({
     to: number
     language?: string
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+    origin?: ComposerHistoryOrigin
   }) => {
     const summaryId = params.paragraphId
 
@@ -172,6 +179,7 @@ export function useComposerSummaryMutations({
         from: params.from,
         to: params.to,
         syncStatus: params.syncStatus || 'summary_unsynced',
+        ...(params.origin ? { origin: params.origin } : {}),
       })
       setState(prev => ({
         ...prev,
@@ -278,7 +286,8 @@ export function useComposerSummaryMutations({
 
   const setSyncStatus = useCallback(async (
     paragraphId: string,
-    status: Exclude<ComposerSummarySyncStatus, 'empty'>
+    status: Exclude<ComposerSummarySyncStatus, 'empty'>,
+    options: { origin?: ComposerHistoryOrigin } = {}
   ) => {
     const existingSummary = summaries[paragraphId]
     if (!existingSummary) return
@@ -291,7 +300,9 @@ export function useComposerSummaryMutations({
     )
 
     try {
-      await saveSummarySyncStatus(projectId, docId, paragraphId, status)
+      await saveSummarySyncStatus(projectId, docId, paragraphId, status, {
+        origin: options.origin,
+      })
     } catch (error) {
       console.error('[SchemaSummaries] setSyncStatus failed:', error)
       setState(prev =>

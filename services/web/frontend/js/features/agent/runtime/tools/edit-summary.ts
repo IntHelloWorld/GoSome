@@ -9,7 +9,13 @@ export async function editSummaryTool(
   toolCall: AgentToolCall,
   context: EditSummaryContext
 ) {
-  const { blocksById, saveParagraphSummary, createOperationId } = context
+  const {
+    blocksById,
+    saveParagraphSummary,
+    saveParagraphSummaryForBlock,
+    createOperationId,
+    origin,
+  } = context
   const blockId =
     typeof toolCall.input.blockId === 'string' ? toolCall.input.blockId : ''
   const summary =
@@ -32,9 +38,14 @@ export async function editSummaryTool(
   }
 
   const beforeSummary = block.summary.text
-  await saveParagraphSummary(blockId, summary)
+  if (saveParagraphSummaryForBlock) {
+    await saveParagraphSummaryForBlock(block, summary, { origin })
+  } else {
+    await saveParagraphSummary(blockId, summary, { origin })
+  }
   const operation: AgentOperation = {
     id: toolCall.id || createOperationId(),
+    origin,
     type: 'update-summary',
     blockId,
     summary,

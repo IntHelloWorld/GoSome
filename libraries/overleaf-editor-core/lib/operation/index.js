@@ -11,6 +11,7 @@ let AddFileOperation = null
 let MoveFileOperation = null
 let EditFileOperation = null
 let SetFileMetadataOperation = null
+let SummaryOperation = null
 
 /**
  * @import { ReadonlyBlobStore } from "../types"
@@ -44,6 +45,9 @@ class Operation {
     }
     if ('metadata' in raw) {
       return new SetFileMetadataOperation(raw.pathname, raw.metadata)
+    }
+    if ('summaryOperation' in raw) {
+      return SummaryOperation.fromRaw(raw)
     }
     if (_.isEmpty(raw)) {
       return new NoOperation()
@@ -174,12 +178,14 @@ class Operation {
     const bIsEditFile = b instanceof EditFileOperation
     const bIsMoveFile = b instanceof MoveFileOperation
     const bIsSetFileMetadata = b instanceof SetFileMetadataOperation
+    const bIsSummary = b instanceof SummaryOperation
 
     if (a instanceof AddFileOperation) {
       if (bIsAddFile) return transformAddFileAddFile(a, b)
       if (bIsMoveFile) return transformAddFileMoveFile(a, b)
       if (bIsEditFile) return transformAddFileEditFile(a, b)
       if (bIsSetFileMetadata) return transformAddFileSetFileMetadata(a, b)
+      if (bIsSummary) return [a, b]
       throw new Error('bad op b')
     }
     if (a instanceof MoveFileOperation) {
@@ -187,6 +193,7 @@ class Operation {
       if (bIsMoveFile) return transformMoveFileMoveFile(a, b)
       if (bIsEditFile) return transformMoveFileEditFile(a, b)
       if (bIsSetFileMetadata) return transformMoveFileSetFileMetadata(a, b)
+      if (bIsSummary) return [a, b]
       throw new Error('bad op b')
     }
     if (a instanceof EditFileOperation) {
@@ -194,6 +201,7 @@ class Operation {
       if (bIsMoveFile) return transpose(transformMoveFileEditFile)
       if (bIsEditFile) return transformEditFileEditFile(a, b)
       if (bIsSetFileMetadata) return transformEditFileSetFileMetadata(a, b)
+      if (bIsSummary) return [a, b]
       throw new Error('bad op b')
     }
     if (a instanceof SetFileMetadataOperation) {
@@ -201,7 +209,12 @@ class Operation {
       if (bIsMoveFile) return transpose(transformMoveFileSetFileMetadata)
       if (bIsEditFile) return transpose(transformEditFileSetFileMetadata)
       if (bIsSetFileMetadata) return transformSetFileMetadatas(a, b)
+      if (bIsSummary) return [a, b]
       throw new Error('bad op b')
+    }
+    if (a instanceof SummaryOperation) {
+      if (bIsSummary) return transformSummaryOperations(a, b)
+      return [a, b]
     }
     throw new Error('bad op a')
   }
@@ -450,6 +463,15 @@ function transformSetFileMetadatas(set1, set2) {
   return [set1, set2]
 }
 
+function transformSummaryOperations(summary1, summary2) {
+  const op1 = summary1.toRaw().summaryOperation
+  const op2 = summary2.toRaw().summaryOperation
+  if (op1.paragraphId === op2.paragraphId) {
+    return [Operation.NO_OP, summary2]
+  }
+  return [summary1, summary2]
+}
+
 module.exports = Operation
 
 // Work around circular import
@@ -458,5 +480,6 @@ AddFileOperation = require('./add_file_operation')
 MoveFileOperation = require('./move_file_operation')
 EditFileOperation = require('./edit_file_operation')
 SetFileMetadataOperation = require('./set_file_metadata_operation')
+SummaryOperation = require('./summary_operation')
 
 Operation.NO_OP = new NoOperation()

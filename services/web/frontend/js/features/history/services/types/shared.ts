@@ -34,4 +34,21 @@ export interface Meta {
         timestamp: number
         version: number
       }
+    | {
+        kind: 'agent-turn'
+        sessionId: string
+        turnId: string
+        runId: string
+        timestamp: number
+      }
+    | {
+        kind: 'agent-rollback'
+        sessionId: string
+        turnId: string
+        rollbackOfRunId: string
+        runId: string
+        timestamp: number
+        version?: number
+      }
+  agentSummaryChangeCount?: number
 }

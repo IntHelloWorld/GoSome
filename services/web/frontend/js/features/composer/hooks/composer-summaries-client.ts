@@ -5,6 +5,7 @@ import type {
   ComposerSummaryDto,
   ComposerSummarySyncStatus,
 } from '../types/composer-summary'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 
 interface SummaryUpsertBody {
   summary: string
@@ -14,6 +15,7 @@ interface SummaryUpsertBody {
   from: number
   to: number
   syncStatus?: ComposerSummarySyncStatus
+  origin?: ComposerHistoryOrigin
 }
 
 interface SummaryStreamParams {
@@ -111,11 +113,13 @@ async function streamTextResponse(
 
 export async function fetchSummaries(
   projectId: string,
-  docId: string
+  docId: string,
+  signal?: AbortSignal
 ): Promise<ComposerSummaryDto[]> {
   const response = await withRetry(() =>
     getJSON<{ summaries: ComposerSummaryDto[] }>(
-      `/project/${projectId}/docs/${docId}/summaries`
+      `/project/${projectId}/docs/${docId}/summaries`,
+      { signal }
     )
   )
 
@@ -141,10 +145,15 @@ export async function saveSummary(
 export async function removeSummary(
   projectId: string,
   docId: string,
-  paragraphId: string
+  paragraphId: string,
+  options: { origin?: ComposerHistoryOrigin } = {}
 ) {
   await withRetry(() =>
-    deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}`)
+    deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}`, {
+      body: {
+        ...(options.origin ? { origin: options.origin } : {}),
+      },
+    })
   )
 }
 
@@ -152,11 +161,15 @@ export async function saveSummarySyncStatus(
   projectId: string,
   docId: string,
   paragraphId: string,
-  syncStatus: Exclude<ComposerSummarySyncStatus, 'empty'>
+  syncStatus: Exclude<ComposerSummarySyncStatus, 'empty'>,
+  options: { origin?: ComposerHistoryOrigin } = {}
 ) {
   await withRetry(() =>
     putJSON(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}/sync-status`, {
-      body: { syncStatus }
+      body: {
+        syncStatus,
+        ...(options.origin ? { origin: options.origin } : {}),
+      }
     })
   )
 }

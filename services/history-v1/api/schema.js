@@ -13,6 +13,7 @@ const fileSchema = z.object({
 
 const snapshotSchema = z.object({
   files: z.record(z.string(), fileSchema),
+  summaries: z.record(z.string(), z.object({}).passthrough()).optional(),
 })
 
 const v2DocVersionsSchema = z.object({

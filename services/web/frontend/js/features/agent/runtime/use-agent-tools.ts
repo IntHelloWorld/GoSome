@@ -14,19 +14,24 @@ import { useProjectStructureContext } from '@/features/block-structure'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerIdentityId,
+  type ComposerBlock,
 } from '@/features/composer/types/composer'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import type {
   AgentApplyPatchCall,
   AgentMode,
   AgentOperation,
+  AgentOperationOrigin,
   AgentRollbackOperation,
+  AgentRollbackOrigin,
   AgentToolCall,
+  AgentTurnOrigin,
 } from '../types/agent'
 import { parseUnifiedPatch } from './apply-patch'
 import { applyPatchCallTool } from './tools/apply-patch-call'
 import { createDocTool } from './tools/create-doc'
 import { deleteBlockTool } from './tools/delete-block'
+import { deleteDocTool } from './tools/delete-doc'
 import { editSummaryTool } from './tools/edit-summary'
 import { insertBlockTool } from './tools/insert-block'
 import { readSourceTool } from './tools/read-source'
@@ -34,10 +39,11 @@ import { rollbackOperationTool } from './tools/rollback'
 import { searchSourceTool } from './tools/search-source'
 import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './tools/source-document-access'
 import { createId, normalizePath } from './tools/source-utils'
+import { normalizeWriterInsertedParagraphs } from './tools/normalize-writer-paragraphs'
 
 export function useAgentTools(agentMode: AgentMode) {
   const { projectId, projectSnapshot } = useProjectContext()
-  const { openDocs } = useEditorManagerContext()
+  const { openDocs, openDocWithId } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const {
     fileTreeData,
@@ -50,7 +56,9 @@ export function useAgentTools(agentMode: AgentMode) {
     document: composerDocument,
     buildDocumentFromExtractions,
     saveParagraphSummary,
+    saveParagraphSummaryForBlock,
     setParagraphSyncStatus,
+    setAutomaticSummaryOrigin,
   } = useProjectBlocks()
   const { dispatchComposerCommand } = useComposerCommandsContext()
   const {
@@ -58,6 +66,7 @@ export function useAgentTools(agentMode: AgentMode) {
     invalidateLiveExtraction,
   } = useProjectStructureContext()
   const auditLogRef = useRef<AgentOperation[]>([])
+  const currentTurnOriginRef = useRef<AgentTurnOrigin | null>(null)
   const fileTreeDataRef = useRef<Folder | undefined>(fileTreeData)
   const sourceEditedParagraphIdsRef = useRef(new Set<string>())
   const summaryEditedParagraphIdsRef = useRef(new Set<string>())
@@ -142,20 +151,68 @@ export function useAgentTools(agentMode: AgentMode) {
     summaryEditedParagraphIdsRef.current.clear()
   }, [])
 
+  const beginAgentTurn = useCallback((origin: AgentTurnOrigin) => {
+    currentTurnOriginRef.current = origin
+    setAutomaticSummaryOrigin(origin)
+  }, [setAutomaticSummaryOrigin])
+
+  const endAgentTurn = useCallback(() => {
+    currentTurnOriginRef.current = null
+    setAutomaticSummaryOrigin(null)
+  }, [setAutomaticSummaryOrigin])
+
+  const requireCurrentTurnOrigin = useCallback(() => {
+    const origin = currentTurnOriginRef.current
+    if (!origin) {
+      throw new Error('Agent turn origin is not initialized.')
+    }
+    return origin
+  }, [])
+
+  const addCurrentTurnOrigin = useCallback(
+    <T extends AgentOperation>(operation: T): T => {
+      const origin = requireCurrentTurnOrigin()
+      return {
+        ...operation,
+        origin,
+      }
+    },
+    [requireCurrentTurnOrigin]
+  )
+
+  const createRollbackOrigin = useCallback(
+    (operation: AgentOperation): AgentRollbackOrigin => {
+      const origin = operation.origin
+      if (!origin) {
+        throw new Error('Agent rollback requires an operation origin.')
+      }
+      return {
+        kind: 'agent-rollback',
+        sessionId: origin.sessionId,
+        turnId: origin.turnId,
+        rollbackOfRunId: origin.runId,
+        runId: createId('run'),
+        timestamp: Date.now(),
+      }
+    },
+    []
+  )
+
   const finalizeSyncSettlement = useCallback(async () => {
     const syncedParagraphIds = [...sourceEditedParagraphIdsRef.current].filter(
       paragraphId => summaryEditedParagraphIdsRef.current.has(paragraphId)
     )
+    const origin = requireCurrentTurnOrigin()
 
     sourceEditedParagraphIdsRef.current.clear()
     summaryEditedParagraphIdsRef.current.clear()
 
     await Promise.all(
       syncedParagraphIds.map(paragraphId =>
-        setParagraphSyncStatus(paragraphId, 'synced')
+        setParagraphSyncStatus(paragraphId, 'synced', { origin })
       )
     )
-  }, [setParagraphSyncStatus])
+  }, [requireCurrentTurnOrigin, setParagraphSyncStatus])
 
   const resolveDocByPath = useCallback(
     (path: string) => {
@@ -212,15 +269,55 @@ export function useAgentTools(agentMode: AgentMode) {
     [currentDocument, openDocs]
   )
 
+  const saveAgentParagraphSummary = useCallback(
+    async (
+      block: ComposerBlock,
+      nextSummary: string,
+      options?: { origin?: AgentOperationOrigin }
+    ) => {
+      if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+        throw new Error('Only paragraph summaries can be edited in Writer.')
+      }
+
+      await saveParagraphSummaryForBlock(block, nextSummary, options)
+
+      const latestDocument = latestComposerDocumentRef.current
+      if (latestDocument.blocks[block.id]) {
+        latestComposerDocumentRef.current = {
+          ...latestDocument,
+          blocks: {
+            ...latestDocument.blocks,
+            [block.id]: {
+              ...latestDocument.blocks[block.id],
+              summary: {
+                ...latestDocument.blocks[block.id].summary,
+                text: nextSummary.trim(),
+                hasRecord: true,
+                status: 'completed',
+                errorTarget: undefined,
+                streamingText: undefined,
+              },
+              syncStatus: 'summary_unsynced',
+            } as ComposerBlock,
+          },
+        }
+      }
+    },
+    [saveParagraphSummaryForBlock]
+  )
+
   const dispatchLatestComposerCommand = useCallback(
     async (command: Parameters<typeof dispatchComposerCommand>[0]) => {
-      const result = await dispatchComposerCommand(command)
+      const result = await dispatchComposerCommand({
+        ...command,
+        origin: requireCurrentTurnOrigin(),
+      })
       if (result.ok && result.document) {
         latestComposerDocumentRef.current = result.document
       }
       return result
     },
-    [dispatchComposerCommand]
+    [dispatchComposerCommand, requireCurrentTurnOrigin]
   )
 
   const runToolCall = useCallback(
@@ -238,6 +335,10 @@ export function useAgentTools(agentMode: AgentMode) {
 
       if (toolCall.name === 'createDoc' && agentMode === 'reader') {
         throw new Error('Reader mode cannot create project files.')
+      }
+
+      if (toolCall.name === 'deleteDoc' && agentMode !== 'writer') {
+        throw new Error('Only Writer mode can delete project files.')
       }
 
       if (toolCall.name === 'readSource') {
@@ -275,14 +376,18 @@ export function useAgentTools(agentMode: AgentMode) {
 
       if (toolCall.name === 'editSummary') {
         const latestComposerDocument = latestComposerDocumentRef.current
+        const origin = requireCurrentTurnOrigin()
         const result = await editSummaryTool(toolCall, {
           blocksById: latestComposerDocument.blocks,
           saveParagraphSummary,
+          saveParagraphSummaryForBlock: saveAgentParagraphSummary,
           createOperationId: () => createId('op'),
+          origin,
         })
-        auditLogRef.current = [...auditLogRef.current, result.operation]
-        recordAppliedOperationForSyncSettlement(result.operation)
-        return result
+        const operation = result.operation
+        auditLogRef.current = [...auditLogRef.current, operation]
+        recordAppliedOperationForSyncSettlement(operation)
+        return { ...result, operation }
       }
 
       if (toolCall.name === 'createDoc') {
@@ -294,7 +399,9 @@ export function useAgentTools(agentMode: AgentMode) {
           projectId,
           fileTreeData: latestFileTreeData,
           createOperationId: () => createId('op'),
+          getOrigin: requireCurrentTurnOrigin,
         })
+        const operation = addCurrentTurnOrigin(result.operation)
         let nextFileTreeData = latestFileTreeData
         for (const createdFolder of result.createdFolders) {
           dispatchCreateFolder(
@@ -320,8 +427,30 @@ export function useAgentTools(agentMode: AgentMode) {
           }
         )
         await refreshLatestComposerDocument()
-        auditLogRef.current = [...auditLogRef.current, result.operation]
-        return result
+        auditLogRef.current = [...auditLogRef.current, operation]
+        return { ...result, operation }
+      }
+
+      if (toolCall.name === 'deleteDoc') {
+        const latestFileTreeData = fileTreeDataRef.current
+        if (!latestFileTreeData) {
+          throw new Error('File tree is not ready.')
+        }
+        const result = await deleteDocTool(toolCall, {
+          projectId,
+          fileTreeData: latestFileTreeData,
+          createOperationId: () => createId('op'),
+          getOrigin: requireCurrentTurnOrigin,
+        })
+        const operation = addCurrentTurnOrigin(result.operation)
+        dispatchDelete(result.docId)
+        fileTreeDataRef.current = deleteInTree(
+          latestFileTreeData,
+          result.docId
+        )
+        await refreshLatestComposerDocument()
+        auditLogRef.current = [...auditLogRef.current, operation]
+        return { ...result, operation }
       }
 
       if (toolCall.name === 'insertBlock') {
@@ -333,8 +462,9 @@ export function useAgentTools(agentMode: AgentMode) {
           dispatchComposerCommand: dispatchLatestComposerCommand,
           createOperationId: () => createId('op'),
         })
-        auditLogRef.current = [...auditLogRef.current, result.operation]
-        return result
+        const operation = addCurrentTurnOrigin(result.operation)
+        auditLogRef.current = [...auditLogRef.current, operation]
+        return { ...result, operation }
       }
 
       if (toolCall.name === 'deleteBlock') {
@@ -346,6 +476,7 @@ export function useAgentTools(agentMode: AgentMode) {
           dispatchComposerCommand: dispatchLatestComposerCommand,
           createOperationId: () => createId('op'),
         })
+        const operation = addCurrentTurnOrigin(result.operation)
         const deletedDoc = result.operation.resources.find(
           (
             resource
@@ -362,13 +493,14 @@ export function useAgentTools(agentMode: AgentMode) {
             deletedDocId
           )
         }
-        auditLogRef.current = [...auditLogRef.current, result.operation]
-        return result
+        auditLogRef.current = [...auditLogRef.current, operation]
+        return { ...result, operation }
       }
 
       throw new Error(`Unsupported tool: ${toolCall.name}`)
     },
     [
+      addCurrentTurnOrigin,
       agentMode,
       dispatchLatestComposerCommand,
       dispatchCreateDoc,
@@ -380,6 +512,7 @@ export function useAgentTools(agentMode: AgentMode) {
       projectSnapshot,
       recordAppliedOperationForSyncSettlement,
       resolveDocByPath,
+      saveAgentParagraphSummary,
       saveParagraphSummary,
     ]
   )
@@ -400,17 +533,42 @@ export function useAgentTools(agentMode: AgentMode) {
           ensureSourceDocumentAccess,
           createOperationId: () => createId('op'),
         },
+        requireCurrentTurnOrigin(),
         options.preview ? 'preview' : 'apply'
       )
+      const operationWithOrigin = addCurrentTurnOrigin(operation)
       if (!options.preview) {
-        auditLogRef.current = [...auditLogRef.current, operation]
-        recordAppliedOperationForSyncSettlement(operation)
+        const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operationWithOrigin, {
+          projectId,
+          ensureSourceDocumentAccess,
+          refreshCurrentDocument: async (docId, offset) => {
+            if (currentDocument?.doc_id !== docId) {
+              return
+            }
+            await openDocWithId(docId, {
+              gotoOffset: offset,
+              forceReopen: true,
+            })
+          },
+          refreshComposerDocument: refreshLatestComposerDocument,
+        })
+        if (normalizedParagraphs.length > 0) {
+          operationWithOrigin.normalizedParagraphs = normalizedParagraphs
+        }
+        auditLogRef.current = [...auditLogRef.current, operationWithOrigin]
+        recordAppliedOperationForSyncSettlement(operationWithOrigin)
       }
-      return operation
+      return operationWithOrigin
     },
     [
       agentMode,
+      addCurrentTurnOrigin,
       ensureSourceDocumentAccess,
+      currentDocument,
+      requireCurrentTurnOrigin,
+      openDocWithId,
+      projectId,
+      refreshLatestComposerDocument,
       recordAppliedOperationForSyncSettlement,
       resolveDocByPath,
     ]
@@ -420,6 +578,9 @@ export function useAgentTools(agentMode: AgentMode) {
     async (operation: AgentOperation) => {
       if (operation.type !== 'patch-doc' || !operation.rollback) {
         throw new Error(`Unsupported reviewed operation: ${operation.type}`)
+      }
+      if (!operation.origin) {
+        throw new Error('Reviewed Agent operation is missing its turn origin.')
       }
 
       const access = await ensureSourceDocumentAccess(
@@ -436,32 +597,80 @@ export function useAgentTools(agentMode: AgentMode) {
         operation.rollback.afterText +
         access.text.slice(index + operation.rollback.beforeText.length)
 
-      await access.applyFullText(nextText)
+      setAutomaticSummaryOrigin(operation.origin)
+      try {
+        await access.applyFullText(nextText, { origin: operation.origin })
+        const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operation, {
+          projectId,
+          ensureSourceDocumentAccess,
+          refreshCurrentDocument: async (docId, offset) => {
+            if (currentDocument?.doc_id !== docId) {
+              return
+            }
+            await openDocWithId(docId, {
+              gotoOffset: offset,
+              forceReopen: true,
+            })
+          },
+          refreshComposerDocument: refreshLatestComposerDocument,
+        })
+        if (normalizedParagraphs.length > 0) {
+          operation.normalizedParagraphs = normalizedParagraphs
+        }
+      } finally {
+        setAutomaticSummaryOrigin(null)
+      }
       auditLogRef.current = [...auditLogRef.current, operation]
       recordAppliedOperationForSyncSettlement({
         ...operation,
         status: 'applied',
       })
     },
-    [ensureSourceDocumentAccess, recordAppliedOperationForSyncSettlement]
+    [
+      currentDocument,
+      ensureSourceDocumentAccess,
+      openDocWithId,
+      projectId,
+      recordAppliedOperationForSyncSettlement,
+      refreshLatestComposerDocument,
+      setAutomaticSummaryOrigin,
+    ]
   )
 
   const rollbackOperation = useCallback(
-    async (rollback: AgentRollbackOperation) => {
-      await rollbackOperationTool(rollback, {
-        blocksById,
-        saveParagraphSummary,
-        ensureSourceDocumentAccess,
-      })
+    async (operation: AgentOperation, rollback: AgentRollbackOperation) => {
+      const rollbackOrigin = createRollbackOrigin(operation)
+      setAutomaticSummaryOrigin(rollbackOrigin)
+      try {
+        await rollbackOperationTool(
+          rollback,
+          {
+            blocksById,
+            saveParagraphSummary,
+            ensureSourceDocumentAccess,
+          },
+          rollbackOrigin
+        )
+      } finally {
+        setAutomaticSummaryOrigin(null)
+      }
     },
-    [blocksById, ensureSourceDocumentAccess, saveParagraphSummary]
+    [
+      blocksById,
+      createRollbackOrigin,
+      ensureSourceDocumentAccess,
+      saveParagraphSummary,
+      setAutomaticSummaryOrigin,
+    ]
   )
 
   return {
     auditLog: auditLogRef.current,
     applyPatchCall,
     applyReviewedOperation,
+    beginAgentTurn,
     beginSyncSettlement,
+    endAgentTurn,
     finalizeSyncSettlement,
     parseUnifiedPatch,
     rollbackOperation,

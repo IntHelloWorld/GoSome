@@ -5,9 +5,10 @@ import { LoadedUpdate } from '../../services/types/update'
 type ChangesProps = {
   pathnames: LoadedUpdate['pathnames']
   projectOps: LoadedUpdate['project_ops']
+  summaryOps?: LoadedUpdate['summary_ops']
 }
 
-function Changes({ pathnames, projectOps }: ChangesProps) {
+function Changes({ pathnames, projectOps, summaryOps = [] }: ChangesProps) {
   const { t } = useTranslation()
 
   return (
@@ -45,6 +46,25 @@ function Changes({ pathnames, projectOps }: ChangesProps) {
             translate="no"
           >
             {getProjectOpDoc(op)}
+          </div>
+        </li>
+      ))}
+      {summaryOps.map((op, index) => (
+        <li key={`summary-${index}`}>
+          <div
+            className="history-version-change-action"
+            data-testid="history-version-change-action"
+          >
+            {op.action === 'delete'
+              ? t('history_summary_deleted')
+              : t('history_summary_updated')}
+          </div>
+          <div
+            className="history-version-change-doc"
+            data-testid="history-version-change-doc"
+            translate="no"
+          >
+            {op.paragraphId}
           </div>
         </li>
       ))}

@@ -37,7 +37,8 @@ class Snapshot {
       FileMap.fromRaw(raw.files),
       raw.projectVersion,
       V2DocVersions.fromRaw(raw.v2DocVersions),
-      raw.timestamp ? new Date(raw.timestamp) : undefined
+      raw.timestamp ? new Date(raw.timestamp) : undefined,
+      raw.summaries
     )
   }
 
@@ -55,6 +56,9 @@ class Snapshot {
     if (this.timestamp != null) {
       raw.timestamp = this.timestamp.toISOString()
     }
+    if (Object.keys(this.summaries).length > 0) {
+      raw.summaries = this.getSummaries()
+    }
     return raw
   }
 
@@ -63,14 +67,16 @@ class Snapshot {
    * @param {string} [projectVersion]
    * @param {V2DocVersions} [v2DocVersions]
    * @param {Date} [timestamp]
+   * @param {Record<string, object>} [summaries]
    */
-  constructor(fileMap, projectVersion, v2DocVersions, timestamp) {
+  constructor(fileMap, projectVersion, v2DocVersions, timestamp, summaries) {
     assert.maybe.instance(fileMap, FileMap, 'bad fileMap')
 
     this.fileMap = fileMap || new FileMap({})
     this.projectVersion = projectVersion
     this.v2DocVersions = v2DocVersions
     this.timestamp = timestamp ?? null
+    this.summaries = cloneSummaries(summaries)
   }
 
   /**
@@ -204,6 +210,33 @@ class Snapshot {
     file.edit(textOperation)
   }
 
+  getSummaries() {
+    return cloneSummaries(this.summaries)
+  }
+
+  getSummary(paragraphId) {
+    const summary = this.summaries[paragraphId]
+    return summary ? { ...summary } : undefined
+  }
+
+  applySummaryOperation(operation) {
+    assert.object(operation, 'Snapshot: bad summary operation')
+    assert.nonEmptyString(
+      operation.paragraphId,
+      'Snapshot: bad summary paragraphId'
+    )
+    if (operation.action === 'delete') {
+      delete this.summaries[operation.paragraphId]
+      return
+    }
+    if (operation.action !== 'upsert') {
+      throw new Error(`invalid summary operation action: ${operation.action}`)
+    }
+
+    const { action, ...summary } = operation
+    this.summaries[operation.paragraphId] = { ...summary }
+  }
+
   /**
    * Apply all changes in sequence. Modifies the snapshot in place.
    *
@@ -290,6 +323,8 @@ class Snapshot {
       projectVersion,
       v2DocVersions: rawV2DocVersions,
       timestamp: this.getTimestamp() ?? undefined,
+      summaries:
+        Object.keys(this.summaries).length > 0 ? this.getSummaries() : undefined,
     }
   }
 
@@ -301,6 +336,14 @@ class Snapshot {
   clone() {
     return Snapshot.fromRaw(this.toRaw())
   }
+}
+
+function cloneSummaries(summaries) {
+  const cloned = Object.create(null)
+  for (const [paragraphId, summary] of Object.entries(summaries || {})) {
+    cloned[paragraphId] = { ...summary }
+  }
+  return cloned
 }
 
 module.exports = Snapshot

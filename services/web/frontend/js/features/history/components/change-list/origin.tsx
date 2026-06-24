@@ -9,6 +9,10 @@ function Origin({ origin }: Pick<LoadedUpdate['meta'], 'origin'>) {
   if (origin?.kind === 'upload') result = t('history_entry_origin_upload')
   if (origin?.kind === 'git-bridge') result = t('history_entry_origin_git')
   if (origin?.kind === 'github') result = t('history_entry_origin_github')
+  if (origin?.kind === 'agent-turn') result = t('history_entry_origin_agent')
+  if (origin?.kind === 'agent-rollback') {
+    result = t('history_entry_origin_agent_rollback')
+  }
 
   if (result) {
     return <span className="history-version-origin">({result})</span>

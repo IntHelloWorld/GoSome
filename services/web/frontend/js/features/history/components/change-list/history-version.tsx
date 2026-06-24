@@ -22,6 +22,7 @@ import { CompareVersionDropdownContentAllHistory } from './dropdown/compare-vers
 import FileRestoreChange from './file-restore-change'
 import HistoryResyncChange from './history-resync-change'
 import ProjectRestoreChange from './project-restore-change'
+import AgentChange from './agent-change'
 
 type HistoryVersionProps = {
   update: LoadedUpdate
@@ -114,6 +115,7 @@ function HistoryVersion({
               {dropdownActive ? (
                 <HistoryDropdownContent
                   version={update.toV}
+                  update={update}
                   endTimestamp={update.meta.end_ts}
                   projectId={projectId}
                   closeDropdownForItem={closeDropdownForItem}
@@ -188,6 +190,10 @@ function HistoryVersion({
 
 function ChangeEntry({ update }: { update: LoadedUpdate }) {
   switch (update.meta.origin?.kind) {
+    case 'agent-turn':
+      return <AgentChange update={update} />
+    case 'agent-rollback':
+      return <AgentChange update={update} />
     case 'file-restore':
       return <FileRestoreChange origin={update.meta.origin} />
     case 'history-resync':
@@ -196,7 +202,11 @@ function ChangeEntry({ update }: { update: LoadedUpdate }) {
       return <ProjectRestoreChange origin={update.meta.origin} />
     default:
       return (
-        <Changes pathnames={update.pathnames} projectOps={update.project_ops} />
+        <Changes
+          pathnames={update.pathnames}
+          projectOps={update.project_ops}
+          summaryOps={update.summary_ops}
+        />
       )
   }
 }

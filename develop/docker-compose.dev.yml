@@ -53,6 +53,7 @@ services:
       - ${PROJ_PATH}/services/document-updater/app:/overleaf/services/document-updater/app
       - ${PROJ_PATH}/services/document-updater/app.js:/overleaf/services/document-updater/app.js
       - ${PROJ_PATH}/services/document-updater/config:/overleaf/services/document-updater/config
+      - ${PROJ_PATH}/libraries/overleaf-editor-core:/overleaf/libraries/overleaf-editor-core
 
   filestore:
     command: ["node", "--watch", "app.js"]
@@ -78,6 +79,7 @@ services:
       - ${PROJ_PATH}/services/history-v1/storage:/overleaf/services/history-v1/storage
       - ${PROJ_PATH}/services/history-v1/knexfile.js:/overleaf/services/history-v1/knexfile.js
       - ${PROJ_PATH}/services/history-v1/migrations:/overleaf/services/history-v1/migrations
+      - ${PROJ_PATH}/libraries/overleaf-editor-core:/overleaf/libraries/overleaf-editor-core
 
   notifications:
     command: ["node", "--watch", "app.ts"]
@@ -100,6 +102,7 @@ services:
       - ${PROJ_PATH}/services/project-history/app:/overleaf/services/project-history/app
       - ${PROJ_PATH}/services/project-history/app.js:/overleaf/services/project-history/app.js
       - ${PROJ_PATH}/services/project-history/config:/overleaf/services/project-history/config
+      - ${PROJ_PATH}/libraries/overleaf-editor-core:/overleaf/libraries/overleaf-editor-core
 
   real-time:
     command: ["node", "--watch", "app.js"]
@@ -129,6 +132,7 @@ services:
       - ${PROJ_PATH}/services/web/locales:/overleaf/services/web/locales
       - ${PROJ_PATH}/services/web/modules:/overleaf/services/web/modules
       - ${PROJ_PATH}/services/web/public:/overleaf/services/web/public
+      - ${PROJ_PATH}/libraries/overleaf-editor-core:/overleaf/libraries/overleaf-editor-core
 
   webpack:
     volumes:
@@ -141,3 +145,4 @@ services:
       - ${PROJ_PATH}/services/web/transform:/overleaf/services/web/transform
       - ${PROJ_PATH}/services/web/types:/overleaf/services/web/types
       - ${PROJ_PATH}/services/web/webpack-plugins:/overleaf/services/web/webpack-plugins
+      - ${PROJ_PATH}/libraries/overleaf-editor-core:/overleaf/libraries/overleaf-editor-core

@@ -377,7 +377,7 @@ async function updateProjectStructure(
   projectHistoryId,
   userId,
   changes,
-  source
+  originOrSource
 ) {
   if (
     settings.apis.project_history == null ||
@@ -446,7 +446,12 @@ async function updateProjectStructure(
       userId,
       version: projectVersion,
       projectHistoryId,
-      source,
+      source:
+        typeof originOrSource === 'string' ? originOrSource : undefined,
+      origin:
+        originOrSource && typeof originOrSource === 'object'
+          ? originOrSource
+          : undefined,
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })

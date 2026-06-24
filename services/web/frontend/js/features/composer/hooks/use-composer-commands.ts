@@ -18,6 +18,7 @@ import {
   getComposerSourceIdentity,
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 import type {
   ComposerMutationErrorCode,
   ComposerMutationResult,
@@ -25,40 +26,44 @@ import type {
   ComposerMutationError,
 } from './use-composer-source-sync'
 
+type ComposerCommandBase = {
+  origin?: ComposerHistoryOrigin
+}
+
 export type ComposerCommand =
   | {
       type: 'rename-section'
       blockId: string
       nextTitle: string
-    }
+    } & ComposerCommandBase
   | {
       type: 'update-caption'
       blockId: string
       nextCaption: string
-    }
+    } & ComposerCommandBase
   | {
       type: 'update-summary'
       blockId: string
       nextSummary: string
-    }
+    } & ComposerCommandBase
   | {
       type: 'patch-block'
       blockId: string
       patch: Partial<ComposerBlock>
-    }
+    } & ComposerCommandBase
   | {
       type: 'delete-block'
       blockId: string
       deleteIncludedFile?: boolean
-    }
+    } & ComposerCommandBase
   | {
       type: 'delete-file'
       blockId: string
-    }
+    } & ComposerCommandBase
   | {
       type: 'delete-section-header'
       blockId: string
-    }
+    } & ComposerCommandBase
   | {
       type: 'move-block'
       draggedBlockId: string
@@ -66,7 +71,7 @@ export type ComposerCommand =
       slot: ComposerBlockMoveSlot
       expectedDraggedParentId: string | null
       expectedTargetParentId: string | null
-    }
+    } & ComposerCommandBase
   | {
       type: 'insert-block'
       targetBlockId: string
@@ -85,7 +90,7 @@ export type ComposerCommand =
         columns: number
         rows: number
       }
-    }
+    } & ComposerCommandBase
 
 export type ComposerCommandResult =
   | {
@@ -100,11 +105,13 @@ export type ComposerCommandResult =
 
 type ApplyComposerSourceMutation = (
   block: ComposerBlock,
-  mutation: ComposerSourceMutation
+  mutation: ComposerSourceMutation,
+  options?: { origin?: ComposerHistoryOrigin }
 ) => Promise<ComposerMutationResult>
 type ApplyComposerMoveIntent = (
   intent: ComposerMoveIntent,
-  documentSnapshot?: ComposerDocument
+  documentSnapshot?: ComposerDocument,
+  options?: { origin?: ComposerHistoryOrigin }
 ) => Promise<{
   plan: ComposerMovePlan
   mutationResult: ComposerMutationResult
@@ -112,7 +119,8 @@ type ApplyComposerMoveIntent = (
 type MigrateSummariesToDoc = (
   sourceDocId: string,
   targetDocId: string,
-  paragraphIds: string[]
+  paragraphIds: string[],
+  options?: { origin?: ComposerHistoryOrigin }
 ) => Promise<void>
 type CreateSummary = (params: {
   docId?: string
@@ -122,6 +130,7 @@ type CreateSummary = (params: {
   sectionLevel?: number
   from: number
   to: number
+  origin?: ComposerHistoryOrigin
 }) => Promise<void>
 
 function getInsertedParagraphSectionContext(block: ComposerBlock) {
@@ -205,7 +214,11 @@ interface UseComposerCommandsOptions {
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
-  saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  saveParagraphSummary: (
+    blockId: string,
+    summary: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   createSummary: CreateSummary
   migrateSummariesToDoc: MigrateSummariesToDoc
   refetchSummaries: () => Promise<void>
@@ -327,7 +340,8 @@ export function useComposerCommands({
             try {
               const { plan: movePlan } = await applyMoveIntent(
                 command,
-                latestDocument
+                latestDocument,
+                { origin: command.origin }
               )
               const isCrossDocumentMove =
                 movePlan.source.docId !== movePlan.target.docId
@@ -344,7 +358,8 @@ export function useComposerCommands({
                   await migrateSummariesToDoc(
                     movePlan.source.docId,
                     movePlan.target.docId,
-                    movedParagraphIds
+                    movedParagraphIds,
+                    { origin: command.origin }
                   )
                 } catch {
                   // Ignore summary migration failures so the source move can finish.
@@ -392,15 +407,19 @@ export function useComposerCommands({
             )
           }
 
-          const mutationResult = await applyMutation(targetBlock, {
-            type: 'insert-block',
-            position: command.position,
-            blockType: command.blockType,
-            sourceId: command.sourceId,
-            content: command.content,
-            figure: command.figure,
-            table: command.table,
-          })
+          const mutationResult = await applyMutation(
+            targetBlock,
+            {
+              type: 'insert-block',
+              position: command.position,
+              blockType: command.blockType,
+              sourceId: command.sourceId,
+              content: command.content,
+              figure: command.figure,
+              table: command.table,
+            },
+            { origin: command.origin }
+          )
 
           if (
             command.blockType === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
@@ -416,6 +435,7 @@ export function useComposerCommands({
               ...getInsertedParagraphSectionContext(targetBlock),
               from: mutationResult.insertedRange.from,
               to: mutationResult.insertedRange.to,
+              origin: command.origin,
             })
             await refetchSummaries()
           }
@@ -448,10 +468,14 @@ export function useComposerCommands({
         }
 
         if (command.type === 'rename-section') {
-          await applyMutation(block, {
-            type: 'rename-section',
-            nextTitle: command.nextTitle,
-          })
+          await applyMutation(
+            block,
+            {
+              type: 'rename-section',
+              nextTitle: command.nextTitle,
+            },
+            { origin: command.origin }
+          )
           const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
           const sourceLink = currentBlock.sourceLinks[0]
           if (
@@ -471,10 +495,14 @@ export function useComposerCommands({
         }
 
         if (command.type === 'update-caption') {
-          await applyMutation(block, {
-            type: 'update-caption',
-            nextCaption: command.nextCaption,
-          })
+          await applyMutation(
+            block,
+            {
+              type: 'update-caption',
+              nextCaption: command.nextCaption,
+            },
+            { origin: command.origin }
+          )
           const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
           const sourceLink = currentBlock.sourceLinks[0]
           const paragraphId = getComposerSourceIdentity(currentBlock)?.id ?? null
@@ -493,7 +521,9 @@ export function useComposerCommands({
         }
 
         if (command.type === 'update-summary') {
-          await saveParagraphSummary(command.blockId, command.nextSummary)
+          await saveParagraphSummary(command.blockId, command.nextSummary, {
+            origin: command.origin,
+          })
           return { ok: true }
         }
 
@@ -511,7 +541,9 @@ export function useComposerCommands({
             throw new Error('Only top-level Composer file blocks can delete files.')
           }
 
-          await syncDelete(projectId, 'doc', block.docId)
+          await syncDelete(projectId, 'doc', block.docId, {
+            origin: command.origin,
+          })
           invalidateLiveExtraction()
           let refreshedDocument: ComposerDocument | null = null
           try {
@@ -527,12 +559,16 @@ export function useComposerCommands({
 
         const deleteIncludedFile =
           command.type === 'delete-block' && command.deleteIncludedFile === true
-        const mutationResult = await applyMutation(block, {
-          type:
-            command.type === 'delete-section-header'
-              ? 'delete-section-header'
-              : 'delete-block',
-        })
+        const mutationResult = await applyMutation(
+          block,
+          {
+            type:
+              command.type === 'delete-section-header'
+                ? 'delete-section-header'
+                : 'delete-block',
+          },
+          { origin: command.origin }
+        )
         invalidateLiveExtraction()
         const currentBlock = documentRef.current?.blocks[command.blockId] ?? block
         const sourceLink = currentBlock.sourceLinks[0]
@@ -561,7 +597,9 @@ export function useComposerCommands({
             throw new Error('Only include file blocks can delete included files.')
           }
 
-          await syncDelete(projectId, 'doc', currentBlock.docId)
+          await syncDelete(projectId, 'doc', currentBlock.docId, {
+            origin: command.origin,
+          })
         }
 
         let refreshedDocument: ComposerDocument | null = null

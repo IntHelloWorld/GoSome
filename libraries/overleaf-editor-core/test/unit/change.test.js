@@ -65,6 +65,31 @@ describe('Change', function () {
     })
   })
 
+  describe('Origin', function () {
+    it('preserves generic origin metadata', function () {
+      const change = Change.fromRaw({
+        operations: [],
+        timestamp: '2015-03-05T12:03:53.035Z',
+        authors: [null],
+        origin: {
+          kind: 'agent-turn',
+          sessionId: 'session-1',
+          turnId: 'turn-1',
+          runId: 'run-1',
+          timestamp: 123,
+        },
+      })
+
+      expect(change.toRaw().origin).to.eql({
+        kind: 'agent-turn',
+        sessionId: 'session-1',
+        turnId: 'turn-1',
+        runId: 'run-1',
+        timestamp: 123,
+      })
+    })
+  })
+
   describe('applyTo', function () {
     it('sets the timestamp on the snapshot', function () {
       const snapshot = new Snapshot()

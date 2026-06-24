@@ -4,7 +4,11 @@ import {
   isCleanFilename,
 } from '@/features/file-tree/util/safe-path'
 import type { Folder } from '@ol-types/folder'
-import type { AgentOperation, AgentToolCall } from '../../types/agent'
+import type {
+  AgentOperation,
+  AgentOperationOrigin,
+  AgentToolCall,
+} from '../../types/agent'
 import type { CreateDocContext } from './types'
 import { normalizePath } from './source-utils'
 
@@ -47,7 +51,8 @@ function assertNameAvailableInFolder(folder: Folder, name: string, path: string)
 async function resolveOrCreateParentFolder(
   projectId: string,
   rootFolder: Folder,
-  parentParts: string[]
+  parentParts: string[],
+  options: { origin: AgentOperationOrigin }
 ) {
   let parent = rootFolder
   const createdFolders: CreatedFolder[] = []
@@ -75,10 +80,15 @@ async function resolveOrCreateParentFolder(
     }
 
     const parentFolderId = parent._id
-    parent = await syncCreateEntity(projectId, parentFolderId, {
-      endpoint: 'folder',
-      name,
-    })
+    parent = await syncCreateEntity(
+      projectId,
+      parentFolderId,
+      {
+        endpoint: 'folder',
+        name,
+      },
+      { origin: options.origin }
+    )
     createdFolders.push({
       path,
       parentFolderId,
@@ -93,7 +103,8 @@ export async function createDocTool(
   toolCall: AgentToolCall,
   context: CreateDocContext
 ) {
-  const { projectId, fileTreeData, createOperationId } = context
+  const { projectId, fileTreeData, createOperationId, getOrigin } = context
+  const origin = getOrigin()
   const path = typeof toolCall.input.path === 'string' ? toolCall.input.path : ''
   const content =
     typeof toolCall.input.content === 'string' ? toolCall.input.content : ''
@@ -106,7 +117,8 @@ export async function createDocTool(
   const { parent, createdFolders } = await resolveOrCreateParentFolder(
     projectId,
     fileTreeData,
-    resolvedPath.parentParts
+    resolvedPath.parentParts,
+    { origin }
   )
   assertNameAvailableInFolder(parent, resolvedPath.name, resolvedPath.path)
 
@@ -118,11 +130,16 @@ export async function createDocTool(
   }
 
   const parentFolderId = parent._id
-  const doc = await syncCreateEntity(projectId, parentFolderId, {
-    endpoint: 'doc',
-    name: resolvedPath.name,
-    docLines: content ? content.split('\n') : [],
-  })
+  const doc = await syncCreateEntity(
+    projectId,
+    parentFolderId,
+    {
+      endpoint: 'doc',
+      name: resolvedPath.name,
+      docLines: content ? content.split('\n') : [],
+    },
+    { origin }
+  )
 
   const operation: AgentOperation = {
     id: toolCall.id || createOperationId(),

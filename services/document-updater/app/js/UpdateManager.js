@@ -332,6 +332,9 @@ const UpdateManager = {
       if (historyRangesSupport && historyDocLength !== docLength) {
         update.meta.history_doc_length = historyDocLength
       }
+      if (update.meta.origin && update.meta.origin.kind !== 'editor') {
+        update.meta.type = 'external'
+      }
 
       // Each update may contain multiple ops, i.e.
       // [{

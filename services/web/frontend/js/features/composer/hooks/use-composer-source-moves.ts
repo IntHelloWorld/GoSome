@@ -31,6 +31,7 @@ import { createMutationError } from './composer-source-sync-errors'
 import type { ComposerMutationResult } from './use-composer-source-mutations'
 import type { ComposerSourceDocumentAccess } from './use-composer-source-documents'
 import { waitForDocumentClean } from './use-composer-source-documents'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 
 interface ComposerSourceOpsResult {
   ok: true
@@ -218,7 +219,8 @@ export function useComposerSourceMoves(params: {
   const postSourceOps = useCallback(
     async (
       moveId: string,
-      ops: Array<{ docId: string; version: number; op: AnyOperation[] }>
+      ops: Array<{ docId: string; version: number; op: AnyOperation[] }>,
+      origin?: ComposerHistoryOrigin
     ) => {
       try {
         const result = await postJSON<ComposerSourceOpsResult>(
@@ -226,6 +228,7 @@ export function useComposerSourceMoves(params: {
           {
             body: {
               moveId,
+              ...(origin ? { origin } : {}),
               ops,
             },
           }
@@ -429,7 +432,10 @@ export function useComposerSourceMoves(params: {
   )
 
   const applySameDocumentMovePlan = useCallback(
-    async (plan: ComposerMovePlan) => {
+    async (
+      plan: ComposerMovePlan,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
@@ -454,9 +460,11 @@ export function useComposerSourceMoves(params: {
       if (op.length === 0) {
         return false
       }
-      await postSourceOps(plan.moveId, [
-        { docId: plan.source.docId, version: sourceVersion, op },
-      ])
+      await postSourceOps(
+        plan.moveId,
+        [{ docId: plan.source.docId, version: sourceVersion, op }],
+        options.origin
+      )
       await refreshVisibleSourceDocument(
         plan.source.docId,
         plan.target.insertAt
@@ -473,7 +481,10 @@ export function useComposerSourceMoves(params: {
   )
 
   const applyCrossDocumentMovePlan = useCallback(
-    async (plan: ComposerMovePlan) => {
+    async (
+      plan: ComposerMovePlan,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       const sourceAccess = await ensureSourceDocumentAccess(
         plan.source.docId,
         plan.source.range.from
@@ -517,7 +528,7 @@ export function useComposerSourceMoves(params: {
       if (ops.length === 0) {
         return { needsStructureRefetch: false }
       }
-      await postSourceOps(plan.moveId, ops)
+      await postSourceOps(plan.moveId, ops, options.origin)
       await refreshVisibleSourceDocument(
         plan.source.docId,
         plan.source.range.from
@@ -542,7 +553,8 @@ export function useComposerSourceMoves(params: {
   const applyBuiltMovePlan = useCallback(
     async (
       plan: ComposerMovePlan,
-      documentSnapshot?: ComposerDocument
+      documentSnapshot?: ComposerDocument,
+      options: { origin?: ComposerHistoryOrigin } = {}
     ): Promise<ComposerMutationResult> => {
       const latestDocument = documentSnapshot ?? composerDocumentRef.current
       if (!latestDocument) {
@@ -555,11 +567,11 @@ export function useComposerSourceMoves(params: {
       validateLatestMovePlanBlocks(latestDocument, plan)
 
       if (plan.source.docId === plan.target.docId) {
-        const changed = await applySameDocumentMovePlan(plan)
+        const changed = await applySameDocumentMovePlan(plan, options)
         return { needsStructureRefetch: changed }
       }
 
-      return await applyCrossDocumentMovePlan(plan)
+      return await applyCrossDocumentMovePlan(plan, options)
     },
     [
       applyCrossDocumentMovePlan,
@@ -571,10 +583,15 @@ export function useComposerSourceMoves(params: {
   const applyMoveIntent = useCallback(
     async (
       intent: ComposerMoveIntent,
-      documentSnapshot?: ComposerDocument
+      documentSnapshot?: ComposerDocument,
+      options: { origin?: ComposerHistoryOrigin } = {}
     ): Promise<{ plan: ComposerMovePlan; mutationResult: ComposerMutationResult }> => {
       const plan = await buildMovePlan(intent, documentSnapshot)
-      const mutationResult = await applyBuiltMovePlan(plan, documentSnapshot)
+      const mutationResult = await applyBuiltMovePlan(
+        plan,
+        documentSnapshot,
+        options
+      )
       return { plan, mutationResult }
     },
     [applyBuiltMovePlan, buildMovePlan]

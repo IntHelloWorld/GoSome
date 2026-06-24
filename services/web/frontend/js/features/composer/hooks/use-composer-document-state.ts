@@ -20,6 +20,7 @@ export interface ComposerDocumentState {
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
+  resetPatches: () => void
   stats: BlockStats
 }
 
@@ -234,6 +235,10 @@ export function useComposerDocumentState(
     []
   )
 
+  const resetPatches = useCallback(() => {
+    setPatches(prev => (Object.keys(prev).length === 0 ? prev : {}))
+  }, [])
+
   const stats = useMemo(
     () => (document ? computeStats(document) : EMPTY_STATS),
     [document]
@@ -244,6 +249,7 @@ export function useComposerDocumentState(
     getOrderedChildren,
     updateBlock,
     clearBlockPatch,
+    resetPatches,
     stats,
   }
 }

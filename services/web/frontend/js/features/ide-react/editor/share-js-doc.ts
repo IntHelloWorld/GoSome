@@ -12,6 +12,7 @@ import {
   Message,
   ShareJsConnectionState,
   ShareJsOperation,
+  SubmitOpOptions,
   TrackChangesIdSeeds,
 } from '@/features/ide-react/editor/types/document'
 import { EditorFacade } from '@/features/source-editor/extensions/realtime'
@@ -62,6 +63,7 @@ export class ShareJsDoc extends EventEmitter {
   private queuedMessages: Message[] = []
   private detachEditorWatchdogManager: (() => void) | null = null
   private _timeoutTimer: number | null = null
+  private pendingSubmitOptions: SubmitOpOptions | null = null
 
   constructor(
     readonly doc_id: string,
@@ -88,6 +90,7 @@ export class ShareJsDoc extends EventEmitter {
 
     this.connection = {
       send: (update: Update) => {
+        this.attachSubmitOptions(update)
         this.startInflightOpTimeout(update)
         if (this.track_changes && this.track_changes_id_seeds) {
           if (update.meta == null) {
@@ -183,8 +186,54 @@ export class ShareJsDoc extends EventEmitter {
     }
   }
 
-  submitOp(op: ShareJsOperation) {
-    this._doc.submitOp(op)
+  submitOp(op: ShareJsOperation, options: SubmitOpOptions = {}) {
+    this.setPendingSubmitOptions(options)
+    try {
+      this._doc.submitOp(op)
+    } catch (error) {
+      if (this._doc.pendingOp == null) {
+        this.pendingSubmitOptions = null
+      }
+      throw error
+    }
+  }
+
+  private setPendingSubmitOptions(options: SubmitOpOptions) {
+    const hasPendingOp = this._doc.pendingOp != null
+    const hasOrigin = options.origin != null
+    const hasPendingOrigin = this.pendingSubmitOptions?.origin != null
+
+    if (!hasOrigin && hasPendingOrigin && hasPendingOp) {
+      throw new Error(
+        'Cannot merge an untagged edit into a pending tagged document update.'
+      )
+    }
+    if (!hasOrigin) {
+      return
+    }
+    if (hasPendingOp && !hasPendingOrigin) {
+      throw new Error(
+        'Cannot merge a tagged edit into a pending untagged document update.'
+      )
+    }
+    if (hasPendingOrigin && hasPendingOp) {
+      throw new Error(
+        'Cannot merge multiple tagged document updates into one ShareJS operation.'
+      )
+    }
+
+    this.pendingSubmitOptions = options
+  }
+
+  private attachSubmitOptions(update: Update) {
+    if (!update.op || !this.pendingSubmitOptions?.origin) {
+      return
+    }
+    update.meta = {
+      ...update.meta,
+      origin: this.pendingSubmitOptions.origin,
+    }
+    this.pendingSubmitOptions = null
   }
 
   // The following code puts out of order messages into a queue
@@ -330,6 +379,7 @@ export class ShareJsDoc extends EventEmitter {
 
   clearInflightAndPendingOps() {
     this.clearFatalTimeoutTimer()
+    this.pendingSubmitOptions = null
     this._doc.inflightOp = null
     this._doc.inflightCallbacks = []
     this._doc.pendingOp = null

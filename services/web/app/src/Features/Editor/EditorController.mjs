@@ -11,7 +11,20 @@ import PublicAccessLevels from '../Authorization/PublicAccessLevels.mjs'
 import { promisifyAll } from '@overleaf/promise-utils'
 
 const EditorController = {
-  addDoc(projectId, folderId, docName, docLines, source, userId, callback) {
+  addDoc(
+    projectId,
+    folderId,
+    docName,
+    docLines,
+    source,
+    userId,
+    origin,
+    callback
+  ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     EditorController.addDocWithRanges(
       projectId,
       folderId,
@@ -20,6 +33,7 @@ const EditorController = {
       {},
       source,
       userId,
+      origin,
       callback
     )
   },
@@ -32,8 +46,13 @@ const EditorController = {
     docRanges,
     source,
     userId,
+    origin,
     callback
   ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     docName = docName.trim()
     Metrics.inc('editor.add-doc')
     ProjectEntityUpdateHandler.addDocWithRanges(
@@ -43,7 +62,7 @@ const EditorController = {
       docLines,
       docRanges,
       userId,
-      source,
+      origin ?? source,
       (err, doc, folderId) => {
         if (err) {
           OError.tag(err, 'error adding doc without lock', {
@@ -300,7 +319,19 @@ const EditorController = {
     )
   },
 
-  addFolder(projectId, folderId, folderName, source, userId, callback) {
+  addFolder(
+    projectId,
+    folderId,
+    folderName,
+    source,
+    userId,
+    origin,
+    callback
+  ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     folderName = folderName.trim()
     Metrics.inc('editor.add-folder')
     ProjectEntityUpdateHandler.addFolder(
@@ -363,14 +394,26 @@ const EditorController = {
     )
   },
 
-  deleteEntity(projectId, entityId, entityType, source, userId, callback) {
+  deleteEntity(
+    projectId,
+    entityId,
+    entityType,
+    source,
+    userId,
+    origin,
+    callback
+  ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     Metrics.inc('editor.delete-entity')
     ProjectEntityUpdateHandler.deleteEntity(
       projectId,
       entityId,
       entityType,
       userId,
-      source,
+      origin ?? source,
       function (err) {
         if (err) {
           OError.tag(err, 'could not delete entity', {
@@ -455,8 +498,13 @@ const EditorController = {
     newName,
     userId,
     source,
+    origin,
     callback
   ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     Metrics.inc('editor.rename-entity')
     ProjectEntityUpdateHandler.renameEntity(
       projectId,
@@ -464,7 +512,7 @@ const EditorController = {
       entityType,
       newName,
       userId,
-      source,
+      origin ?? source,
       function (err) {
         if (err) {
           OError.tag(err, 'error renaming entity', {
@@ -495,8 +543,13 @@ const EditorController = {
     entityType,
     userId,
     source,
+    origin,
     callback
   ) {
+    if (callback === undefined) {
+      callback = origin
+      origin = undefined
+    }
     Metrics.inc('editor.move-entity')
     ProjectEntityUpdateHandler.moveEntity(
       projectId,
@@ -504,7 +557,7 @@ const EditorController = {
       folderId,
       entityType,
       userId,
-      source,
+      origin ?? source,
       function (err) {
         if (err) {
           OError.tag(err, 'error moving entity', {

@@ -2,10 +2,12 @@ import {
   dispatchFullTextReplacement,
   joinDocument,
 } from './source-utils'
+import { composerHistoryOriginAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import type {
   SourceDocumentAccess,
   SourceDocumentAccessContext,
 } from './types'
+import type { AgentOperationOrigin } from '../../types/agent'
 
 async function awaitSavedOpenDocumentOps(
   context: SourceDocumentAccessContext,
@@ -32,7 +34,8 @@ async function awaitSavedOpenDocumentOps(
 function syncActiveEditorFromDocumentSnapshot(
   context: SourceDocumentAccessContext,
   docId: string,
-  text: string
+  text: string,
+  options: { origin?: AgentOperationOrigin } = {}
 ) {
   const editor = context.currentDocument?.doc_id === docId
     ? context.currentDocument.cm6
@@ -47,7 +50,8 @@ function syncActiveEditorFromDocumentSnapshot(
       to: editor.view.state.doc.length,
       insert: text,
     },
-    'remote'
+    'remote',
+    options.origin ? [composerHistoryOriginAnnotation.of(options.origin)] : []
   )
 }
 
@@ -68,7 +72,8 @@ export async function ensureSourceDocumentAccess(
 
   await joinDocument(document)
   const snapshot = document.getSnapshot()
-  if (snapshot === undefined) {
+  const version = document.getVersion()
+  if (snapshot === undefined || version === undefined) {
     throw new Error('The source document snapshot is not available.')
   }
 
@@ -76,13 +81,26 @@ export async function ensureSourceDocumentAccess(
     docId,
     path,
     text: snapshot,
-    async applyFullText(nextText) {
-      dispatchFullTextReplacement(document, nextText)
+    version,
+    getLatestSnapshot() {
+      const latestText = document.getSnapshot()
+      const latestVersion = document.getVersion()
+      if (latestText === undefined || latestVersion === undefined) {
+        throw new Error('The source document snapshot is not available.')
+      }
+      return {
+        text: latestText,
+        version: latestVersion,
+      }
+    },
+    async applyFullText(nextText, options) {
+      dispatchFullTextReplacement(document, nextText, options)
       await awaitSavedOpenDocumentOps(context)
       syncActiveEditorFromDocumentSnapshot(
         context,
         docId,
-        document.getSnapshot() ?? nextText
+        document.getSnapshot() ?? nextText,
+        options
       )
     },
   }

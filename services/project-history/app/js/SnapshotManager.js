@@ -146,6 +146,13 @@ async function getPathsAtVersion(projectId, version) {
   }
 }
 
+async function getSummarySnapshot(projectId, version) {
+  const snapshot = await _getSnapshotAtVersion(projectId, version)
+  return {
+    summaries: snapshot.getSummaries(),
+  }
+}
+
 /**
  *
  * @param {string} projectId
@@ -283,6 +290,7 @@ const getLatestSnapshotFilesForChunkCb = callbackify(
 const getRangesSnapshotCb = callbackify(getRangesSnapshot)
 const getFileMetadataSnapshotCb = callbackify(getFileMetadataSnapshot)
 const getPathsAtVersionCb = callbackify(getPathsAtVersion)
+const getSummarySnapshotCb = callbackify(getSummarySnapshot)
 
 export {
   getLatestSnapshotFromChunk,
@@ -295,6 +303,7 @@ export {
   getLatestSnapshotFilesForChunkCb as getLatestSnapshotFilesForChunk,
   getRangesSnapshotCb as getRangesSnapshot,
   getPathsAtVersionCb as getPathsAtVersion,
+  getSummarySnapshotCb as getSummarySnapshot,
 }
 
 export const promises = {
@@ -306,5 +315,6 @@ export const promises = {
   getLatestSnapshotFilesForChunk,
   getRangesSnapshot,
   getPathsAtVersion,
+  getSummarySnapshot,
   getFileMetadataSnapshot,
 }

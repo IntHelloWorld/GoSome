@@ -1,9 +1,7 @@
 import type { AnyOperation } from '../../../../../../types/change'
 import type { BackgroundDocument } from './types'
-
-export function createId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
+import type { AgentOperationOrigin } from '../../types/agent'
+export { createId } from '../../utils/create-id'
 
 export function normalizePath(path: string) {
   return path.replace(/^\/+/, '')
@@ -71,7 +69,8 @@ export function joinDocument(document: BackgroundDocument) {
 
 export function dispatchFullTextReplacement(
   document: BackgroundDocument,
-  nextText: string
+  nextText: string,
+  options: { origin?: AgentOperationOrigin } = {}
 ) {
   const snapshot = document.getSnapshot()
   if (snapshot === undefined) {
@@ -83,7 +82,11 @@ export function dispatchFullTextReplacement(
     return
   }
 
-  document.submitOp(...ops)
+  if (options.origin) {
+    document.submitOpWithOptions(ops, { origin: options.origin })
+  } else {
+    document.submitOp(...ops)
+  }
   document.flush()
 }
 

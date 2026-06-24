@@ -19,8 +19,8 @@ import {
 
 export function convertToSummarizedUpdates(chunk, callback) {
   const version = chunk.chunk.startVersion
-  const { files } = chunk.chunk.history.snapshot
-  const builder = new UpdateSetBuilder(version, files)
+  const { files, summaries } = chunk.chunk.history.snapshot
+  const builder = new UpdateSetBuilder(version, files, summaries)
 
   for (const change of chunk.chunk.history.changes) {
     try {
@@ -43,8 +43,8 @@ export function convertToDiffUpdates(
 ) {
   let error
   let version = chunk.chunk.startVersion
-  const { files } = chunk.chunk.history.snapshot
-  const builder = new UpdateSetBuilder(version, files)
+  const { files, summaries } = chunk.chunk.history.snapshot
+  const builder = new UpdateSetBuilder(version, files, summaries)
 
   let file = null
   for (const change of chunk.chunk.history.changes) {
@@ -98,9 +98,10 @@ export function convertToDiffUpdates(
 }
 
 class UpdateSetBuilder {
-  constructor(startVersion, files) {
+  constructor(startVersion, files, summaries) {
     this.version = startVersion
     this.summarizedUpdates = []
+    this.summaries = _.cloneDeep(summaries || {})
 
     this.files = Object.create(null)
     for (const pathname in files) {
@@ -132,6 +133,7 @@ class UpdateSetBuilder {
       v: this.version,
       pathnames: new Set([]),
       project_ops: [],
+      summary_ops: [],
     }
     if (change.origin) {
       this.currentUpdate.meta.origin = change.origin
@@ -156,6 +158,8 @@ class UpdateSetBuilder {
       this.applyRemoveFileOperation(op, timestamp, authors)
     } else if (UpdateSetBuilder._isAddFileOperation(op)) {
       this.applyAddFileOperation(op, timestamp, authors)
+    } else if (UpdateSetBuilder._isSummaryOperation(op)) {
+      this.applySummaryOperation(op)
     }
   }
 
@@ -233,6 +237,22 @@ class UpdateSetBuilder {
     this.currentUpdate.project_ops.push({ remove: { pathname } })
   }
 
+  applySummaryOperation(operation) {
+    const raw = UpdateSetBuilder._getRawSummaryOperation(operation)
+    const previous = this.summaries[raw.paragraphId]
+    this.currentUpdate.summary_ops.push({
+      ...raw,
+      beforeSummary: previous?.summary ?? '',
+      afterSummary: raw.action === 'delete' ? '' : raw.summary ?? '',
+    })
+    if (raw.action === 'delete') {
+      delete this.summaries[raw.paragraphId]
+    } else {
+      const { action, ...summary } = raw
+      this.summaries[raw.paragraphId] = summary
+    }
+  }
+
   static _isTextOperation(op) {
     return Object.prototype.hasOwnProperty.call(op, 'textOperation')
   }
@@ -253,6 +273,23 @@ class UpdateSetBuilder {
 
   static _isAddFileOperation(op) {
     return Object.prototype.hasOwnProperty.call(op, 'file')
+  }
+
+  static _isSummaryOperation(op) {
+    return UpdateSetBuilder._getRawSummaryOperation(op) != null
+  }
+
+  static _getRawSummaryOperation(op) {
+    if (Object.prototype.hasOwnProperty.call(op, 'summaryOperation')) {
+      return op.summaryOperation
+    }
+    if (typeof op.toRaw === 'function') {
+      const raw = op.toRaw()
+      if (Object.prototype.hasOwnProperty.call(raw, 'summaryOperation')) {
+        return raw.summaryOperation
+      }
+    }
+    return null
   }
 }
 

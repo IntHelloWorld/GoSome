@@ -8,6 +8,14 @@ export type ShareJsConnectionState = 'ok' | 'disconnected' | 'stopped'
 
 export type ShareJsOperation = AnyOperation[]
 
+export type DocumentUpdateOrigin = {
+  kind: string
+} & object
+
+export type SubmitOpOptions = {
+  origin?: DocumentUpdateOrigin
+}
+
 export type TrackChangesIdSeeds = { inflight: string; pending: string }
 
 export interface ShareJsTextType<Snapshot = any, Operation = any> {

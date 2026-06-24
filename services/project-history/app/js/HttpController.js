@@ -7,6 +7,7 @@ import * as DiffManager from './DiffManager.js'
 import * as HistoryStoreManager from './HistoryStoreManager.js'
 import * as WebApiManager from './WebApiManager.js'
 import * as SnapshotManager from './SnapshotManager.js'
+import * as SummaryHistoryManager from './SummaryHistoryManager.js'
 import * as HealthChecker from './HealthChecker.js'
 import * as SyncManager from './SyncManager.js'
 import * as ErrorRecorder from './ErrorRecorder.js'
@@ -254,6 +255,56 @@ export function getLatestSnapshot(req, res, next) {
       }
     )
   })
+}
+
+export function getSummaries(req, res, next) {
+  const { project_id: projectId } = req.params
+  SummaryHistoryManager.getSummaries(projectId)
+    .then(summaries => {
+      res.json({ summaries })
+    })
+    .catch(error => next(OError.tag(error)))
+}
+
+export function getSummarySnapshot(req, res, next) {
+  const { project_id: projectId, version } = req.params
+  SnapshotManager.getSummarySnapshot(
+    projectId,
+    version,
+    (error, summarySnapshot) => {
+      if (error != null) {
+        return next(error)
+      }
+      res.json(summarySnapshot)
+    }
+  )
+}
+
+export function upsertSummary(req, res, next) {
+  const { project_id: projectId, paragraph_id: paragraphId } = req.params
+  const { origin, user_id: userId, ...summary } = req.body
+  SummaryHistoryManager.upsertSummary(
+    projectId,
+    { ...summary, paragraphId },
+    { origin, userId }
+  )
+    .then(result => {
+      res.json({ summary: result })
+    })
+    .catch(error => next(OError.tag(error)))
+}
+
+export function deleteSummary(req, res, next) {
+  const { project_id: projectId, paragraph_id: paragraphId } = req.params
+  const { origin, user_id: userId } = req.body || {}
+  SummaryHistoryManager.deleteSummary(projectId, paragraphId, {
+    origin,
+    userId,
+  })
+    .then(() => {
+      res.json({ success: true })
+    })
+    .catch(error => next(OError.tag(error)))
 }
 
 export function getChangesInChunkSince(req, res, next) {

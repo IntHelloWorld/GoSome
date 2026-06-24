@@ -1,18 +1,25 @@
 import { postJSON, deleteJSON } from '../../../infrastructure/fetch-json'
 import { Folder } from '@ol-types/folder'
 import { Doc } from '@ol-types/doc'
+import type { ComposerHistoryOrigin } from '@/features/composer/types/history-origin'
+
+export type FileTreeMutationOptions = {
+  origin?: ComposerHistoryOrigin
+}
 
 export function syncRename(
   projectId: string,
   entityType: string,
   entityId: string,
-  newName: string
+  newName: string,
+  options: FileTreeMutationOptions = {}
 ) {
   return postJSON(
     `/project/${projectId}/${getEntityPathName(entityType)}/${entityId}/rename`,
     {
       body: {
         name: newName,
+        ...(options.origin ? { origin: options.origin } : {}),
       },
     }
   )
@@ -21,10 +28,12 @@ export function syncRename(
 export function syncDelete(
   projectId: string,
   entityType: string,
-  entityId: string
+  entityId: string,
+  options: FileTreeMutationOptions = {}
 ) {
   return deleteJSON(
-    `/project/${projectId}/${getEntityPathName(entityType)}/${entityId}`
+    `/project/${projectId}/${getEntityPathName(entityType)}/${entityId}`,
+    options.origin ? { body: { origin: options.origin } } : undefined
   )
 }
 
@@ -32,13 +41,15 @@ export function syncMove(
   projectId: string,
   entityType: string,
   entityId: string,
-  toFolderId: string
+  toFolderId: string,
+  options: FileTreeMutationOptions = {}
 ) {
   return postJSON(
     `/project/${projectId}/${getEntityPathName(entityType)}/${entityId}/move`,
     {
       body: {
         folder_id: toFolderId,
+        ...(options.origin ? { origin: options.origin } : {}),
       },
     }
   )
@@ -75,13 +86,15 @@ type SyncCreateEntityReturn<T> = T extends NewDocEntity
 export function syncCreateEntity<T extends NewEntity>(
   projectId: string,
   parentFolderId: string,
-  newEntityData: T
+  newEntityData: T,
+  options: FileTreeMutationOptions = {}
 ): SyncCreateEntityReturn<T> {
   const { endpoint, ...newEntity } = newEntityData
   return postJSON(`/project/${projectId}/${endpoint}`, {
     body: {
       parent_folder_id: parentFolderId,
       ...newEntity,
+      ...(options.origin ? { origin: options.origin } : {}),
     },
   }) as SyncCreateEntityReturn<T>
 }

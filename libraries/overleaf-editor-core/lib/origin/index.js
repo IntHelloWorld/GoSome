@@ -17,11 +17,14 @@ let RestoreProjectOrigin = null
 class Origin {
   /**
    * @param {string} kind
+   * @param {Object} [metadata]
    */
-  constructor(kind) {
+  constructor(kind, metadata) {
     assert.string(kind, 'Origin: bad kind')
 
     this.kind = kind
+    this.metadata = { ...metadata }
+    delete this.metadata.kind
   }
 
   /**
@@ -37,7 +40,7 @@ class Origin {
       return RestoreFileOrigin.fromRaw(raw)
     if (raw.kind === RestoreProjectOrigin.KIND)
       return RestoreProjectOrigin.fromRaw(raw)
-    return new Origin(raw.kind)
+    return new Origin(raw.kind, raw)
   }
 
   /**
@@ -46,7 +49,7 @@ class Origin {
    * @return {Object}
    */
   toRaw() {
-    return { kind: this.kind }
+    return { kind: this.kind, ...this.metadata }
   }
 
   /**

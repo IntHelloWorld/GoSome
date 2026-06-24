@@ -11,6 +11,14 @@ export interface ProjectOp {
   atV: Version
 }
 
+export interface SummaryOp {
+  action: 'upsert' | 'delete'
+  paragraphId: string
+  summary?: string
+  beforeSummary?: string
+  afterSummary?: string
+}
+
 export interface UpdateRange {
   fromV: Version
   toV: Version
@@ -25,6 +33,7 @@ export interface Update {
   labels: Label[]
   pathnames: string[]
   project_ops: ProjectOp[]
+  summary_ops?: SummaryOp[]
 }
 
 export interface LoadedUpdateMetaUser extends User {

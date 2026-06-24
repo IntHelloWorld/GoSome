@@ -138,7 +138,7 @@ async function updateProjectWithLocks(
   userId,
   updates,
   projectVersion,
-  source
+  originOrSource
 ) {
   const timer = new Metrics.Timer('projectManager.updateProject')
 
@@ -157,7 +157,7 @@ async function updateProjectWithLocks(
             update.id,
             userId,
             update,
-            source
+            originOrSource
           )
         break
       case 'rename-doc':
@@ -172,7 +172,7 @@ async function updateProjectWithLocks(
               update.id,
               userId,
               update,
-              source
+              originOrSource
             )
         } else {
           // rename the doc in redis before queuing the update
@@ -191,7 +191,7 @@ async function updateProjectWithLocks(
               update.id,
               userId,
               update,
-              source
+              originOrSource
             )
         }
         break
@@ -204,7 +204,7 @@ async function updateProjectWithLocks(
             update.id,
             userId,
             update,
-            source
+            originOrSource
           )
         break
       case 'rename-file':
@@ -216,7 +216,7 @@ async function updateProjectWithLocks(
             update.id,
             userId,
             update,
-            source
+            originOrSource
           )
         break
       default:

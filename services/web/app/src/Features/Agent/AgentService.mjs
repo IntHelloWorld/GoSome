@@ -8,7 +8,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'readSource',
     description:
-      'Read exact LaTeX source by Composer block IDs from the project skeleton. Source-backed block IDs match marker IDs like para1/sec1/file1; top-level file block IDs are file:<docId>.',
+      'Read exact LaTeX source covered by Composer block IDs from the project skeleton. Section and file block reads include the full block contents. Source-backed block IDs match marker IDs like para1/sec1/file1; top-level file block IDs are file:<docId>.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -21,6 +21,23 @@ const paperAgentTools = [
       },
       required: ['blockIds'],
     },
+    modes: ['reader', 'composer'],
+  },
+  {
+    type: 'function',
+    name: 'readSource',
+    description:
+      'Read the full exact LaTeX source for a project .tex file path. Writer mode only.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', minLength: 1 },
+        numbered: { type: 'boolean' },
+      },
+      required: ['path'],
+    },
+    modes: ['writer'],
   },
   {
     type: 'function',
@@ -68,6 +85,20 @@ const paperAgentTools = [
         content: { type: 'string' },
       },
       required: ['path', 'content'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'deleteDoc',
+    description:
+      'Delete an existing project LaTeX document file by project .tex path. Writer mode only. This deletes the project file, not just its contents.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', minLength: 1 },
+      },
+      required: ['path'],
     },
   },
   {
@@ -130,6 +161,7 @@ const agentModeTools = {
     'searchSource',
     'editSummary',
     'createDoc',
+    'deleteDoc',
     'apply_patch',
   ]),
 }
@@ -141,12 +173,21 @@ function normalizeAgentMode(mode) {
 }
 
 function buildPaperAgentTools(mode) {
-  const allowedTools = agentModeTools[normalizeAgentMode(mode)]
-  return paperAgentTools.filter((tool) =>
-    tool.type === 'apply_patch'
-      ? allowedTools.has('apply_patch')
-      : allowedTools.has(tool.name)
-  )
+  const normalizedMode = normalizeAgentMode(mode)
+  const allowedTools = agentModeTools[normalizedMode]
+  return paperAgentTools
+    .filter((tool) => {
+      if (tool.modes && !tool.modes.includes(normalizedMode)) {
+        return false
+      }
+      return tool.type === 'apply_patch'
+        ? allowedTools.has('apply_patch')
+        : allowedTools.has(tool.name)
+    })
+    .map((tool) => {
+      const { modes, ...modelTool } = tool
+      return modelTool
+    })
 }
 
 function normalizeToolOutputStatus(status) {

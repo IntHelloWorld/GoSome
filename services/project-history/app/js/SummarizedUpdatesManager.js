@@ -202,6 +202,9 @@ function _summarizeUpdates(updates, labels, existingSummarizedUpdates, toV) {
     for (const projectOp of update.project_ops) {
       projectOp.atV = update.v
     }
+    for (const summaryOp of update.summary_ops) {
+      summaryOp.atV = update.v
+    }
 
     const summarizedUpdate = summarizedUpdates[summarizedUpdates.length - 1]
     const labelsForVersion = labels[update.v + 1] || []
@@ -222,9 +225,10 @@ function _summarizeUpdates(updates, labels, existingSummarizedUpdates, toV) {
         labels: labelsForVersion,
         pathnames: new Set(update.pathnames),
         project_ops: update.project_ops.slice(), // Clone since we'll modify
+        summary_ops: update.summary_ops.slice(),
       }
       if (update.meta.origin) {
-        newUpdate.meta.origin = update.meta.origin
+        newUpdate.meta.origin = getRawOrigin(update.meta.origin)
       }
 
       summarizedUpdates.push(newUpdate)
@@ -246,31 +250,38 @@ function _shouldMergeUpdate(update, summarizedUpdate, labels) {
     return false
   }
 
+  const updateOrigin = getRawOrigin(update.meta.origin)
+  const summarizedOrigin = getRawOrigin(summarizedUpdate.meta.origin)
+
+  if (isAgentOrigin(updateOrigin) || isAgentOrigin(summarizedOrigin)) {
+    return sameAgentHistoryGroup(updateOrigin, summarizedOrigin)
+  }
+
   // Split updates on origin
-  if (update.meta.origin) {
-    if (summarizedUpdate.meta.origin) {
-      if (update.meta.origin.kind !== summarizedUpdate.meta.origin.kind) {
+  if (updateOrigin) {
+    if (summarizedOrigin) {
+      if (updateOrigin.kind !== summarizedOrigin.kind) {
         return false
       }
-      if (update.meta.origin.path !== summarizedUpdate.meta.origin.path) {
+      if (updateOrigin.path !== summarizedOrigin.path) {
         return false
       }
       if (
-        update.meta.origin.kind === 'file-restore' &&
-        update.meta.origin.timestamp !== summarizedUpdate.meta.origin.timestamp
+        updateOrigin.kind === 'file-restore' &&
+        updateOrigin.timestamp !== summarizedOrigin.timestamp
       ) {
         return false
       }
       if (
-        update.meta.origin.kind === 'project-restore' &&
-        update.meta.origin.timestamp !== summarizedUpdate.meta.origin.timestamp
+        updateOrigin.kind === 'project-restore' &&
+        updateOrigin.timestamp !== summarizedOrigin.timestamp
       ) {
         return false
       }
     } else {
       return false
     }
-  } else if (summarizedUpdate.meta.origin) {
+  } else if (summarizedOrigin) {
     return false
   }
 
@@ -300,6 +311,39 @@ function _shouldMergeUpdate(update, summarizedUpdate, labels) {
   }
 
   return true
+}
+
+function isAgentOrigin(origin) {
+  return origin?.kind === 'agent-turn' || origin?.kind === 'agent-rollback'
+}
+
+function getRawOrigin(origin) {
+  if (!origin) {
+    return origin
+  }
+  if (typeof origin.toRaw === 'function') {
+    return origin.toRaw()
+  }
+  return origin
+}
+
+function sameAgentHistoryGroup(a, b) {
+  if (!a || !b || a.kind !== b.kind) {
+    return false
+  }
+
+  if (a.kind === 'agent-rollback') {
+    return Boolean(a.runId && b.runId && a.runId === b.runId)
+  }
+
+  return Boolean(
+    a.sessionId &&
+      a.turnId &&
+      b.sessionId &&
+      b.turnId &&
+      a.sessionId === b.sessionId &&
+      a.turnId === b.turnId
+  )
 }
 
 /**
@@ -347,8 +391,16 @@ function _mergeUpdate(update, summarizedUpdate) {
   for (const pathname of update.pathnames || []) {
     summarizedUpdate.pathnames.add(pathname)
   }
+
+  for (const op of update.summary_ops || []) {
+    summarizedUpdate.summary_ops.push(op)
+  }
 }
 
 function isUpdateEmpty(update) {
-  return update.project_ops.length === 0 && update.pathnames.length === 0
+  return (
+    update.project_ops.length === 0 &&
+    update.pathnames.length === 0 &&
+    update.summary_ops.length === 0
+  )
 }

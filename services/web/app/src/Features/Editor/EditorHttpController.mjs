@@ -131,9 +131,17 @@ function _nameIsAcceptableLength(name) {
   return name != null && name.length < 150 && name.length !== 0
 }
 
+function isFileTreeOrigin(origin) {
+  return (
+    origin &&
+    typeof origin === 'object' &&
+    (origin.kind === 'agent-turn' || origin.kind === 'agent-rollback')
+  )
+}
+
 async function addDoc(req, res, next) {
   const projectId = req.params.Project_id
-  const { name } = req.body
+  const { name, origin } = req.body
   const docLines = req.body.docLines ?? []
   const parentFolderId = req.body.parent_folder_id
   const userId = SessionManager.getLoggedInUserId(req.session)
@@ -143,7 +151,8 @@ async function addDoc(req, res, next) {
   }
   if (
     !Array.isArray(docLines) ||
-    !docLines.every(line => typeof line === 'string')
+    !docLines.every(line => typeof line === 'string') ||
+    (origin !== undefined && !isFileTreeOrigin(origin))
   ) {
     return res.sendStatus(400)
   }
@@ -154,7 +163,8 @@ async function addDoc(req, res, next) {
       name,
       docLines,
       'editor',
-      userId
+      userId,
+      origin
     )
     res.json(doc)
   } catch (err) {
@@ -172,10 +182,13 @@ async function addDoc(req, res, next) {
 
 async function addFolder(req, res, next) {
   const projectId = req.params.Project_id
-  const { name } = req.body
+  const { name, origin } = req.body
   const parentFolderId = req.body.parent_folder_id
   const userId = SessionManager.getLoggedInUserId(req.session)
-  if (!_nameIsAcceptableLength(name)) {
+  if (
+    !_nameIsAcceptableLength(name) ||
+    (origin !== undefined && !isFileTreeOrigin(origin))
+  ) {
     return res.sendStatus(400)
   }
   try {
@@ -184,7 +197,8 @@ async function addFolder(req, res, next) {
       parentFolderId,
       name,
       'editor',
-      userId
+      userId,
+      origin
     )
     res.json(doc)
   } catch (err) {
@@ -206,8 +220,11 @@ async function renameEntity(req, res, next) {
   const projectId = req.params.Project_id
   const entityId = req.params.entity_id
   const entityType = req.params.entity_type
-  const { name, source = 'editor' } = req.body
-  if (!_nameIsAcceptableLength(name)) {
+  const { name, source = 'editor', origin } = req.body
+  if (
+    !_nameIsAcceptableLength(name) ||
+    (origin !== undefined && !isFileTreeOrigin(origin))
+  ) {
     return res.sendStatus(400)
   }
   const userId = SessionManager.getLoggedInUserId(req.session)
@@ -217,7 +234,8 @@ async function renameEntity(req, res, next) {
     entityType,
     name,
     userId,
-    source
+    source,
+    origin
   )
   res.sendStatus(204)
 }
@@ -228,6 +246,10 @@ async function moveEntity(req, res, next) {
   const entityType = req.params.entity_type
   const folderId = req.body.folder_id
   const source = req.body.source ?? 'editor'
+  const { origin } = req.body
+  if (origin !== undefined && !isFileTreeOrigin(origin)) {
+    return res.sendStatus(400)
+  }
   const userId = SessionManager.getLoggedInUserId(req.session)
   await EditorController.promises.moveEntity(
     projectId,
@@ -235,7 +257,8 @@ async function moveEntity(req, res, next) {
     folderId,
     entityType,
     userId,
-    source
+    source,
+    origin
   )
   res.sendStatus(204)
 }
@@ -259,13 +282,18 @@ async function deleteEntity(req, res, next) {
   const projectId = req.params.Project_id
   const entityId = req.params.entity_id
   const entityType = req.params.entity_type
+  const { origin } = req.body ?? {}
+  if (origin !== undefined && !isFileTreeOrigin(origin)) {
+    return res.sendStatus(400)
+  }
   const userId = SessionManager.getLoggedInUserId(req.session)
   await EditorController.promises.deleteEntity(
     projectId,
     entityId,
     entityType,
     'editor',
-    userId
+    userId,
+    origin
   )
   res.sendStatus(204)
 }

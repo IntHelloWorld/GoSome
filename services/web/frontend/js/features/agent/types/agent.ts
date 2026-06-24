@@ -13,6 +13,25 @@ export type AgentPermissionMode = 'interactive' | 'autonomous'
 
 export type AgentMode = 'reader' | 'writer' | 'composer'
 
+export type AgentTurnOrigin = {
+  kind: 'agent-turn'
+  sessionId: string
+  turnId: string
+  runId: string
+  timestamp: number
+}
+
+export type AgentRollbackOrigin = {
+  kind: 'agent-rollback'
+  sessionId: string
+  turnId: string
+  rollbackOfRunId: string
+  runId: string
+  timestamp: number
+}
+
+export type AgentOperationOrigin = AgentTurnOrigin | AgentRollbackOrigin
+
 export type PaperAgentTool =
   | 'readSource'
   | 'searchSource'
@@ -20,6 +39,7 @@ export type PaperAgentTool =
   | 'insertBlock'
   | 'deleteBlock'
   | 'createDoc'
+  | 'deleteDoc'
 
 export type AgentMessageKind =
   | 'text'
@@ -42,6 +62,7 @@ export type AgentOperationResource =
 
 export interface AgentOperationBase {
   id: string
+  origin?: AgentTurnOrigin
   dependsOn?: string[]
   resources: AgentOperationResource[]
   reviewDecision?: 'pending' | 'approved' | 'rejected'
@@ -108,6 +129,9 @@ export type AgentOperation =
       from: number
       to: number
       insert: string
+      normalizedParagraphs?: Array<{
+        blockId: string
+      }>
       expectedVersion?: number
       expectedHash?: string
       path?: string

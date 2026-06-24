@@ -39,7 +39,10 @@ import {
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
-import { composerGeneratedSourceAnnotation } from '../utils/composer-editor-annotations'
+import {
+  composerGeneratedSourceAnnotation,
+  composerHistoryOriginAnnotation,
+} from '../utils/composer-editor-annotations'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
 import type { ComposerInsertBlockType } from './composer-block-node'
@@ -231,6 +234,12 @@ function ComposerEditor() {
         return
       }
 
+      const historyOrigin = update.transactions
+        .map(transaction =>
+          transaction.annotation(composerHistoryOriginAnnotation)
+        )
+        .find(origin => origin !== undefined)
+
       if (!latestComposerDocument || !latestCurrentDocumentId) {
         return
       }
@@ -269,7 +278,9 @@ function ComposerEditor() {
           continue
         }
 
-        void markBlockTextUnsyncedRef.current(block.id)
+        void markBlockTextUnsyncedRef.current(block.id, {
+          ...(historyOrigin ? { origin: historyOrigin } : {}),
+        })
       }
     })
 

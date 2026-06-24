@@ -1,6 +1,7 @@
 import type {
   AgentApplyPatchCall,
   AgentOperation,
+  AgentTurnOrigin,
 } from '../../types/agent'
 import { applyUnifiedPatchToText } from '../apply-patch'
 import type { ApplyPatchContext } from './types'
@@ -61,6 +62,7 @@ function createDiffLines(
 export async function applyPatchCallTool(
   call: AgentApplyPatchCall,
   context: ApplyPatchContext,
+  origin: AgentTurnOrigin,
   mode: PatchApplicationMode = 'apply'
 ): Promise<AgentOperation> {
   const { resolveDocByPath, ensureSourceDocumentAccess, createOperationId } =
@@ -73,11 +75,12 @@ export async function applyPatchCallTool(
   const access = await ensureSourceDocumentAccess(resolved.docId, resolved.path)
   const applied = applyUnifiedPatchToText(access.text, call.operation.diff)
   if (mode === 'apply') {
-    await access.applyFullText(applied.nextText)
+    await access.applyFullText(applied.nextText, { origin })
   }
 
   return {
     id: call.id || createOperationId(),
+    origin,
     type: 'patch-doc',
     docId: resolved.docId,
     path: call.operation.path,

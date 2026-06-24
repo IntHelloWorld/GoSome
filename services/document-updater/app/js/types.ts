@@ -2,6 +2,7 @@ import {
   TrackingPropsRawData,
   ClearTrackingPropsRawData,
   RawEditOperation,
+  RawOrigin,
 } from 'overleaf-editor-core/lib/types'
 
 export type OTType = 'sharejs-text-ot' | 'history-ot'
@@ -16,9 +17,13 @@ export type Update = {
   op: Op[]
   v: number
   meta?: {
+    origin?: RawOrigin
+    source?: string
+    type?: string
     tc?: boolean
     user_id?: string
     ts?: number
+    tsRT?: number
   }
   projectHistoryId?: string
 }
@@ -90,6 +95,9 @@ export type HistoryUpdate = {
   doc: string
   v?: number
   meta?: {
+    origin?: RawOrigin
+    source?: string
+    type?: string
     ts?: number
     pathname?: string
     doc_length?: number

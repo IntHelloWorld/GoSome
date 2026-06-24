@@ -7,7 +7,11 @@ import { FileDiff, FileRemoved } from './types/file'
 import { FetchUpdatesResponse } from './types/update'
 import { Label } from './types/label'
 import { DocDiffResponse } from './types/doc'
-import { RestoreFileResponse } from './types/restore-file'
+import {
+  RestoreFileResponse,
+  RestoreProjectResponse,
+} from './types/restore-file'
+import type { Meta } from './types/shared'
 
 const BATCH_SIZE = 10
 
@@ -104,8 +108,33 @@ export function restoreFileToVersion(
   })
 }
 
-export function restoreProjectToVersion(projectId: string, version: number) {
-  return postJSON(`/project/${projectId}/revert-project`, {
-    body: { version },
-  })
+export function restoreProjectToVersion(
+  projectId: string,
+  version: number
+) {
+  return postJSON<RestoreProjectResponse>(
+    `/project/${projectId}/revert-project`,
+    {
+      body: {
+        version,
+      },
+    }
+  )
+}
+
+export function rollbackAgentUpdate(
+  projectId: string,
+  body: {
+    version: number
+    origin: Extract<Meta['origin'], { kind: 'agent-rollback' }>
+    affectedPathnames: string[]
+    affectedSummaryParagraphIds: string[]
+  }
+) {
+  return postJSON<RestoreProjectResponse>(
+    `/project/${projectId}/agent-rollback`,
+    {
+      body,
+    }
+  )
 }

@@ -10,12 +10,18 @@ import type {
   ComposerCommand,
   ComposerCommandResult,
 } from '@/features/composer/hooks/use-composer-commands'
+import type { AgentOperationOrigin, AgentTurnOrigin } from '../../types/agent'
 
 export interface SourceDocumentAccess {
   docId: string
   text: string
+  version: number
   path?: string
-  applyFullText: (nextText: string) => Promise<void>
+  getLatestSnapshot: () => { text: string; version: number }
+  applyFullText: (
+    nextText: string,
+    options?: { origin?: AgentOperationOrigin }
+  ) => Promise<void>
 }
 
 export interface BlockSourceRange {
@@ -64,14 +70,32 @@ export interface SearchSourceContext {
 
 export interface EditSummaryContext {
   blocksById: Record<string, ComposerBlock>
-  saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  saveParagraphSummary: (
+    blockId: string,
+    summary: string,
+    options?: { origin?: AgentOperationOrigin }
+  ) => Promise<void>
+  saveParagraphSummaryForBlock?: (
+    block: ComposerBlock,
+    summary: string,
+    options?: { origin?: AgentOperationOrigin }
+  ) => Promise<void>
   createOperationId: () => string
+  origin: AgentTurnOrigin
 }
 
 export interface CreateDocContext {
   projectId: string
   fileTreeData: Folder
   createOperationId: () => string
+  getOrigin: () => AgentOperationOrigin
+}
+
+export interface DeleteDocContext {
+  projectId: string
+  fileTreeData: Folder
+  createOperationId: () => string
+  getOrigin: () => AgentOperationOrigin
 }
 
 export interface ComposerBlockCommandContext {
@@ -92,7 +116,11 @@ export interface ApplyPatchContext {
 
 export interface RollbackContext {
   blocksById: Record<string, ComposerBlock>
-  saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  saveParagraphSummary: (
+    blockId: string,
+    summary: string,
+    options?: { origin?: AgentOperationOrigin }
+  ) => Promise<void>
   ensureSourceDocumentAccess: EnsureSourceDocumentAccess
 }
 

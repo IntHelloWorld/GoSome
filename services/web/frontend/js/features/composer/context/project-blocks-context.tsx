@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  useEffect,
   useCallback,
   useContext,
   useMemo,
@@ -21,12 +22,17 @@ import type { ComposerSummarySyncStatus } from '../types/composer-summary'
 import { useProjectSummaries } from '../hooks/use-project-summaries'
 import { useComposerSummaries } from '../hooks/use-composer-summaries'
 import { saveSummary } from '../hooks/composer-summaries-client'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 import type { SummaryView } from '@/features/schema-panel/utils/project-block-views'
 import {
   useComposerDocumentState,
   type BlockStats,
 } from '../hooks/use-composer-document-state'
 import { buildComposerDocument } from '../utils/build-composer-document'
+import {
+  COMPOSER_SUMMARIES_REFRESH_EVENT,
+  isComposerSummariesRefreshEvent,
+} from '../utils/composer-summary-events'
 import {
   isRenderableParagraphBlock,
   toSummaryView,
@@ -51,7 +57,10 @@ interface ProjectBlocksContextValue {
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
-  markBlockTextUnsynced: (blockId: string) => Promise<void>
+  markBlockTextUnsynced: (
+    blockId: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   generateSummary: (
     paragraphId: string,
     text: string,
@@ -74,13 +83,27 @@ interface ProjectBlocksContextValue {
   ) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   deleteSummary: (paragraphId: string) => Promise<void>
-  deleteSummaryInDoc: (docId: string, paragraphId: string) => Promise<void>
+  deleteSummaryInDoc: (
+    docId: string,
+    paragraphId: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   migrateSummariesToDoc: (
     sourceDocId: string,
     targetDocId: string,
-    paragraphIds: string[]
+    paragraphIds: string[],
+    options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
-  saveParagraphSummary: (blockId: string, summary: string) => Promise<void>
+  saveParagraphSummary: (
+    blockId: string,
+    summary: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
+  saveParagraphSummaryForBlock: (
+    block: ComposerBlock,
+    summary: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   createSummary: (params: {
     docId?: string
     paragraphId: string
@@ -89,6 +112,7 @@ interface ProjectBlocksContextValue {
     sectionLevel?: number
     from: number
     to: number
+    origin?: ComposerHistoryOrigin
   }) => Promise<void>
   createEmptySummary: (params: {
     paragraphId: string
@@ -103,9 +127,11 @@ interface ProjectBlocksContextValue {
     status: Extract<
       ComposerSummarySyncStatus,
       'synced' | 'summary_unsynced' | 'text_unsynced'
-    >
+    >,
+    options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
   updateParagraphHash: (paragraphId: string, hash: string) => void
+  setAutomaticSummaryOrigin: (origin: ComposerHistoryOrigin | null) => void
   stats: BlockStats
   loading: boolean
   error: Error | null
@@ -132,7 +158,12 @@ export const ProjectBlocksProvider: React.FC<{
 }> = ({ children }) => {
   const { projectId } = useProjectContext()
   const { currentDocumentId } = useEditorOpenDocContext()
-  const { extractions, loading: extractionsLoading } = useProjectStructureContext()
+  const {
+    extractions,
+    loading: extractionsLoading,
+    refetch: refetchProjectStructure,
+    invalidateLiveExtraction,
+  } = useProjectStructureContext()
   const summaryDocId = currentDocumentId
   const {
     docId: activeSummaryDocId,
@@ -187,10 +218,47 @@ export const ProjectBlocksProvider: React.FC<{
     getOrderedChildren,
     updateBlock,
     clearBlockPatch,
+    resetPatches,
     stats,
   } =
     useComposerDocumentState(baseDocument)
   const document = runtimeDocument ?? baseDocument
+
+  useEffect(() => {
+    const handleSummariesRefresh = (event: Event) => {
+      if (!isComposerSummariesRefreshEvent(event)) {
+        return
+      }
+
+      if (
+        event.detail.projectId !== projectId ||
+        !event.detail.resetComposerState
+      ) {
+        return
+      }
+
+      resetPatches()
+      invalidateLiveExtraction()
+      void refetchProjectStructure(undefined, { fresh: true })
+    }
+
+    window.addEventListener(
+      COMPOSER_SUMMARIES_REFRESH_EVENT,
+      handleSummariesRefresh
+    )
+
+    return () => {
+      window.removeEventListener(
+        COMPOSER_SUMMARIES_REFRESH_EVENT,
+        handleSummariesRefresh
+      )
+    }
+  }, [
+    invalidateLiveExtraction,
+    projectId,
+    refetchProjectStructure,
+    resetPatches,
+  ])
 
   const indexByParagraphId = useMemo(() => {
     const index = new Map<string, string>()
@@ -280,9 +348,13 @@ export const ProjectBlocksProvider: React.FC<{
   )
 
   const persistedUnsyncedRef = useRef(new Set<string>())
+  const automaticSummaryOriginRef = useRef<ComposerHistoryOrigin | null>(null)
 
   const markParagraphTextUnsynced = useCallback(
-    async (paragraphId: string) => {
+    async (
+      paragraphId: string,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       const block = getBlockByParagraphId(paragraphId)
       if (!block || !('syncStatus' in block)) {
         return
@@ -314,7 +386,10 @@ export const ProjectBlocksProvider: React.FC<{
       ) {
         persistedUnsyncedRef.current.add(paragraphId)
         try {
-          await summaryActions.setSyncStatus(paragraphId, 'text_unsynced')
+          const origin = options.origin ?? automaticSummaryOriginRef.current
+          await summaryActions.setSyncStatus(paragraphId, 'text_unsynced', {
+            ...(origin ? { origin } : {}),
+          })
         } finally {
           persistedUnsyncedRef.current.delete(paragraphId)
         }
@@ -324,20 +399,26 @@ export const ProjectBlocksProvider: React.FC<{
   )
 
   const markBlockTextUnsynced = useCallback(
-    async (blockId: string) => {
+    async (
+      blockId: string,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       const block = document.blocks[blockId]
       const paragraphId = block ? getComposerIdentityId(block, 'paragraph') : null
       if (!paragraphId) {
         return
       }
-      await markParagraphTextUnsynced(paragraphId)
+      await markParagraphTextUnsynced(paragraphId, options)
     },
     [document.blocks, markParagraphTextUnsynced]
   )
 
-  const saveParagraphSummary = useCallback(
-    async (blockId: string, nextSummary: string) => {
-      const block = document.blocks[blockId]
+  const saveParagraphSummaryForBlock = useCallback(
+    async (
+      block: ComposerBlock,
+      nextSummary: string,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
         throw new Error('Only paragraph summaries can be edited in Composer.')
       }
@@ -354,11 +435,12 @@ export const ProjectBlocksProvider: React.FC<{
         summary: trimmedSummary,
         sectionTitle: block.sectionTitle,
         sectionLevel: block.sectionLevel,
-        from: sourceLink.from ?? 0,
-        to: sourceLink.to ?? 0,
+        from: sourceLink?.from ?? 0,
+        to: sourceLink?.to ?? 0,
         language:
           localSummaries[summaryId]?.language ?? block.summary.language ?? 'en',
         syncStatus: 'summary_unsynced',
+        ...(options.origin ? { origin: options.origin } : {}),
       })
 
       if (docId === activeSummaryDocId) {
@@ -367,11 +449,11 @@ export const ProjectBlocksProvider: React.FC<{
           savedSummary,
           'summary_unsynced'
         )
-        clearBlockPatch(blockId)
+        clearBlockPatch(block.id)
         return
       }
 
-      updateBlock(blockId, {
+      updateBlock(block.id, {
         summary: {
           ...block.summary,
           text: trimmedSummary,
@@ -384,12 +466,23 @@ export const ProjectBlocksProvider: React.FC<{
     [
       activeSummaryDocId,
       clearBlockPatch,
-      document.blocks,
       projectId,
       summaryActions,
       localSummaries,
       updateBlock,
     ]
+  )
+
+  const saveParagraphSummary = useCallback(
+    async (
+      blockId: string,
+      nextSummary: string,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
+      const block = document.blocks[blockId]
+      await saveParagraphSummaryForBlock(block, nextSummary, options)
+    },
+    [document.blocks, saveParagraphSummaryForBlock]
   )
 
   const generateSummary = useCallback(
@@ -469,19 +562,37 @@ export const ProjectBlocksProvider: React.FC<{
   )
 
   const deleteSummaryInDoc = useCallback(
-    async (docId: string, paragraphId: string) => {
+    async (
+      docId: string,
+      paragraphId: string,
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       if (docId === activeSummaryDocId) {
-        await summaryActions.deleteSummary(paragraphId)
+        await summaryActions.deleteSummary(paragraphId, {
+          origin: options.origin,
+        })
         return
       }
 
-      await deleteJSON(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}`)
+      await deleteJSON(
+        `/project/${projectId}/docs/${docId}/summaries/${paragraphId}`,
+        {
+          body: {
+            ...(options.origin ? { origin: options.origin } : {}),
+          },
+        }
+      )
     },
     [activeSummaryDocId, projectId, summaryActions]
   )
 
   const migrateSummariesToDoc = useCallback(
-    async (sourceDocId: string, targetDocId: string, paragraphIds: string[]) => {
+    async (
+      sourceDocId: string,
+      targetDocId: string,
+      paragraphIds: string[],
+      options: { origin?: ComposerHistoryOrigin } = {}
+    ) => {
       if (sourceDocId === targetDocId || paragraphIds.length === 0) {
         return
       }
@@ -510,11 +621,17 @@ export const ProjectBlocksProvider: React.FC<{
                 to: summary.to,
                 language: summary.language,
                 syncStatus: summary.syncStatus,
+                ...(options.origin ? { origin: options.origin } : {}),
               },
             }
           )
           await deleteJSON(
-            `/project/${projectId}/docs/${sourceDocId}/summaries/${summary.paragraphId}`
+            `/project/${projectId}/docs/${sourceDocId}/summaries/${summary.paragraphId}`,
+            {
+              body: {
+                ...(options.origin ? { origin: options.origin } : {}),
+              },
+            }
           )
         })
       )
@@ -538,6 +655,7 @@ export const ProjectBlocksProvider: React.FC<{
       sectionLevel?: number
       from: number
       to: number
+      origin?: ComposerHistoryOrigin
     }) => {
       if (params.docId && params.docId !== activeSummaryDocId) {
         await saveSummary(projectId, params.docId, params.paragraphId, {
@@ -548,6 +666,7 @@ export const ProjectBlocksProvider: React.FC<{
           to: params.to,
           language: 'en',
           syncStatus: 'summary_unsynced',
+          ...(params.origin ? { origin: params.origin } : {}),
         })
         return
       }
@@ -578,13 +697,21 @@ export const ProjectBlocksProvider: React.FC<{
     [summaryActions]
   )
 
+  const setAutomaticSummaryOrigin = useCallback(
+    (origin: ComposerHistoryOrigin | null) => {
+      automaticSummaryOriginRef.current = origin
+    },
+    []
+  )
+
   const setParagraphSyncStatus = useCallback(
     async (
       paragraphId: string,
       status: Extract<
         ComposerSummarySyncStatus,
         'synced' | 'summary_unsynced' | 'text_unsynced'
-      >
+      >,
+      options: { origin?: ComposerHistoryOrigin } = {}
     ) => {
       const block = getBlockByParagraphId(paragraphId)
       if (status === 'text_unsynced' && block && !hasBlockSourceContent(block)) {
@@ -595,7 +722,9 @@ export const ProjectBlocksProvider: React.FC<{
         updateBlock(block.id, { syncStatus: status })
       }
 
-      await summaryActions.setSyncStatus(paragraphId, status)
+      await summaryActions.setSyncStatus(paragraphId, status, {
+        origin: options.origin,
+      })
       if (block && 'syncStatus' in block) {
         clearBlockPatch(block.id)
       }
@@ -627,10 +756,12 @@ export const ProjectBlocksProvider: React.FC<{
       deleteSummaryInDoc,
       migrateSummariesToDoc,
       saveParagraphSummary,
+      saveParagraphSummaryForBlock,
       createSummary,
       createEmptySummary,
       setParagraphSyncStatus,
       updateParagraphHash,
+      setAutomaticSummaryOrigin,
       stats,
       loading: extractionsLoading || summariesLoading,
       error,
@@ -657,10 +788,12 @@ export const ProjectBlocksProvider: React.FC<{
       deleteSummaryInDoc,
       migrateSummariesToDoc,
       saveParagraphSummary,
+      saveParagraphSummaryForBlock,
       createSummary,
       createEmptySummary,
       setParagraphSyncStatus,
       updateParagraphHash,
+      setAutomaticSummaryOrigin,
       stats,
       extractionsLoading,
       summariesLoading,

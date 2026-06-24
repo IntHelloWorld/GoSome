@@ -74,6 +74,19 @@ function validateSourceOpsRequest({ moveId, ops }) {
   }
 }
 
+function validateSourceOpsOrigin(origin) {
+  if (origin === undefined) {
+    return
+  }
+  if (
+    !origin ||
+    typeof origin !== 'object' ||
+    (origin.kind !== 'agent-turn' && origin.kind !== 'agent-rollback')
+  ) {
+    throw new ValidationError('Invalid origin')
+  }
+}
+
 function buildReplaceOp(oldText, nextText) {
   if (oldText === nextText) {
     return []
@@ -149,15 +162,19 @@ async function getCurrentDocs(projectId, ops) {
   return docs
 }
 
-async function applyStrictOp(projectId, docId, version, op, moveId) {
+function buildStrictOpMeta(moveId, origin) {
+  return {
+    ...(origin ? { origin } : { source: moveId }),
+    strictVersion: true,
+  }
+}
+
+async function applyStrictOp(projectId, docId, version, op, moveId, origin) {
   await UpdateManager.promises.applyUpdate(projectId, docId, {
     doc: docId,
     v: version,
     op,
-    meta: {
-      source: moveId,
-      strictVersion: true,
-    },
+    meta: buildStrictOpMeta(moveId, origin),
   })
 }
 
@@ -186,7 +203,8 @@ async function restoreAppliedOps(projectId, moveId, originals, appliedDocIds) {
 
 async function applySourceOps(projectId, request) {
   validateSourceOpsRequest(request)
-  const { moveId, ops } = request
+  validateSourceOpsOrigin(request.origin)
+  const { moveId, ops, origin } = request
 
   return await lockDocsAndDo(
     projectId,
@@ -211,7 +229,14 @@ async function applySourceOps(projectId, request) {
       try {
         for (const item of ops) {
           failedDocId = item.docId
-          await applyStrictOp(projectId, item.docId, item.version, item.op, moveId)
+          await applyStrictOp(
+            projectId,
+            item.docId,
+            item.version,
+            item.op,
+            moveId,
+            origin
+          )
           appliedDocIds.push(item.docId)
         }
       } catch (error) {

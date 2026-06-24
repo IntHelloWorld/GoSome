@@ -9,6 +9,7 @@ import type {
   AgentRuntimeSessionState,
   AgentSession,
   AgentToolActivity,
+  AgentTurnOrigin,
   PaperAgentTool,
 } from '../types/agent'
 import { useAgentContext } from '../utils/build-agent-context'
@@ -30,21 +31,14 @@ import {
   saveAgentMessages,
   saveAgentSession,
 } from '../storage/agent-session-store'
+import { createId } from '../utils/create-id'
 
 const MAX_AGENT_STEPS = 8
 const AGENT_CLIENT_INSTANCE_ID_KEY = 'agent-client-instance-id'
-const AGENT_DEBUG_PREFIX = '[agent-debug]'
-
-function agentDebug(message: string, details?: Record<string, unknown>) {
-  console.debug(AGENT_DEBUG_PREFIX, message, details ?? {})
-}
+const AGENT_ERROR_PREFIX = '[agent]'
 
 function agentError(message: string, error: unknown) {
-  console.error(AGENT_DEBUG_PREFIX, message, error)
-}
-
-function createId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  console.error(AGENT_ERROR_PREFIX, message, error)
 }
 
 function now() {
@@ -745,6 +739,15 @@ export function useAgentChat() {
       }
 
       const sessionId = currentSessionId ?? (await createNewSession())
+      const nextRunId = createId('run')
+      const turnId = createId('turn')
+      const turnOrigin: AgentTurnOrigin = {
+        kind: 'agent-turn',
+        sessionId,
+        turnId,
+        runId: nextRunId,
+        timestamp: Date.now(),
+      }
       const userMessage: AgentChatMessage = {
         id: createId('msg'),
         role: 'user',
@@ -752,18 +755,12 @@ export function useAgentChat() {
         content: trimmed,
         createdAt: now(),
       }
-      const nextRunId = createId('run')
       let abortController = new AbortController()
       const appliedPatchCallIds = new Set<string>()
       const nextMessages = buildAgentTurnMessages([userMessage])
       const appliedOperations: AgentOperation[] = []
 
-      agentDebug('sendMessage started', {
-        sessionId,
-        runId: nextRunId,
-        mode: agentMode,
-        permissionMode,
-      })
+      tools.beginAgentTurn(turnOrigin)
       setRunId(nextRunId)
       setStatus('running')
       abortControllerRef.current = abortController
@@ -800,12 +797,6 @@ export function useAgentChat() {
 
         const runLoop = async (startStep: number): Promise<void> => {
           for (let step = startStep; step < MAX_AGENT_STEPS; step += 1) {
-            agentDebug('runLoop step started', {
-              sessionId,
-              step,
-              nextMessageCount: nextMessages.length,
-              runtimeStateVersion: runtimeSessionRef.current?.stateVersion,
-            })
             const operationCountBeforeStep = appliedOperations.length
             let stepHadFailedToolResult = false
             let response: StreamedTurnResponse = {
@@ -830,12 +821,6 @@ export function useAgentChat() {
                 const toolStatusMessageIds = new Map<string, string>()
                 let doneResponse: StreamedTurnResponse | null = null
 
-                agentDebug('streaming turn request started', {
-                  sessionId,
-                  step,
-                  nextMessageCount: nextMessages.length,
-                  stateVersion: runtimeSessionRef.current?.stateVersion,
-                })
                 const startStreamedTextMessage = async (
                   phase: NonNullable<StreamedTurnResponse['phase']>
                 ) => {
@@ -913,19 +898,6 @@ export function useAgentChat() {
                     },
                   },
                   async (event) => {
-                    if (event.type !== 'text_delta') {
-                      agentDebug('stream event received', {
-                        sessionId,
-                        step,
-                        type: event.type,
-                        id: 'id' in event ? event.id : undefined,
-                        name: 'name' in event ? event.name : undefined,
-                        stateVersion:
-                          event.type === 'done'
-                            ? event.stateVersion
-                            : undefined,
-                      })
-                    }
                     if (event.type === 'text_delta') {
                       if (suppressStreamedText) {
                         return
@@ -1007,14 +979,6 @@ export function useAgentChat() {
                   abortController.signal
                 )
 
-                agentDebug('streaming turn request finished', {
-                  sessionId,
-                  step,
-                  hasDoneResponse: doneResponse !== null,
-                  streamedToolCallCount: streamedToolCalls.length,
-                  streamedApplyPatchCallCount: streamedApplyPatchCalls.length,
-                  streamedMessageLength: streamedMessage.length,
-                })
                 return {
                   message: doneResponse?.message ?? streamedMessage,
                   phase: doneResponse?.phase ?? streamedPhase,
@@ -1044,14 +1008,6 @@ export function useAgentChat() {
               }
 
             response = await runStreamingTurn()
-            agentDebug('runLoop step response ready', {
-              sessionId,
-              step,
-              messageLength: response.message.length,
-              toolCallCount: response.toolCalls.length,
-              applyPatchCallCount: response.applyPatchCalls.length,
-              final: response.final,
-            })
             nextMessages.length = 0
 
             const ensureToolStatusMessage = async (
@@ -1080,14 +1036,6 @@ export function useAgentChat() {
             }
 
             for (const toolCall of response.toolCalls ?? []) {
-              const toolStartedAt = performance.now()
-              agentDebug('tool call started', {
-                sessionId,
-                step,
-                id: toolCall.id,
-                name: toolCall.name,
-                input: toolCall.input,
-              })
               const statusMessageId = await ensureToolStatusMessage({
                 id: toolCall.id,
                 name: toolCall.name,
@@ -1138,17 +1086,6 @@ export function useAgentChat() {
                 )
                 continue
               }
-              agentDebug('tool call completed', {
-                sessionId,
-                step,
-                id: toolCall.id,
-                name: toolCall.name,
-                elapsedMs: Math.round(performance.now() - toolStartedAt),
-                resultLength:
-                  typeof result === 'string'
-                    ? result.length
-                    : JSON.stringify(result ?? '').length,
-              })
               await updateSessionMessage(
                 sessionId,
                 statusMessageId,
@@ -1171,12 +1108,6 @@ export function useAgentChat() {
               nextMessages.push(
                 toToolMessage(toolCall.name, toolCall.id, result)
               )
-              agentDebug('tool result queued for next turn', {
-                sessionId,
-                step,
-                id: toolCall.id,
-                nextMessageCount: nextMessages.length,
-              })
             }
 
             for (const patchCall of response.applyPatchCalls ?? []) {
@@ -1437,6 +1368,7 @@ export function useAgentChat() {
         setStatus('error')
       } finally {
         abortControllerRef.current = null
+        tools.endAgentTurn()
       }
     },
     [
@@ -1584,7 +1516,7 @@ export function useAgentChat() {
           operation.status === 'applied' &&
           operation.rollback
         ) {
-          await tools.rollbackOperation(operation.rollback)
+          await tools.rollbackOperation(operation, operation.rollback)
         }
 
         const nextMessages = updateReviewedOperation()

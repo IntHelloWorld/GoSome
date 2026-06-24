@@ -2,7 +2,7 @@ import { openDB, type DBSchema } from 'idb'
 import type { AgentChatMessage, AgentSession } from '../types/agent'
 
 const DATABASE_NAME = 'overleaf-agent'
-const DATABASE_VERSION = 1
+const DATABASE_VERSION = 2
 const SESSION_STORE = 'sessions'
 const MESSAGE_STORE = 'messages'
 const PROJECT_ID_INDEX = 'projectId'
@@ -47,6 +47,7 @@ const databasePromise = openDB<AgentSessionDatabase>(
         })
         messageStore.createIndex(SESSION_ID_INDEX, SESSION_ID_INDEX)
       }
+
     },
   }
 )
@@ -85,10 +86,7 @@ export async function deleteAgentSession(sessionId: string) {
     SESSION_ID_INDEX,
     sessionId
   )
-  const transaction = database.transaction(
-    [SESSION_STORE, MESSAGE_STORE],
-    'readwrite'
-  )
+  const transaction = database.transaction([SESSION_STORE, MESSAGE_STORE], 'readwrite')
   const sessionStore = transaction.objectStore(SESSION_STORE)
   const messageStore = transaction.objectStore(MESSAGE_STORE)
 

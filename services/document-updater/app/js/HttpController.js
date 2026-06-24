@@ -452,7 +452,17 @@ async function deleteComment(req, res) {
 async function updateProject(req, res) {
   const timer = new Metrics.Timer('http.updateProject')
   const projectId = req.params.project_id
-  const { projectHistoryId, userId, updates = [], version, source } = req.body
+  const {
+    projectHistoryId,
+    userId,
+    updates = [],
+    version,
+    source,
+    origin,
+  } = req.body
+  if (origin !== undefined && !isProjectStructureOrigin(origin)) {
+    return res.sendStatus(400)
+  }
   logger.debug({ projectId, updates, version }, 'updating project via http')
   await ProjectManager.promises.updateProjectWithLocks(
     projectId,
@@ -460,11 +470,24 @@ async function updateProject(req, res) {
     userId,
     updates,
     version,
-    source
+    origin ?? source
   )
   timer.done()
   logger.debug({ projectId }, 'updated project via http')
   res.sendStatus(204) // No Content
+}
+
+function isProjectStructureOrigin(origin) {
+  return (
+    origin &&
+    typeof origin === 'object' &&
+    [
+      'agent-turn',
+      'agent-rollback',
+      'file-restore',
+      'project-restore',
+    ].includes(origin.kind)
+  )
 }
 
 async function resyncProjectHistory(req, res) {

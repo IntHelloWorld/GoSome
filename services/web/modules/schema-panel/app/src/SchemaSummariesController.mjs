@@ -2,11 +2,16 @@ import { Readable } from 'stream'
 import { expressify } from '@overleaf/promise-utils'
 import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
 import AiSummaryService from '../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs'
+import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
 
 async function getSummaries(req, res, next) {
   try {
     const { doc_id } = req.params
-    const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(doc_id)
+    const { project_id } = req.params
+    const summaries = await SchemaSummaryHandler.promises.getSummariesForDoc(
+      project_id,
+      doc_id
+    )
     res.json({ summaries })
   } catch (error) {
     next(error)
@@ -26,6 +31,7 @@ async function getProjectSummaries(req, res, next) {
 async function updateSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
+    const userId = SessionManager.getLoggedInUserId(req.session)
     const {
       summary,
       sectionTitle,
@@ -39,6 +45,7 @@ async function updateSummary(req, res, next) {
       position,
       anchorParagraphId,
       syncStatus,
+      origin,
     } = req.body
 
     console.log('[SchemaSummariesController] updateSummary:', {
@@ -60,12 +67,14 @@ async function updateSummary(req, res, next) {
       to: to || 0,
       status: 'completed',
       syncStatus: syncStatus || (summary ? 'summary_unsynced' : 'empty'),
+      userId,
     }
     if (isVirtual !== undefined) data.isVirtual = isVirtual
     if (insertAfter !== undefined) data.insertAfter = insertAfter
     if (insertPosition !== undefined) data.insertPosition = insertPosition
     if (position !== undefined) data.position = position
     if (anchorParagraphId !== undefined) data.anchorParagraphId = anchorParagraphId
+    if (origin !== undefined) data.origin = origin
 
     const result = await SchemaSummaryHandler.promises.upsertSummary(
       project_id,
@@ -90,7 +99,14 @@ async function updateSummary(req, res, next) {
 async function deleteSummary(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    await SchemaSummaryHandler.promises.deleteSummary(doc_id, paragraph_id)
+    const userId = SessionManager.getLoggedInUserId(req.session)
+    const { origin } = req.body || {}
+    await SchemaSummaryHandler.promises.deleteSummary(
+      project_id,
+      doc_id,
+      paragraph_id,
+      { userId, origin }
+    )
     console.log('[SchemaSummariesController] deleteSummary success:', { project_id, doc_id, paragraph_id })
     res.json({ success: true })
   } catch (error) {
@@ -102,7 +118,12 @@ async function deleteSummary(req, res, next) {
 async function deleteProjectSummaries(req, res, next) {
   try {
     const { project_id } = req.params
-    const result = await SchemaSummaryHandler.promises.deleteAllSummariesForProject(project_id)
+    const userId = SessionManager.getLoggedInUserId(req.session)
+    const result =
+      await SchemaSummaryHandler.promises.deleteAllSummariesForProject(
+        project_id,
+        { userId }
+      )
     res.json({ success: true, deletedCount: result.deletedCount })
   } catch (error) {
     next(error)
@@ -116,6 +137,7 @@ async function generateSummaryStream(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
     const { paragraphText, sectionTitle, language, aiConfig } = req.body
+    const userId = SessionManager.getLoggedInUserId(req.session)
 
     const result = await AiSummaryService.generateSummaryStream(
       paragraphText,
@@ -145,6 +167,7 @@ async function generateSummaryStream(req, res, next) {
         to: 0,
         status: 'completed',
         syncStatus: 'synced',
+        userId,
       }
     )
   } catch (error) {
@@ -190,8 +213,9 @@ async function generateDocumentStream(req, res, next) {
 
 async function updateSyncStatus(req, res, next) {
   try {
-    const { doc_id, paragraph_id } = req.params
-    const { syncStatus } = req.body
+    const { project_id, doc_id, paragraph_id } = req.params
+    const userId = SessionManager.getLoggedInUserId(req.session)
+    const { syncStatus, origin } = req.body
 
     const allowedValues = ['synced', 'summary_unsynced', 'text_unsynced']
     if (!allowedValues.includes(syncStatus)) {
@@ -199,9 +223,11 @@ async function updateSyncStatus(req, res, next) {
     }
 
     const result = await SchemaSummaryHandler.promises.updateSyncStatus(
+      project_id,
       doc_id,
       paragraph_id,
-      syncStatus
+      syncStatus,
+      { userId, origin }
     )
 
     if (!result) {

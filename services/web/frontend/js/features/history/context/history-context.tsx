@@ -75,6 +75,23 @@ const updatesInfoInitialState: HistoryContextValue['updatesInfo'] = {
   loadingState: 'loadingInitial',
 }
 
+function countVisibleAgentSummaryUpdates(update: Update) {
+  return (
+    update.summary_ops?.filter(op => op.beforeSummary !== op.afterSummary)
+      .length ?? 0
+  )
+}
+
+function loadAgentSummaryMetadata(updates: Update[]) {
+  for (const update of updates) {
+    const origin = update.meta.origin
+    if (origin?.kind === 'agent-turn') {
+      update.meta.agentSummaryChangeCount =
+        countVisibleAgentSummaryUpdates(update)
+    }
+  }
+}
+
 function useHistory() {
   const { view } = useLayoutContext()
   const user = useUserContext()
@@ -177,6 +194,7 @@ function useHistory() {
 
     Promise.all([updatesPromise, labelsPromise])
       .then(([{ updates: updatesData, nextBeforeTimestamp }, labels]) => {
+        loadAgentSummaryMetadata(updatesData)
         if (labels) {
           setLabels(loadLabels(labels, updatesData))
         }

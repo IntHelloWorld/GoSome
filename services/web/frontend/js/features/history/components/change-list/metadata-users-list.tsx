@@ -13,6 +13,16 @@ function MetadataUsersList({
   currentUserId,
 }: MetadataUsersListProps) {
   const { t } = useTranslation()
+  let emptyUsersLabel = t('anonymous')
+  if (
+    origin?.kind === 'history-resync' ||
+    origin?.kind === 'history-migration'
+  ) {
+    emptyUsersLabel = t('overleaf_history_system')
+  }
+  if (origin?.kind === 'agent-turn' || origin?.kind === 'agent-rollback') {
+    emptyUsersLabel = t('history_agent')
+  }
 
   return (
     <ol
@@ -30,10 +40,7 @@ function MetadataUsersList({
             className="history-version-user-badge-color"
             style={{ backgroundColor: getBackgroundColorForUserId() }}
           />
-          {origin?.kind === 'history-resync' ||
-          origin?.kind === 'history-migration'
-            ? t('overleaf_history_system')
-            : t('anonymous')}
+          {emptyUsersLabel}
         </li>
       )}
     </ol>

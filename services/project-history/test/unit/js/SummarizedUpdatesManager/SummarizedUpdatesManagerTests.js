@@ -655,6 +655,289 @@ describe('SummarizedUpdatesManager', function () {
         )
       })
 
+      describe('agent turn updates', function () {
+        const origin = makeAgentTurnOrigin({ turnId: 'turn-1' })
+
+        setupChunks([
+          [
+            makeUpdate({
+              startTs: 0,
+              v: 1,
+              origin,
+              pathnames: ['main.tex'],
+            }),
+            makeUpdate({
+              startTs: LATER,
+              endTs: LATER + 10,
+              v: 2,
+              origin,
+              pathnames: [],
+              projectOps: [
+                { add: { pathname: 'agent-created.tex' } },
+              ],
+            }),
+          ],
+        ])
+
+        expectSummaries(
+          'should merge source and file updates from the same agent turn across time windows',
+          {},
+          [
+            makeSummary({
+              startTs: 0,
+              endTs: LATER + 10,
+              fromV: 1,
+              toV: 3,
+              origin,
+              pathnames: ['main.tex'],
+              projectOps: [
+                { add: { pathname: 'agent-created.tex' }, atV: 2 },
+              ],
+            }),
+          ]
+        )
+      })
+
+      describe('different agent turn updates', function () {
+        const firstOrigin = makeAgentTurnOrigin({ turnId: 'turn-1' })
+        const secondOrigin = makeAgentTurnOrigin({ turnId: 'turn-2' })
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin: firstOrigin }),
+            makeUpdate({ startTs: 10, v: 2, origin: secondOrigin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should split updates from different agent turns',
+          {},
+          [
+            makeSummary({
+              startTs: 10,
+              fromV: 2,
+              origin: secondOrigin,
+            }),
+            makeSummary({
+              startTs: 0,
+              fromV: 1,
+              origin: firstOrigin,
+            }),
+          ]
+        )
+      })
+
+      describe('different agent session updates', function () {
+        const firstOrigin = makeAgentTurnOrigin({
+          sessionId: 'session-1',
+          turnId: 'turn-1',
+        })
+        const secondOrigin = makeAgentTurnOrigin({
+          sessionId: 'session-2',
+          turnId: 'turn-2',
+        })
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin: firstOrigin }),
+            makeUpdate({ startTs: 10, v: 2, origin: secondOrigin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should split updates from different agent sessions',
+          {},
+          [
+            makeSummary({
+              startTs: 10,
+              fromV: 2,
+              origin: secondOrigin,
+            }),
+            makeSummary({
+              startTs: 0,
+              fromV: 1,
+              origin: firstOrigin,
+            }),
+          ]
+        )
+      })
+
+      describe('agent updates without session metadata', function () {
+        const origin = { kind: 'agent-turn' }
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin }),
+            makeUpdate({ startTs: 10, v: 2, origin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should split updates when agent origin metadata is incomplete',
+          {},
+          [
+            makeSummary({
+              startTs: 10,
+              fromV: 2,
+              origin,
+            }),
+            makeSummary({
+              startTs: 0,
+              fromV: 1,
+              origin,
+            }),
+          ]
+        )
+      })
+
+      describe('agent turn and editor updates', function () {
+        const origin = makeAgentTurnOrigin({ turnId: 'turn-1' })
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin }),
+            makeUpdate({ startTs: 10, v: 2 }),
+          ],
+        ])
+
+        expectSummaries(
+          'should split agent turn updates from editor updates',
+          {},
+          [
+            makeSummary({ startTs: 10, fromV: 2 }),
+            makeSummary({ startTs: 0, fromV: 1, origin }),
+          ]
+        )
+      })
+
+      describe('agent rollback updates', function () {
+        const firstOrigin = makeAgentRollbackOrigin({
+          rollbackOfRunId: 'run-1',
+        })
+        const secondOrigin = makeAgentRollbackOrigin({
+          rollbackOfRunId: 'run-2',
+        })
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin: firstOrigin }),
+            makeUpdate({ startTs: 10, v: 2, origin: firstOrigin }),
+            makeUpdate({ startTs: 20, v: 3, origin: secondOrigin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should group rollback updates by the rolled back run',
+          {},
+          [
+            makeSummary({
+              startTs: 20,
+              fromV: 3,
+              origin: secondOrigin,
+            }),
+            makeSummary({
+              startTs: 0,
+              endTs: 20,
+              fromV: 1,
+              toV: 3,
+              origin: firstOrigin,
+            }),
+          ]
+        )
+      })
+
+      describe('agent rollback updates from core Origin instances', function () {
+        const origin = makeCoreOrigin(
+          makeAgentRollbackOrigin({ rollbackOfRunId: 'run-1' })
+        )
+        const rawOrigin = origin.toRaw()
+
+        setupChunks([
+          [
+            makeUpdate({
+              startTs: 0,
+              v: 1,
+              origin,
+              pathnames: [],
+              projectOps: [{ remove: { pathname: 'removed.tex' } }],
+            }),
+            makeUpdate({
+              startTs: 10,
+              v: 2,
+              origin,
+              pathnames: [],
+              projectOps: [{ add: { pathname: 'restored.tex' } }],
+            }),
+          ],
+        ])
+
+        expectSummaries(
+          'should group rollback project-structure updates when origin is a core Origin instance',
+          {},
+          [
+            makeSummary({
+              startTs: 0,
+              endTs: 20,
+              fromV: 1,
+              toV: 3,
+              origin: rawOrigin,
+              pathnames: [],
+              projectOps: [
+                { add: { pathname: 'restored.tex' }, atV: 2 },
+                { remove: { pathname: 'removed.tex' }, atV: 1 },
+              ],
+            }),
+          ]
+        )
+      })
+
+      describe('agent rollback updates without source turn metadata', function () {
+        const origin = {
+          kind: 'agent-rollback',
+          runId: 'rollback-run-1',
+          timestamp: 1000,
+          version: 10,
+        }
+
+        setupChunks([
+          [
+            makeUpdate({
+              startTs: 0,
+              v: 1,
+              origin,
+              pathnames: [],
+              projectOps: [{ remove: { pathname: 'removed.tex' } }],
+            }),
+            makeUpdate({
+              startTs: 10,
+              v: 2,
+              origin,
+              pathnames: [],
+              projectOps: [{ add: { pathname: 'restored.tex' } }],
+            }),
+          ],
+        ])
+
+        expectSummaries(
+          'should group rollback project-structure updates by rollback run id',
+          {},
+          [
+            makeSummary({
+              startTs: 0,
+              endTs: 20,
+              fromV: 1,
+              toV: 3,
+              origin,
+              pathnames: [],
+              projectOps: [
+                { add: { pathname: 'restored.tex' }, atV: 2 },
+                { remove: { pathname: 'removed.tex' }, atV: 1 },
+              ],
+            }),
+          ]
+        )
+      })
+
       describe('empty updates', function () {
         setupChunks([
           [
@@ -841,6 +1124,52 @@ function makeUpdate(options = {}) {
     update.meta.origin = origin
   }
   return update
+}
+
+function makeAgentTurnOrigin(options = {}) {
+  const {
+    sessionId = 'session-1',
+    turnId = 'turn-1',
+    runId = 'run-1',
+    timestamp = 1000,
+  } = options
+  return {
+    kind: 'agent-turn',
+    sessionId,
+    turnId,
+    runId,
+    timestamp,
+  }
+}
+
+function makeAgentRollbackOrigin(options = {}) {
+  const {
+    sessionId = 'session-1',
+    turnId = 'turn-1',
+    rollbackOfRunId = 'run-1',
+    runId = 'rollback-run-1',
+    timestamp = 1000,
+  } = options
+  return {
+    kind: 'agent-rollback',
+    sessionId,
+    turnId,
+    rollbackOfRunId,
+    runId,
+    timestamp,
+  }
+}
+
+function makeCoreOrigin(rawOrigin) {
+  return {
+    kind: rawOrigin.kind,
+    metadata: Object.fromEntries(
+      Object.entries(rawOrigin).filter(([key]) => key !== 'kind')
+    ),
+    toRaw() {
+      return rawOrigin
+    },
+  }
 }
 
 function makeSummary(options = {}) {

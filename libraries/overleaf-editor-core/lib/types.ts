@@ -53,6 +53,7 @@ export type StringFileRawData = {
 
 export type RawOrigin = {
   kind: string
+  [key: string]: unknown
 }
 
 export type RawChange = {
@@ -67,6 +68,7 @@ export type RawChange = {
 
 export type RawOperation =
   | RawEditFileOperation
+  | RawSummaryOperation
   // TODO(das7pad): add types for all the other operations
   | object
 
@@ -75,6 +77,7 @@ export type RawSnapshot = {
   projectVersion?: string
   v2DocVersions?: RawV2DocVersions | null
   timestamp?: string
+  summaries?: RawSummaryMap
 }
 
 export type RawHistory = {
@@ -161,6 +164,33 @@ export type RawEditOperation =
   | RawDeleteCommentOperation
   | RawSetCommentStateOperation
   | RawEditNoOperation
+
+export type RawSummaryState = {
+  paragraphId: string
+  summary?: string
+  sectionTitle?: string
+  sectionLevel?: number
+  isVirtual?: boolean
+  insertAfter?: string
+  insertPosition?: number
+  position?: 'above' | 'below'
+  anchorParagraphId?: string
+  status?: 'pending' | 'generating' | 'completed' | 'error'
+  language?: string
+  syncStatus?: 'empty' | 'text_unsynced' | 'summary_unsynced' | 'synced'
+  paragraphHash?: string
+  lastSyncAt?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type RawSummaryMap = Record<string, RawSummaryState>
+
+export type RawSummaryOperation = {
+  summaryOperation:
+    | ({ action: 'upsert' } & RawSummaryState)
+    | { action: 'delete'; paragraphId: string }
+}
 
 export type LinkedFileData = {
   importedAt: string

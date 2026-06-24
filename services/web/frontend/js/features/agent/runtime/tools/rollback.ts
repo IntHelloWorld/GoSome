@@ -1,9 +1,13 @@
-import type { AgentRollbackOperation } from '../../types/agent'
+import type {
+  AgentRollbackOperation,
+  AgentRollbackOrigin,
+} from '../../types/agent'
 import type { RollbackContext } from './types'
 
 export async function rollbackOperationTool(
   rollback: AgentRollbackOperation,
-  context: RollbackContext
+  context: RollbackContext,
+  origin: AgentRollbackOrigin
 ) {
   const { blocksById, saveParagraphSummary, ensureSourceDocumentAccess } = context
 
@@ -14,7 +18,9 @@ export async function rollbackOperationTool(
         'Rollback failed because the summary changed after the agent edit.'
       )
     }
-    await saveParagraphSummary(rollback.blockId, rollback.beforeSummary)
+    await saveParagraphSummary(rollback.blockId, rollback.beforeSummary, {
+      origin,
+    })
     return
   }
 
@@ -27,5 +33,5 @@ export async function rollbackOperationTool(
     access.text.slice(0, index) +
     rollback.beforeText +
     access.text.slice(index + rollback.afterText.length)
-  await access.applyFullText(nextText)
+  await access.applyFullText(nextText, { origin })
 }

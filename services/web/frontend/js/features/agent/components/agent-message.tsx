@@ -21,6 +21,11 @@ function formatInputList(value: unknown) {
 
 function getToolActivityLabel(activity: AgentToolActivity) {
   if (activity.name === 'readSource') {
+    const path =
+      typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
+    if (path) {
+      return `Read ${path}`
+    }
     const target = formatInputList(activity.input?.blockIds)
     return target ? `Read ${target} block` : 'Read source block'
   }
@@ -43,6 +48,12 @@ function getToolActivityLabel(activity: AgentToolActivity) {
     const path =
       typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
     return path ? `Creating ${path}` : 'Creating document'
+  }
+
+  if (activity.name === 'deleteDoc') {
+    const path =
+      typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
+    return path ? `Deleting ${path}` : 'Deleting document'
   }
 
   if (activity.name === 'insertBlock') {

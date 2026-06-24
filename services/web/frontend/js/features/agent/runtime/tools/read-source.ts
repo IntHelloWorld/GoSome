@@ -18,8 +18,8 @@ function resolveReadSourceRange(
 ) {
   if (block.type === 'file') {
     return {
-      from: block.from ?? sourceLink?.from ?? 0,
-      to: block.to ?? sourceLink?.to ?? textLength,
+      from: 0,
+      to: textLength,
     }
   }
 
@@ -32,58 +32,51 @@ function resolveReadSourceRange(
   return { from, to }
 }
 
-function isDescendantOfBlock(
-  candidate: ComposerBlock,
-  ancestorId: string,
-  blocksById: Record<string, ComposerBlock>
-) {
-  let parentId = candidate.parentId
-  while (parentId) {
-    if (parentId === ancestorId) {
-      return true
-    }
-
-    parentId = blocksById[parentId]?.parentId ?? null
-  }
-
-  return false
-}
-
-function resolveMarkedReadSourceRanges(
+function resolveBlockReadSourceRanges(
   block: ComposerBlock,
   sourceLink: ComposerBlock['sourceLinks'][number] | undefined,
   blocksById: Record<string, ComposerBlock>,
   docId: string,
   textLength: number
 ) {
-  if (!isComposerSectionBlock(block) && block.type !== 'file') {
+  if (!isComposerSectionBlock(block)) {
     const range = resolveReadSourceRange(block, sourceLink, textLength)
     return range ? [range] : []
   }
 
-  return Object.values(blocksById)
-    .filter(candidate => {
-      if (candidate.docId !== docId) {
-        return false
+  const from = block.from ?? sourceLink?.from
+  if (typeof from !== 'number') {
+    return []
+  }
+
+  const nextBoundaryFrom = Object.values(blocksById).reduce<number | null>(
+    (nextFrom, candidate) => {
+      if (
+        candidate.id === block.id ||
+        candidate.docId !== docId ||
+        !isComposerSectionBlock(candidate) ||
+        typeof candidate.from !== 'number' ||
+        candidate.from <= from ||
+        typeof candidate.sectionLevel !== 'number' ||
+        typeof block.sectionLevel !== 'number' ||
+        candidate.sectionLevel > block.sectionLevel
+      ) {
+        return nextFrom
       }
 
-      if (candidate.id === block.id) {
-        return isComposerSectionBlock(block)
-      }
+      return nextFrom === null || candidate.from < nextFrom
+        ? candidate.from
+        : nextFrom
+    },
+    null
+  )
 
-      return isDescendantOfBlock(candidate, block.id, blocksById)
-    })
-    .map(candidate =>
-      resolveReadSourceRange(candidate, candidate.sourceLinks[0], textLength)
-    )
-    .filter((range): range is { from: number; to: number } => range !== null)
-    .sort((left, right) => {
-      if (left.from !== right.from) {
-        return left.from - right.from
-      }
-
-      return left.to - right.to
-    })
+  return [
+    {
+      from,
+      to: nextBoundaryFrom ?? textLength,
+    },
+  ]
 }
 
 export async function readSourceTool(
@@ -92,23 +85,55 @@ export async function readSourceTool(
 ) {
   const { blocksById, sourceDocuments, openDocs, projectSnapshot } = context
   const numbered = toolCall.input.numbered === true
+  const path = typeof toolCall.input.path === 'string' ? toolCall.input.path : ''
   const blockIds = Array.isArray(toolCall.input.blockIds)
     ? toolCall.input.blockIds.filter(
         (id): id is string => typeof id === 'string'
       )
     : []
 
-  if (blockIds.length === 0) {
+  if (path) {
+    const normalizedPath = normalizeProjectPath(path)
+    if (!normalizedPath.endsWith('.tex')) {
+      return {
+        error: 'readSource path must be a .tex file.',
+      }
+    }
+
+    await openDocs.awaitBufferedOps(
+      signalWithTimeout(new AbortController().signal, 5000)
+    )
+    await projectSnapshot.refresh()
+
+    const source = projectSnapshot.getDocContents(normalizedPath)
+    if (source === null) {
+      return {
+        error: 'Source document not found.',
+        path: normalizedPath,
+      }
+    }
+
     return {
-      error: 'readSource requires blockIds.',
+      documents: [
+        {
+          path: normalizedPath,
+          source,
+          ...(numbered
+            ? {
+                numberedSource: numberSourceLines(source, 1),
+              }
+            : {}),
+        },
+      ],
     }
   }
 
-  console.debug('[agent-debug]', 'readSource started', {
-    callId: toolCall.id,
-    blockIds,
-    numbered,
-  })
+  if (blockIds.length === 0) {
+    return {
+      error: 'readSource requires path or blockIds.',
+    }
+  }
+
   await openDocs.awaitBufferedOps(
     signalWithTimeout(new AbortController().signal, 5000)
   )
@@ -116,10 +141,8 @@ export async function readSourceTool(
 
   const results = []
   for (const blockId of blockIds) {
-    const blockStartedAt = performance.now()
     const block = blocksById[blockId]
     if (!block) {
-      console.debug('[agent-debug]', 'readSource block missing', { blockId })
       results.push({ blockId, error: 'Block not found.' })
       continue
     }
@@ -127,17 +150,12 @@ export async function readSourceTool(
     const sourceLink = block.sourceLinks[0]
     const docId = block.docId ?? sourceLink?.docId
     if (!docId) {
-      console.debug('[agent-debug]', 'readSource block has no doc', { blockId })
       results.push({ blockId, error: 'Block has no source document.' })
       continue
     }
 
     const path = sourceDocuments[docId]?.path
     if (!path) {
-      console.debug('[agent-debug]', 'readSource block has no source path', {
-        blockId,
-        docId,
-      })
       results.push({ blockId, error: 'Block has no source path.' })
       continue
     }
@@ -145,22 +163,11 @@ export async function readSourceTool(
     const normalizedPath = normalizeProjectPath(path)
     const text = projectSnapshot.getDocContents(normalizedPath)
     if (text === null) {
-      console.debug('[agent-debug]', 'readSource source document missing', {
-        blockId,
-        docId,
-        path: normalizedPath,
-      })
       results.push({ blockId, error: 'Source document not found.' })
       continue
     }
 
-    console.debug('[agent-debug]', 'readSource source document loaded', {
-      blockId,
-      docId,
-      path: normalizedPath,
-      textLength: text.length,
-    })
-    const ranges = resolveMarkedReadSourceRanges(
+    const ranges = resolveBlockReadSourceRanges(
       block,
       sourceLink,
       blocksById,
@@ -168,10 +175,6 @@ export async function readSourceTool(
       text.length
     )
     if (ranges.length === 0) {
-      console.debug('[agent-debug]', 'readSource block has no range', {
-        blockId,
-        type: block.type,
-      })
       results.push({ blockId, error: 'Block has no source range.' })
       continue
     }
@@ -206,20 +209,7 @@ export async function readSourceTool(
           }
         : {}),
     })
-    console.debug('[agent-debug]', 'readSource block completed', {
-      blockId,
-      type: block.type,
-      path: normalizedPath,
-      from: sourceFrom,
-      to: sourceTo,
-      sourceLength: source.length,
-      elapsedMs: Math.round(performance.now() - blockStartedAt),
-    })
   }
 
-  console.debug('[agent-debug]', 'readSource completed', {
-    callId: toolCall.id,
-    resultCount: results.length,
-  })
   return { blocks: results }
 }

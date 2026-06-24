@@ -222,6 +222,15 @@ function getRemovedParagraphIds(
     .filter(paragraphId => !nextIds.has(paragraphId))
 }
 
+function extractionsEqual(
+  previousExtraction: DocExtraction | null | undefined,
+  nextExtraction: DocExtraction
+) {
+  return (
+    JSON.stringify(previousExtraction ?? null) === JSON.stringify(nextExtraction)
+  )
+}
+
 export function useProjectStructure(
   view: EditorView | null,
   activationKey?: unknown
@@ -391,6 +400,16 @@ export function useProjectStructure(
       prev.extraction,
       nextExtraction
     )
+
+    if (
+      prev.generation === generation &&
+      prev.docId === docId &&
+      prev.docObj === cmDoc &&
+      prev.text === text &&
+      extractionsEqual(prev.extraction, nextExtraction)
+    ) {
+      return
+    }
 
     liveStateRef.current = {
       generation,

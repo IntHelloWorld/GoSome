@@ -83,6 +83,11 @@ function apply(webRouter, privateApiRouter) {
     AuthorizationMiddleware.ensureUserCanWriteProjectContent,
     HistoryController.revertProject
   )
+  webRouter.post(
+    '/project/:project_id/agent-rollback',
+    AuthorizationMiddleware.ensureUserCanWriteProjectContent,
+    HistoryController.rollbackAgentUpdate
+  )
 
   // History download
 

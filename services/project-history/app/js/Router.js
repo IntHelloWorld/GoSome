@@ -23,6 +23,59 @@ export function initialize(app) {
 
   app.get('/project/:project_id/snapshot', HttpController.getLatestSnapshot)
 
+  app.get('/project/:project_id/summaries', HttpController.getSummaries)
+
+  app.get(
+    '/project/:project_id/summaries/version/:version',
+    HttpController.getSummarySnapshot
+  )
+
+  app.put(
+    '/project/:project_id/summaries/:paragraph_id',
+    validate({
+      body: {
+        summary: Joi.string().allow('').required(),
+        sectionTitle: Joi.string().allow('').optional(),
+        sectionLevel: Joi.number().integer().optional(),
+        language: Joi.string().optional(),
+        from: Joi.number().integer().optional(),
+        to: Joi.number().integer().optional(),
+        isVirtual: Joi.boolean().optional(),
+        insertAfter: Joi.string().optional(),
+        insertPosition: Joi.number().integer().optional(),
+        position: Joi.string().valid('above', 'below').optional(),
+        anchorParagraphId: Joi.string().optional(),
+        syncStatus: Joi.string()
+          .valid('empty', 'text_unsynced', 'summary_unsynced', 'synced')
+          .optional(),
+        paragraphHash: Joi.string().optional(),
+        lastSyncAt: Joi.string().optional(),
+        createdAt: Joi.string().optional(),
+        updatedAt: Joi.string().optional(),
+        user_id: Joi.string().optional(),
+        origin: Joi.object({
+          kind: Joi.string().required(),
+        }).unknown(true),
+      },
+    }),
+    HttpController.upsertSummary
+  )
+
+  app.delete(
+    '/project/:project_id/summaries/:paragraph_id',
+    validate({
+      body: Joi.object({
+        user_id: Joi.string().optional(),
+        origin: Joi.object({
+          kind: Joi.string().required(),
+        })
+          .unknown(true)
+          .optional(),
+      }).optional(),
+    }),
+    HttpController.deleteSummary
+  )
+
   app.get(
     '/project/:project_id/diff',
     validate({

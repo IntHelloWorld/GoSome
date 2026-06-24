@@ -24,6 +24,7 @@ import {
 import { decodeUtf8 } from '@/utils/decode-utf8'
 import {
   ShareJsOperation,
+  SubmitOpOptions,
   TrackChangesIdSeeds,
 } from '@/features/ide-react/editor/types/document'
 import { ThreadId } from '../../../../../types/review-panel/review-panel'
@@ -49,6 +50,7 @@ type Update =
       doc: string
       op: AnyOperation[]
       meta: {
+        origin?: Record<string, unknown>
         type?: string
         source: string
         user_id: string
@@ -170,6 +172,10 @@ export class DocumentContainer extends EventEmitter {
 
   submitOp(...ops: AnyOperation[]) {
     this.doc?.submitOp(ops)
+  }
+
+  submitOpWithOptions(ops: AnyOperation[], options: SubmitOpOptions) {
+    this.doc?.submitOp(ops, options)
   }
 
   private checkConsistency = (editor: EditorFacade) => {

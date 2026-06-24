@@ -13,6 +13,7 @@ import {
   type ComposerBlockType,
   type ComposerDocument,
 } from '../types/composer'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 import {
   buildReplaceOp,
   findSectionTitleRange,
@@ -119,7 +120,11 @@ function getInsertedSectionSource(params: {
 
 export function useComposerSourceMutations(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
-  deleteSummaryInDoc: (docId: string, paragraphId: string) => Promise<void>
+  deleteSummaryInDoc: (
+    docId: string,
+    paragraphId: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   refreshVisibleSourceDocument: (
     docId: string,
     offset?: number
@@ -148,7 +153,8 @@ export function useComposerSourceMutations(params: {
       mutationId: string,
       docId: string,
       version: number,
-      op: ReturnType<typeof buildReplaceOp>
+      op: ReturnType<typeof buildReplaceOp>,
+      origin?: ComposerHistoryOrigin
     ) => {
       try {
         const result = await postJSON<ComposerSourceOpsResult>(
@@ -156,6 +162,7 @@ export function useComposerSourceMutations(params: {
           {
             body: {
               moveId: mutationId,
+              ...(origin ? { origin } : {}),
               ops: [{ docId, version, op }],
             },
           }
@@ -283,7 +290,8 @@ export function useComposerSourceMutations(params: {
   return useCallback(
     async (
       block: ComposerBlock,
-      mutation: ComposerSourceMutation
+      mutation: ComposerSourceMutation,
+      options: { origin?: ComposerHistoryOrigin } = {}
     ): Promise<ComposerMutationResult> => {
       const latestDocument = composerDocumentRef.current
       if (!latestDocument) {
@@ -367,7 +375,8 @@ export function useComposerSourceMutations(params: {
           `composer-insert-block:${latestBlock.id}:${Date.now()}`,
           range.docId,
           sourceVersion,
-          op
+          op,
+          options.origin
         )
         const insertedSourceId = sourceOpResult.allocatedIds[sourceId]
         if (!insertedSourceId) {
@@ -429,7 +438,8 @@ export function useComposerSourceMutations(params: {
           `composer-rename-section:${latestBlock.id}:${Date.now()}`,
           range.docId,
           sourceVersion,
-          op
+          op,
+          options.origin
         )
         await refreshVisibleSourceDocument(range.docId, range.from)
         await waitForDocsSaved([range.docId])
@@ -454,7 +464,8 @@ export function useComposerSourceMutations(params: {
           `composer-update-caption:${latestBlock.id}:${Date.now()}`,
           range.docId,
           sourceVersion,
-          op
+          op,
+          options.origin
         )
         await refreshVisibleSourceDocument(range.docId, range.from)
         await waitForDocsSaved([range.docId])
@@ -525,12 +536,15 @@ export function useComposerSourceMutations(params: {
         `composer-delete-block:${latestBlock.id}:${Date.now()}`,
         deletionRange.docId,
         sourceVersion,
-        op
+        op,
+        options.origin
       )
       const sourceEntityId = getComposerSourceIdentity(latestBlock)?.id ?? null
       if (sourceEntityId) {
         try {
-          await deleteSummaryInDoc(deletionRange.docId, sourceEntityId)
+          await deleteSummaryInDoc(deletionRange.docId, sourceEntityId, {
+            origin: options.origin,
+          })
         } catch (error) {
           console.error('[ComposerSourceSync] Failed to delete summary:', error)
         }

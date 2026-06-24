@@ -5,6 +5,14 @@ import { replaceComposerBlockIdPlaceholders } from './ComposerBlockIdAllocator.m
 import { plainTextResponse } from '../../infrastructure/Response.mjs'
 import { expressify } from '@overleaf/promise-utils'
 
+function isComposerSourceOpsOrigin(origin) {
+  return (
+    origin &&
+    typeof origin === 'object' &&
+    (origin.kind === 'agent-turn' || origin.kind === 'agent-rollback')
+  )
+}
+
 async function getDoc(req, res) {
   const projectId = req.params.Project_id
   const docId = req.params.Doc_id
@@ -58,11 +66,12 @@ async function getProjectRanges(req, res) {
 async function applyComposerSourceOps(req, res) {
   const projectId = req.params.Project_id
   const body = req.body ?? {}
-  const { moveId, ops } = body
+  const { moveId, ops, origin } = body
 
   if (
     typeof moveId !== 'string' ||
     moveId.length === 0 ||
+    (origin !== undefined && !isComposerSourceOpsOrigin(origin)) ||
     !Array.isArray(ops) ||
     ops.length < 1 ||
     ops.length > 2

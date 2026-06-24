@@ -252,7 +252,8 @@ async function revertProject(req, res, next) {
   const reverted = await RestoreManager.promises.revertProject(
     userId,
     projectId,
-    version
+    version,
+    {}
   )
 
   ProjectAuditLogHandler.addEntryIfManagedInBackground(
@@ -263,6 +264,59 @@ async function revertProject(req, res, next) {
     {
       version,
       scope: 'project',
+      restoredEntities: reverted,
+    }
+  )
+
+  res.json(reverted)
+}
+
+async function rollbackAgentUpdate(req, res, next) {
+  const { project_id: projectId } = req.params
+  const {
+    version,
+    origin,
+    affectedPathnames,
+    affectedSummaryParagraphIds,
+  } = req.body
+
+  if (!Number.isInteger(version)) {
+    return res.sendStatus(400)
+  }
+  if (
+    !origin ||
+    typeof origin !== 'object' ||
+    origin.kind !== 'agent-rollback'
+  ) {
+    return res.sendStatus(400)
+  }
+  if (!Array.isArray(affectedPathnames)) {
+    return res.sendStatus(400)
+  }
+  if (!Array.isArray(affectedSummaryParagraphIds)) {
+    return res.sendStatus(400)
+  }
+
+  const userId = SessionManager.getLoggedInUserId(req.session)
+  const reverted = await RestoreManager.promises.rollbackAgentUpdate(
+    userId,
+    projectId,
+    version,
+    {
+      origin,
+      affectedPathnames,
+      affectedSummaryParagraphIds,
+    }
+  )
+
+  ProjectAuditLogHandler.addEntryIfManagedInBackground(
+    projectId,
+    'project-history-version-restored',
+    userId,
+    req.ip,
+    {
+      version,
+      scope: 'agent-rollback',
       restoredEntities: reverted,
     }
   )
@@ -606,6 +660,7 @@ export default {
   restoreFileFromV2: expressify(restoreFileFromV2),
   revertFile: expressify(revertFile),
   revertProject: expressify(revertProject),
+  rollbackAgentUpdate: expressify(rollbackAgentUpdate),
   getLabels: expressify(getLabels),
   createLabel: expressify(createLabel),
   deleteLabel: expressify(deleteLabel),
