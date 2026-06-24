@@ -7,7 +7,8 @@ import type { EditSummaryContext } from './types'
 
 export async function editSummaryTool(
   toolCall: AgentToolCall,
-  context: EditSummaryContext
+  context: EditSummaryContext,
+  mode: 'apply' | 'preview' = 'apply'
 ) {
   const {
     blocksById,
@@ -38,10 +39,12 @@ export async function editSummaryTool(
   }
 
   const beforeSummary = block.summary.text
-  if (saveParagraphSummaryForBlock) {
-    await saveParagraphSummaryForBlock(block, summary, { origin })
-  } else {
-    await saveParagraphSummary(blockId, summary, { origin })
+  if (mode === 'apply') {
+    if (saveParagraphSummaryForBlock) {
+      await saveParagraphSummaryForBlock(block, summary, { origin })
+    } else {
+      await saveParagraphSummary(blockId, summary, { origin })
+    }
   }
   const operation: AgentOperation = {
     id: toolCall.id || createOperationId(),
@@ -54,7 +57,7 @@ export async function editSummaryTool(
       { kind: 'summary', paragraphId, access: 'write' },
     ],
     reviewDecision: 'pending',
-    status: 'applied',
+    status: mode === 'apply' ? 'applied' : 'proposed',
     diffTarget: {
       type: 'summary',
       absolutePath: `/summary/${blockId}`,
@@ -72,7 +75,7 @@ export async function editSummaryTool(
   }
 
   return {
-    status: 'applied',
+    status: mode === 'apply' ? 'applied' : 'proposed',
     operation,
   }
 }

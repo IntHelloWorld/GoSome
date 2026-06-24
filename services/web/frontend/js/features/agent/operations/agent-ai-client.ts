@@ -25,6 +25,7 @@ export function openAgentRuntimeSession(
     messages?: AgentTurnMessage[]
     mode?: AgentMode
     contextBudget?: AgentContextBudget
+    reset?: boolean
   }
 ) {
   return postJSON<AgentRuntimeSessionState>(

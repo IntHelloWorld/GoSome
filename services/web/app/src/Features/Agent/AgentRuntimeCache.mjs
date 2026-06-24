@@ -97,6 +97,7 @@ export function openSession({
   mode,
   messages,
   contextBudget,
+  reset,
 }) {
   cleanupExpiredSessions()
   const userId = getUserId(user)
@@ -116,7 +117,11 @@ export function openSession({
   if (mode) {
     state.mode = mode
   }
-  if (Array.isArray(messages) && state.recentMessages.length === 0) {
+  if (reset && Array.isArray(messages)) {
+    state.recentMessages = messages
+    state.currentRunId = undefined
+    state.stateVersion += 1
+  } else if (Array.isArray(messages) && state.recentMessages.length === 0) {
     state.recentMessages = messages
   }
   if (!state.lastUsage && contextBudget) {

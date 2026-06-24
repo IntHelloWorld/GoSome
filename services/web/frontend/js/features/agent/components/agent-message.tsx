@@ -174,6 +174,10 @@ export function AgentMessage({
     return null
   }
 
+  const isRollbackFailure =
+    message.kind === 'error' &&
+    message.content?.startsWith('Rollback failed because') === true
+
   return (
     <div className={`agent-message agent-message--${message.role}`}>
       {message.kind === 'text' && (
@@ -198,7 +202,11 @@ export function AgentMessage({
       )}
 
       {message.kind === 'error' && (
-        <div className="agent-message__error">
+        <div
+          className={`agent-message__error${
+            isRollbackFailure ? ' agent-message__error--rollback-failed' : ''
+          }`}
+        >
           <MaterialIcon type="error" unfilled />
           <AgentMarkdown content={message.content ?? ''} />
         </div>

@@ -698,9 +698,15 @@ describe('SummarizedUpdatesManager', function () {
         )
       })
 
-      describe('different agent turn updates', function () {
-        const firstOrigin = makeAgentTurnOrigin({ turnId: 'turn-1' })
-        const secondOrigin = makeAgentTurnOrigin({ turnId: 'turn-2' })
+      describe('different agent turn updates in the same session', function () {
+        const firstOrigin = makeAgentTurnOrigin({
+          turnId: 'turn-1',
+          runId: 'run-1',
+        })
+        const secondOrigin = makeAgentTurnOrigin({
+          turnId: 'turn-2',
+          runId: 'run-2',
+        })
 
         setupChunks([
           [
@@ -710,7 +716,7 @@ describe('SummarizedUpdatesManager', function () {
         ])
 
         expectSummaries(
-          'should split updates from different agent turns',
+          'should split updates from different agent turns in the same session',
           {},
           [
             makeSummary({
@@ -727,14 +733,84 @@ describe('SummarizedUpdatesManager', function () {
         )
       })
 
+      describe('same agent run with different turn metadata', function () {
+        const firstOrigin = makeAgentTurnOrigin({
+          turnId: 'turn-1',
+          runId: 'run-1',
+        })
+        const secondOrigin = makeAgentTurnOrigin({
+          turnId: 'turn-2',
+          runId: 'run-1',
+        })
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin: firstOrigin }),
+            makeUpdate({ startTs: LATER, v: 2, origin: secondOrigin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should merge updates from the same agent run across turn metadata and time windows',
+          {},
+          [
+            makeSummary({
+              startTs: 0,
+              endTs: LATER + 10,
+              fromV: 1,
+              toV: 3,
+              origin: secondOrigin,
+            }),
+          ]
+        )
+      })
+
+      describe('agent turn fallback metadata', function () {
+        const origin = {
+          kind: 'agent-turn',
+          sessionId: 'session-1',
+          turnId: 'turn-1',
+          timestamp: 1000,
+        }
+
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin }),
+            makeUpdate({ startTs: 10, v: 2, origin }),
+            makeUpdate({ startTs: LATER, v: 3, origin }),
+          ],
+        ])
+
+        expectSummaries(
+          'should merge same-turn fallback metadata only within the ordinary time window',
+          {},
+          [
+            makeSummary({
+              startTs: LATER,
+              fromV: 3,
+              origin,
+            }),
+            makeSummary({
+              startTs: 0,
+              endTs: 20,
+              fromV: 1,
+              toV: 3,
+              origin,
+            }),
+          ]
+        )
+      })
+
       describe('different agent session updates', function () {
         const firstOrigin = makeAgentTurnOrigin({
           sessionId: 'session-1',
           turnId: 'turn-1',
+          runId: 'run-1',
         })
         const secondOrigin = makeAgentTurnOrigin({
           sessionId: 'session-2',
           turnId: 'turn-2',
+          runId: 'run-2',
         })
 
         setupChunks([
@@ -813,9 +889,11 @@ describe('SummarizedUpdatesManager', function () {
       describe('agent rollback updates', function () {
         const firstOrigin = makeAgentRollbackOrigin({
           rollbackOfRunId: 'run-1',
+          runId: 'rollback-run-1',
         })
         const secondOrigin = makeAgentRollbackOrigin({
           rollbackOfRunId: 'run-2',
+          runId: 'rollback-run-2',
         })
 
         setupChunks([
@@ -827,7 +905,7 @@ describe('SummarizedUpdatesManager', function () {
         ])
 
         expectSummaries(
-          'should group rollback updates by the rolled back run',
+          'should group rollback updates by rollback run',
           {},
           [
             makeSummary({

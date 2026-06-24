@@ -254,7 +254,7 @@ function _shouldMergeUpdate(update, summarizedUpdate, labels) {
   const summarizedOrigin = getRawOrigin(summarizedUpdate.meta.origin)
 
   if (isAgentOrigin(updateOrigin) || isAgentOrigin(summarizedOrigin)) {
-    return sameAgentHistoryGroup(updateOrigin, summarizedOrigin)
+    return shouldMergeAgentHistoryGroup(update, summarizedUpdate)
   }
 
   // Split updates on origin
@@ -327,23 +327,43 @@ function getRawOrigin(origin) {
   return origin
 }
 
+function shouldMergeAgentHistoryGroup(update, summarizedUpdate) {
+  const updateOrigin = getRawOrigin(update.meta.origin)
+  const summarizedOrigin = getRawOrigin(summarizedUpdate.meta.origin)
+  const group = sameAgentHistoryGroup(updateOrigin, summarizedOrigin)
+  if (group === 'run') {
+    return true
+  }
+  if (group === 'turn') {
+    return (
+      summarizedUpdate.meta.end_ts - update.meta.start_ts <
+      TIME_BETWEEN_DISTINCT_UPDATES
+    )
+  }
+  return false
+}
+
 function sameAgentHistoryGroup(a, b) {
   if (!a || !b || a.kind !== b.kind) {
-    return false
+    return null
   }
 
   if (a.kind === 'agent-rollback') {
-    return Boolean(a.runId && b.runId && a.runId === b.runId)
+    return a.runId && b.runId && a.runId === b.runId ? 'run' : null
   }
 
-  return Boolean(
-    a.sessionId &&
-      a.turnId &&
-      b.sessionId &&
-      b.turnId &&
-      a.sessionId === b.sessionId &&
-      a.turnId === b.turnId
-  )
+  if (a.runId && b.runId) {
+    return a.runId === b.runId ? 'run' : null
+  }
+
+  return a.sessionId &&
+    a.turnId &&
+    b.sessionId &&
+    b.turnId &&
+    a.sessionId === b.sessionId &&
+    a.turnId === b.turnId
+    ? 'turn'
+    : null
 }
 
 /**

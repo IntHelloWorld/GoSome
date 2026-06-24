@@ -170,6 +170,14 @@ function getAssistantRunFailureReason(messages: AgentChatMessage[]) {
   )
 }
 
+function isAgentRollbackFailureMessage(message: AgentChatMessage) {
+  return (
+    message.role === 'system' &&
+    message.kind === 'error' &&
+    message.content?.startsWith('Rollback failed because') === true
+  )
+}
+
 function AgentEditMessageForm({
   initialValue,
   disabled,
@@ -279,6 +287,8 @@ function AgentMessageRun({
   onCancelEdit,
   onSubmitEdit,
   onFork,
+  canRollback,
+  onRollback,
 }: {
   messages: AgentChatMessage[]
   onReviewOperation: (
@@ -293,6 +303,8 @@ function AgentMessageRun({
   onCancelEdit: () => void
   onSubmitEdit: (content: string) => void
   onFork: (messageId: string) => void
+  canRollback?: boolean
+  onRollback: () => void
 }) {
   const firstMessage = messages[0]
 
@@ -330,9 +342,13 @@ function AgentMessageRun({
 
   const failureReason = getAssistantRunFailureReason(messages)
   const visibleMessages = messages.filter(
-    message => !(message.role === 'system' && message.kind === 'error')
+    message =>
+      !(message.role === 'system' && message.kind === 'error') ||
+      isAgentRollbackFailureMessage(message)
   )
-  const copyContent = getAssistantTurnCopyContent(visibleMessages)
+  const copyContent = getAssistantTurnCopyContent(
+    visibleMessages.filter(message => message.role === 'assistant')
+  )
 
   return (
     <div className="agent-message-run agent-message-run--assistant">
@@ -365,6 +381,23 @@ function AgentMessageRun({
             unfilled
           />
         </OLTooltip>
+        {canRollback && (
+          <OLTooltip
+            id={`agent-rollback-turn-${messages[messages.length - 1].id}`}
+            description="Rollback this turn"
+            overlayProps={{ delay: 250 }}
+          >
+            <OLIconButton
+              onClick={onRollback}
+              variant="link"
+              size="sm"
+              accessibilityLabel="Rollback this turn"
+              className="agent-copy-button"
+              icon="turn_left"
+              unfilled
+            />
+          </OLTooltip>
+        )}
         {failureReason && (
           <OLTooltip
             id={`agent-run-failure-${messages[messages.length - 1].id}`}
@@ -400,10 +433,12 @@ export default function AgentPanel() {
     messages,
     status,
     runtimeSession,
+    latestRollbackableTurnId,
     permissionMode,
     agentMode,
     createNewSession,
     forkSessionThroughMessage,
+    rollbackLatestTurn,
     deleteSession,
     selectSession,
     showSessionList,
@@ -538,6 +573,25 @@ export default function AgentPanel() {
                           confirmLabel: 'Fork',
                           onConfirm: () => {
                             void forkSessionThroughMessage(messageId)
+                          },
+                        })
+                      }}
+                      canRollback={
+                        !busy &&
+                        !!latestRollbackableTurnId &&
+                        messageRun.some(
+                          message =>
+                            message.agentTurnId === latestRollbackableTurnId
+                        )
+                      }
+                      onRollback={() => {
+                        showGenericConfirmModal({
+                          title: 'Rollback this turn',
+                          message:
+                            'This will roll back all changes from the latest Agent turn and delete that turn from this session.',
+                          confirmLabel: 'Rollback',
+                          onConfirm: () => {
+                            void rollbackLatestTurn()
                           },
                         })
                       }}

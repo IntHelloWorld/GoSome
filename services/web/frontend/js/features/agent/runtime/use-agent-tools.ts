@@ -181,7 +181,10 @@ export function useAgentTools(agentMode: AgentMode) {
   )
 
   const createRollbackOrigin = useCallback(
-    (operation: AgentOperation): AgentRollbackOrigin => {
+    (
+      operation: AgentOperation,
+      rollbackRunId = createId('run')
+    ): AgentRollbackOrigin => {
       const origin = operation.origin
       if (!origin) {
         throw new Error('Agent rollback requires an operation origin.')
@@ -191,7 +194,7 @@ export function useAgentTools(agentMode: AgentMode) {
         sessionId: origin.sessionId,
         turnId: origin.turnId,
         rollbackOfRunId: origin.runId,
-        runId: createId('run'),
+        runId: rollbackRunId,
         timestamp: Date.now(),
       }
     },
@@ -321,7 +324,10 @@ export function useAgentTools(agentMode: AgentMode) {
   )
 
   const runToolCall = useCallback(
-    async (toolCall: AgentToolCall) => {
+    async (
+      toolCall: AgentToolCall,
+      options: { preview?: boolean } = {}
+    ) => {
       if (toolCall.name === 'editSummary' && agentMode === 'reader') {
         throw new Error('Reader mode cannot edit Composer summaries.')
       }
@@ -377,16 +383,22 @@ export function useAgentTools(agentMode: AgentMode) {
       if (toolCall.name === 'editSummary') {
         const latestComposerDocument = latestComposerDocumentRef.current
         const origin = requireCurrentTurnOrigin()
-        const result = await editSummaryTool(toolCall, {
-          blocksById: latestComposerDocument.blocks,
-          saveParagraphSummary,
-          saveParagraphSummaryForBlock: saveAgentParagraphSummary,
-          createOperationId: () => createId('op'),
-          origin,
-        })
+        const result = await editSummaryTool(
+          toolCall,
+          {
+            blocksById: latestComposerDocument.blocks,
+            saveParagraphSummary,
+            saveParagraphSummaryForBlock: saveAgentParagraphSummary,
+            createOperationId: () => createId('op'),
+            origin,
+          },
+          options.preview ? 'preview' : 'apply'
+        )
         const operation = result.operation
-        auditLogRef.current = [...auditLogRef.current, operation]
-        recordAppliedOperationForSyncSettlement(operation)
+        if (!options.preview) {
+          auditLogRef.current = [...auditLogRef.current, operation]
+          recordAppliedOperationForSyncSettlement(operation)
+        }
         return { ...result, operation }
       }
 
@@ -576,26 +588,57 @@ export function useAgentTools(agentMode: AgentMode) {
 
   const applyReviewedOperation = useCallback(
     async (operation: AgentOperation) => {
-      if (operation.type !== 'patch-doc' || !operation.rollback) {
+      if (
+        (operation.type !== 'patch-doc' &&
+          operation.type !== 'update-summary') ||
+        !operation.rollback
+      ) {
         throw new Error(`Unsupported reviewed operation: ${operation.type}`)
       }
       if (!operation.origin) {
         throw new Error('Reviewed Agent operation is missing its turn origin.')
       }
 
+      if (operation.type === 'update-summary') {
+        const block = latestComposerDocumentRef.current.blocks[operation.blockId]
+        const rollback = operation.rollback
+        if (!block || rollback.type !== 'update-summary') {
+          throw new Error('Reviewed Agent summary operation is no longer valid.')
+        }
+        if (block.summary.text !== rollback.beforeSummary) {
+          throw new Error(
+            'Summary could not be applied because the summary changed.'
+          )
+        }
+
+        await saveAgentParagraphSummary(block, operation.summary, {
+          origin: operation.origin,
+        })
+        auditLogRef.current = [...auditLogRef.current, operation]
+        recordAppliedOperationForSyncSettlement({
+          ...operation,
+          status: 'applied',
+        })
+        return
+      }
+
+      const rollback = operation.rollback
+      if (rollback.type !== 'patch-doc') {
+        throw new Error('Reviewed Agent patch operation is no longer valid.')
+      }
       const access = await ensureSourceDocumentAccess(
         operation.docId,
         operation.path
       )
-      const index = access.text.indexOf(operation.rollback.beforeText)
+      const index = access.text.indexOf(rollback.beforeText)
       if (index === -1) {
         throw new Error('Patch could not be applied because the document changed.')
       }
 
       const nextText =
         access.text.slice(0, index) +
-        operation.rollback.afterText +
-        access.text.slice(index + operation.rollback.beforeText.length)
+        rollback.afterText +
+        access.text.slice(index + rollback.beforeText.length)
 
       setAutomaticSummaryOrigin(operation.origin)
       try {
@@ -633,13 +676,18 @@ export function useAgentTools(agentMode: AgentMode) {
       projectId,
       recordAppliedOperationForSyncSettlement,
       refreshLatestComposerDocument,
+      saveAgentParagraphSummary,
       setAutomaticSummaryOrigin,
     ]
   )
 
   const rollbackOperation = useCallback(
-    async (operation: AgentOperation, rollback: AgentRollbackOperation) => {
-      const rollbackOrigin = createRollbackOrigin(operation)
+    async (
+      operation: AgentOperation,
+      rollback: AgentRollbackOperation,
+      rollbackRunId?: string
+    ) => {
+      const rollbackOrigin = createRollbackOrigin(operation, rollbackRunId)
       setAutomaticSummaryOrigin(rollbackOrigin)
       try {
         await rollbackOperationTool(

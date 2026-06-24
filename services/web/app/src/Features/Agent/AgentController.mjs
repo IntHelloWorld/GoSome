@@ -51,6 +51,7 @@ const openAgentSessionSchema = agentSessionSchema.extend({
   mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
   messages: z.array(messageSchema).max(MAX_MESSAGES).optional(),
   contextBudget: contextBudgetSchema,
+  reset: z.boolean().optional(),
 })
 
 const runtimeAgentRequestSchema = agentSessionSchema.extend({

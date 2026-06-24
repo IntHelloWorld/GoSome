@@ -139,6 +139,7 @@ export type AgentOperation =
 
 export interface AgentChatMessage {
   id: string
+  agentTurnId?: string
   role: 'user' | 'assistant' | 'system'
   kind: AgentMessageKind
   content?: string
