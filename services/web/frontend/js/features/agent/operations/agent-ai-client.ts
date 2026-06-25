@@ -7,6 +7,7 @@ import type {
   AgentRunTurnResponse,
   AgentStreamEvent,
 } from '../types/agent'
+import { AgentRuntimeError } from '../runtime/agent-errors'
 
 export interface AgentTurnMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
@@ -116,21 +117,39 @@ export async function runAgentTurnStream(
 
   if (!response.ok) {
     let message = response.statusText || `Agent stream failed: ${response.status}`
+    let code: string | undefined
     try {
       const body = await response.json()
       if (typeof body?.error === 'string') {
         message = body.error
       }
+      if (typeof body?.code === 'string') {
+        code = body.code
+      }
     } catch {
       // Keep the HTTP status message when the response is not JSON.
     }
-    throw new Error(
-      message
-    )
+    throw new AgentRuntimeError({
+      errorType:
+        response.status === 429 || response.status >= 500
+          ? 'server_unavailable'
+          : 'agent_stream_http_error',
+      recoverability:
+        response.status === 429 || response.status >= 500
+          ? 'retryable'
+          : 'fatal',
+      message,
+      code,
+      statusCode: response.status,
+    })
   }
 
   if (!response.body) {
-    throw new Error('Agent stream response did not include a body.')
+    throw new AgentRuntimeError({
+      errorType: 'agent_stream_missing_body',
+      recoverability: 'retryable',
+      message: 'Agent stream response did not include a body.',
+    })
   }
 
   const reader = response.body.getReader()

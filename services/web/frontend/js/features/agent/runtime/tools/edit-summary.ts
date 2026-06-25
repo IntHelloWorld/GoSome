@@ -4,6 +4,7 @@ import {
 } from '@/features/composer/types/composer'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { EditSummaryContext } from './types'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 export async function editSummaryTool(
   toolCall: AgentToolCall,
@@ -25,17 +26,26 @@ export async function editSummaryTool(
       : undefined
 
   if (!blockId || summary === undefined) {
-    throw new Error('editSummary requires blockId and summary.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'editSummary requires blockId and summary.'
+    )
   }
 
   const block = blocksById[blockId]
   if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-    throw new Error('editSummary can only update paragraph blocks.')
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      'editSummary can only update paragraph blocks.'
+    )
   }
 
   const paragraphId = getComposerIdentityId(block, 'paragraph')
   if (!paragraphId) {
-    throw new Error('editSummary could not resolve the paragraph identity.')
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      'editSummary could not resolve the paragraph identity.'
+    )
   }
 
   const beforeSummary = block.summary.text

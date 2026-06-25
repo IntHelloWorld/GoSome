@@ -151,33 +151,6 @@ function buildMessageRuns(messages: AgentChatMessage[]) {
   return runs
 }
 
-function getAssistantRunFailureReason(messages: AgentChatMessage[]) {
-  const hasGenericFailureMessage = messages.some(
-    message =>
-      message.role === 'assistant' &&
-      message.kind === 'status' &&
-      message.content?.trim() === 'Agent run failed.'
-  )
-
-  if (!hasGenericFailureMessage) {
-    return ''
-  }
-
-  return (
-    messages
-      .find(message => message.role === 'system' && message.kind === 'error')
-      ?.content?.trim() ?? ''
-  )
-}
-
-function isAgentRollbackFailureMessage(message: AgentChatMessage) {
-  return (
-    message.role === 'system' &&
-    message.kind === 'error' &&
-    message.content?.startsWith('Rollback failed because') === true
-  )
-}
-
 function AgentEditMessageForm({
   initialValue,
   disabled,
@@ -340,12 +313,7 @@ function AgentMessageRun({
     )
   }
 
-  const failureReason = getAssistantRunFailureReason(messages)
-  const visibleMessages = messages.filter(
-    message =>
-      !(message.role === 'system' && message.kind === 'error') ||
-      isAgentRollbackFailureMessage(message)
-  )
+  const visibleMessages = messages
   const copyContent = getAssistantTurnCopyContent(
     visibleMessages.filter(message => message.role === 'assistant')
   )
@@ -398,27 +366,6 @@ function AgentMessageRun({
             />
           </OLTooltip>
         )}
-        {failureReason && (
-          <OLTooltip
-            id={`agent-run-failure-${messages[messages.length - 1].id}`}
-            description={
-              <span className="agent-run-failure-tooltip">
-                {failureReason}
-              </span>
-            }
-            overlayProps={{ delay: 250, placement: 'top' }}
-            tooltipProps={{ className: 'agent-run-failure-tooltip-wrapper' }}
-          >
-            <OLIconButton
-              variant="link"
-              size="sm"
-              accessibilityLabel="Show failure reason"
-              className="agent-message-run-error-button"
-              icon="error"
-              unfilled
-            />
-          </OLTooltip>
-        )}
       </div>
     </div>
   )
@@ -444,7 +391,6 @@ export default function AgentPanel() {
     showSessionList,
     sendMessage,
     editLastUserMessage,
-    retryLastUserMessage,
     cancelRun,
     reviewOperation,
     setPermissionMode,
@@ -457,6 +403,7 @@ export default function AgentPanel() {
 
   const busy =
     status === 'running' ||
+    status === 'cancelling' ||
     status === 'applying' ||
     status === 'waiting_confirmation'
   const lastEditableUserMessage = useMemo(
@@ -466,14 +413,6 @@ export default function AgentPanel() {
         .find(message => message.role === 'user' && message.kind === 'text'),
     [messages]
   )
-  const hasRetryableError = useMemo(
-    () => {
-      const lastMessage = messages[messages.length - 1]
-      return lastMessage?.role === 'system' && lastMessage.kind === 'error'
-    },
-    [messages]
-  )
-
   useEffect(() => {
     if (
       editingMessageId &&
@@ -616,13 +555,9 @@ export default function AgentPanel() {
             ? 'Active in another tab'
             : undefined
         }
-        isRunning={status === 'running'}
+        isRunning={status === 'running' || status === 'cancelling'}
         isWaitingForReview={status === 'waiting_confirmation'}
-        canRetry={hasRetryableError}
         onStop={cancelRun}
-        onRetry={() => {
-          void retryLastUserMessage()
-        }}
         permissionMode={permissionMode}
         agentMode={agentMode}
         contextBudget={runtimeSession?.contextBudget}

@@ -4,6 +4,7 @@ import {
 } from '@/features/composer/types/composer'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { ComposerBlockCommandContext } from './types'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 export async function deleteBlockTool(
   toolCall: AgentToolCall,
@@ -25,16 +26,23 @@ export async function deleteBlockTool(
   const deleteIncludedFile = toolCall.input.deleteIncludedFile === true
 
   if (!blockId || !mode) {
-    throw new Error('deleteBlock requires blockId and mode.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'deleteBlock requires blockId and mode.'
+    )
   }
 
   const block = blocksById[blockId]
   if (!block) {
-    throw new Error('deleteBlock target block was not found.')
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      'deleteBlock target block was not found.'
+    )
   }
 
   if (mode === 'sectionHeader' && !isComposerSectionBlock(block)) {
-    throw new Error(
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
       'deleteBlock sectionHeader mode only supports section blocks.'
     )
   }
@@ -43,7 +51,8 @@ export async function deleteBlockTool(
     deleteIncludedFile &&
     (!isComposerFileBlock(block) || block.identity.kind !== 'include')
   ) {
-    throw new Error(
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
       'deleteBlock deleteIncludedFile only supports include file blocks.'
     )
   }
@@ -66,7 +75,7 @@ export async function deleteBlockTool(
         })
 
   if (!result.ok) {
-    throw new Error(result.error)
+    throw agentFixableError(ERROR_TYPE.INVALID_TOOL_INPUT, result.error)
   }
 
   const deleteProjectFile =

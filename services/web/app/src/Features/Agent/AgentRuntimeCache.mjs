@@ -88,6 +88,56 @@ function publicState(state, clientInstanceId) {
   }
 }
 
+function getToolCallId(message) {
+  return message?.call_id || message?.id
+}
+
+function isToolCallMessage(message) {
+  return (
+    message?.type === 'function_call' ||
+    message?.type === 'apply_patch_call'
+  )
+}
+
+function isToolCallOutputMessage(message) {
+  return (
+    message?.type === 'function_call_output' ||
+    message?.type === 'apply_patch_call_output'
+  )
+}
+
+function pruneUnansweredToolCalls(messages) {
+  const answeredCallIds = new Set()
+  const toolCallIds = new Set()
+
+  for (const message of messages) {
+    if (isToolCallMessage(message)) {
+      const callId = getToolCallId(message)
+      if (callId) {
+        toolCallIds.add(callId)
+      }
+    }
+    if (isToolCallOutputMessage(message)) {
+      const callId = getToolCallId(message)
+      if (callId) {
+        answeredCallIds.add(callId)
+      }
+    }
+  }
+
+  return messages.filter((message) => {
+    if (isToolCallMessage(message)) {
+      const callId = getToolCallId(message)
+      return !!callId && answeredCallIds.has(callId)
+    }
+    if (isToolCallOutputMessage(message)) {
+      const callId = getToolCallId(message)
+      return !!callId && toolCallIds.has(callId)
+    }
+    return true
+  })
+}
+
 export function openSession({
   projectId,
   user,
@@ -228,7 +278,11 @@ export function startRun(state, runId) {
   touch(state)
 }
 
-export function finishRun(state, { messages, usage, mode }) {
+export function finishRun(state, { messages, usage, mode }, runId) {
+  if (runId && state.currentRunId !== runId) {
+    return false
+  }
+
   state.currentRunId = undefined
   if (mode) {
     state.mode = mode
@@ -241,10 +295,20 @@ export function finishRun(state, { messages, usage, mode }) {
   }
   state.stateVersion += 1
   touch(state)
+  return true
 }
 
-export function failRun(state) {
+export function failRun(state, runId) {
+  if (runId && state.currentRunId !== runId) {
+    return
+  }
+
   state.currentRunId = undefined
+  const recentMessages = pruneUnansweredToolCalls(state.recentMessages)
+  if (recentMessages.length !== state.recentMessages.length) {
+    state.recentMessages = recentMessages
+    state.stateVersion += 1
+  }
   touch(state)
 }
 

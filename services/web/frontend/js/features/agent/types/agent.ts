@@ -3,6 +3,7 @@ import type { ComposerInsertBlockKind } from '@/features/composer/types/composer
 export type AgentRunStatus =
   | 'idle'
   | 'running'
+  | 'cancelling'
   | 'waiting_confirmation'
   | 'applying'
   | 'completed'
@@ -274,7 +275,12 @@ export type AgentStreamEvent =
     }
   | (AgentRunTurnResponse & { type: 'done' })
   | { type: 'cancelled' }
-  | { type: 'error'; message: string }
+  | {
+      type: 'error'
+      message: string
+      code?: string
+      recoverability?: 'retryable' | 'agent_fixable' | 'fatal'
+    }
 
 export interface ApplyAgentOperationsResponse {
   applied: Array<{ operationId: string; entityId?: string }>

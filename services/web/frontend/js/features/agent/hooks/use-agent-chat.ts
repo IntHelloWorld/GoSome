@@ -8,6 +8,7 @@ import type {
   AgentRunStatus,
   AgentRuntimeSessionState,
   AgentSession,
+  AgentStreamEvent,
   AgentToolActivity,
   AgentTurnOrigin,
   PaperAgentTool,
@@ -21,6 +22,16 @@ import {
   type AgentTurnMessage,
 } from '../operations/agent-ai-client'
 import { useAgentTools } from '../runtime/use-agent-tools'
+import {
+  AgentRuntimeError,
+  buildAgentRunErrorMessage,
+  buildAgentToolFailureOutput,
+  classifyAgentError,
+  ERROR_TYPE,
+  fatalAgentError,
+  markRetryExhausted,
+  toAgentRuntimeError,
+} from '../runtime/agent-errors'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import {
@@ -34,6 +45,8 @@ import {
 import { createId } from '../utils/create-id'
 
 const MAX_AGENT_STEPS = 8
+const AGENT_RETRY_ATTEMPTS = 3
+const AGENT_RETRY_BASE_DELAY_MS = 600
 const AGENT_CLIENT_INSTANCE_ID_KEY = 'agent-client-instance-id'
 const AGENT_ERROR_PREFIX = '[agent]'
 
@@ -43,6 +56,80 @@ function agentError(message: string, error: unknown) {
 
 function now() {
   return new Date().toISOString()
+}
+
+function sleep(ms: number, signal?: AbortSignal) {
+  if (signal?.aborted) {
+    throw new DOMException('Agent run cancelled.', 'AbortError')
+  }
+
+  let onAbort: (() => void) | null = null
+  return new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(resolve, ms)
+    onAbort = () => {
+      window.clearTimeout(timeout)
+      reject(new DOMException('Agent run cancelled.', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }).finally(() => {
+    if (onAbort) {
+      signal?.removeEventListener('abort', onAbort)
+    }
+  })
+}
+
+async function withRetry<T>(
+  run: () => Promise<T>,
+  options: {
+    attempts?: number
+    signal?: AbortSignal
+    shouldRetry?: (error: unknown) => boolean
+  } = {}
+) {
+  const attempts = Math.max(1, options.attempts ?? AGENT_RETRY_ATTEMPTS)
+  let lastError: unknown
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await run()
+    } catch (error) {
+      if (options.signal?.aborted) {
+        throw new DOMException('Agent run cancelled.', 'AbortError')
+      }
+
+      lastError = error
+      const info = classifyAgentError(error)
+      if (
+        info.recoverability !== 'retryable' ||
+        options.shouldRetry?.(error) === false
+      ) {
+        throw toAgentRuntimeError(error)
+      }
+
+      if (attempt === attempts - 1) {
+        throw markRetryExhausted(error)
+      }
+
+      await sleep(AGENT_RETRY_BASE_DELAY_MS * 2 ** attempt, options.signal)
+    }
+  }
+
+  throw markRetryExhausted(lastError)
+}
+
+function isRetrySafeTool(toolName: PaperAgentTool) {
+  return toolName === 'readSource' || toolName === 'searchSource'
+}
+
+function getPatchFailureSuggestion(errorType: string) {
+  if (
+    errorType === 'patch_context_missing' ||
+    errorType === 'patch_ambiguous' ||
+    errorType === 'invalid_patch'
+  ) {
+    return 'Read the target source again with numbered=true, then produce a smaller patch with current surrounding context.'
+  }
+  return undefined
 }
 
 function toToolMessage(
@@ -701,6 +788,7 @@ export function useAgentChat() {
         reset: true,
       })
       setRuntimeSessionState(runtimeState)
+      return runtimeState
     },
     [agentMode, context.projectId, setRuntimeSessionState]
   )
@@ -850,7 +938,12 @@ export function useAgentChat() {
       options: { historyMessages?: AgentChatMessage[] } = {}
     ) => {
       const trimmed = content.trim()
-      if (!trimmed || status === 'running' || status === 'applying') {
+      if (
+        !trimmed ||
+        status === 'running' ||
+        status === 'cancelling' ||
+        status === 'applying'
+      ) {
         return
       }
 
@@ -941,6 +1034,7 @@ export function useAgentChat() {
                 let streamedMessageId: string | null = null
                 let streamedPhase: StreamedTurnResponse['phase'] = undefined
                 let suppressStreamedText = false
+                let hasStreamedOutput = false
                 const toolStatusMessageIds = new Map<string, string>()
                 let doneResponse: StreamedTurnResponse | null = null
 
@@ -1006,100 +1100,118 @@ export function useAgentChat() {
                   ])
                 }
 
-                await runAgentTurnStream(
-                  context.projectId,
-                  {
-                    sessionId,
-                    clientInstanceId: clientInstanceIdRef.current as string,
-                    stateVersion: runtimeSessionRef.current?.stateVersion,
-                    messages: nextMessages,
-                    mode: agentMode,
-                    aiConfig: {
-                      model: aiConfig.model,
-                      baseUrl: aiConfig.baseUrl,
-                      apiKey: aiConfig.apiKey ?? undefined,
-                    },
-                  },
-                  async (event) => {
-                    if (event.type === 'text_delta') {
-                      if (suppressStreamedText) {
-                        return
-                      }
-                      const phase = event.phase ?? streamedPhase ?? 'commentary'
-                      await appendStreamedText(phase, event.delta)
+                const handleStreamEvent = async (event: AgentStreamEvent) => {
+                  if (event.type === 'text_delta') {
+                    hasStreamedOutput = true
+                    if (suppressStreamedText) {
                       return
                     }
+                    const phase = event.phase ?? streamedPhase ?? 'commentary'
+                    await appendStreamedText(phase, event.delta)
+                    return
+                  }
 
-                    if (event.type === 'tool_call') {
-                      streamedToolCalls.push({
-                        id: event.id,
-                        name: event.name,
-                        input: event.input,
-                      })
-                      await appendToolStatusMessage({
-                        id: event.id,
-                        name: event.name,
-                        input: event.input,
-                        status: 'running',
-                      })
-                      return
+                  if (event.type === 'tool_call') {
+                    hasStreamedOutput = true
+                    streamedToolCalls.push({
+                      id: event.id,
+                      name: event.name,
+                      input: event.input,
+                    })
+                    await appendToolStatusMessage({
+                      id: event.id,
+                      name: event.name,
+                      input: event.input,
+                      status: 'running',
+                    })
+                    return
+                  }
+
+                  if (event.type === 'apply_patch_call') {
+                    hasStreamedOutput = true
+                    if (permissionMode === 'interactive') {
+                      suppressStreamedText = true
                     }
+                    streamedApplyPatchCalls.push({
+                      id: event.id,
+                      type: 'apply_patch_call',
+                      operation: event.operation,
+                    })
+                    await appendToolStatusMessage({
+                      id: event.id,
+                      name: 'apply_patch',
+                      input: {
+                        path: event.operation.path,
+                      },
+                      status: 'running',
+                    })
+                    return
+                  }
 
-                    if (event.type === 'apply_patch_call') {
-                      if (permissionMode === 'interactive') {
-                        suppressStreamedText = true
-                      }
-                      streamedApplyPatchCalls.push({
-                        id: event.id,
-                        type: 'apply_patch_call',
-                        operation: event.operation,
-                      })
-                      await appendToolStatusMessage({
-                        id: event.id,
-                        name: 'apply_patch',
-                        input: {
-                          path: event.operation.path,
-                        },
-                        status: 'running',
-                      })
-                      return
-                    }
-
-                    if (event.type === 'done') {
-                      doneResponse = event
-                      if (event.stateVersion) {
-                        if (event.contextBudget) {
-                          await updateSessionContextBudget(
-                            sessionId,
-                            event.contextBudget
-                          )
-                        }
-                        setRuntimeSessionState({
+                  if (event.type === 'done') {
+                    hasStreamedOutput = true
+                    doneResponse = event
+                    if (event.stateVersion) {
+                      if (event.contextBudget) {
+                        await updateSessionContextBudget(
                           sessionId,
-                          stateVersion: event.stateVersion,
-                          ownerClientId:
-                            runtimeSessionRef.current?.ownerClientId,
-                          isOwner: runtimeSessionRef.current?.isOwner ?? true,
-                          contextBudget:
-                            event.contextBudget ??
-                            runtimeSessionRef.current?.contextBudget,
-                        })
+                          event.contextBudget
+                        )
                       }
-                      return
+                      setRuntimeSessionState({
+                        sessionId,
+                        stateVersion: event.stateVersion,
+                        ownerClientId:
+                          runtimeSessionRef.current?.ownerClientId,
+                        isOwner: runtimeSessionRef.current?.isOwner ?? true,
+                        contextBudget:
+                          event.contextBudget ??
+                          runtimeSessionRef.current?.contextBudget,
+                      })
                     }
+                    return
+                  }
 
-                    if (event.type === 'error') {
-                      throw new Error(event.message)
-                    }
+                  if (event.type === 'error') {
+                    throw new AgentRuntimeError({
+                      errorType: event.code ?? 'agent_stream_error',
+                      recoverability: event.recoverability ?? 'retryable',
+                      message: event.message,
+                      code: event.code,
+                    })
+                  }
 
-                    if (event.type === 'cancelled') {
-                      throw new DOMException(
-                        'Agent run cancelled.',
-                        'AbortError'
-                      )
-                    }
-                  },
-                  abortController.signal
+                  if (event.type === 'cancelled') {
+                    throw new DOMException(
+                      'Agent run cancelled.',
+                      'AbortError'
+                    )
+                  }
+                }
+
+                await withRetry(
+                  () =>
+                    runAgentTurnStream(
+                      context.projectId,
+                      {
+                        sessionId,
+                        clientInstanceId: clientInstanceIdRef.current as string,
+                        stateVersion: runtimeSessionRef.current?.stateVersion,
+                        messages: nextMessages,
+                        mode: agentMode,
+                        aiConfig: {
+                          model: aiConfig.model,
+                          baseUrl: aiConfig.baseUrl,
+                          apiKey: aiConfig.apiKey ?? undefined,
+                        },
+                      },
+                      handleStreamEvent,
+                      abortController.signal
+                    ),
+                  {
+                    signal: abortController.signal,
+                    shouldRetry: () => !hasStreamedOutput,
+                  }
                 )
 
                 return {
@@ -1181,13 +1293,19 @@ export function useAgentChat() {
               )
               let result
               try {
-                result = await tools.runToolCall(toolCall, {
-                  preview:
-                    permissionMode === 'interactive' &&
-                    toolCall.name === 'editSummary',
-                })
+                const runToolCall = () =>
+                  tools.runToolCall(toolCall, {
+                    preview:
+                      permissionMode === 'interactive' &&
+                      toolCall.name === 'editSummary',
+                  })
+                result = isRetrySafeTool(toolCall.name)
+                  ? await withRetry(runToolCall, {
+                      signal: abortController.signal,
+                    })
+                  : await runToolCall()
               } catch (error) {
-                stepHadFailedToolResult = true
+                const info = classifyAgentError(error)
                 agentError('tool call failed', error)
                 await updateSessionMessage(
                   sessionId,
@@ -1202,13 +1320,19 @@ export function useAgentChat() {
                   }),
                   { persist: false }
                 )
+                if (
+                  info.recoverability === 'fatal' ||
+                  info.recoverability === 'retry_exhausted' ||
+                  info.recoverability === 'retryable'
+                ) {
+                  throw toAgentRuntimeError(error)
+                }
+                stepHadFailedToolResult = true
                 nextMessages.push(
                   toToolMessage(toolCall.name, toolCall.id, {
-                    status: 'failed',
-                    output:
-                      error instanceof Error
-                        ? error.message
-                        : 'Tool could not be applied.',
+                    ...buildAgentToolFailureOutput(error, {
+                      toolName: toolCall.name,
+                    }),
                   })
                 )
                 continue
@@ -1310,7 +1434,7 @@ export function useAgentChat() {
                   )
                 }
               } catch (error) {
-                stepHadFailedToolResult = true
+                const info = classifyAgentError(error)
                 await updateSessionMessage(
                   sessionId,
                   statusMessageId,
@@ -1318,18 +1442,26 @@ export function useAgentChat() {
                     ...message,
                     toolActivities: completeToolActivity(
                       message.toolActivities,
-                      patchCall.id
+                      patchCall.id,
+                      'failed'
                     ),
                   }),
                   { persist: false }
                 )
+                if (
+                  info.recoverability === 'fatal' ||
+                  info.recoverability === 'retry_exhausted' ||
+                  info.recoverability === 'retryable'
+                ) {
+                  throw toAgentRuntimeError(error)
+                }
+                stepHadFailedToolResult = true
                 nextMessages.push(
                   toToolMessage('apply_patch', patchCall.id, {
-                    status: 'failed',
-                    output:
-                      error instanceof Error
-                        ? error.message
-                        : 'Patch could not be applied.',
+                    ...buildAgentToolFailureOutput(error, {
+                      path: patchCall.operation.path,
+                      suggestion: getPatchFailureSuggestion(info.errorType),
+                    }),
                   })
                 )
               }
@@ -1409,16 +1541,17 @@ export function useAgentChat() {
                       await appendSessionMessages(sessionId, [
                         createTurnMessage({
                           id: createId('msg'),
-                          role: 'assistant',
-                          kind: 'status',
-                          content:
-                            aborted
-                              ? 'Agent run cancelled.'
-                              : 'Agent run failed.',
+                          role: 'system',
+                          kind: 'error',
+                          content: buildAgentRunErrorMessage(error),
                           createdAt: now(),
                         }),
                       ])
                       await flushSessionMessages(sessionId)
+                      await resetRuntimeSessionFromMessages(
+                        sessionId,
+                        messagesBySessionRef.current[sessionId] ?? []
+                      )
                       setPendingOperations(appliedOperations)
                       setStatus(aborted ? 'cancelled' : 'error')
                       abortControllerRef.current = null
@@ -1467,7 +1600,10 @@ export function useAgentChat() {
             }
           }
 
-          throw new Error('Agent stopped after reaching the step limit.')
+          throw fatalAgentError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'Agent stopped after reaching the step limit.'
+          )
         }
 
         await runLoop(0)
@@ -1478,13 +1614,17 @@ export function useAgentChat() {
           await appendSessionMessages(sessionId, [
             createTurnMessage({
               id: createId('msg'),
-              role: 'assistant',
-              kind: 'status',
-              content: 'Agent run cancelled.',
+              role: 'system',
+              kind: 'error',
+              content: buildAgentRunErrorMessage(error),
               createdAt: now(),
             }),
           ])
           await flushSessionMessages(sessionId)
+          await resetRuntimeSessionFromMessages(
+            sessionId,
+            messagesBySessionRef.current[sessionId] ?? []
+          )
           setPendingOperations([])
           setStatus('cancelled')
           return
@@ -1494,24 +1634,17 @@ export function useAgentChat() {
         await appendSessionMessages(sessionId, [
           createTurnMessage({
             id: createId('msg'),
-            role: 'assistant',
-            kind: 'status',
-            content: 'Agent run failed.',
-            createdAt: now(),
-          }),
-        ])
-
-        await appendSessionMessages(sessionId, [
-          createTurnMessage({
-            id: createId('msg'),
             role: 'system',
             kind: 'error',
-            content:
-              error instanceof Error ? error.message : 'Agent run failed.',
+            content: buildAgentRunErrorMessage(error),
             createdAt: now(),
           }),
         ])
         await flushSessionMessages(sessionId)
+        await resetRuntimeSessionFromMessages(
+          sessionId,
+          messagesBySessionRef.current[sessionId] ?? []
+        )
         setPendingOperations(appliedOperations)
         setStatus('error')
       } finally {
@@ -1532,6 +1665,7 @@ export function useAgentChat() {
       status,
       tools,
       replaceSessionMessages,
+      resetRuntimeSessionFromMessages,
       settleSessionRunningToolActivities,
       updateSessionContextBudget,
       updateSessionMessage,
@@ -1543,6 +1677,7 @@ export function useAgentChat() {
       if (
         !currentSessionId ||
         status === 'running' ||
+        status === 'cancelling' ||
         status === 'applying' ||
         status === 'waiting_confirmation'
       ) {
@@ -1569,39 +1704,6 @@ export function useAgentChat() {
     },
     [currentSessionId, sendMessage, status]
   )
-
-  const retryLastUserMessage = useCallback(async () => {
-    if (
-      !currentSessionId ||
-      status === 'running' ||
-      status === 'applying' ||
-      status === 'waiting_confirmation'
-    ) {
-      return
-    }
-
-    const sessionMessages = messagesBySessionRef.current[currentSessionId] ?? []
-    let lastUserMessageIndex = -1
-    for (let index = sessionMessages.length - 1; index >= 0; index -= 1) {
-      const message = sessionMessages[index]
-      if (message.role === 'user' && message.kind === 'text') {
-        lastUserMessageIndex = index
-        break
-      }
-    }
-    if (lastUserMessageIndex === -1) {
-      return
-    }
-
-    const content = sessionMessages[lastUserMessageIndex].content?.trim()
-    if (!content) {
-      return
-    }
-
-    await sendMessage(content, {
-      historyMessages: sessionMessages.slice(0, lastUserMessageIndex),
-    })
-  }, [currentSessionId, sendMessage, status])
 
   const reviewOperation = useCallback(
     async (operationId: string, reviewDecision: 'approved' | 'rejected') => {
@@ -1760,6 +1862,7 @@ export function useAgentChat() {
       !currentSessionId ||
       !latestRollbackableTurnId ||
       status === 'running' ||
+      status === 'cancelling' ||
       status === 'applying' ||
       status === 'waiting_confirmation'
     ) {
@@ -1831,9 +1934,11 @@ export function useAgentChat() {
       return
     }
 
-    abortControllerRef.current?.abort()
-    setStatus('cancelled')
-    setPendingOperations([])
+    if (abortControllerRef.current) {
+      setStatus('cancelling')
+      setPendingOperations([])
+      abortControllerRef.current.abort()
+    }
   }, [currentSessionId])
 
   return {
@@ -1858,7 +1963,6 @@ export function useAgentChat() {
     showSessionList,
     sendMessage,
     editLastUserMessage,
-    retryLastUserMessage,
     cancelRun,
     reviewOperation,
   }

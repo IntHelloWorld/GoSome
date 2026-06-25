@@ -1,3 +1,5 @@
+import { agentFixableError, ERROR_TYPE } from './agent-errors'
+
 export interface ParsedPatch {
   oldText: string
   newText: string
@@ -41,7 +43,10 @@ function getLineOffset(text: string, lineNumber: number) {
       if (line === lineNumber - 1) {
         return text.length
       }
-      throw new Error('Patch insertion line is outside the current document.')
+      throw agentFixableError(
+        ERROR_TYPE.INVALID_PATCH,
+        'Patch insertion line is outside the current document.'
+      )
     }
     offset = nextLineBreak + 1
   }
@@ -136,7 +141,10 @@ export function applyUnifiedPatchToText(
 ): AppliedPatch {
   const hunks = parseUnifiedPatchHunks(diff)
   if (!hunks.length) {
-    throw new Error('Patch does not contain any changes.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_PATCH,
+      'Patch does not contain any changes.'
+    )
   }
 
   let nextText = text
@@ -152,7 +160,8 @@ export function applyUnifiedPatchToText(
       if (hunk.oldStart !== undefined) {
         const lineIndex = getLineOffset(nextText, hunk.oldStart + delta)
         if (!textMatchesAt(nextText, lineIndex, hunk.oldText)) {
-          throw new Error(
+          throw agentFixableError(
+            ERROR_TYPE.PATCH_CONTEXT_MISSING,
             'Patch context was not found at the specified line in the current document.'
           )
         }
@@ -161,18 +170,27 @@ export function applyUnifiedPatchToText(
         index = nextText.indexOf(hunk.oldText)
       }
       if (index === -1) {
-        throw new Error('Patch context was not found in the current document.')
+        throw agentFixableError(
+          ERROR_TYPE.PATCH_CONTEXT_MISSING,
+          'Patch context was not found in the current document.'
+        )
       }
 
       if (
         hunk.oldStart === undefined &&
         nextText.indexOf(hunk.oldText, index + 1) !== -1
       ) {
-        throw new Error('Patch context is ambiguous in the current document.')
+        throw agentFixableError(
+          ERROR_TYPE.PATCH_AMBIGUOUS,
+          'Patch context is ambiguous in the current document.'
+        )
       }
     } else {
       if (hunk.oldStart === undefined) {
-        throw new Error('Patch insertion does not include a line location.')
+        throw agentFixableError(
+          ERROR_TYPE.INVALID_PATCH,
+          'Patch insertion does not include a line location.'
+        )
       }
       index =
         hunk.oldCount === 0

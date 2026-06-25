@@ -7,6 +7,7 @@ import {
 import { getComposerIncludePath } from '@/features/composer/utils/composer-include-path'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { ComposerBlockCommandContext } from './types'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 const INSERTABLE_BLOCK_TYPES = new Set<ComposerInsertBlockKind>([
   COMPOSER_BLOCK_TYPE.PARAGRAPH,
@@ -52,35 +53,49 @@ export async function insertBlockTool(
       : ''
 
   if (!targetBlockId || !position) {
-    throw new Error('insertBlock requires targetBlockId and position.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'insertBlock requires targetBlockId and position.'
+    )
   }
 
   if (
     typeof blockType !== 'string' ||
     !INSERTABLE_BLOCK_TYPES.has(blockType as ComposerInsertBlockKind)
   ) {
-    throw new Error(
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
       'insertBlock only supports paragraph, section, subsection, subsubsection, and include blocks.'
     )
   }
 
   if (!content) {
-    throw new Error('insertBlock requires content.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'insertBlock requires content.'
+    )
   }
 
   const targetBlock = blocksById[targetBlockId]
   if (!targetBlock) {
-    throw new Error('insertBlock target block was not found.')
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      'insertBlock target block was not found.'
+    )
   }
 
   if (blockType === 'include' && !content.toLowerCase().endsWith('.tex')) {
-    throw new Error('insertBlock include content must be a .tex path.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'insertBlock include content must be a .tex path.'
+    )
   }
 
   const includeDoc =
     blockType === 'include' ? resolveDocByPath(content) : null
   if (blockType === 'include' && !includeDoc) {
-    throw new Error(
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
       'insertBlock include content must be an existing project .tex path.'
     )
   }
@@ -88,7 +103,10 @@ export async function insertBlockTool(
   const hostDocId =
     blockType === 'include' ? getInsertHostDocId(targetBlock) : null
   if (includeDoc && includeDoc.docId === hostDocId) {
-    throw new Error('insertBlock cannot include the target host document.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'insertBlock cannot include the target host document.'
+    )
   }
 
   if (
@@ -100,7 +118,10 @@ export async function insertBlockTool(
         block.docId === includeDoc.docId
     )
   ) {
-    throw new Error('insertBlock cannot include a document that is already included.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'insertBlock cannot include a document that is already included.'
+    )
   }
 
   const hostPath = hostDocId ? sourceDocuments[hostDocId]?.path : null
@@ -122,7 +143,7 @@ export async function insertBlockTool(
   })
 
   if (!result.ok) {
-    throw new Error(result.error)
+    throw agentFixableError(ERROR_TYPE.INVALID_TOOL_INPUT, result.error)
   }
 
   const operation: AgentOperation = {

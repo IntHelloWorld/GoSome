@@ -3,6 +3,7 @@ import type {
   AgentRollbackOrigin,
 } from '../../types/agent'
 import type { RollbackContext } from './types'
+import { ERROR_TYPE, fatalAgentError } from '../agent-errors'
 
 export async function rollbackOperationTool(
   rollback: AgentRollbackOperation,
@@ -14,7 +15,8 @@ export async function rollbackOperationTool(
   if (rollback.type === 'update-summary') {
     const block = blocksById[rollback.blockId]
     if (!block || block.summary.text !== rollback.afterSummary) {
-      throw new Error(
+      throw fatalAgentError(
+        ERROR_TYPE.ROLLBACK_CONFLICT,
         'Rollback failed because the summary changed after the agent edit.'
       )
     }
@@ -27,7 +29,10 @@ export async function rollbackOperationTool(
   const access = await ensureSourceDocumentAccess(rollback.docId, rollback.path)
   const index = access.text.indexOf(rollback.afterText)
   if (index === -1) {
-    throw new Error('Rollback failed because the source changed after the patch.')
+    throw fatalAgentError(
+      ERROR_TYPE.ROLLBACK_CONFLICT,
+      'Rollback failed because the source changed after the patch.'
+    )
   }
   const nextText =
     access.text.slice(0, index) +

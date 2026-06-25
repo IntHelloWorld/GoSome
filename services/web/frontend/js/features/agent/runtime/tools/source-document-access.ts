@@ -8,6 +8,7 @@ import type {
   SourceDocumentAccessContext,
 } from './types'
 import type { AgentOperationOrigin } from '../../types/agent'
+import { ERROR_TYPE, fatalAgentError, retryableAgentError } from '../agent-errors'
 
 async function awaitSavedOpenDocumentOps(
   context: SourceDocumentAccessContext,
@@ -27,7 +28,10 @@ async function awaitSavedOpenDocumentOps(
   }
 
   if (timedOut) {
-    throw new Error('Timed out waiting for the source document edit to save.')
+    throw retryableAgentError(
+      ERROR_TYPE.DOCUMENT_SAVE_TIMEOUT,
+      'Timed out waiting for the source document edit to save.'
+    )
   }
 }
 
@@ -67,14 +71,20 @@ export async function ensureSourceDocumentAccess(
       ? currentDocument
       : openDocs.getDocument(docId)
   if (!document) {
-    throw new Error('Unable to open the source document in the background.')
+    throw fatalAgentError(
+      ERROR_TYPE.BACKGROUND_DOCUMENT_OPEN_FAILED,
+      'Unable to open the source document in the background.'
+    )
   }
 
   await joinDocument(document)
   const snapshot = document.getSnapshot()
   const version = document.getVersion()
   if (snapshot === undefined || version === undefined) {
-    throw new Error('The source document snapshot is not available.')
+    throw fatalAgentError(
+      ERROR_TYPE.DOCUMENT_SNAPSHOT_UNAVAILABLE,
+      'The source document snapshot is not available.'
+    )
   }
 
   return {
@@ -86,7 +96,10 @@ export async function ensureSourceDocumentAccess(
       const latestText = document.getSnapshot()
       const latestVersion = document.getVersion()
       if (latestText === undefined || latestVersion === undefined) {
-        throw new Error('The source document snapshot is not available.')
+        throw fatalAgentError(
+          ERROR_TYPE.DOCUMENT_SNAPSHOT_UNAVAILABLE,
+          'The source document snapshot is not available.'
+        )
       }
       return {
         text: latestText,

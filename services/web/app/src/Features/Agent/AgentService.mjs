@@ -205,12 +205,15 @@ function normalizeToolOutputText(value) {
 function normalizeToolMessage(message) {
   if (message.toolName === 'apply_patch') {
     const parsed = parseJsonText(message.content)
+    const status = normalizeToolOutputStatus(parsed.status)
     return {
       type: 'apply_patch_call_output',
       call_id: message.toolCallId,
-      status: normalizeToolOutputStatus(parsed.status),
+      status,
       output: normalizeToolOutputText(
-        parsed.output ?? parsed.operation ?? parsed
+        status === 'failed'
+          ? parsed
+          : parsed.operation ?? parsed.output ?? parsed
       ),
     }
   }

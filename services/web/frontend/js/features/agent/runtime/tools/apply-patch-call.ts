@@ -9,6 +9,7 @@ import {
   getLineNumberAtOffset,
   normalizePath,
 } from './source-utils'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 type PatchApplicationMode = 'apply' | 'preview'
 
@@ -69,7 +70,10 @@ export async function applyPatchCallTool(
     context
   const resolved = resolveDocByPath(call.operation.path)
   if (!resolved) {
-    throw new Error(`No source document found for ${call.operation.path}.`)
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      `No source document found for ${call.operation.path}.`
+    )
   }
 
   const access = await ensureSourceDocumentAccess(resolved.docId, resolved.path)

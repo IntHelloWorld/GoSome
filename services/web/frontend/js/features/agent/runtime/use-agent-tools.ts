@@ -40,6 +40,11 @@ import { searchSourceTool } from './tools/search-source'
 import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './tools/source-document-access'
 import { createId, normalizePath } from './tools/source-utils'
 import { normalizeWriterInsertedParagraphs } from './tools/normalize-writer-paragraphs'
+import {
+  agentFixableError,
+  ERROR_TYPE,
+  fatalAgentError,
+} from './agent-errors'
 
 export function useAgentTools(agentMode: AgentMode) {
   const { projectId, projectSnapshot } = useProjectContext()
@@ -164,7 +169,10 @@ export function useAgentTools(agentMode: AgentMode) {
   const requireCurrentTurnOrigin = useCallback(() => {
     const origin = currentTurnOriginRef.current
     if (!origin) {
-      throw new Error('Agent turn origin is not initialized.')
+      throw fatalAgentError(
+        ERROR_TYPE.AGENT_STATE_CONFLICT,
+        'Agent turn origin is not initialized.'
+      )
     }
     return origin
   }, [])
@@ -187,7 +195,10 @@ export function useAgentTools(agentMode: AgentMode) {
     ): AgentRollbackOrigin => {
       const origin = operation.origin
       if (!origin) {
-        throw new Error('Agent rollback requires an operation origin.')
+        throw fatalAgentError(
+          ERROR_TYPE.AGENT_STATE_CONFLICT,
+          'Agent rollback requires an operation origin.'
+        )
       }
       return {
         kind: 'agent-rollback',
@@ -279,7 +290,10 @@ export function useAgentTools(agentMode: AgentMode) {
       options?: { origin?: AgentOperationOrigin }
     ) => {
       if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-        throw new Error('Only paragraph summaries can be edited in Writer.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only paragraph summaries can be edited in Writer.'
+        )
       }
 
       await saveParagraphSummaryForBlock(block, nextSummary, options)
@@ -329,22 +343,34 @@ export function useAgentTools(agentMode: AgentMode) {
       options: { preview?: boolean } = {}
     ) => {
       if (toolCall.name === 'editSummary' && agentMode === 'reader') {
-        throw new Error('Reader mode cannot edit Composer summaries.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Reader mode cannot edit Composer summaries.'
+        )
       }
 
       if (
         (toolCall.name === 'insertBlock' || toolCall.name === 'deleteBlock') &&
         agentMode !== 'composer'
       ) {
-        throw new Error('Only Composer mode can insert or delete Composer blocks.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only Composer mode can insert or delete Composer blocks.'
+        )
       }
 
       if (toolCall.name === 'createDoc' && agentMode === 'reader') {
-        throw new Error('Reader mode cannot create project files.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Reader mode cannot create project files.'
+        )
       }
 
       if (toolCall.name === 'deleteDoc' && agentMode !== 'writer') {
-        throw new Error('Only Writer mode can delete project files.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only Writer mode can delete project files.'
+        )
       }
 
       if (toolCall.name === 'readSource') {
@@ -361,7 +387,10 @@ export function useAgentTools(agentMode: AgentMode) {
         const latestComposerDocument = latestComposerDocumentRef.current
         const query = String(toolCall.input.query ?? '')
         if (!query.trim()) {
-          throw new Error('searchSource requires query.')
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'searchSource requires query.'
+          )
         }
         return await searchSourceTool(
           query,
@@ -405,7 +434,10 @@ export function useAgentTools(agentMode: AgentMode) {
       if (toolCall.name === 'createDoc') {
         const latestFileTreeData = fileTreeDataRef.current
         if (!latestFileTreeData) {
-          throw new Error('File tree is not ready.')
+          throw fatalAgentError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'File tree is not ready.'
+          )
         }
         const result = await createDocTool(toolCall, {
           projectId,
@@ -446,7 +478,10 @@ export function useAgentTools(agentMode: AgentMode) {
       if (toolCall.name === 'deleteDoc') {
         const latestFileTreeData = fileTreeDataRef.current
         if (!latestFileTreeData) {
-          throw new Error('File tree is not ready.')
+          throw fatalAgentError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'File tree is not ready.'
+          )
         }
         const result = await deleteDocTool(toolCall, {
           projectId,
@@ -509,7 +544,10 @@ export function useAgentTools(agentMode: AgentMode) {
         return { ...result, operation }
       }
 
-      throw new Error(`Unsupported tool: ${toolCall.name}`)
+      throw agentFixableError(
+        ERROR_TYPE.INVALID_TOOL_INPUT,
+        `Unsupported tool: ${toolCall.name}`
+      )
     },
     [
       addCurrentTurnOrigin,
@@ -535,7 +573,10 @@ export function useAgentTools(agentMode: AgentMode) {
       options: { preview?: boolean } = {}
     ): Promise<AgentOperation> => {
       if (agentMode !== 'writer') {
-        throw new Error('Only Writer mode can edit LaTeX source.')
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only Writer mode can edit LaTeX source.'
+        )
       }
 
       const operation = await applyPatchCallTool(
@@ -593,20 +634,30 @@ export function useAgentTools(agentMode: AgentMode) {
           operation.type !== 'update-summary') ||
         !operation.rollback
       ) {
-        throw new Error(`Unsupported reviewed operation: ${operation.type}`)
+        throw fatalAgentError(
+          ERROR_TYPE.REVIEW_CONFLICT,
+          `Unsupported reviewed operation: ${operation.type}`
+        )
       }
       if (!operation.origin) {
-        throw new Error('Reviewed Agent operation is missing its turn origin.')
+        throw fatalAgentError(
+          ERROR_TYPE.REVIEW_CONFLICT,
+          'Reviewed Agent operation is missing its turn origin.'
+        )
       }
 
       if (operation.type === 'update-summary') {
         const block = latestComposerDocumentRef.current.blocks[operation.blockId]
         const rollback = operation.rollback
         if (!block || rollback.type !== 'update-summary') {
-          throw new Error('Reviewed Agent summary operation is no longer valid.')
+          throw fatalAgentError(
+            ERROR_TYPE.REVIEW_CONFLICT,
+            'Reviewed Agent summary operation is no longer valid.'
+          )
         }
         if (block.summary.text !== rollback.beforeSummary) {
-          throw new Error(
+          throw fatalAgentError(
+            ERROR_TYPE.REVIEW_CONFLICT,
             'Summary could not be applied because the summary changed.'
           )
         }
@@ -624,7 +675,10 @@ export function useAgentTools(agentMode: AgentMode) {
 
       const rollback = operation.rollback
       if (rollback.type !== 'patch-doc') {
-        throw new Error('Reviewed Agent patch operation is no longer valid.')
+        throw fatalAgentError(
+          ERROR_TYPE.REVIEW_CONFLICT,
+          'Reviewed Agent patch operation is no longer valid.'
+        )
       }
       const access = await ensureSourceDocumentAccess(
         operation.docId,
@@ -632,7 +686,10 @@ export function useAgentTools(agentMode: AgentMode) {
       )
       const index = access.text.indexOf(rollback.beforeText)
       if (index === -1) {
-        throw new Error('Patch could not be applied because the document changed.')
+        throw fatalAgentError(
+          ERROR_TYPE.REVIEW_CONFLICT,
+          'Patch could not be applied because the document changed.'
+        )
       }
 
       const nextText =

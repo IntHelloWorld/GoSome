@@ -84,6 +84,61 @@ function getUserVisibleAiErrorMessage(error) {
   return 'Failed to run agent turn.'
 }
 
+function getErrorStatusCode(error) {
+  if (typeof error?.status === 'number') {
+    return error.status
+  }
+  if (typeof error?.statusCode === 'number') {
+    return error.statusCode
+  }
+  if (typeof error?.response?.status === 'number') {
+    return error.response.status
+  }
+  return undefined
+}
+
+function getAiStreamErrorEvent(error) {
+  if (isAiConfigurationError(error)) {
+    return {
+      type: 'error',
+      message: error.message,
+      code: 'AI_CONFIGURATION_ERROR',
+      recoverability: 'fatal',
+    }
+  }
+
+  const status = getErrorStatusCode(error)
+  if (status === 429 || status >= 500) {
+    return {
+      type: 'error',
+      message: getUserVisibleAiErrorMessage(error),
+      code: status === 429 ? 'AI_RATE_LIMITED' : 'AI_UPSTREAM_UNAVAILABLE',
+      recoverability: 'retryable',
+    }
+  }
+
+  const message = getUserVisibleAiErrorMessage(error)
+  if (
+    /network|timeout|timed out|fetch|socket|connection|econnreset|etimedout/i.test(
+      message
+    )
+  ) {
+    return {
+      type: 'error',
+      message,
+      code: 'AI_TEMPORARY_IO_FAILURE',
+      recoverability: 'retryable',
+    }
+  }
+
+  return {
+    type: 'error',
+    message,
+    code: 'AI_TURN_FAILED',
+    recoverability: 'fatal',
+  }
+}
+
 function getRuntimeErrorStatus(error) {
   if (!(error instanceof Error)) {
     return 500
@@ -202,13 +257,10 @@ async function runAgentTurnStream(req, res) {
       writeStreamEvent(res, { type: 'cancelled' })
     } else if (isAiConfigurationError(error)) {
       logger.warn({ err: error }, 'Agent AI streaming configuration is invalid')
-      writeStreamEvent(res, { type: 'error', message: error.message })
+      writeStreamEvent(res, getAiStreamErrorEvent(error))
     } else {
       logger.error({ err: error }, 'Failed to stream agent AI turn')
-      writeStreamEvent(res, {
-        type: 'error',
-        message: getUserVisibleAiErrorMessage(error),
-      })
+      writeStreamEvent(res, getAiStreamErrorEvent(error))
     }
   } finally {
     if (!res.writableEnded && !res.destroyed) {
@@ -274,6 +326,7 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       'Agent runtime stream request closed'
     )
     abortController.abort()
+    AgentRuntimeCache.failRun(runtimeState, runId)
   })
 
   res.status(200)
@@ -294,6 +347,11 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       abortSignal: abortController.signal,
       emit: (event) => writeStreamEvent(res, event),
     })
+    if (abortController.signal.aborted) {
+      AgentRuntimeCache.failRun(runtimeState, runId)
+      writeStreamEvent(res, { type: 'cancelled' })
+      return
+    }
     logger.info(
       {
         projectId: req.params.project_id,
@@ -319,11 +377,19 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       ? response.outputItems
       : assistantMessages
     const { outputItems: _outputItems, ...publicResponse } = response
-    AgentRuntimeCache.finishRun(runtimeState, {
-      messages: [...data.messages, ...responseOutputItems],
-      usage: response.contextBudget,
-      mode: data.mode,
-    })
+    const finished = AgentRuntimeCache.finishRun(
+      runtimeState,
+      {
+        messages: [...data.messages, ...responseOutputItems],
+        usage: response.contextBudget,
+        mode: data.mode,
+      },
+      runId
+    )
+    if (!finished) {
+      writeStreamEvent(res, { type: 'cancelled' })
+      return
+    }
     writeStreamEvent(res, {
       type: 'done',
       ...publicResponse,
@@ -339,18 +405,15 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       'Agent runtime stream done event written'
     )
   } catch (error) {
-    AgentRuntimeCache.failRun(runtimeState)
+    AgentRuntimeCache.failRun(runtimeState, runId)
     if (abortController.signal.aborted) {
       writeStreamEvent(res, { type: 'cancelled' })
     } else if (isAiConfigurationError(error)) {
       logger.warn({ err: error }, 'Agent AI streaming configuration is invalid')
-      writeStreamEvent(res, { type: 'error', message: error.message })
+      writeStreamEvent(res, getAiStreamErrorEvent(error))
     } else {
       logger.error({ err: error }, 'Failed to stream runtime agent AI turn')
-      writeStreamEvent(res, {
-        type: 'error',
-        message: getUserVisibleAiErrorMessage(error),
-      })
+      writeStreamEvent(res, getAiStreamErrorEvent(error))
     }
   } finally {
     if (!res.writableEnded && !res.destroyed) {

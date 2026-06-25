@@ -386,10 +386,8 @@ export function AgentInput({
   disabled,
   isRunning,
   isWaitingForReview,
-  canRetry,
   statusHint,
   onStop,
-  onRetry,
   permissionMode,
   agentMode,
   contextBudget,
@@ -400,10 +398,8 @@ export function AgentInput({
   disabled?: boolean
   isRunning?: boolean
   isWaitingForReview?: boolean
-  canRetry?: boolean
   statusHint?: string
   onStop?: () => void
-  onRetry?: () => void
   permissionMode: AgentPermissionMode
   agentMode: AgentMode
   contextBudget?: AgentContextBudget
@@ -578,10 +574,6 @@ export function AgentInput({
       onStop?.()
       return
     }
-    if (canRetry) {
-      onRetry?.()
-      return
-    }
     submitValue()
   }
 
@@ -595,10 +587,6 @@ export function AgentInput({
     }
 
     event.preventDefault()
-    if (canRetry && !value.trim()) {
-      onRetry?.()
-      return
-    }
     submitValue()
   }
 
@@ -676,40 +664,33 @@ export function AgentInput({
         <OLButton
           variant="primary"
           size="sm"
-          type={
-            isRunning || isWaitingForReview || canRetry ? 'button' : 'submit'
-          }
+          type={isRunning || isWaitingForReview ? 'button' : 'submit'}
           disabled={
             isWaitingForReview
               ? true
               : isRunning
                 ? false
-                : disabled || (!canRetry && !value.trim())
+                : disabled || !value.trim()
           }
           leadingIcon={
             isWaitingForReview
               ? 'priority_high'
               : isRunning
                 ? 'stop'
-                : canRetry
-                  ? 'refresh'
-                  : 'arrow_upward'
+                : 'arrow_upward'
           }
           className={classnames('agent-input__send', {
             'agent-input__send--stop': isRunning,
             'agent-input__send--review': isWaitingForReview,
-            'agent-input__send--retry': canRetry,
           })}
           aria-label={
             isWaitingForReview
               ? 'Review required'
               : isRunning
                 ? 'Stop agent'
-                : canRetry
-                  ? 'Retry agent'
-                  : 'Send message'
+                : 'Send message'
           }
-          onClick={isRunning ? onStop : canRetry ? onRetry : undefined}
+          onClick={isRunning ? onStop : undefined}
         />
       </div>
     </form>

@@ -11,6 +11,7 @@ import type {
 } from '../../types/agent'
 import type { CreateDocContext } from './types'
 import { normalizePath } from './source-utils'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 interface CreatedFolder {
   path: string
@@ -22,7 +23,10 @@ function getPathParts(path: string) {
   const normalizedPath = normalizePath(path).trim()
   const parts = normalizedPath.split('/').filter(Boolean)
   if (parts.length === 0) {
-    throw new Error('createDoc requires a file path.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'createDoc requires a file path.'
+    )
   }
   return {
     path: parts.join('/'),
@@ -33,7 +37,10 @@ function getPathParts(path: string) {
 
 function assertCleanFolderName(name: string) {
   if (!isCleanFilename(name)) {
-    throw new Error(`createDoc requires a valid folder name: ${name}`)
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      `createDoc requires a valid folder name: ${name}`
+    )
   }
 }
 
@@ -44,7 +51,10 @@ function assertNameAvailableInFolder(folder: Folder, name: string, path: string)
     folder.folders.find(entity => entity.name === name)
 
   if (existing) {
-    throw new Error(`createDoc target already exists: ${path}`)
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      `createDoc target already exists: ${path}`
+    )
   }
 }
 
@@ -74,7 +84,8 @@ async function resolveOrCreateParentFolder(
       parent.fileRefs.find(entity => entity.name === name)
 
     if (blockingEntity) {
-      throw new Error(
+      throw agentFixableError(
+        ERROR_TYPE.INVALID_TOOL_INPUT,
         `createDoc path segment is not a folder: ${pathParts.join('/')}`
       )
     }
@@ -111,7 +122,10 @@ export async function createDocTool(
   const resolvedPath = getPathParts(path)
 
   if (!isCleanFilename(resolvedPath.name)) {
-    throw new Error('createDoc requires a valid file name.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'createDoc requires a valid file name.'
+    )
   }
 
   const { parent, createdFolders } = await resolveOrCreateParentFolder(
@@ -126,7 +140,10 @@ export async function createDocTool(
     parent._id === fileTreeData._id &&
     isBlockedFilename(resolvedPath.name)
   ) {
-    throw new Error('createDoc cannot create a blocked root-level file name.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'createDoc cannot create a blocked root-level file name.'
+    )
   }
 
   const parentFolderId = parent._id

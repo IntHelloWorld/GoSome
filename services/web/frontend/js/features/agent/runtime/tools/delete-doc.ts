@@ -3,6 +3,7 @@ import { findEntityByPath } from '@/features/file-tree/util/path'
 import type { AgentOperation, AgentToolCall } from '../../types/agent'
 import type { DeleteDocContext } from './types'
 import { normalizePath } from './source-utils'
+import { agentFixableError, ERROR_TYPE } from '../agent-errors'
 
 function normalizeOptionalString(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
@@ -15,17 +16,26 @@ function resolveDeleteTarget(
   const path = normalizeOptionalString(toolCall.input.path)
 
   if (!path) {
-    throw new Error('deleteDoc requires path.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'deleteDoc requires path.'
+    )
   }
 
   const normalizedPath = normalizePath(path)
   if (!normalizedPath.endsWith('.tex')) {
-    throw new Error('deleteDoc path must be a .tex file.')
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'deleteDoc path must be a .tex file.'
+    )
   }
 
   const match = findEntityByPath(context.fileTreeData, normalizedPath)
   if (match?.type !== 'doc') {
-    throw new Error(`deleteDoc target is not a project document: ${path}`)
+    throw agentFixableError(
+      ERROR_TYPE.TARGET_NOT_FOUND,
+      `deleteDoc target is not a project document: ${path}`
+    )
   }
 
   return {

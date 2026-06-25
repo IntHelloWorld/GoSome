@@ -1,6 +1,7 @@
 import type { AnyOperation } from '../../../../../../types/change'
 import type { BackgroundDocument } from './types'
 import type { AgentOperationOrigin } from '../../types/agent'
+import { ERROR_TYPE, fatalAgentError } from '../agent-errors'
 export { createId } from '../../utils/create-id'
 
 export function normalizePath(path: string) {
@@ -74,7 +75,10 @@ export function dispatchFullTextReplacement(
 ) {
   const snapshot = document.getSnapshot()
   if (snapshot === undefined) {
-    throw new Error('The source document snapshot is not available.')
+    throw fatalAgentError(
+      ERROR_TYPE.DOCUMENT_SNAPSHOT_UNAVAILABLE,
+      'The source document snapshot is not available.'
+    )
   }
 
   const ops = buildReplaceOp(snapshot, nextText)

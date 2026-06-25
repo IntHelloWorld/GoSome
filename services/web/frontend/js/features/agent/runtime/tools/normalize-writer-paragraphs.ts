@@ -15,6 +15,7 @@ import {
 import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
 import type { AgentOperation } from '../../types/agent'
 import type { EnsureSourceDocumentAccess } from './types'
+import { ERROR_TYPE, fatalAgentError } from '../agent-errors'
 
 interface ComposerSourceOpsResult {
   ok: true
@@ -234,7 +235,10 @@ export async function normalizeWriterInsertedParagraphs(
     return []
   }
   if (!operation.origin) {
-    throw new Error('Agent paragraph normalization requires a turn origin.')
+    throw fatalAgentError(
+      ERROR_TYPE.AGENT_STATE_CONFLICT,
+      'Agent paragraph normalization requires a turn origin.'
+    )
   }
 
   const access = await context.ensureSourceDocumentAccess(
