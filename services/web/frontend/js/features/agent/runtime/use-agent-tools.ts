@@ -40,6 +40,7 @@ import { searchSourceTool } from './tools/search-source'
 import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './tools/source-document-access'
 import { createId, normalizePath } from './tools/source-utils'
 import { normalizeWriterInsertedParagraphs } from './tools/normalize-writer-paragraphs'
+import { loadAgentSkill } from '../skills/skill-registry'
 import {
   agentFixableError,
   ERROR_TYPE,
@@ -342,6 +343,25 @@ export function useAgentTools(agentMode: AgentMode) {
       toolCall: AgentToolCall,
       options: { preview?: boolean } = {}
     ) => {
+      if (toolCall.name === 'loadSkill') {
+        const name = String(toolCall.input.name ?? '').trim()
+        if (!name) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'loadSkill requires name.'
+          )
+        }
+
+        try {
+          return loadAgentSkill(name)
+        } catch (error) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            error instanceof Error ? error.message : `Unknown Agent skill: ${name}`
+          )
+        }
+      }
+
       if (toolCall.name === 'editSummary' && agentMode === 'reader') {
         throw agentFixableError(
           ERROR_TYPE.MODE_NOT_ALLOWED,

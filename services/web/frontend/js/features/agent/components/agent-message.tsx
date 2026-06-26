@@ -20,6 +20,12 @@ function formatInputList(value: unknown) {
 }
 
 function getToolActivityLabel(activity: AgentToolActivity) {
+  if (activity.name === 'loadSkill') {
+    const name =
+      typeof activity.input?.name === 'string' ? activity.input.name.trim() : ''
+    return name ? `Loading ${name} skill` : 'Loading skill'
+  }
+
   if (activity.name === 'readSource') {
     const path =
       typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''

@@ -3,6 +3,16 @@ const { merge } = require('webpack-merge')
 const base = require('./webpack.config.dev')
 
 module.exports = merge(base, {
+  module: {
+    rules: [
+      {
+        test: /\.md$/,
+        resourceQuery: /raw/,
+        type: 'asset/source',
+      },
+    ],
+  },
+
   devServer: {
     allowedHosts: 'all',
     devMiddleware: {

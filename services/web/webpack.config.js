@@ -185,6 +185,11 @@ module.exports = {
         },
       },
       {
+        test: /\.md$/,
+        resourceQuery: /raw/,
+        type: 'asset/source',
+      },
+      {
         // Pass Sass files through sass-loader/css-loader/mini-css-extract-
         // plugin (note: run in reverse order)
         test: /\.s[ac]ss$/,

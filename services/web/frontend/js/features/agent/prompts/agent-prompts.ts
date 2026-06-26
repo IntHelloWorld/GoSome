@@ -4,8 +4,10 @@ import {
   AGENT_BASE_PROMPT,
   AGENT_MODE_PROMPTS,
   AGENT_RESPONSE_FORMAT_PROMPT,
+  AGENT_SKILL_PROMPT,
   AGENT_TOOL_PROMPTS,
 } from './agent-prompt-constants'
+import { getAvailableAgentSkills } from '../skills/skill-registry'
 
 type AgentBlock = AgentContext['composerOutline'][number]
 
@@ -155,11 +157,32 @@ function buildComposerSkeletonXml(context: AgentContext) {
   return lines.join('\n')
 }
 
+function buildAvailableSkillsXml() {
+  const skills = getAvailableAgentSkills()
+  const lines = ['<skills>']
+
+  for (const skill of skills) {
+    lines.push(
+      `<skill ${formatAttributes({
+        name: skill.name,
+        description: skill.description,
+        path: skill.path,
+      })} />`
+    )
+  }
+
+  lines.push('</skills>')
+  return lines.join('\n')
+}
+
 export function buildAgentSystemPrompt(context: AgentContext, mode: AgentMode) {
   return [
     AGENT_BASE_PROMPT,
     AGENT_MODE_PROMPTS[mode],
     AGENT_TOOL_PROMPTS[mode],
+    AGENT_SKILL_PROMPT,
+    'Available skills:',
+    buildAvailableSkillsXml(),
     AGENT_RESPONSE_FORMAT_PROMPT,
     'Project skeleton XML:',
     buildComposerSkeletonXml(context),

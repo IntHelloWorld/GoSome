@@ -45,11 +45,13 @@ Preserve LaTeX structure, labels, citations, formatting conventions, and nearby 
 Final answers must distinguish source edits from summary edits. Claim the source changed only after an apply_patch call completed successfully.
 ${AGENT_TOOL_FAILURE_PROMPT}`
 
-export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource.
+export const AGENT_READER_TOOL_PROMPT = `Available explicit tools: loadSkill, readSource, searchSource.
+loadSkill input: { "name": "<skill name>" }. Use exact names from Available skills.
 readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; section and file reads include full block contents. Source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific discussion.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.`
 
-export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary, createDoc, insertBlock, deleteBlock.
+export const AGENT_COMPOSER_TOOL_PROMPT = `Available explicit tools: loadSkill, readSource, searchSource, editSummary, createDoc, insertBlock, deleteBlock.
+loadSkill input: { "name": "<skill name>" }. Use exact names from Available skills.
 readSource input: { "blockIds": ["para1", "sec1", "file1"] }. Use blockId values exactly as shown in the Project skeleton XML; section and file reads include full block contents. Source-backed blockIds match marker IDs, and top-level file blockIds use file:<docId>. Add "numbered": true only when you need numberedSource for line-specific work.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
 editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.
@@ -57,7 +59,8 @@ createDoc input: { "path": "new-section.tex", "content": "initial LaTeX source" 
 insertBlock input: { "targetBlockId": "para1", "position": "after", "blockType": "paragraph", "content": "summary or section title" }. blockType must be paragraph, section, subsection, subsubsection, or include. Paragraph content becomes the Composer summary; its source body starts empty. Include content must be an existing project .tex path and cannot be the target host document. The output includes insertedBlockId; use that exact ID for follow-up edits to the new block.
 deleteBlock input: { "blockId": "para1", "mode": "block" }, { "blockId": "sec1", "mode": "sectionHeader" }, { "blockId": "file:docId", "mode": "block" }, or { "blockId": "includeMarkerId", "mode": "block", "deleteIncludedFile": true }. Use sectionHeader only for section/subsection/subsubsection blocks when the user asks to keep the section body. For top-level file blocks, block mode deletes the project file. For include file blocks, block mode deletes only the include command unless deleteIncludedFile is true; set deleteIncludedFile only when the user explicitly asks to delete the corresponding project file too.`
 
-export const AGENT_WRITER_TOOL_PROMPT = `Available explicit tools: readSource, searchSource, editSummary, createDoc, deleteDoc, apply_patch.
+export const AGENT_WRITER_TOOL_PROMPT = `Available explicit tools: loadSkill, readSource, searchSource, editSummary, createDoc, deleteDoc, apply_patch.
+loadSkill input: { "name": "<skill name>" }. Use exact names from Available skills.
 readSource input: { "path": "sections/method.tex" }. Use a project .tex path. Add "numbered": true only when you need numberedSource for line-specific work.
 searchSource input: { "query": "JavaScript RegExp", "maxResults": 20 }. Use JavaScript RegExp syntax; no inline flags like (?s). Results: Path | Block | Line | Text.
 editSummary input: { "blockId": "para1", "summary": "new summary" }. Use only for paragraph blocks.
@@ -73,6 +76,8 @@ If apply_patch returns status "failed", use errorType, message, and suggestion f
 
 export const AGENT_RESPONSE_FORMAT_PROMPT = `Use assistant item phase "commentary" only for brief user-visible progress updates before tool calls. Use assistant item phase "final_answer" only for the completed answer after no more tools are needed.
 Write progress updates and final answers as direct user-facing text. Do not wrap them in JSON.`
+
+export const AGENT_SKILL_PROMPT = `Available skills are listed by name, description, and internal path only. When the user explicitly mentions $skill-name, call loadSkill with that skill name without the $ prefix before using it. For implicit requests, decide whether the task matches a skill description; if it does, call loadSkill before following that skill. Do not act on details from a skill before loadSkill returns its instructions. If no skill matches, continue with your base paper-writing ability.`
 
 export const AGENT_MODE_PROMPTS: Record<AgentMode, string> = {
   reader: AGENT_READER_MODE_PROMPT,

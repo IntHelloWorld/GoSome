@@ -34,6 +34,7 @@ export type AgentRollbackOrigin = {
 export type AgentOperationOrigin = AgentTurnOrigin | AgentRollbackOrigin
 
 export type PaperAgentTool =
+  | 'loadSkill'
   | 'readSource'
   | 'searchSource'
   | 'editSummary'

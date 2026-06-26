@@ -6,6 +6,20 @@ import { buildContextBudget } from './AgentContextBudget.mjs'
 const paperAgentTools = [
   {
     type: 'function',
+    name: 'loadSkill',
+    description:
+      'Load full instructions for an available built-in Agent skill by exact name before using that skill.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: { type: 'string', minLength: 1 },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    type: 'function',
     name: 'readSource',
     description:
       'Read exact LaTeX source covered by Composer block IDs from the project skeleton. Section and file block reads include the full block contents. Source-backed block IDs match marker IDs like para1/sec1/file1; top-level file block IDs are file:<docId>.',
@@ -147,8 +161,9 @@ const paperAgentTools = [
 ]
 
 const agentModeTools = {
-  reader: new Set(['readSource', 'searchSource']),
+  reader: new Set(['loadSkill', 'readSource', 'searchSource']),
   composer: new Set([
+    'loadSkill',
     'readSource',
     'searchSource',
     'editSummary',
@@ -157,6 +172,7 @@ const agentModeTools = {
     'deleteBlock',
   ]),
   writer: new Set([
+    'loadSkill',
     'readSource',
     'searchSource',
     'editSummary',
