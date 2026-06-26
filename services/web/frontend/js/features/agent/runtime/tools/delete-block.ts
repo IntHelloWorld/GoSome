@@ -18,17 +18,22 @@ export async function deleteBlockTool(
   } = context
   const blockId =
     typeof toolCall.input.blockId === 'string' ? toolCall.input.blockId : ''
-  const mode =
-    toolCall.input.mode === 'block' ||
-    toolCall.input.mode === 'sectionHeader'
-      ? toolCall.input.mode
-      : null
+  const explicitBlockMode = toolCall.input.mode === 'block'
+  const hasInvalidMode =
+    toolCall.input.mode !== undefined && toolCall.input.mode !== 'block'
   const deleteIncludedFile = toolCall.input.deleteIncludedFile === true
 
-  if (!blockId || !mode) {
+  if (!blockId) {
     throw agentFixableError(
       ERROR_TYPE.INVALID_TOOL_INPUT,
-      'deleteBlock requires blockId and mode.'
+      'deleteBlock requires blockId.'
+    )
+  }
+
+  if (hasInvalidMode) {
+    throw agentFixableError(
+      ERROR_TYPE.INVALID_TOOL_INPUT,
+      'deleteBlock mode only supports block for explicit whole-block deletion.'
     )
   }
 
@@ -40,10 +45,14 @@ export async function deleteBlockTool(
     )
   }
 
-  if (mode === 'sectionHeader' && !isComposerSectionBlock(block)) {
+  if (
+    isComposerFileBlock(block) &&
+    block.identity.kind === 'file' &&
+    !explicitBlockMode
+  ) {
     throw agentFixableError(
       ERROR_TYPE.INVALID_TOOL_INPUT,
-      'deleteBlock sectionHeader mode only supports section blocks.'
+      'deleteBlock requires mode=block to delete a top-level project file.'
     )
   }
 
@@ -56,6 +65,11 @@ export async function deleteBlockTool(
       'deleteBlock deleteIncludedFile only supports include file blocks.'
     )
   }
+
+  const mode =
+    !explicitBlockMode && isComposerSectionBlock(block)
+      ? 'sectionHeader'
+      : 'block'
 
   const result =
     mode === 'sectionHeader'

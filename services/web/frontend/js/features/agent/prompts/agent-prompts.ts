@@ -5,7 +5,6 @@ import {
   AGENT_MODE_PROMPTS,
   AGENT_RESPONSE_FORMAT_PROMPT,
   AGENT_SKILL_PROMPT,
-  AGENT_TOOL_PROMPTS,
 } from './agent-prompt-constants'
 import { getAvailableAgentSkills } from '../skills/skill-registry'
 
@@ -179,7 +178,6 @@ export function buildAgentSystemPrompt(context: AgentContext, mode: AgentMode) {
   return [
     AGENT_BASE_PROMPT,
     AGENT_MODE_PROMPTS[mode],
-    AGENT_TOOL_PROMPTS[mode],
     AGENT_SKILL_PROMPT,
     'Available skills:',
     buildAvailableSkillsXml(),

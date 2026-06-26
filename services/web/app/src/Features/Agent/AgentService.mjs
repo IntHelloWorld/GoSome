@@ -145,16 +145,16 @@ const paperAgentTools = [
     type: 'function',
     name: 'deleteBlock',
     description:
-      'Delete a Composer block by block ID. Composer mode only. mode=block deletes the whole block using Composer source semantics. For top-level file blocks, mode=block deletes the project file. mode=sectionHeader removes only a section/subsection/subsubsection header and keeps its body. For include file blocks, mode=block deletes only the include command by default; set deleteIncludedFile=true only when the user explicitly wants the included project file deleted too.',
+      'Delete a Composer block by block ID. Composer mode only. By default, delete the smallest safe scope: section/subsection/subsubsection targets remove only the section header and keep the body, include file blocks delete only the include command, and leaf blocks delete only that block. Set mode=block when you should delete the whole block subtree or a top-level project file. Set deleteIncludedFile=true when you should delete the included project file too.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         blockId: { type: 'string', minLength: 1 },
-        mode: { type: 'string', enum: ['block', 'sectionHeader'] },
+        mode: { type: 'string', enum: ['block'] },
         deleteIncludedFile: { type: 'boolean' },
       },
-      required: ['blockId', 'mode'],
+      required: ['blockId'],
     },
   },
   { type: 'apply_patch' },
