@@ -24,6 +24,7 @@
   "a_new_version_of_the_rolling_texlive_build_released": "A new version of the Rolling TeX Live build has been released.",
   "about": "About",
   "agent_web_search": "Search",
+  "agent_auto_compile": "Auto Compile",
   "about_to_archive_projects": "You are about to archive the following projects:",
   "about_to_delete_cert": "You are about to delete the following certificate:",
   "about_to_delete_projects": "You are about to delete the following projects:",

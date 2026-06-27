@@ -21,6 +21,10 @@ interface AgentAiConfig {
   model?: string
 }
 
+interface AgentRuntimeOptions {
+  autoCompileEnabled?: boolean
+}
+
 export function openAgentRuntimeSession(
   projectId: string,
   body: {
@@ -95,6 +99,7 @@ export async function runAgentTurnStream(
         messages: AgentTurnMessage[]
         mode?: AgentMode
         aiConfig?: AgentAiConfig
+        runtimeOptions?: AgentRuntimeOptions
       }
     | {
         sessionId: string
@@ -103,6 +108,7 @@ export async function runAgentTurnStream(
         messages: AgentTurnMessage[]
         mode?: AgentMode
         aiConfig?: AgentAiConfig
+        runtimeOptions?: AgentRuntimeOptions
       },
   onEvent: (event: AgentStreamEvent) => void | Promise<void>,
   signal?: AbortSignal

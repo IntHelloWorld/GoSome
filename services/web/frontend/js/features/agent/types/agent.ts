@@ -42,6 +42,7 @@ export type PaperAgentTool =
   | 'deleteBlock'
   | 'createDoc'
   | 'deleteDoc'
+  | 'compileLatex'
 
 export type AgentMessageKind =
   | 'text'
@@ -54,6 +55,22 @@ export interface AgentToolActivity {
   name: PaperAgentTool | 'apply_patch'
   input?: Record<string, unknown>
   status: 'running' | 'completed' | 'failed'
+}
+
+export interface AgentCompileResult {
+  status: string
+  pdfGenerated: boolean
+  errorCount: number
+  warningCount: number
+  typesettingCount: number
+  entries: Array<{
+    level: string
+    file?: string
+    line?: number
+    column?: number
+    message: string
+  }>
+  stoppedOnFirstError: boolean
 }
 
 export type AgentOperationResource =
@@ -148,6 +165,7 @@ export interface AgentChatMessage {
   phase?: 'commentary' | 'final_answer'
   toolActivities?: AgentToolActivity[]
   operations?: AgentOperation[]
+  compileResult?: AgentCompileResult
   createdAt: string
 }
 

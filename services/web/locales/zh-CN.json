@@ -24,6 +24,7 @@
   "a_new_reference_was_added_to_file_from_provider": "从 __provider__ 向 <0>__filePath__</0> 添加了新的参考文献",
   "about": "关于",
   "agent_web_search": "搜索",
+  "agent_auto_compile": "自动编译",
   "about_error_assist": "关于错误辅助助理",
   "about_to_archive_projects": "您将要归档以下项目：",
   "about_to_delete_cert": "您将要删除以下证书：",

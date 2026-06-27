@@ -39,7 +39,7 @@ import { useFeatureFlag } from '@/shared/context/split-test-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { getJSON } from '@/infrastructure/fetch-json'
-import { CompileResponseData } from '../../../../types/compile'
+import { CompileOptions, CompileResponseData } from '../../../../types/compile'
 import {
   PdfScrollPosition,
   usePdfScrollPosition,
@@ -62,6 +62,19 @@ import {
 
 type PdfFile = Record<string, any>
 
+type CompileLogEntries = {
+  all: LogEntry[]
+  errors: LogEntry[]
+  warnings: LogEntry[]
+  typesetting: LogEntry[]
+}
+
+export type AgentCompileResult = {
+  status?: string
+  data?: CompileResponseData
+  logEntries: CompileLogEntries
+}
+
 export type CompileContext = {
   autoCompile: boolean
   clearingCache: boolean
@@ -76,12 +89,7 @@ export type CompileContext = {
   hasShortCompileTimeout: boolean
   highlights?: HighlightData[]
   isProjectOwner: boolean
-  logEntries?: {
-    all: LogEntry[]
-    errors: LogEntry[]
-    warnings: LogEntry[]
-    typesetting: LogEntry[]
-  }
+  logEntries?: CompileLogEntries
   logEntryAnnotations?: Record<string, Annotation[]>
   outputFilesArchive?: string
   pdfDownloadUrl?: string
@@ -121,6 +129,9 @@ export type CompileContext = {
   recompileFromScratch: () => void
   setCompiling: (value: boolean) => void
   startCompile: (options?: any) => Promise<void>
+  runCompileForAgent: (
+    options?: Pick<CompileOptions, 'stopOnFirstError'>
+  ) => Promise<AgentCompileResult>
   stopCompile: () => void
   setChangedAt: (value: any) => void
   clearCache: () => void
@@ -134,6 +145,24 @@ export type CompileContext = {
 export const LocalCompileContext = createContext<CompileContext | undefined>(
   undefined
 )
+
+function emptyLogEntries(): CompileLogEntries {
+  return {
+    all: [],
+    errors: [],
+    warnings: [],
+    typesetting: [],
+  }
+}
+
+function hasLogEntries(logEntries: CompileLogEntries | undefined) {
+  return Boolean(
+    logEntries &&
+      (logEntries.errors.length > 0 ||
+        logEntries.warnings.length > 0 ||
+        logEntries.typesetting.length > 0)
+  )
+}
 
 export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
   children,
@@ -296,15 +325,22 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
 
   const cleanupCompileResult = useCallback(() => {
     setPdfFile(undefined)
-    setLogEntries(undefined)
-    setLogEntryAnnotations({})
-  }, [setPdfFile, setLogEntries, setLogEntryAnnotations])
+  }, [setPdfFile])
 
   const compilingRef = useRef(false)
+  const latestNonEmptyLogEntriesRef = useRef<CompileLogEntries | undefined>(
+    undefined
+  )
 
   useEffect(() => {
     compilingRef.current = compiling
   }, [compiling])
+
+  useEffect(() => {
+    if (hasLogEntries(logEntries)) {
+      latestNonEmptyLogEntriesRef.current = logEntries
+    }
+  }, [logEntries])
 
   const _buildLogEntryAnnotations = useCallback(
     (entries: LogEntry[]) =>
@@ -517,17 +553,31 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
 
         // handle log files
         // asynchronous (TODO: cancel on new compile?)
-        setLogEntryAnnotations(undefined)
-        setLogEntries(undefined)
-        setRawLog(undefined)
+        if (data.status === 'success') {
+          setLogEntryAnnotations(undefined)
+          setLogEntries(undefined)
+          setRawLog(undefined)
+        }
 
         handleLogFiles(outputFiles, data, abortController.signal).then(
           (result: Record<string, any>) => {
-            setRawLog(result.log)
-            setLogEntries(result.logEntries)
-            setLogEntryAnnotations(
-              buildLogEntryAnnotationsRef.current(result.logEntries.all)
-            )
+            const nextLogEntries = result.logEntries as CompileLogEntries
+            if (result.log) {
+              setRawLog(result.log)
+            }
+            if (
+              data.status === 'success' ||
+              result.log ||
+              hasLogEntries(nextLogEntries)
+            ) {
+              if (hasLogEntries(nextLogEntries)) {
+                latestNonEmptyLogEntriesRef.current = nextLogEntries
+              }
+              setLogEntries(nextLogEntries)
+              setLogEntryAnnotations(
+                buildLogEntryAnnotationsRef.current(nextLogEntries.all)
+              )
+            }
 
             // sample compile stats for real users
             if (!alphaProgram) {
@@ -700,9 +750,52 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
   const startCompile = useCallback(
     (options: any) => {
       setCompiledOnce(true)
-      return compiler.compile(options)
+      return compiler.compile(options).then(() => undefined)
     },
     [compiler, setCompiledOnce]
+  )
+
+  const runCompileForAgent = useCallback(
+    async (
+      options: Pick<CompileOptions, 'stopOnFirstError'> = {}
+    ): Promise<AgentCompileResult> => {
+      if (compilingRef.current) {
+        return {
+          status: 'compile-in-progress',
+          data: undefined,
+          logEntries: latestNonEmptyLogEntriesRef.current ?? emptyLogEntries(),
+        }
+      }
+
+      setCompiledOnce(true)
+      const fallbackLogEntries = latestNonEmptyLogEntriesRef.current
+      const compileData = await compiler.compile(options)
+      if (!compileData?.outputFiles) {
+        return {
+          status: compileData?.status ?? 'error',
+          data: compileData,
+          logEntries: fallbackLogEntries ?? emptyLogEntries(),
+        }
+      }
+
+      const outputFiles = new Map()
+      for (const outputFile of compileData.outputFiles) {
+        outputFiles.set(outputFile.path, { ...outputFile })
+      }
+
+      const result = await handleLogFiles(outputFiles, compileData, signal)
+      if (hasLogEntries(result.logEntries)) {
+        latestNonEmptyLogEntriesRef.current = result.logEntries
+      }
+      return {
+        status: compileData.status,
+        data: compileData,
+        logEntries: hasLogEntries(result.logEntries)
+          ? result.logEntries
+          : (fallbackLogEntries ?? emptyLogEntries()),
+      }
+    },
+    [compiler, signal, setCompiledOnce]
   )
 
   // stop a compile manually
@@ -779,6 +872,7 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
       position,
       rawLog,
       recompileFromScratch,
+      runCompileForAgent,
       setAnimateCompileDropdownArrow,
       setAutoCompile,
       setCompiling,
@@ -835,6 +929,7 @@ export const LocalCompileProvider: FC<React.PropsWithChildren> = ({
       pdfViewer,
       rawLog,
       recompileFromScratch,
+      runCompileForAgent,
       setAnimateCompileDropdownArrow,
       setAutoCompile,
       setDraft,

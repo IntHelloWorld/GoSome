@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentChatMessage,
+  AgentCompileResult,
   AgentContextBudget,
   AgentMode,
   AgentOperation,
@@ -34,6 +35,7 @@ import {
 } from '../runtime/agent-errors'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
+import usePersistedState from '@/shared/hooks/use-persisted-state'
 import {
   deleteAgentSession,
   listAgentSessions,
@@ -143,6 +145,18 @@ function toToolMessage(
     toolCallId,
     content:
       typeof result === 'string' ? result : JSON.stringify(result, null, 2),
+  }
+}
+
+function toModelCompileResult(result: AgentCompileResult) {
+  return {
+    status: result.status,
+    pdfGenerated: result.pdfGenerated,
+    errorCount: result.errorCount,
+    warningCount: result.warningCount,
+    typesettingCount: result.typesettingCount,
+    entries: result.entries,
+    stoppedOnFirstError: result.stoppedOnFirstError,
   }
 }
 
@@ -263,6 +277,17 @@ function buildAgentTurnMessages(messages: AgentChatMessage[]) {
         role: 'user',
         content: `Previously reviewed Agent changes:\n${JSON.stringify(
           reviewedOperations,
+          null,
+          2
+        )}`,
+      })
+    }
+
+    if (message.compileResult) {
+      result.push({
+        role: 'user',
+        content: `Previous LaTeX compile result:\n${JSON.stringify(
+          toModelCompileResult(message.compileResult),
           null,
           2
         )}`,
@@ -444,6 +469,11 @@ export function useAgentChat() {
   const [permissionMode, setPermissionMode] =
     useState<AgentPermissionMode>('autonomous')
   const [agentMode, setAgentMode] = useState<AgentMode>('writer')
+  const [autoCompileEnabled, setAutoCompileEnabled] = usePersistedState(
+    `agent_auto_compile_enabled:${context.projectId}`,
+    false,
+    { listen: true }
+  )
   const tools = useAgentTools(agentMode)
   const [pendingOperations, setPendingOperations] = useState<AgentOperation[]>(
     []
@@ -967,7 +997,8 @@ export function useAgentChat() {
       }
       let abortController = new AbortController()
       const appliedPatchCallIds = new Set<string>()
-      const nextMessages = buildAgentTurnMessages([userMessage])
+      const nextMessages: AgentTurnMessage[] =
+        buildAgentTurnMessages([userMessage])
       const appliedOperations: AgentOperation[] = []
       const createTurnMessage = (
         message: Omit<AgentChatMessage, 'agentTurnId'>
@@ -1202,6 +1233,9 @@ export function useAgentChat() {
                         aiConfig: {
                           model: aiConfig.model,
                         },
+                        runtimeOptions: {
+                          autoCompileEnabled,
+                        },
                       },
                       handleStreamEvent,
                       abortController.signal
@@ -1340,6 +1374,9 @@ export function useAgentChat() {
                 statusMessageId,
                 (message) => ({
                   ...message,
+                  ...(toolCall.name === 'compileLatex'
+                    ? { compileResult: result as AgentCompileResult }
+                    : {}),
                   toolActivities: completeToolActivity(
                     message.toolActivities,
                     toolCall.id
@@ -1367,8 +1404,12 @@ export function useAgentChat() {
                   operation?.status === 'proposed'
                 )
               ) {
+                const toolResultForModel =
+                  toolCall.name === 'compileLatex'
+                    ? toModelCompileResult(result as AgentCompileResult)
+                    : result
                 nextMessages.push(
-                  toToolMessage(toolCall.name, toolCall.id, result)
+                  toToolMessage(toolCall.name, toolCall.id, toolResultForModel)
                 )
               }
             }
@@ -1580,7 +1621,6 @@ export function useAgentChat() {
                   }),
                 ])
               }
-              await flushSessionMessages(sessionId)
               const nextStatus =
                 permissionMode === 'interactive' &&
                 appliedOperations.some(
@@ -1591,6 +1631,7 @@ export function useAgentChat() {
               if (nextStatus === 'completed') {
                 await tools.finalizeSyncSettlement()
               }
+              await flushSessionMessages(sessionId)
               setPendingOperations(appliedOperations)
               setStatus(nextStatus)
               abortControllerRef.current = null
@@ -1654,6 +1695,7 @@ export function useAgentChat() {
       aiConfig,
       agentMode,
       appendSessionMessages,
+      autoCompileEnabled,
       context,
       createNewSession,
       currentSessionId,
@@ -1947,6 +1989,7 @@ export function useAgentChat() {
     status,
     pendingOperations,
     permissionMode,
+    autoCompileEnabled,
     agentMode,
     runtimeSession,
     runId,
@@ -1957,6 +2000,7 @@ export function useAgentChat() {
     deleteSession,
     selectSession,
     setPermissionMode,
+    setAutoCompileEnabled,
     setAgentMode,
     showSessionList,
     sendMessage,

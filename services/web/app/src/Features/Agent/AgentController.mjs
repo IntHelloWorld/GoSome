@@ -14,6 +14,12 @@ const aiConfigSchema = z
   })
   .strict()
   .optional()
+const runtimeOptionsSchema = z
+  .object({
+    autoCompileEnabled: z.boolean().optional(),
+  })
+  .strict()
+  .optional()
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
   content: z.string().max(MAX_CONTENT_LENGTH),
@@ -27,6 +33,7 @@ const agentRequestSchema = z.object({
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
   mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
   aiConfig: aiConfigSchema,
+  runtimeOptions: runtimeOptionsSchema,
 })
 
 const agentSessionSchema = z.object({
@@ -60,6 +67,7 @@ const runtimeAgentRequestSchema = agentSessionSchema.extend({
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
   mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
   aiConfig: aiConfigSchema,
+  runtimeOptions: runtimeOptionsSchema,
 })
 
 function isAiConfigurationError(error) {
@@ -337,6 +345,7 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       messages: inputMessages,
       aiConfig: data.aiConfig,
       mode: data.mode,
+      runtimeOptions: data.runtimeOptions,
       abortSignal: abortController.signal,
       emit: (event) => writeStreamEvent(res, event),
     })

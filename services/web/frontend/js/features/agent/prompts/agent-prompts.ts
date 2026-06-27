@@ -12,7 +12,6 @@ import {
 } from '../skills/skill-registry'
 
 type AgentBlock = AgentContext['composerOutline'][number]
-
 function escapeXml(value: string) {
   return value
     .replace(/&/g, '&amp;')

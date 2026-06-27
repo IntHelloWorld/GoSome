@@ -170,6 +170,7 @@ export default class DocumentCompiler {
         this.clsiServerId = data.clsiServerId
       }
       this.setData(data)
+      return data
     } catch (error: any) {
       debugConsole.error(error)
       this.cleanupCompileResult()

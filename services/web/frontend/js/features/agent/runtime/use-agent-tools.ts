@@ -3,6 +3,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
+import { useDetachCompileContext } from '@/shared/context/detach-compile-context'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useComposerCommandsContext } from '@/features/composer/context/composer-commands-context'
 import type { Folder } from '@ol-types/folder'
@@ -47,10 +48,38 @@ import {
   fatalAgentError,
 } from './agent-errors'
 
+const COMPILE_LOG_ERROR_ENTRY_LIMIT = 5
+const COMPILE_LOG_WARNING_ENTRY_LIMIT = 5
+const COMPILE_LOG_MESSAGE_LIMIT = 500
+
+function truncateText(value: string, maxLength: number) {
+  return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value
+}
+
+function summarizeCompileEntry(entry: {
+  level: string
+  file?: string
+  line?: number | string | null
+  column?: number
+  message?: string
+  content?: string
+}) {
+  const line = typeof entry.line === 'number' ? entry.line : undefined
+  const message = entry.message ?? entry.content ?? ''
+  return {
+    level: entry.level,
+    ...(entry.file ? { file: entry.file } : {}),
+    ...(line !== undefined ? { line } : {}),
+    ...(entry.column !== undefined ? { column: entry.column } : {}),
+    message: truncateText(message, COMPILE_LOG_MESSAGE_LIMIT),
+  }
+}
+
 export function useAgentTools(agentMode: AgentMode) {
   const { projectId, projectSnapshot } = useProjectContext()
   const { openDocs, openDocWithId } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
+  const compileContext = useDetachCompileContext()
   const {
     fileTreeData,
     dispatchCreateDoc,
@@ -393,6 +422,13 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
+      if (toolCall.name === 'compileLatex' && agentMode !== 'writer') {
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only Writer mode can compile LaTeX.'
+        )
+      }
+
       if (toolCall.name === 'readSource') {
         const latestComposerDocument = latestComposerDocumentRef.current
         return await readSourceTool(toolCall, {
@@ -520,6 +556,38 @@ export function useAgentTools(agentMode: AgentMode) {
         return { ...result, operation }
       }
 
+      if (toolCall.name === 'compileLatex') {
+        const stopOnFirstError =
+          typeof toolCall.input.stopOnFirstError === 'boolean'
+            ? toolCall.input.stopOnFirstError
+            : undefined
+        const result = await compileContext.runCompileForAgent(
+          stopOnFirstError === undefined ? {} : { stopOnFirstError }
+        )
+        const entries = [
+          ...result.logEntries.errors
+            .slice(0, COMPILE_LOG_ERROR_ENTRY_LIMIT)
+            .map(summarizeCompileEntry),
+          ...result.logEntries.warnings
+            .slice(0, COMPILE_LOG_WARNING_ENTRY_LIMIT)
+            .map(summarizeCompileEntry),
+        ]
+
+        return {
+          status: result.data?.status ?? result.status ?? 'error',
+          pdfGenerated: Boolean(
+            result.data?.status === 'success' &&
+              result.data.outputFiles?.some(file => file.path === 'output.pdf')
+          ),
+          errorCount: result.logEntries.errors.length,
+          warningCount: result.logEntries.warnings.length,
+          typesettingCount: result.logEntries.typesetting.length,
+          entries,
+          stoppedOnFirstError:
+            (result.data?.status ?? result.status) === 'stopped-on-first-error',
+        }
+      }
+
       if (toolCall.name === 'insertBlock') {
         const latestComposerDocument = latestComposerDocumentRef.current
         const result = await insertBlockTool(toolCall, {
@@ -576,6 +644,7 @@ export function useAgentTools(agentMode: AgentMode) {
       dispatchCreateDoc,
       dispatchCreateFolder,
       dispatchDelete,
+      compileContext,
       refreshLatestComposerDocument,
       openDocs,
       projectId,

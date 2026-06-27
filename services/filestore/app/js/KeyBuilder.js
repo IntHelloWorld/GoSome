@@ -40,7 +40,7 @@ function globalBlobFileKeyMiddleware(req, res, next) {
   req.bucket = settings.filestore.stores.global_blobs
   const { hash } = req.params
   req.key = `${hash.slice(0, 2)}/${hash.slice(2, 4)}/${hash.slice(4)}`
-  req.useSubdirectories = true
+  setBlobSubdirectoryMode(req)
   next()
 }
 
@@ -48,8 +48,14 @@ function projectBlobFileKeyMiddleware(req, res, next) {
   req.bucket = settings.filestore.stores.project_blobs
   const { historyId, hash } = req.params
   req.key = `${projectKey.format(historyId)}/${hash.slice(0, 2)}/${hash.slice(2)}`
-  req.useSubdirectories = true
+  setBlobSubdirectoryMode(req)
   next()
+}
+
+function setBlobSubdirectoryMode(req) {
+  if (settings.filestore.backend !== 'fs') {
+    req.useSubdirectories = true
+  }
 }
 
 function templateFileKeyMiddleware(req, res, next) {

@@ -64,6 +64,7 @@ export const DetachCompileProvider: FC<React.PropsWithChildren> = ({
     firstRenderDone: _firstRenderDone,
     cleanupCompileResult: _cleanupCompileResult,
     recompileFromScratch: _recompileFromScratch,
+    runCompileForAgent: _runCompileForAgent,
     setCompiling: _setCompiling,
     startCompile: _startCompile,
     stopCompile: _stopCompile,
@@ -331,6 +332,12 @@ export const DetachCompileProvider: FC<React.PropsWithChildren> = ({
     'detached',
     'detacher'
   )
+  const runCompileForAgent = useDetachAction(
+    'runCompileForAgent',
+    _runCompileForAgent,
+    'detached',
+    'detacher'
+  )
   const setCompiling = useDetachAction(
     'setCompiling',
     _setCompiling,
@@ -427,6 +434,7 @@ export const DetachCompileProvider: FC<React.PropsWithChildren> = ({
       position,
       rawLog,
       recompileFromScratch,
+      runCompileForAgent,
       setAnimateCompileDropdownArrow,
       setAutoCompile,
       setCompiling,
@@ -483,6 +491,7 @@ export const DetachCompileProvider: FC<React.PropsWithChildren> = ({
       position,
       rawLog,
       recompileFromScratch,
+      runCompileForAgent,
       setAnimateCompileDropdownArrow,
       setAutoCompile,
       setCompiling,

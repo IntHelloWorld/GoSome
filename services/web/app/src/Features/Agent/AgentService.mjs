@@ -2,6 +2,11 @@ import logger from '@overleaf/logger'
 import AiService from '../AI/AiService.mjs'
 import { buildContextBudget } from './AgentContextBudget.mjs'
 
+const COMPILE_LATEX_BASE_DESCRIPTION =
+  'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Writer mode only.'
+const COMPILE_LATEX_MANUAL_DESCRIPTION = `${COMPILE_LATEX_BASE_DESCRIPTION} Auto Compile is disabled: use this when the user asks to compile, check LaTeX errors, or verify the build. Do not call it only because you applied an ordinary source edit.`
+const COMPILE_LATEX_AUTO_DESCRIPTION = `${COMPILE_LATEX_BASE_DESCRIPTION} Auto Compile is enabled: after you successfully apply any LaTeX source change in this turn, call compileLatex before your final answer. Use the compile result to either continue fixing errors or summarize the final build status. Do not call compileLatex for turns with no source changes unless the user explicitly asks to compile.`
+
 const paperAgentTools = [
   {
     type: 'function',
@@ -116,6 +121,19 @@ const paperAgentTools = [
   },
   {
     type: 'function',
+    name: 'compileLatex',
+    description: COMPILE_LATEX_MANUAL_DESCRIPTION,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        stopOnFirstError: { type: 'boolean' },
+      },
+    },
+    modes: ['writer'],
+  },
+  {
+    type: 'function',
     name: 'insertBlock',
     description:
       'Insert a Composer structure block near an existing block. Composer mode only. Supports paragraph, section, subsection, subsubsection, and include. For paragraph blocks, content becomes the Composer summary and the inserted LaTeX source block starts empty. For include blocks, content is an existing project .tex path, not the target host document. The tool output includes insertedBlockId; use it for follow-up edits to the new block.',
@@ -177,6 +195,7 @@ const agentModeTools = {
     'editSummary',
     'createDoc',
     'deleteDoc',
+    'compileLatex',
     'apply_patch',
   ]),
 }
@@ -187,7 +206,7 @@ function normalizeAgentMode(mode) {
     : 'writer'
 }
 
-function buildPaperAgentTools(mode) {
+function buildPaperAgentTools(mode, runtimeOptions = {}) {
   const normalizedMode = normalizeAgentMode(mode)
   const allowedTools = agentModeTools[normalizedMode]
   return paperAgentTools
@@ -201,6 +220,14 @@ function buildPaperAgentTools(mode) {
     })
     .map((tool) => {
       const { modes, ...modelTool } = tool
+      if (modelTool.name === 'compileLatex') {
+        return {
+          ...modelTool,
+          description: runtimeOptions.autoCompileEnabled
+            ? COMPILE_LATEX_AUTO_DESCRIPTION
+            : COMPILE_LATEX_MANUAL_DESCRIPTION,
+        }
+      }
       return modelTool
     })
 }
@@ -375,12 +402,13 @@ export async function runTurnStream({
   messages,
   aiConfig,
   mode,
+  runtimeOptions,
   abortSignal,
   emit,
 }) {
   const finalSystem = system
   const finalMessages = normalizeMessages(messages)
-  const tools = buildPaperAgentTools(mode)
+  const tools = buildPaperAgentTools(mode, runtimeOptions)
 
   logFullLlmPrompt({
     aiConfig,

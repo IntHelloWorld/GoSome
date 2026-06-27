@@ -1,7 +1,11 @@
 import MaterialIcon from '@/shared/components/material-icon'
 import OLIconButton from '@/shared/components/ol/ol-icon-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import type { AgentChatMessage, AgentToolActivity } from '../types/agent'
+import type {
+  AgentChatMessage,
+  AgentCompileResult,
+  AgentToolActivity,
+} from '../types/agent'
 import { AgentCopyButton } from './agent-copy-button'
 import { AgentDiffCard } from './agent-diff-card'
 import { AgentMarkdown } from './agent-markdown'
@@ -62,6 +66,10 @@ function getToolActivityLabel(activity: AgentToolActivity) {
     return path ? `Deleting ${path}` : 'Deleting document'
   }
 
+  if (activity.name === 'compileLatex') {
+    return 'Compiling LaTeX'
+  }
+
   if (activity.name === 'insertBlock') {
     const targetBlockId =
       typeof activity.input?.targetBlockId === 'string'
@@ -119,6 +127,85 @@ function AgentToolActivities({
   )
 }
 
+function getCompileCardTone(result: AgentCompileResult) {
+  if (result.errorCount > 0 || !result.pdfGenerated) {
+    return 'error'
+  }
+
+  if (result.warningCount > 0 || result.stoppedOnFirstError) {
+    return 'warning'
+  }
+
+  return 'success'
+}
+
+function formatCompileEntry(entry: AgentCompileResult['entries'][number]) {
+  const parts = [
+    entry.file,
+    typeof entry.line === 'number' ? String(entry.line) : undefined,
+    typeof entry.column === 'number' ? String(entry.column) : undefined,
+  ].filter(Boolean)
+
+  const location = parts.length ? parts.join(':') : entry.level
+  return `${location}: ${entry.message || '(empty log message)'}`
+}
+
+function getCompileLogText(result: AgentCompileResult) {
+  if (result.entries.length > 0) {
+    return result.entries.map(formatCompileEntry).join('\n')
+  }
+
+  return 'No compile errors or warnings.'
+}
+
+function AgentCompileCard({ result }: { result: AgentCompileResult }) {
+  const tone = getCompileCardTone(result)
+
+  return (
+    <div
+      className={`agent-diff-card agent-compile-card agent-compile-card--${tone}`}
+    >
+      <div className="agent-diff-card__header agent-compile-card__header">
+        <span className="agent-diff-card__header-main">
+          <span className="agent-diff-card__title">
+            LaTeX compile: {result.status}
+          </span>
+        </span>
+        <span
+          className="agent-compile-card__summary"
+          aria-label="Compile summary"
+        >
+          <span>{result.errorCount} errors</span>
+          <span>{result.warningCount} warnings</span>
+          <span>{result.typesettingCount} info</span>
+        </span>
+      </div>
+
+      <div className="agent-compile-card__body">
+        <div className="agent-compile-card__meta">
+          <span
+            className={`agent-compile-card__status agent-compile-card__status--${tone}`}
+          >
+            <MaterialIcon
+              type={
+                tone === 'success'
+                  ? 'check_circle'
+                  : tone === 'warning'
+                    ? 'warning'
+                    : 'error'
+              }
+            />
+            {result.pdfGenerated ? 'PDF generated' : 'PDF not generated'}
+          </span>
+          {result.stoppedOnFirstError && <span>Stopped on first error</span>}
+        </div>
+
+        <pre className="agent-compile-card__log">{getCompileLogText(result)}</pre>
+      </div>
+    </div>
+  )
+}
+
 function AgentStatusMessage({
   message,
   onReviewOperation,
@@ -131,9 +218,10 @@ function AgentStatusMessage({
 }) {
   const hasActivities = Boolean(message.toolActivities?.length)
   const hasOperations = Boolean(message.operations?.length)
+  const hasCompileResult = Boolean(message.compileResult)
   const statusText = message.content || ''
 
-  if (!statusText && !hasActivities && !hasOperations) {
+  if (!statusText && !hasActivities && !hasOperations && !hasCompileResult) {
     return null
   }
 
@@ -146,6 +234,9 @@ function AgentStatusMessage({
       )}
       {hasActivities && (
         <AgentToolActivities activities={message.toolActivities ?? []} />
+      )}
+      {message.compileResult && (
+        <AgentCompileCard result={message.compileResult} />
       )}
       {hasOperations && (
         <div className="agent-status-run__operations">

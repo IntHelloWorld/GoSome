@@ -390,9 +390,11 @@ export function AgentInput({
   onStop,
   permissionMode,
   agentMode,
+  autoCompileEnabled,
   contextBudget,
   onPermissionModeChange,
   onAgentModeChange,
+  onAutoCompileChange,
   onSubmit,
 }: {
   disabled?: boolean
@@ -402,9 +404,11 @@ export function AgentInput({
   onStop?: () => void
   permissionMode: AgentPermissionMode
   agentMode: AgentMode
+  autoCompileEnabled: boolean
   contextBudget?: AgentContextBudget
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
+  onAutoCompileChange: (enabled: boolean) => void
   onSubmit: (value: string) => void
 }) {
   const { t } = useTranslation()
@@ -633,6 +637,27 @@ export function AgentInput({
         )}
       </div>
       <div className="agent-input__actions">
+        {agentMode === 'writer' && (
+          <OLButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            leadingIcon="autorenew"
+            className="agent-input__search"
+            active={autoCompileEnabled}
+            aria-label={t('agent_auto_compile')}
+            aria-pressed={autoCompileEnabled}
+            aria-disabled={disabled}
+            onClick={() => {
+              if (disabled) {
+                return
+              }
+              onAutoCompileChange(!autoCompileEnabled)
+            }}
+          >
+            {t('agent_auto_compile')}
+          </OLButton>
+        )}
         <OLButton
           variant="ghost"
           size="sm"
