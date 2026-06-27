@@ -8,8 +8,8 @@
   --agent-panel-accent: #098842;
   --agent-panel-accent-bg: rgba(9, 136, 66, 0.1);
   --agent-panel-error: var(--content-danger);
-  --agent-panel-code-bg: var(--bg-light-secondary);
-  --agent-panel-code-color: #ffffff;
+  --agent-panel-code-bg: #202124;
+  --agent-panel-code-color: #f1f3f4;
   --agent-panel-user-message-bg: #ffffff;
   --agent-panel-user-message-color: #111827;
   --agent-panel-diff-card-bg: #202124;
@@ -34,8 +34,8 @@
       --agent-panel-color-secondary: var(--content-secondary-dark);
       --agent-panel-border: var(--border-divider-dark);
       --agent-panel-accent-bg: rgba(9, 136, 66, 0.22);
-      --agent-panel-code-bg: var(--bg-dark-secondary);
-      --agent-panel-code-color: #ffffff;
+      --agent-panel-code-bg: #202124;
+      --agent-panel-code-color: #f1f3f4;
       --agent-panel-user-message-bg: #ffffff;
       --agent-panel-user-message-color: #111827;
       --agent-panel-shadow: none;
@@ -623,19 +623,32 @@
   margin-bottom: 0;
 }
 
+.agent-markdown__html > :first-child {
+  margin-top: 0;
+}
+
+.agent-markdown__html > :last-child {
+  margin-bottom: 0;
+}
+
 .agent-markdown p,
 .agent-markdown ul,
 .agent-markdown ol,
 .agent-markdown blockquote,
 .agent-markdown pre,
+.agent-markdown-code,
 .agent-markdown table {
   margin: 0 0 var(--spacing-02);
 }
 
 .agent-markdown ul,
 .agent-markdown ol {
-  padding-left: 0;
-  list-style-position: inside;
+  padding-left: var(--spacing-05);
+  list-style-position: outside;
+}
+
+.agent-markdown li {
+  padding-left: var(--spacing-01);
 }
 
 .agent-markdown li + li {
@@ -653,22 +666,101 @@
   border-radius: var(--border-radius-base);
   background: color-mix(in srgb, var(--agent-panel-code-bg) 60%, #000000);
   color: var(--agent-panel-code-color);
+  font-family: 'DM Mono', monospace;
   font-size: 0.92em;
 }
 
 .agent-markdown pre {
+  box-sizing: border-box;
+  display: block;
   max-width: 100%;
-  overflow: auto;
-  padding: var(--spacing-02);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--spacing-02) var(--spacing-03);
   border: 1px solid var(--agent-panel-border);
   border-radius: var(--border-radius-base);
   background: var(--agent-panel-code-bg);
+  color: var(--agent-panel-code-color);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--font-size-00);
+  line-height: 1.45;
+  tab-size: 2;
+  white-space: pre-wrap;
 }
 
 .agent-markdown pre code {
+  display: block;
+  overflow-wrap: anywhere;
   padding: 0;
   border-radius: 0;
   background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: inherit;
+}
+
+.agent-markdown-code {
+  overflow: hidden;
+  border: 1px solid var(--agent-panel-border);
+  border-radius: var(--border-radius-base);
+  background: var(--agent-panel-code-bg);
+  color: var(--agent-panel-code-color);
+}
+
+.agent-markdown-code__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-02);
+  min-height: 24px;
+  padding: 2px var(--spacing-02) 2px var(--spacing-03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.agent-markdown-code__language {
+  min-width: 0;
+  overflow: hidden;
+  color: #bdc1c6;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.agent-markdown-code__copy {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.agent-markdown-code__copy .agent-copy-button {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 0;
+  color: #bdc1c6;
+  text-decoration: none;
+}
+
+.agent-markdown-code__copy .agent-copy-button:hover,
+.agent-markdown-code__copy .agent-copy-button:focus,
+.agent-markdown-code__copy .agent-copy-button:focus-visible {
+  color: #f1f3f4;
+  text-decoration: none;
+}
+
+.agent-markdown-code__copy .agent-copy-button .material-symbols {
+  font-size: 13px;
+}
+
+.agent-markdown-code pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 .agent-markdown blockquote {
