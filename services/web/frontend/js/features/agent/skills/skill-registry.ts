@@ -1,4 +1,6 @@
-import paperWritingCoreSkill from './paper-writing-core/SKILL.md?raw'
+import paperLatexWritingSkill from './paper-latex-writing/SKILL.md?raw'
+import softwareEngineeringConferencePaperWritingSkill from './software-engineering-conference-paper-writing/SKILL.md?raw'
+import type { AgentMode } from '../types/agent'
 
 export interface AgentSkillSummary {
   name: string
@@ -12,15 +14,47 @@ export interface AgentSkill {
   instructions: string
 }
 
-type BundledSkill = {
+type BundledSkillBase = {
   path: string
   source: string
 }
 
+type BundledSkill =
+  | (BundledSkillBase & {
+      loadMode: 'default'
+      defaultModes: AgentMode[]
+    })
+  | (BundledSkillBase & {
+      loadMode: 'dynamic'
+    })
+
+type RegisteredSkillBase = {
+  path: string
+  name: string
+  description: string
+  instructions: string
+}
+
+type RegisteredSkill =
+  | (RegisteredSkillBase & {
+      loadMode: 'default'
+      defaultModes: AgentMode[]
+    })
+  | (RegisteredSkillBase & {
+      loadMode: 'dynamic'
+    })
+
 const bundledSkills: BundledSkill[] = [
   {
-    path: 'builtin:paper-writing-core',
-    source: paperWritingCoreSkill,
+    path: 'builtin:paper-latex-writing',
+    source: paperLatexWritingSkill,
+    loadMode: 'default',
+    defaultModes: ['writer'],
+  },
+  {
+    path: 'builtin:software-engineering-conference-paper-writing',
+    source: softwareEngineeringConferencePaperWritingSkill,
+    loadMode: 'dynamic',
   },
 ]
 
@@ -71,11 +105,27 @@ function parseFrontmatter(source: string, path: string) {
   }
 }
 
-function buildSkillRegistry() {
-  const skills = bundledSkills.map(skill => ({
+function registerSkill(skill: BundledSkill): RegisteredSkill {
+  const parsed = parseFrontmatter(skill.source, skill.path)
+
+  if (skill.loadMode === 'default') {
+    return {
+      path: skill.path,
+      loadMode: skill.loadMode,
+      defaultModes: skill.defaultModes,
+      ...parsed,
+    }
+  }
+
+  return {
     path: skill.path,
-    ...parseFrontmatter(skill.source, skill.path),
-  }))
+    loadMode: skill.loadMode,
+    ...parsed,
+  }
+}
+
+function buildSkillRegistry() {
+  const skills = bundledSkills.map(registerSkill)
   const names = new Set<string>()
 
   for (const skill of skills) {
@@ -91,15 +141,32 @@ function buildSkillRegistry() {
 const skills = buildSkillRegistry()
 
 export function getAvailableAgentSkills(): AgentSkillSummary[] {
-  return skills.map(({ name, description, path }) => ({
-    name,
-    description,
-    path,
-  }))
+  return skills
+    .filter(skill => skill.loadMode === 'dynamic')
+    .map(({ name, description, path }) => ({
+      name,
+      description,
+      path,
+    }))
+}
+
+export function getDefaultAgentSkills(mode: AgentMode): AgentSkill[] {
+  return skills
+    .filter(
+      skill =>
+        skill.loadMode === 'default' && skill.defaultModes.includes(mode)
+    )
+    .map(({ name, description, instructions }) => ({
+      name,
+      description,
+      instructions,
+    }))
 }
 
 export function loadAgentSkill(name: string): AgentSkill {
-  const skill = skills.find(item => item.name === name)
+  const skill = skills.find(
+    item => item.name === name && item.loadMode === 'dynamic'
+  )
   if (!skill) {
     throw new Error(`Unknown Agent skill: ${name}`)
   }

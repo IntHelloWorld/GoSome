@@ -1,6 +1,5 @@
 import logger from '@overleaf/logger'
 import AiService from '../AI/AiService.mjs'
-import { jsonResponseInstruction } from './AgentPrompts.mjs'
 import { buildContextBudget } from './AgentContextBudget.mjs'
 
 const paperAgentTools = [
@@ -75,7 +74,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'editSummary',
     description:
-      'Edit the Composer summary for a paragraph block ID from the project skeleton, usually a marker ID like para1. The browser applies, audits, and can roll back this change.',
+      'Edit the Composer summary for a surviving paragraph block ID from the project skeleton, usually a marker ID like para1. Do not call this for a paragraph block that was just deleted by apply_patch or deleteBlock; deleting the paragraph also removes its summary.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -379,7 +378,7 @@ export async function runTurnStream({
   abortSignal,
   emit,
 }) {
-  const finalSystem = `${system}\n\n${jsonResponseInstruction}`
+  const finalSystem = system
   const finalMessages = normalizeMessages(messages)
   const tools = buildPaperAgentTools(mode)
 
