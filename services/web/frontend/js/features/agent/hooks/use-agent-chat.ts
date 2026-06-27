@@ -1201,8 +1201,6 @@ export function useAgentChat() {
                         mode: agentMode,
                         aiConfig: {
                           model: aiConfig.model,
-                          baseUrl: aiConfig.baseUrl,
-                          apiKey: aiConfig.apiKey ?? undefined,
                         },
                       },
                       handleStreamEvent,

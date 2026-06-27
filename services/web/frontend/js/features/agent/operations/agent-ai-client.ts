@@ -17,6 +17,10 @@ export interface AgentTurnMessage {
   toolCallId?: string
 }
 
+interface AgentAiConfig {
+  model?: string
+}
+
 export function openAgentRuntimeSession(
   projectId: string,
   body: {
@@ -90,7 +94,7 @@ export async function runAgentTurnStream(
         system: string
         messages: AgentTurnMessage[]
         mode?: AgentMode
-        aiConfig?: Record<string, unknown>
+        aiConfig?: AgentAiConfig
       }
     | {
         sessionId: string
@@ -98,7 +102,7 @@ export async function runAgentTurnStream(
         stateVersion?: number
         messages: AgentTurnMessage[]
         mode?: AgentMode
-        aiConfig?: Record<string, unknown>
+        aiConfig?: AgentAiConfig
       },
   onEvent: (event: AgentStreamEvent) => void | Promise<void>,
   signal?: AbortSignal

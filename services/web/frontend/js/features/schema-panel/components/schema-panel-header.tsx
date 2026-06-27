@@ -1,7 +1,6 @@
 import React, { memo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelHeading } from '@/shared/components/panel-heading'
-import { useAiConfig } from '../hooks/use-ai-config'
 import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import OLButton from '@/shared/components/ol/ol-button'
@@ -18,7 +17,6 @@ const SchemaPanelHeader: React.FC = () => {
   const { currentDocumentId } = useEditorOpenDocContext()
   const { t } = useTranslation()
   const newEditor = useIsNewEditorEnabled()
-  const { enabled: aiEnabled } = useAiConfig()
   const { getBlocksByDoc, getSummaryByParagraphId, generateSummary } =
     useProjectBlocks()
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
@@ -85,8 +83,8 @@ const SchemaPanelHeader: React.FC = () => {
     return !summary || summary.status === 'error'
   }).length
 
-  // Don't show button if AI is not enabled or no paragraphs need summaries
-  const showGenerateAllButton = aiEnabled && paragraphsNeedingSummaries > 0 && !newEditor
+  // Don't show button if no paragraphs need summaries
+  const showGenerateAllButton = paragraphsNeedingSummaries > 0 && !newEditor
 
   return (
     <div className="schema-panel-header">

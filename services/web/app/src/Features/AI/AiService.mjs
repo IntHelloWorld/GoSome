@@ -2,36 +2,32 @@ import OpenAI from 'openai'
 import Settings from '@overleaf/settings'
 import logger from '@overleaf/logger'
 
-export function isAiEnabled(customConfig) {
-  return Boolean(customConfig?.apiKey || Settings.ai?.enabled)
-}
+export const DEFAULT_AI_MODEL = 'gpt-5.4'
+export const ALLOWED_AI_MODELS = ['gpt-5.4', 'gpt-5.5']
 
-export function getAiApiKey(customConfig) {
-  return customConfig?.apiKey || Settings.ai?.apiKey
+export function getAiApiKey() {
+  return Settings.ai?.apiKey
 }
 
 export function getAiModelName(customConfig) {
-  return customConfig?.model || Settings.ai?.model || 'gpt-5.4'
+  return customConfig?.model || DEFAULT_AI_MODEL
 }
 
-export function createAiClient(customConfig) {
-  if (!isAiEnabled(customConfig)) {
-    return null
-  }
-
+export function createAiClient() {
   return new OpenAI({
-    apiKey: getAiApiKey(customConfig),
-    baseURL: customConfig?.baseUrl || Settings.ai?.baseUrl || undefined,
+    apiKey: getAiApiKey(),
+    baseURL: Settings.ai?.baseUrl || undefined,
   })
 }
 
 export function assertAiConfigured(customConfig) {
-  if (!isAiEnabled(customConfig)) {
-    throw new Error('AI features are not enabled')
+  if (!getAiApiKey()) {
+    throw new Error('AI API key is not configured')
   }
 
-  if (!getAiApiKey(customConfig)) {
-    throw new Error('AI API key is not configured')
+  const model = getAiModelName(customConfig)
+  if (!ALLOWED_AI_MODELS.includes(model)) {
+    throw new Error(`AI model is not supported: ${model}`)
   }
 }
 
@@ -45,7 +41,7 @@ export async function streamAiText({
   abortSignal,
 }) {
   assertAiConfigured(aiConfig)
-  const client = createAiClient(aiConfig)
+  const client = createAiClient()
   const request = {
     model: getAiModelName(aiConfig),
     input: messages ?? prompt,
@@ -91,7 +87,7 @@ export async function streamAiText({
 
 export async function testAiModel({ aiConfig, abortSignal }) {
   assertAiConfigured(aiConfig)
-  const client = createAiClient(aiConfig)
+  const client = createAiClient()
   const model = getAiModelName(aiConfig)
   const request = {
     model,
@@ -150,6 +146,7 @@ export async function testAiModel({ aiConfig, abortSignal }) {
 }
 
 export default {
+  ALLOWED_AI_MODELS,
   assertAiConfigured,
   createAiClient,
   getAiModelName,

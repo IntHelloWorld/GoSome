@@ -71,7 +71,6 @@ function toTextStreamResult(openaiStream) {
 export async function generateSummaryStream(paragraphText, sectionTitle, language, customConfig) {
   try {
     const result = await streamAiText({
-      aiConfig: customConfig?.aiConfig,
       prompt: buildSummaryPrompt({ paragraphText, sectionTitle, language }),
       abortSignal: customConfig?.abortSignal,
     })
@@ -96,7 +95,6 @@ export async function generateSummaryStream(paragraphText, sectionTitle, languag
 export async function generateDocumentStream(summary, sectionTitle, customConfig) {
   try {
     const result = await streamAiText({
-      aiConfig: customConfig?.aiConfig,
       prompt: buildDocumentFromSummaryPrompt({ summary, sectionTitle }),
       abortSignal: customConfig?.abortSignal,
     })

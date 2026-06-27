@@ -1,6 +1,5 @@
 import { deleteJSON, getJSON, putJSON } from '@/infrastructure/fetch-json'
 import getMeta from '@/utils/meta'
-import { readStoredAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import type {
   ComposerSummaryDto,
   ComposerSummarySyncStatus,
@@ -39,12 +38,6 @@ interface DocumentStreamParams {
   onChunk: (chunk: string) => void
 }
 
-interface StoredAiConfig {
-  model: string | null
-  baseUrl: string | null
-  apiKey: string
-}
-
 async function withRetry<T>(
   fn: () => Promise<T>,
   maxRetries = 3,
@@ -69,16 +62,6 @@ async function withRetry<T>(
   }
 
   throw lastError!
-}
-
-function getStoredAiConfig(): StoredAiConfig | undefined {
-  const { model, baseUrl, apiKey } = readStoredAiConfig()
-
-  if (!apiKey) {
-    return undefined
-  }
-
-  return { model, baseUrl, apiKey }
 }
 
 async function streamTextResponse(
@@ -197,7 +180,6 @@ export async function generateSummaryStream({
         paragraphText,
         language,
         sectionTitle,
-        aiConfig: getStoredAiConfig(),
       }),
       signal,
     }
@@ -229,7 +211,6 @@ export async function generateDocumentStream({
       body: JSON.stringify({
         summary,
         sectionTitle,
-        aiConfig: getStoredAiConfig(),
       }),
       signal,
     }

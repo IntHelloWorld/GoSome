@@ -1,26 +1,23 @@
 import { z } from 'zod'
 import logger from '@overleaf/logger'
 import { expressify } from '@overleaf/promise-utils'
-import AiService from './AiService.mjs'
+import AiService, { ALLOWED_AI_MODELS } from './AiService.mjs'
 
 const TEST_MODEL_TIMEOUT_MS = 5000
 
 const testModelSchema = z.object({
   aiConfig: z
     .object({
-      apiKey: z.string().optional(),
-      baseUrl: z.string().optional(),
-      model: z.string().optional(),
+      model: z.enum(ALLOWED_AI_MODELS).optional(),
     })
+    .strict()
     .optional(),
 })
 
 function isAiConfigurationError(error) {
   return (
     error instanceof Error &&
-    ['AI features are not enabled', 'AI API key is not configured'].includes(
-      error.message
-    )
+    error.message === 'AI API key is not configured'
   )
 }
 

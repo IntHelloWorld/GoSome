@@ -961,9 +961,7 @@ const _ProjectController = {
         userRestrictions: Array.from(req.userRestrictions || []),
         showAiErrorAssistant: aiFeaturesAllowed && canUseErrorAssistant,
         aiConfig: {
-          enabled: Settings.ai?.enabled || false,
-          model: Settings.ai?.model || 'gpt-5.4',
-          baseUrl: Settings.ai?.baseUrl || 'https://api.openai.com/v1',
+          enabled: true,
         },
         detachRole,
         metadata: { viewport: false },

@@ -136,14 +136,14 @@ async function generateSummaryStream(req, res, next) {
 
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    const { paragraphText, sectionTitle, language, aiConfig } = req.body
+    const { paragraphText, sectionTitle, language } = req.body
     const userId = SessionManager.getLoggedInUserId(req.session)
 
     const result = await AiSummaryService.generateSummaryStream(
       paragraphText,
       sectionTitle,
       language || 'en',
-      { abortSignal: abortController.signal, aiConfig }
+      { abortSignal: abortController.signal }
     )
 
     const response = result.toTextStreamResponse()
@@ -185,12 +185,12 @@ async function generateDocumentStream(req, res, next) {
   req.on('close', () => abortController.abort())
 
   try {
-    const { summary, sectionTitle, aiConfig } = req.body
+    const { summary, sectionTitle } = req.body
 
     const result = await AiSummaryService.generateDocumentStream(
       summary,
       sectionTitle,
-      { abortSignal: abortController.signal, aiConfig }
+      { abortSignal: abortController.signal }
     )
 
     const response = result.toTextStreamResponse()

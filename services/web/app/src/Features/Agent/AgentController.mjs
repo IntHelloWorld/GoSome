@@ -3,10 +3,17 @@ import logger from '@overleaf/logger'
 import { expressify } from '@overleaf/promise-utils'
 import AgentService from './AgentService.mjs'
 import AgentRuntimeCache from './AgentRuntimeCache.mjs'
+import { ALLOWED_AI_MODELS } from '../AI/AiService.mjs'
 
 const MAX_MESSAGES = 200
 const MAX_CONTENT_LENGTH = 120000
 const MAX_SYSTEM_LENGTH = 120000
+const aiConfigSchema = z
+  .object({
+    model: z.enum(ALLOWED_AI_MODELS).optional(),
+  })
+  .strict()
+  .optional()
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
   content: z.string().max(MAX_CONTENT_LENGTH),
@@ -19,13 +26,7 @@ const agentRequestSchema = z.object({
   system: z.string().max(MAX_SYSTEM_LENGTH),
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
   mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
-  aiConfig: z
-    .object({
-      apiKey: z.string().optional(),
-      baseUrl: z.string().optional(),
-      model: z.string().optional(),
-    })
-    .optional(),
+  aiConfig: aiConfigSchema,
 })
 
 const agentSessionSchema = z.object({
@@ -58,21 +59,13 @@ const runtimeAgentRequestSchema = agentSessionSchema.extend({
   stateVersion: z.number().int().positive().optional(),
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
   mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
-  aiConfig: z
-    .object({
-      apiKey: z.string().optional(),
-      baseUrl: z.string().optional(),
-      model: z.string().optional(),
-    })
-    .optional(),
+  aiConfig: aiConfigSchema,
 })
 
 function isAiConfigurationError(error) {
   return (
     error instanceof Error &&
-    ['AI features are not enabled', 'AI API key is not configured'].includes(
-      error.message
-    )
+    error.message === 'AI API key is not configured'
   )
 }
 
