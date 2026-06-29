@@ -49,7 +49,7 @@ const bundledSkills: BundledSkill[] = [
     path: 'builtin:paper-latex-writing',
     source: paperLatexWritingSkill,
     loadMode: 'default',
-    defaultModes: ['writer'],
+    defaultModes: ['writer', 'compile'],
   },
   {
     path: 'builtin:software-engineering-conference-paper-writing',

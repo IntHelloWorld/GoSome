@@ -392,7 +392,6 @@ export default function AgentPanel() {
     latestRollbackableTurnId,
     permissionMode,
     agentMode,
-    autoCompileEnabled,
     createNewSession,
     forkSessionThroughMessage,
     rollbackLatestTurn,
@@ -405,7 +404,6 @@ export default function AgentPanel() {
     reviewOperation,
     setPermissionMode,
     setAgentMode,
-    setAutoCompileEnabled,
   } = useAgentChat()
   const threadScrollRef = useRef<HTMLDivElement>(null)
   const messageRuns = useMemo(() => buildMessageRuns(messages), [messages])
@@ -574,11 +572,9 @@ export default function AgentPanel() {
         onStop={cancelRun}
         permissionMode={permissionMode}
         agentMode={agentMode}
-        autoCompileEnabled={autoCompileEnabled}
         contextBudget={runtimeSession?.contextBudget}
         onPermissionModeChange={setPermissionMode}
         onAgentModeChange={setAgentMode}
-        onAutoCompileChange={setAutoCompileEnabled}
         onOpenAttachmentPreview={setPreviewAttachment}
         onSubmit={(content, attachments) =>
           sendMessage(content, { attachments })

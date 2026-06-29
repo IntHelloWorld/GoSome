@@ -41,6 +41,7 @@ const MODE_OPTIONS: Array<{
   { label: 'Reader', value: 'reader', icon: 'menu_book' },
   { label: 'Writer', value: 'writer', icon: 'edit' },
   { label: 'Composer', value: 'composer', icon: 'account_tree' },
+  { label: 'Compile', value: 'compile', icon: 'build' },
 ]
 const ACCESS_OPTIONS: Array<{
   label: string
@@ -401,11 +402,9 @@ export function AgentInput({
   onStop,
   permissionMode,
   agentMode,
-  autoCompileEnabled,
   contextBudget,
   onPermissionModeChange,
   onAgentModeChange,
-  onAutoCompileChange,
   onOpenAttachmentPreview,
   onSubmit,
 }: {
@@ -416,11 +415,9 @@ export function AgentInput({
   onStop?: () => void
   permissionMode: AgentPermissionMode
   agentMode: AgentMode
-  autoCompileEnabled: boolean
   contextBudget?: AgentContextBudget
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
-  onAutoCompileChange: (enabled: boolean) => void
   onOpenAttachmentPreview?: (attachment: AgentVisualAttachment) => void
   onSubmit: (
     value: string,
@@ -835,27 +832,6 @@ export function AgentInput({
         >
           <MaterialIcon type="add" />
         </button>
-        {agentMode === 'writer' && (
-          <OLButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            leadingIcon="autorenew"
-            className="agent-input__search"
-            active={autoCompileEnabled}
-            aria-label={t('agent_auto_compile')}
-            aria-pressed={autoCompileEnabled}
-            aria-disabled={disabled}
-            onClick={() => {
-              if (disabled) {
-                return
-              }
-              onAutoCompileChange(!autoCompileEnabled)
-            }}
-          >
-            {t('agent_auto_compile')}
-          </OLButton>
-        )}
         <OLButton
           variant="ghost"
           size="sm"

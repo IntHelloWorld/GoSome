@@ -391,10 +391,13 @@ export function useAgentTools(agentMode: AgentMode) {
         }
       }
 
-      if (toolCall.name === 'editSummary' && agentMode === 'reader') {
+      if (
+        toolCall.name === 'editSummary' &&
+        (agentMode === 'reader' || agentMode === 'compile')
+      ) {
         throw agentFixableError(
           ERROR_TYPE.MODE_NOT_ALLOWED,
-          'Reader mode cannot edit Composer summaries.'
+          'Only Writer and Composer modes can edit Composer summaries.'
         )
       }
 
@@ -422,10 +425,10 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
-      if (toolCall.name === 'compileLatex' && agentMode !== 'writer') {
+      if (toolCall.name === 'compileLatex' && agentMode !== 'compile') {
         throw agentFixableError(
           ERROR_TYPE.MODE_NOT_ALLOWED,
-          'Only Writer mode can compile LaTeX.'
+          'Only Compile mode can compile LaTeX.'
         )
       }
 
@@ -661,10 +664,10 @@ export function useAgentTools(agentMode: AgentMode) {
       call: AgentApplyPatchCall,
       options: { preview?: boolean } = {}
     ): Promise<AgentOperation> => {
-      if (agentMode !== 'writer') {
+      if (agentMode !== 'writer' && agentMode !== 'compile') {
         throw agentFixableError(
           ERROR_TYPE.MODE_NOT_ALLOWED,
-          'Only Writer mode can edit LaTeX source.'
+          'Only Writer and Compile modes can edit LaTeX source.'
         )
       }
 

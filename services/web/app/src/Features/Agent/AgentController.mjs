@@ -16,12 +16,7 @@ const aiConfigSchema = z
   })
   .strict()
   .optional()
-const runtimeOptionsSchema = z
-  .object({
-    autoCompileEnabled: z.boolean().optional(),
-  })
-  .strict()
-  .optional()
+const agentModeSchema = z.enum(['reader', 'writer', 'composer', 'compile'])
 const inputTextContentPartSchema = z
   .object({
     type: z.literal('input_text'),
@@ -87,9 +82,8 @@ const agentRequestSchema = z
   .object({
     system: z.string().max(MAX_SYSTEM_LENGTH),
     messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
-    mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
+    mode: agentModeSchema.default('writer'),
     aiConfig: aiConfigSchema,
-    runtimeOptions: runtimeOptionsSchema,
   })
   .superRefine((request, ctx) => {
     const imageCount = request.messages.reduce(
@@ -125,7 +119,7 @@ const contextBudgetSchema = z
 
 const openAgentSessionSchema = agentSessionSchema.extend({
   system: z.string().max(MAX_SYSTEM_LENGTH).optional(),
-  mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
+  mode: agentModeSchema.default('writer'),
   messages: z.array(messageSchema).max(MAX_MESSAGES).optional(),
   contextBudget: contextBudgetSchema,
   reset: z.boolean().optional(),
@@ -134,9 +128,8 @@ const openAgentSessionSchema = agentSessionSchema.extend({
 const runtimeAgentRequestSchema = agentSessionSchema.extend({
   stateVersion: z.number().int().positive().optional(),
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
-  mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
+  mode: agentModeSchema.default('writer'),
   aiConfig: aiConfigSchema,
-  runtimeOptions: runtimeOptionsSchema,
 })
 
 function isAiConfigurationError(error) {
@@ -414,7 +407,6 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       messages: inputMessages,
       aiConfig: data.aiConfig,
       mode: data.mode,
-      runtimeOptions: data.runtimeOptions,
       abortSignal: abortController.signal,
       emit: (event) => writeStreamEvent(res, event),
     })

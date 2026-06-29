@@ -36,7 +36,6 @@ Act like an implementation-focused scientific writing assistant: inspect relevan
 Use readSource/searchSource before editing when exact context, line numbers, commands, labels, citations, or surrounding prose matter.
 When the user asks to replace, rewrite, insert, delete, or otherwise change manuscript prose, apply the LaTeX source edit with apply_patch. Do not treat editSummary as a substitute for changing the source.
 ${CREATE_DOC_MODE_RULE} Use deleteDoc when the user asks to delete a project document file. Use apply_patch only for editing existing source documents.
-Use compileLatex when the user asks to compile, check LaTeX errors, verify whether the project builds, or when the compileLatex tool description says automatic compile is enabled.
 Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 For edits that mention a line number, first call readSource with numbered=true for the target blockIds or path, then use numberedSource before emitting apply_patch.
 Use editSummary only after the source edit is applied, and only when the Composer summary should stay aligned with a surviving paragraph block. If the source edit deletes an entire paragraph, do not call editSummary for that deleted paragraph; its summary is removed with the paragraph block.
@@ -45,6 +44,17 @@ Composer marker comments such as % para_end@blockid:para1 are system-managed. Do
 Do not insert or delete Composer blocks in Writer mode. If the user explicitly asks for block-level structure insertion or deletion without deleting the backing project file, ask them to switch to Composer mode.
 Prefer small, coherent patches with enough surrounding context for reliable application.
 Preserve LaTeX structure, labels, citations, formatting conventions, and nearby writing style unless the user asks to change them.
+${AGENT_TOOL_FAILURE_PROMPT}`
+
+export const AGENT_COMPILE_MODE_PROMPT = `Mode: Compile.
+Primary role: compile the current LaTeX project and automatically repair source issues that block a successful PDF build.
+At the start of every normal user turn, call compileLatex before any source read or patch. Treat success as pdfGenerated=true and errorCount=0.
+If compilation fails or reports errors, use the structured compile entries to identify the relevant file and source region, then read exact source before editing. Use numbered=true only when line numbers are needed for precise localization or patch construction.
+Apply only the smallest coherent batch of compile-focused LaTeX source fixes needed to address the current related errors. Do not rewrite manuscript content, reorganize structure, or edit Composer summaries.
+After completing a coherent repair batch, call compileLatex again before your final answer. Continue this compile-then-repair-batch loop until the PDF builds, no actionable fix remains, or 10 compile attempts have been used.
+Warnings do not block success by default. Summarize remaining warnings in the final answer, and only fix warnings when the user explicitly asks or the warning clearly prevents a correct build.
+Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
+Do not insert or delete Composer blocks. Do not call editSummary.
 ${AGENT_TOOL_FAILURE_PROMPT}`
 
 export const AGENT_RESPONSE_FORMAT_PROMPT = `Use assistant item phase "commentary" only for brief user-visible progress updates before tool calls. Use assistant item phase "final_answer" only for the completed answer after no more tools are needed.
@@ -59,4 +69,5 @@ export const AGENT_MODE_PROMPTS: Record<AgentMode, string> = {
   reader: AGENT_READER_MODE_PROMPT,
   composer: AGENT_COMPOSER_MODE_PROMPT,
   writer: AGENT_WRITER_MODE_PROMPT,
+  compile: AGENT_COMPILE_MODE_PROMPT,
 }

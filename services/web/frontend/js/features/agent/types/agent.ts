@@ -12,7 +12,7 @@ export type AgentRunStatus =
 
 export type AgentPermissionMode = 'interactive' | 'autonomous'
 
-export type AgentMode = 'reader' | 'writer' | 'composer'
+export type AgentMode = 'reader' | 'writer' | 'composer' | 'compile'
 
 export type AgentTurnOrigin = {
   kind: 'agent-turn'

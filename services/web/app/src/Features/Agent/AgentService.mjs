@@ -3,9 +3,7 @@ import AiService from '../AI/AiService.mjs'
 import { buildContextBudget } from './AgentContextBudget.mjs'
 
 const COMPILE_LATEX_BASE_DESCRIPTION =
-  'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Writer mode only.'
-const COMPILE_LATEX_MANUAL_DESCRIPTION = `${COMPILE_LATEX_BASE_DESCRIPTION} Auto Compile is disabled: use this when the user asks to compile, check LaTeX errors, or verify the build. Do not call it only because you applied an ordinary source edit.`
-const COMPILE_LATEX_AUTO_DESCRIPTION = `${COMPILE_LATEX_BASE_DESCRIPTION} Auto Compile is enabled: after you successfully apply any LaTeX source change in this turn, call compileLatex before your final answer. Use the compile result to either continue fixing errors or summarize the final build status. Do not call compileLatex for turns with no source changes unless the user explicitly asks to compile.`
+  'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Compile mode only. In Compile mode, call this at the start of every normal user turn and after each coherent repair batch until pdfGenerated=true and errorCount=0, no actionable fix remains, or 10 compile attempts have been used.'
 
 const paperAgentTools = [
   {
@@ -45,7 +43,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'readSource',
     description:
-      'Read the full exact LaTeX source for a project .tex file path. Writer mode only.',
+      'Read the full exact LaTeX source for a project .tex file path. Writer and Compile modes only.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -55,7 +53,7 @@ const paperAgentTools = [
       },
       required: ['path'],
     },
-    modes: ['writer'],
+    modes: ['writer', 'compile'],
   },
   {
     type: 'function',
@@ -94,7 +92,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'createDoc',
     description:
-      'Create a new project LaTeX document file and write its initial content. Writer and Composer modes only. Use a root-level .tex filename when the user does not explicitly name a folder. If the path includes folders, the browser creates any missing folders before creating the document. The tool output includes docId, path, and createdFolders; use docId and path for follow-up edits.',
+      'Create a new project LaTeX document file and write its initial content. Writer, Composer, and Compile modes only. Use a root-level .tex filename when the user does not explicitly name a folder. If the path includes folders, the browser creates any missing folders before creating the document. The tool output includes docId, path, and createdFolders; use docId and path for follow-up edits.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -122,7 +120,7 @@ const paperAgentTools = [
   {
     type: 'function',
     name: 'compileLatex',
-    description: COMPILE_LATEX_MANUAL_DESCRIPTION,
+    description: COMPILE_LATEX_BASE_DESCRIPTION,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -130,7 +128,7 @@ const paperAgentTools = [
         stopOnFirstError: { type: 'boolean' },
       },
     },
-    modes: ['writer'],
+    modes: ['compile'],
   },
   {
     type: 'function',
@@ -195,18 +193,28 @@ const agentModeTools = {
     'editSummary',
     'createDoc',
     'deleteDoc',
+    'apply_patch',
+  ]),
+  compile: new Set([
+    'loadSkill',
+    'readSource',
+    'searchSource',
+    'createDoc',
     'compileLatex',
     'apply_patch',
   ]),
 }
 
 function normalizeAgentMode(mode) {
-  return mode === 'reader' || mode === 'composer' || mode === 'writer'
+  return mode === 'reader' ||
+    mode === 'composer' ||
+    mode === 'writer' ||
+    mode === 'compile'
     ? mode
     : 'writer'
 }
 
-function buildPaperAgentTools(mode, runtimeOptions = {}) {
+function buildPaperAgentTools(mode) {
   const normalizedMode = normalizeAgentMode(mode)
   const allowedTools = agentModeTools[normalizedMode]
   return paperAgentTools
@@ -220,14 +228,6 @@ function buildPaperAgentTools(mode, runtimeOptions = {}) {
     })
     .map((tool) => {
       const { modes, ...modelTool } = tool
-      if (modelTool.name === 'compileLatex') {
-        return {
-          ...modelTool,
-          description: runtimeOptions.autoCompileEnabled
-            ? COMPILE_LATEX_AUTO_DESCRIPTION
-            : COMPILE_LATEX_MANUAL_DESCRIPTION,
-        }
-      }
       return modelTool
     })
 }
@@ -463,13 +463,12 @@ export async function runTurnStream({
   messages,
   aiConfig,
   mode,
-  runtimeOptions,
   abortSignal,
   emit,
 }) {
   const finalSystem = system
   const finalMessages = normalizeMessages(messages)
-  const tools = buildPaperAgentTools(mode, runtimeOptions)
+  const tools = buildPaperAgentTools(mode)
 
   logLlmPromptSummary({
     aiConfig,

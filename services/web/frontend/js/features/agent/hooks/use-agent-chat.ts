@@ -36,7 +36,6 @@ import {
 } from '../runtime/agent-errors'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
 import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
-import usePersistedState from '@/shared/hooks/use-persisted-state'
 import {
   deleteAgentSession,
   listAgentSessions,
@@ -52,11 +51,11 @@ import {
   describeAgentAttachmentsForModel,
 } from '../utils/visual-attachments'
 
-const MAX_AGENT_STEPS = 8
 const AGENT_RETRY_ATTEMPTS = 3
 const AGENT_RETRY_BASE_DELAY_MS = 600
 const AGENT_CLIENT_INSTANCE_ID_KEY = 'agent-client-instance-id'
 const AGENT_ERROR_PREFIX = '[agent]'
+const MAX_COMPILE_MODE_COMPILE_ATTEMPTS = 10
 
 function agentError(message: string, error: unknown) {
   console.error(AGENT_ERROR_PREFIX, message, error)
@@ -164,6 +163,30 @@ function toModelCompileResult(result: AgentCompileResult) {
     entries: result.entries,
     stoppedOnFirstError: result.stoppedOnFirstError,
   }
+}
+
+function buildCompileLimitResult(
+  previousResult: AgentCompileResult | null
+): AgentCompileResult {
+  return {
+    status: 'compile-limit-reached',
+    pdfGenerated: previousResult?.pdfGenerated ?? false,
+    errorCount: previousResult?.errorCount ?? 0,
+    warningCount: previousResult?.warningCount ?? 0,
+    typesettingCount: previousResult?.typesettingCount ?? 0,
+    entries: [
+      {
+        level: 'error',
+        message: `Stopped after ${MAX_COMPILE_MODE_COMPILE_ATTEMPTS} compile attempts without reaching a successful build.`,
+      },
+      ...(previousResult?.entries ?? []),
+    ],
+    stoppedOnFirstError: previousResult?.stoppedOnFirstError ?? false,
+  }
+}
+
+function isSuccessfulCompileResult(result: AgentCompileResult) {
+  return result.pdfGenerated && result.errorCount === 0
 }
 
 function getMessagePreview(message: AgentChatMessage) {
@@ -496,11 +519,6 @@ export function useAgentChat() {
   const [permissionMode, setPermissionMode] =
     useState<AgentPermissionMode>('autonomous')
   const [agentMode, setAgentMode] = useState<AgentMode>('writer')
-  const [autoCompileEnabled, setAutoCompileEnabled] = usePersistedState(
-    `agent_auto_compile_enabled:${context.projectId}`,
-    false,
-    { listen: true }
-  )
   const tools = useAgentTools(agentMode)
   const [pendingOperations, setPendingOperations] = useState<AgentOperation[]>(
     []
@@ -520,6 +538,16 @@ export function useAgentChat() {
 
   const setRuntimeSessionState = useCallback(
     (state: AgentRuntimeSessionState | null) => {
+      const current = runtimeSessionRef.current
+      if (
+        state &&
+        current &&
+        state.sessionId === current.sessionId &&
+        state.stateVersion < current.stateVersion
+      ) {
+        return
+      }
+
       runtimeSessionRef.current = state
       setRuntimeSession(state)
     },
@@ -1066,6 +1094,9 @@ export function useAgentChat() {
         { [userMessage.id]: encodedAttachments }
       )
       const appliedOperations: AgentOperation[] = []
+      let compileAttemptCount = 0
+      let latestCompileResult: AgentCompileResult | null = null
+      let compileLimitReached = false
       const createTurnMessage = (
         message: Omit<AgentChatMessage, 'agentTurnId'>
       ): AgentChatMessage => ({
@@ -1163,7 +1194,8 @@ export function useAgentChat() {
         }
 
         const runLoop = async (startStep: number): Promise<void> => {
-          for (let step = startStep; step < MAX_AGENT_STEPS; step += 1) {
+          let step = startStep
+          while (true) {
             const operationCountBeforeStep = appliedOperations.length
             let stepHadFailedToolResult = false
             let response: StreamedTurnResponse = {
@@ -1185,6 +1217,7 @@ export function useAgentChat() {
                 let streamedMessageId: string | null = null
                 let streamedPhase: StreamedTurnResponse['phase'] = undefined
                 let suppressStreamedText = false
+                let streamAccepted = false
                 let hasStreamedOutput = false
                 const toolStatusMessageIds = new Map<string, string>()
                 let doneResponse: StreamedTurnResponse | null = null
@@ -1259,6 +1292,11 @@ export function useAgentChat() {
                 }
 
                 const handleStreamEvent = async (event: AgentStreamEvent) => {
+                  if (event.type === 'start') {
+                    streamAccepted = true
+                    return
+                  }
+
                   if (event.type === 'text_delta') {
                     hasStreamedOutput = true
                     if (suppressStreamedText) {
@@ -1364,16 +1402,13 @@ export function useAgentChat() {
                         aiConfig: {
                           model: aiConfig.model,
                         },
-                        runtimeOptions: {
-                          autoCompileEnabled,
-                        },
                       },
                       handleStreamEvent,
                       abortController.signal
                     ),
                   {
                     signal: abortController.signal,
-                    shouldRetry: () => !hasStreamedOutput,
+                    shouldRetry: () => !streamAccepted && !hasStreamedOutput,
                   }
                 )
 
@@ -1457,17 +1492,42 @@ export function useAgentChat() {
               )
               let result
               try {
-                const runToolCall = () =>
-                  tools.runToolCall(toolCall, {
-                    preview:
-                      permissionMode === 'interactive' &&
-                      toolCall.name === 'editSummary',
-                  })
-                result = isRetrySafeTool(toolCall.name)
-                  ? await withRetry(runToolCall, {
-                      signal: abortController.signal,
+                if (
+                  agentMode === 'compile' &&
+                  toolCall.name === 'compileLatex' &&
+                  compileAttemptCount >= MAX_COMPILE_MODE_COMPILE_ATTEMPTS
+                ) {
+                  result = buildCompileLimitResult(latestCompileResult)
+                  compileLimitReached = true
+                } else {
+                  const runToolCall = () =>
+                    tools.runToolCall(toolCall, {
+                      preview:
+                        permissionMode === 'interactive' &&
+                        toolCall.name === 'editSummary',
                     })
-                  : await runToolCall()
+                  result = isRetrySafeTool(toolCall.name)
+                    ? await withRetry(runToolCall, {
+                        signal: abortController.signal,
+                      })
+                    : await runToolCall()
+                  if (
+                    agentMode === 'compile' &&
+                    toolCall.name === 'compileLatex'
+                  ) {
+                    compileAttemptCount += 1
+                    latestCompileResult = result as AgentCompileResult
+                    if (
+                      compileAttemptCount >=
+                        MAX_COMPILE_MODE_COMPILE_ATTEMPTS &&
+                      !isSuccessfulCompileResult(latestCompileResult)
+                    ) {
+                      result = buildCompileLimitResult(latestCompileResult)
+                      latestCompileResult = result
+                      compileLimitReached = true
+                    }
+                  }
+                }
               } catch (error) {
                 const info = classifyAgentError(error)
                 agentError('tool call failed', error)
@@ -1544,6 +1604,26 @@ export function useAgentChat() {
                   toToolMessage(toolCall.name, toolCall.id, toolResultForModel)
                 )
               }
+            }
+
+            if (compileLimitReached) {
+              await appendSessionMessages(sessionId, [
+                createTurnMessage({
+                  id: createId('msg'),
+                  role: 'assistant',
+                  kind: 'text',
+                  content: `Stopped after ${MAX_COMPILE_MODE_COMPILE_ATTEMPTS} LaTeX compile attempts without reaching a successful PDF build.`,
+                  phase: 'final_answer',
+                  createdAt: now(),
+                }),
+              ])
+              await tools.finalizeSyncSettlement()
+              await settleSessionRunningToolActivities(sessionId, 'failed')
+              await flushSessionMessages(sessionId)
+              setPendingOperations(appliedOperations)
+              setStatus('completed')
+              abortControllerRef.current = null
+              return
             }
 
             for (const patchCall of response.applyPatchCalls ?? []) {
@@ -1769,12 +1849,8 @@ export function useAgentChat() {
               abortControllerRef.current = null
               return
             }
+            step += 1
           }
-
-          throw fatalAgentError(
-            ERROR_TYPE.AGENT_STATE_CONFLICT,
-            'Agent stopped after reaching the step limit.'
-          )
         }
 
         await runLoop(0)
@@ -1828,7 +1904,6 @@ export function useAgentChat() {
       aiConfig,
       agentMode,
       appendSessionMessages,
-      autoCompileEnabled,
       context,
       createNewSession,
       currentSessionId,
@@ -2123,7 +2198,6 @@ export function useAgentChat() {
     status,
     pendingOperations,
     permissionMode,
-    autoCompileEnabled,
     agentMode,
     runtimeSession,
     runId,
@@ -2134,7 +2208,6 @@ export function useAgentChat() {
     deleteSession,
     selectSession,
     setPermissionMode,
-    setAutoCompileEnabled,
     setAgentMode,
     showSessionList,
     sendMessage,
