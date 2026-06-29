@@ -298,6 +298,72 @@ function normalizeMessages(messages) {
   })
 }
 
+function summarizePromptContentForLog(content) {
+  if (typeof content === 'string') {
+    return {
+      kind: 'text',
+      textLength: content.length,
+      partCount: 1,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  }
+
+  if (!Array.isArray(content)) {
+    return {
+      kind: typeof content,
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  }
+
+  return content.reduce(
+    (summary, part) => {
+      summary.partCount += 1
+      if (part?.type === 'input_text') {
+        summary.textLength += part.text?.length ?? 0
+      } else if (part?.type === 'input_image') {
+        summary.imageCount += 1
+        if (typeof part.image_url === 'string') {
+          summary.maxImageUrlLength = Math.max(
+            summary.maxImageUrlLength,
+            part.image_url.length
+          )
+          if (part.image_url.startsWith('data:')) {
+            summary.dataUrlImageCount += 1
+          }
+        }
+      }
+      return summary
+    },
+    {
+      kind: 'parts',
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  )
+}
+
+function summarizePromptMessageForLog(message) {
+  if (!message || typeof message !== 'object' || !('content' in message)) {
+    return message
+  }
+
+  return {
+    role: message.role,
+    type: message.type,
+    phase: message.phase,
+    content: summarizePromptContentForLog(message.content),
+  }
+}
+
 function parseJsonText(value) {
   if (typeof value !== 'string' || !value.trim()) {
     return {}
@@ -371,7 +437,7 @@ function normalizeResponseStreamApplyPatchCall(event) {
   }
 }
 
-function logFullLlmPrompt({
+function logLlmPromptSummary({
   aiConfig,
   finalSystem,
   finalMessages,
@@ -382,18 +448,13 @@ function logFullLlmPrompt({
     {
       model: AiService.getAiModelName(aiConfig),
       stream,
-      instructions: finalSystem,
-      messages: finalMessages,
-      tools,
       systemLength: finalSystem.length,
       messageCount: finalMessages.length,
-      messageLengths: finalMessages.map((message) =>
-        typeof message.content === 'string'
-          ? message.content.length
-          : JSON.stringify(message.content ?? '').length
-      ),
+      messages: finalMessages.map(summarizePromptMessageForLog),
+      toolCount: tools.length,
+      toolNames: tools.map(tool => tool.name || tool.type).filter(Boolean),
     },
-    'Agent AI full LLM prompt'
+    'Agent AI LLM prompt summary'
   )
 }
 
@@ -410,7 +471,7 @@ export async function runTurnStream({
   const finalMessages = normalizeMessages(messages)
   const tools = buildPaperAgentTools(mode, runtimeOptions)
 
-  logFullLlmPrompt({
+  logLlmPromptSummary({
     aiConfig,
     finalSystem,
     finalMessages,

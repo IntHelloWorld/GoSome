@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -14,11 +15,21 @@ import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
+import { useFileTreeData } from '@/shared/context/file-tree-data-context'
+import { useProjectContext } from '@/shared/context/project-context'
 import type {
   AgentContextBudget,
   AgentMode,
   AgentPermissionMode,
+  AgentVisualAttachment,
 } from '../types/agent'
+import {
+  type AgentEncodedVisualAttachment,
+  MAX_AGENT_VISUAL_ATTACHMENTS,
+  collectAgentAttachableProjectFiles,
+  encodeAgentVisualAttachments,
+} from '../utils/visual-attachments'
+import { AgentAttachmentPreview } from './agent-attachment-preview'
 
 type AgentStatusMenu = 'mode' | 'access' | 'model'
 
@@ -395,6 +406,7 @@ export function AgentInput({
   onPermissionModeChange,
   onAgentModeChange,
   onAutoCompileChange,
+  onOpenAttachmentPreview,
   onSubmit,
 }: {
   disabled?: boolean
@@ -409,24 +421,54 @@ export function AgentInput({
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
   onAutoCompileChange: (enabled: boolean) => void
-  onSubmit: (value: string) => void
+  onOpenAttachmentPreview?: (attachment: AgentVisualAttachment) => void
+  onSubmit: (
+    value: string,
+    attachments: AgentEncodedVisualAttachment[]
+  ) => void | Promise<void>
 }) {
   const { t } = useTranslation()
+  const { projectId } = useProjectContext()
+  const { fileTreeData } = useFileTreeData()
   const [value, setValue] = useState('')
   const [runSeconds, setRunSeconds] = useState(0)
   const [webSearchEnabled, setWebSearchEnabled] = useState(false)
+  const [attachmentPickerOpen, setAttachmentPickerOpen] = useState(false)
+  const [attachmentQuery, setAttachmentQuery] = useState('')
+  const [attachmentError, setAttachmentError] = useState('')
+  const [attachments, setAttachments] = useState<AgentVisualAttachment[]>([])
   const [scrollbar, setScrollbar] = useState({
     visible: false,
     top: 0,
     height: MIN_SCROLL_THUMB_HEIGHT,
   })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const attachmentButtonRef = useRef<HTMLButtonElement>(null)
+  const attachmentPickerRef = useRef<HTMLDivElement>(null)
   const scrollbarTrackRef = useRef<HTMLSpanElement>(null)
   const dragStateRef = useRef<{
     pointerId: number
     startY: number
     startScrollTop: number
   } | null>(null)
+  const attachableFiles = useMemo(
+    () =>
+      fileTreeData ? collectAgentAttachableProjectFiles(fileTreeData) : [],
+    [fileTreeData]
+  )
+  const selectedAttachmentIds = useMemo(
+    () => new Set(attachments.map(attachment => attachment.id)),
+    [attachments]
+  )
+  const attachmentLimitReached =
+    attachments.length >= MAX_AGENT_VISUAL_ATTACHMENTS
+  const filteredAttachableFiles = useMemo(() => {
+    const query = attachmentQuery.trim().toLowerCase()
+    const files = query
+      ? attachableFiles.filter(file => file.path.toLowerCase().includes(query))
+      : attachableFiles
+    return files.slice(0, 12)
+  }, [attachableFiles, attachmentQuery])
 
   const updateScrollbar = useCallback(() => {
     const textarea = textareaRef.current
@@ -543,7 +585,37 @@ export function AgentInput({
 
   useEffect(() => {
     resizeTextarea()
-  }, [resizeTextarea, value])
+  }, [attachments.length, resizeTextarea, value])
+
+  useEffect(() => {
+    if (disabled) {
+      setAttachmentPickerOpen(false)
+    }
+  }, [disabled])
+
+  useEffect(() => {
+    if (!attachmentPickerOpen) {
+      return
+    }
+
+    const handleDocumentPointerDown = (event: globalThis.PointerEvent) => {
+      const target = event.target as Node | null
+      if (
+        target &&
+        (attachmentButtonRef.current?.contains(target) ||
+          attachmentPickerRef.current?.contains(target))
+      ) {
+        return
+      }
+
+      setAttachmentPickerOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handleDocumentPointerDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleDocumentPointerDown)
+    }
+  }, [attachmentPickerOpen])
 
   useEffect(() => {
     if (!isRunning) {
@@ -562,12 +634,59 @@ export function AgentInput({
 
   const submitValue = useCallback(() => {
     const trimmed = value.trim()
-    if (!trimmed || disabled) {
+    if ((!trimmed && attachments.length === 0) || disabled) {
       return
     }
-    onSubmit(trimmed)
-    setValue('')
-  }, [disabled, onSubmit, value])
+    setAttachmentError('')
+    void encodeAgentVisualAttachments(projectId, attachments)
+      .then(encodedAttachments => {
+        void Promise.resolve(onSubmit(trimmed, encodedAttachments)).catch(
+          error => {
+            setAttachmentError(
+              error instanceof Error
+                ? error.message
+                : 'Failed to attach visual file.'
+            )
+          }
+        )
+        setValue('')
+        setAttachments([])
+        setAttachmentPickerOpen(false)
+        setAttachmentQuery('')
+      })
+      .catch(error => {
+        setAttachmentError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to attach visual file.'
+        )
+      })
+  }, [attachments, disabled, onSubmit, projectId, value])
+
+  const addAttachment = (attachment: AgentVisualAttachment) => {
+    setAttachmentError('')
+    setAttachments(current => {
+      if (current.some(item => item.id === attachment.id)) {
+        return current
+      }
+      if (current.length >= MAX_AGENT_VISUAL_ATTACHMENTS) {
+        setAttachmentError(
+          `Attach no more than ${MAX_AGENT_VISUAL_ATTACHMENTS} visual files.`
+        )
+        return current
+      }
+      return [...current, attachment]
+    })
+    setAttachmentPickerOpen(false)
+    setAttachmentQuery('')
+  }
+
+  const removeAttachment = (attachmentId: string) => {
+    setAttachmentError('')
+    setAttachments(current =>
+      current.filter(attachment => attachment.id !== attachmentId)
+    )
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -605,6 +724,11 @@ export function AgentInput({
         onAgentModeChange={onAgentModeChange}
       />
       <div className="agent-input__box">
+        <AgentAttachmentPreview
+          attachments={attachments}
+          onRemove={removeAttachment}
+          onOpenPreview={onOpenAttachmentPreview}
+        />
         <textarea
           ref={textareaRef}
           className="agent-input__textarea"
@@ -635,8 +759,82 @@ export function AgentInput({
             />
           </span>
         )}
+        {attachmentPickerOpen && (
+          <div
+            className="agent-attachment-picker"
+            id="agent-attachment-picker"
+            ref={attachmentPickerRef}
+          >
+            <input
+              className="agent-attachment-picker__search"
+              type="search"
+              value={attachmentQuery}
+              onChange={event => setAttachmentQuery(event.currentTarget.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                }
+              }}
+              placeholder="Search project images..."
+              autoFocus
+            />
+            <div className="agent-attachment-picker__list">
+              {filteredAttachableFiles.length > 0 ? (
+                filteredAttachableFiles.map(file => {
+                  const selected = selectedAttachmentIds.has(file.id)
+                  return (
+                    <button
+                      className="agent-attachment-picker__item"
+                      type="button"
+                      key={file.id}
+                      disabled={selected || attachmentLimitReached}
+                      onClick={() => addAttachment(file)}
+                    >
+                      <MaterialIcon
+                        type={file.kind === 'pdf' ? 'picture_as_pdf' : 'image'}
+                      />
+                      <span>
+                        <span className="agent-attachment-picker__name">
+                          {file.name}
+                        </span>
+                        <span className="agent-attachment-picker__path">
+                          {file.path}
+                        </span>
+                      </span>
+                      {selected && <MaterialIcon type="check" />}
+                    </button>
+                  )
+                })
+              ) : (
+                <span className="agent-attachment-picker__empty">
+                  No supported project images or PDFs
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
+      {attachmentError && (
+        <div className="agent-input__attachment-error" role="alert">
+          {attachmentError}
+        </div>
+      )}
       <div className="agent-input__actions">
+        <button
+          ref={attachmentButtonRef}
+          type="button"
+          className="agent-input__attach-button"
+          aria-label="Insert image file"
+          aria-controls="agent-attachment-picker"
+          aria-expanded={attachmentPickerOpen}
+          disabled={disabled}
+          onClick={() => {
+            setAttachmentError('')
+            setAttachmentPickerOpen(open => !open)
+          }}
+        >
+          <MaterialIcon type="add" />
+        </button>
         {agentMode === 'writer' && (
           <OLButton
             variant="ghost"
@@ -695,7 +893,7 @@ export function AgentInput({
               ? true
               : isRunning
                 ? false
-                : disabled || !value.trim()
+                : disabled || (!value.trim() && attachments.length === 0)
           }
           leadingIcon={
             isWaitingForReview

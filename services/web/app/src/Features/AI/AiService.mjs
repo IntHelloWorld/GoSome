@@ -4,6 +4,7 @@ import logger from '@overleaf/logger'
 
 export const DEFAULT_AI_MODEL = 'gpt-5.4'
 export const ALLOWED_AI_MODELS = ['gpt-5.4', 'gpt-5.5']
+const RESPONSES_STREAM_CONNECT_TIMEOUT_MS = 20_000
 
 export function getAiApiKey() {
   return Settings.ai?.apiKey
@@ -31,6 +32,154 @@ export function assertAiConfigured(customConfig) {
   }
 }
 
+function summarizeInputContent(content) {
+  if (typeof content === 'string') {
+    return {
+      kind: 'text',
+      textLength: content.length,
+      partCount: 1,
+      imageCount: 0,
+    }
+  }
+
+  if (!Array.isArray(content)) {
+    return {
+      kind: typeof content,
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+    }
+  }
+
+  return content.reduce(
+    (summary, part) => {
+      summary.partCount += 1
+      if (part?.type === 'input_text') {
+        summary.textLength += part.text?.length ?? 0
+      } else if (part?.type === 'input_image') {
+        summary.imageCount += 1
+        if (typeof part.image_url === 'string') {
+          const imageLength = part.image_url.length
+          summary.maxImageUrlLength = Math.max(
+            summary.maxImageUrlLength,
+            imageLength
+          )
+          if (part.image_url.startsWith('data:')) {
+            summary.dataUrlImageCount += 1
+          }
+        }
+      }
+      return summary
+    },
+    {
+      kind: 'parts',
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  )
+}
+
+function summarizeAiInput(input) {
+  if (typeof input === 'string') {
+    return {
+      kind: 'prompt',
+      messageCount: 1,
+      textLength: input.length,
+      partCount: 1,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  }
+
+  if (!Array.isArray(input)) {
+    return {
+      kind: typeof input,
+      messageCount: 0,
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  }
+
+  return input.reduce(
+    (summary, message) => {
+      const contentSummary = summarizeInputContent(message?.content)
+      summary.messageCount += 1
+      summary.textLength += contentSummary.textLength
+      summary.partCount += contentSummary.partCount
+      summary.imageCount += contentSummary.imageCount
+      summary.dataUrlImageCount += contentSummary.dataUrlImageCount ?? 0
+      summary.maxImageUrlLength = Math.max(
+        summary.maxImageUrlLength,
+        contentSummary.maxImageUrlLength ?? 0
+      )
+      return summary
+    },
+    {
+      kind: 'messages',
+      messageCount: 0,
+      textLength: 0,
+      partCount: 0,
+      imageCount: 0,
+      dataUrlImageCount: 0,
+      maxImageUrlLength: 0,
+    }
+  )
+}
+
+function summarizeAiRequestForLog(request) {
+  return {
+    model: request.model,
+    stream: request.stream,
+    instructionsLength: request.instructions?.length ?? 0,
+    input: summarizeAiInput(request.input),
+    toolCount: request.tools?.length ?? 0,
+    toolNames: request.tools
+      ?.map(tool => tool.name || tool.type)
+      .filter(Boolean),
+    toolChoice: request.tool_choice,
+  }
+}
+
+function createResponsesConnectSignal(parentSignal) {
+  const controller = new AbortController()
+  let timeoutError
+  const timeout = setTimeout(() => {
+    timeoutError = new Error(
+      `AI responses.create stream request timed out after ${RESPONSES_STREAM_CONNECT_TIMEOUT_MS}ms`
+    )
+    timeoutError.code = 'AI_STREAM_CONNECT_TIMEOUT'
+    controller.abort(timeoutError)
+  }, RESPONSES_STREAM_CONNECT_TIMEOUT_MS)
+
+  const abortFromParent = () => {
+    controller.abort(parentSignal.reason)
+  }
+
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      abortFromParent()
+    } else {
+      parentSignal.addEventListener('abort', abortFromParent, { once: true })
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    getTimeoutError: () => timeoutError,
+    dispose: () => {
+      clearTimeout(timeout)
+      parentSignal?.removeEventListener('abort', abortFromParent)
+    },
+  }
+}
+
 export async function streamAiText({
   prompt,
   messages,
@@ -55,33 +204,40 @@ export async function streamAiText({
     {
       model: request.model,
       stream: true,
-      request,
+      request: summarizeAiRequestForLog(request),
     },
     'AI responses.create stream request started'
   )
 
+  const connectSignal = createResponsesConnectSignal(abortSignal)
   try {
     const stream = await client.responses.create(request, {
-      signal: abortSignal,
+      signal: connectSignal.signal,
     })
     logger.info(
       {
         model: request.model,
         stream: true,
+        request: summarizeAiRequestForLog(request),
       },
       'AI responses.create stream request returned'
     )
     return stream
   } catch (error) {
+    const timeoutError = connectSignal.getTimeoutError()
+    const loggedError = timeoutError ?? error
     logger.error(
       {
-        err: error,
+        err: loggedError,
         model: request.model,
         stream: true,
+        request: summarizeAiRequestForLog(request),
       },
       'AI responses.create stream request failed'
     )
-    throw error
+    throw loggedError
+  } finally {
+    connectSignal.dispose()
   }
 }
 

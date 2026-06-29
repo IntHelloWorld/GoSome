@@ -12,6 +12,7 @@ import type {
   AgentStreamEvent,
   AgentToolActivity,
   AgentTurnOrigin,
+  AgentVisualAttachment,
   PaperAgentTool,
 } from '../types/agent'
 import { useAgentContext } from '../utils/build-agent-context'
@@ -45,6 +46,11 @@ import {
   saveAgentSession,
 } from '../storage/agent-session-store'
 import { createId } from '../utils/create-id'
+import {
+  type AgentEncodedVisualAttachment,
+  buildAgentVisualMessageContent,
+  describeAgentAttachmentsForModel,
+} from '../utils/visual-attachments'
 
 const MAX_AGENT_STEPS = 8
 const AGENT_RETRY_ATTEMPTS = 3
@@ -247,14 +253,35 @@ function markAutonomousOperationApproved(operation: AgentOperation) {
   }
 }
 
-function buildAgentTurnMessages(messages: AgentChatMessage[]) {
+function buildAgentTurnMessages(
+  messages: AgentChatMessage[],
+  visualInputs: Record<string, AgentEncodedVisualAttachment[]> = {}
+) {
   const result: AgentTurnMessage[] = []
 
   for (const message of messages) {
-    if (message.kind === 'text' && message.content?.trim()) {
+    const encodedAttachments = visualInputs[message.id] ?? []
+    if (
+      message.kind === 'text' &&
+      (message.content?.trim() ||
+        encodedAttachments.length > 0 ||
+        Boolean(message.attachments?.length))
+    ) {
+      const attachmentSummary =
+        encodedAttachments.length > 0
+          ? ''
+          : describeAgentAttachmentsForModel(message.attachments ?? [])
       result.push({
         role: message.role === 'system' ? 'user' : message.role,
-        content: message.content ?? '',
+        content:
+          encodedAttachments.length > 0
+            ? buildAgentVisualMessageContent(
+                message.content ?? '',
+                encodedAttachments
+              )
+            : attachmentSummary
+              ? `${message.content ?? ''}\n\n${attachmentSummary}`
+              : (message.content ?? ''),
         phase:
           message.role === 'assistant'
             ? (message.phase ?? 'final_answer')
@@ -693,15 +720,44 @@ export function useAgentChat() {
   )
 
   const appendSessionMessages = useCallback(
-    async (sessionId: string, nextMessages: AgentChatMessage[]) => {
+    async (
+      sessionId: string,
+      nextMessages: AgentChatMessage[],
+      options: { persist?: boolean; updateSession?: boolean } = {}
+    ) => {
       setMessagesBySessionState((previous) => ({
         ...previous,
         [sessionId]: [...(previous[sessionId] ?? []), ...nextMessages],
       }))
-      await saveAgentMessages(sessionId, nextMessages)
-      await updateSessionAfterMessages(sessionId, nextMessages)
+      if (options.persist !== false) {
+        await saveAgentMessages(sessionId, nextMessages)
+      }
+      if (options.updateSession !== false) {
+        await updateSessionAfterMessages(sessionId, nextMessages)
+      }
     },
     [setMessagesBySessionState, updateSessionAfterMessages]
+  )
+
+  const removeSessionMessage = useCallback(
+    async (
+      sessionId: string,
+      messageId: string,
+      options: { persist?: boolean } = {}
+    ) => {
+      const nextMessagesBySession = setMessagesBySessionState((previous) => ({
+        ...previous,
+        [sessionId]: (previous[sessionId] ?? []).filter(
+          message => message.id !== messageId
+        ),
+      }))
+      const nextMessages = nextMessagesBySession[sessionId] ?? []
+
+      if (options.persist !== false && nextMessages.length) {
+        await saveAgentMessages(sessionId, nextMessages)
+      }
+    },
+    [setMessagesBySessionState]
   )
 
   const replaceSessionMessages = useCallback(
@@ -965,11 +1021,18 @@ export function useAgentChat() {
   const sendMessage = useCallback(
     async (
       content: string,
-      options: { historyMessages?: AgentChatMessage[] } = {}
+      options: {
+        historyMessages?: AgentChatMessage[]
+        attachments?: AgentEncodedVisualAttachment[]
+      } = {}
     ) => {
       const trimmed = content.trim()
+      const encodedAttachments = options.attachments ?? []
+      const attachments: AgentVisualAttachment[] = encodedAttachments.map(
+        ({ dataUrl: _dataUrl, ...attachment }) => attachment
+      )
       if (
-        !trimmed ||
+        (!trimmed && attachments.length === 0) ||
         status === 'running' ||
         status === 'cancelling' ||
         status === 'applying'
@@ -993,12 +1056,15 @@ export function useAgentChat() {
         role: 'user',
         kind: 'text',
         content: trimmed,
+        attachments,
         createdAt: now(),
       }
       let abortController = new AbortController()
       const appliedPatchCallIds = new Set<string>()
-      const nextMessages: AgentTurnMessage[] =
-        buildAgentTurnMessages([userMessage])
+      const nextMessages: AgentTurnMessage[] = buildAgentTurnMessages(
+        [userMessage],
+        { [userMessage.id]: encodedAttachments }
+      )
       const appliedOperations: AgentOperation[] = []
       const createTurnMessage = (
         message: Omit<AgentChatMessage, 'agentTurnId'>
@@ -1006,6 +1072,60 @@ export function useAgentChat() {
         ...message,
         agentTurnId: turnId,
       })
+      let pendingThinkingMessageId: string | null = null
+      const appendPendingThinkingMessage = async () => {
+        if (pendingThinkingMessageId) {
+          return
+        }
+
+        const messageId = createId('msg')
+        pendingThinkingMessageId = messageId
+        await appendSessionMessages(
+          sessionId,
+          [
+            createTurnMessage({
+              id: messageId,
+              role: 'assistant',
+              kind: 'thinking',
+              content: '',
+              createdAt: now(),
+            }),
+          ],
+          { persist: false, updateSession: false }
+        )
+      }
+      const removePendingThinkingMessage = async () => {
+        if (!pendingThinkingMessageId) {
+          return
+        }
+
+        const messageId = pendingThinkingMessageId
+        pendingThinkingMessageId = null
+        await removeSessionMessage(sessionId, messageId, { persist: false })
+      }
+      const consumePendingThinkingMessage = async (
+        phase: NonNullable<StreamedTurnResponse['phase']>
+      ) => {
+        if (!pendingThinkingMessageId) {
+          return null
+        }
+
+        const messageId = pendingThinkingMessageId
+        pendingThinkingMessageId = null
+        await updateSessionMessage(
+          sessionId,
+          messageId,
+          (message) => ({
+            ...message,
+            kind: 'text',
+            content: '',
+            phase,
+            createdAt: now(),
+          }),
+          { persist: false }
+        )
+        return messageId
+      }
 
       tools.beginAgentTurn(turnOrigin)
       setRunId(nextRunId)
@@ -1081,6 +1201,13 @@ export function useAgentChat() {
                   }
                   streamedMessage = ''
                   streamedPhase = phase
+                  const pendingMessageId =
+                    await consumePendingThinkingMessage(phase)
+                  if (pendingMessageId) {
+                    streamedMessageId = pendingMessageId
+                    return
+                  }
+
                   streamedMessageId = createId('msg')
                   await appendSessionMessages(sessionId, [
                     createTurnMessage({
@@ -1144,6 +1271,7 @@ export function useAgentChat() {
 
                   if (event.type === 'tool_call') {
                     hasStreamedOutput = true
+                    await removePendingThinkingMessage()
                     streamedToolCalls.push({
                       id: event.id,
                       name: event.name,
@@ -1160,6 +1288,7 @@ export function useAgentChat() {
 
                   if (event.type === 'apply_patch_call') {
                     hasStreamedOutput = true
+                    await removePendingThinkingMessage()
                     if (permissionMode === 'interactive') {
                       suppressStreamedText = true
                     }
@@ -1181,6 +1310,7 @@ export function useAgentChat() {
 
                   if (event.type === 'done') {
                     hasStreamedOutput = true
+                    await removePendingThinkingMessage()
                     doneResponse = event
                     if (event.stateVersion) {
                       if (event.contextBudget) {
@@ -1220,6 +1350,7 @@ export function useAgentChat() {
                   }
                 }
 
+                await appendPendingThinkingMessage()
                 await withRetry(
                   () =>
                     runAgentTurnStream(
@@ -1275,6 +1406,7 @@ export function useAgentChat() {
               }
 
             response = await runStreamingTurn()
+            await removePendingThinkingMessage()
             nextMessages.length = 0
 
             const ensureToolStatusMessage = async (
@@ -1648,6 +1780,7 @@ export function useAgentChat() {
         await runLoop(0)
       } catch (error) {
         agentError('sendMessage failed', error)
+        await removePendingThinkingMessage()
         if (error instanceof DOMException && error.name === 'AbortError') {
           await settleSessionRunningToolActivities(sessionId, 'completed')
           await appendSessionMessages(sessionId, [
@@ -1701,6 +1834,7 @@ export function useAgentChat() {
       currentSessionId,
       flushSessionMessages,
       permissionMode,
+      removeSessionMessage,
       setRuntimeSessionState,
       status,
       tools,

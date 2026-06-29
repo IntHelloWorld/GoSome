@@ -5,10 +5,12 @@ import type {
   AgentChatMessage,
   AgentCompileResult,
   AgentToolActivity,
+  AgentVisualAttachment,
 } from '../types/agent'
 import { AgentCopyButton } from './agent-copy-button'
 import { AgentDiffCard } from './agent-diff-card'
 import { AgentMarkdown } from './agent-markdown'
+import { AgentAttachmentPreview } from './agent-attachment-preview'
 
 function formatInputList(value: unknown) {
   if (!Array.isArray(value)) {
@@ -253,11 +255,24 @@ function AgentStatusMessage({
   )
 }
 
+function AgentThinkingMessage() {
+  return (
+    <div className="agent-thinking" aria-label="Thinking" aria-live="polite">
+      <span className="agent-thinking__dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+  )
+}
+
 export function AgentMessage({
   message,
   onReviewOperation,
   copyContent,
   onEdit,
+  onOpenAttachmentPreview,
 }: {
   message: AgentChatMessage
   onReviewOperation?: (
@@ -266,8 +281,13 @@ export function AgentMessage({
   ) => boolean | Promise<boolean>
   copyContent?: string
   onEdit?: () => void
+  onOpenAttachmentPreview?: (attachment: AgentVisualAttachment) => void
 }) {
-  if (message.kind === 'text' && !message.content?.trim()) {
+  if (
+    message.kind === 'text' &&
+    !message.content?.trim() &&
+    !message.attachments?.length
+  ) {
     return null
   }
 
@@ -276,9 +296,17 @@ export function AgentMessage({
       {message.kind === 'text' && (
         <div className="agent-message__content">
           {message.role === 'user' ? (
-            <span className="agent-message__plain-text">
-              {message.content ?? ''}
-            </span>
+            <>
+              <AgentAttachmentPreview
+                attachments={message.attachments ?? []}
+                onOpenPreview={onOpenAttachmentPreview}
+              />
+              {message.content && (
+                <span className="agent-message__plain-text">
+                  {message.content}
+                </span>
+              )}
+            </>
           ) : (
             <AgentMarkdown content={message.content ?? ''} />
           )}
@@ -298,6 +326,12 @@ export function AgentMessage({
         <div className="agent-message__error">
           <MaterialIcon type="error" unfilled />
           <AgentMarkdown content={message.content ?? ''} />
+        </div>
+      )}
+
+      {message.kind === 'thinking' && (
+        <div className="agent-message__content">
+          <AgentThinkingMessage />
         </div>
       )}
 

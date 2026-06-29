@@ -138,6 +138,35 @@ function pruneUnansweredToolCalls(messages) {
   })
 }
 
+function stripImageInputsFromRuntimeMessages(messages) {
+  let changed = false
+  const strippedMessages = messages.map(message => {
+    if (!Array.isArray(message?.content)) {
+      return message
+    }
+
+    const hasImageInput = message.content.some(
+      part => part?.type === 'input_image'
+    )
+    if (!hasImageInput) {
+      return message
+    }
+
+    changed = true
+    const text = message.content
+      .filter(part => part?.type === 'input_text' && typeof part.text === 'string')
+      .map(part => part.text)
+      .join('\n\n')
+
+    return {
+      ...message,
+      content: text || 'Visual attachments were included in this turn.',
+    }
+  })
+
+  return { changed, messages: strippedMessages }
+}
+
 export function openSession({
   projectId,
   user,
@@ -278,7 +307,11 @@ export function startRun(state, runId) {
   touch(state)
 }
 
-export function finishRun(state, { messages, usage, mode }, runId) {
+export function finishRun(
+  state,
+  { messages, usage, mode, stripImageInputs },
+  runId
+) {
   if (runId && state.currentRunId !== runId) {
     return false
   }
@@ -289,6 +322,10 @@ export function finishRun(state, { messages, usage, mode }, runId) {
   }
   if (messages?.length) {
     state.recentMessages = [...state.recentMessages, ...messages]
+    if (stripImageInputs) {
+      state.recentMessages =
+        stripImageInputsFromRuntimeMessages(state.recentMessages).messages
+    }
   }
   if (usage) {
     state.lastUsage = usage
@@ -305,8 +342,12 @@ export function failRun(state, runId) {
 
   state.currentRunId = undefined
   const recentMessages = pruneUnansweredToolCalls(state.recentMessages)
-  if (recentMessages.length !== state.recentMessages.length) {
-    state.recentMessages = recentMessages
+  const stripped = stripImageInputsFromRuntimeMessages(recentMessages)
+  if (
+    recentMessages.length !== state.recentMessages.length ||
+    stripped.changed
+  ) {
+    state.recentMessages = stripped.messages
     state.stateVersion += 1
   }
   touch(state)

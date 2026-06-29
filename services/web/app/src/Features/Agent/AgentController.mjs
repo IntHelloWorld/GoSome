@@ -8,6 +8,8 @@ import { ALLOWED_AI_MODELS } from '../AI/AiService.mjs'
 const MAX_MESSAGES = 200
 const MAX_CONTENT_LENGTH = 120000
 const MAX_SYSTEM_LENGTH = 120000
+const MAX_VISUAL_DATA_URL_LENGTH = 4 * 1024 * 1024
+const MAX_VISUAL_ATTACHMENTS = 5
 const aiConfigSchema = z
   .object({
     model: z.enum(ALLOWED_AI_MODELS).optional(),
@@ -20,21 +22,88 @@ const runtimeOptionsSchema = z
   })
   .strict()
   .optional()
-const messageSchema = z.object({
-  role: z.enum(['system', 'user', 'assistant', 'tool']),
-  content: z.string().max(MAX_CONTENT_LENGTH),
-  phase: z.enum(['commentary', 'final_answer']).optional(),
-  toolName: z.string().optional(),
-  toolCallId: z.string().optional(),
-})
+const inputTextContentPartSchema = z
+  .object({
+    type: z.literal('input_text'),
+    text: z.string().max(MAX_CONTENT_LENGTH),
+  })
+  .strict()
 
-const agentRequestSchema = z.object({
-  system: z.string().max(MAX_SYSTEM_LENGTH),
-  messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
-  mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
-  aiConfig: aiConfigSchema,
-  runtimeOptions: runtimeOptionsSchema,
-})
+const inputImageContentPartSchema = z
+  .object({
+    type: z.literal('input_image'),
+    image_url: z
+      .string()
+      .max(MAX_VISUAL_DATA_URL_LENGTH)
+      .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
+    detail: z.literal('high').optional(),
+  })
+  .strict()
+
+const messageContentPartsSchema = z
+  .array(
+    z.discriminatedUnion('type', [
+      inputTextContentPartSchema,
+      inputImageContentPartSchema,
+    ])
+  )
+  .min(1)
+  .superRefine((parts, ctx) => {
+    const imageCount = parts.filter(part => part.type === 'input_image').length
+    if (imageCount > MAX_VISUAL_ATTACHMENTS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.too_big,
+        maximum: MAX_VISUAL_ATTACHMENTS,
+        type: 'array',
+        inclusive: true,
+        message: `Attach no more than ${MAX_VISUAL_ATTACHMENTS} visual files.`,
+      })
+    }
+  })
+
+const messageContentSchema = z.union([
+  z.string().max(MAX_CONTENT_LENGTH),
+  messageContentPartsSchema,
+])
+
+function countMessageImageInputs(message) {
+  if (!Array.isArray(message?.content)) {
+    return 0
+  }
+  return message.content.filter(part => part?.type === 'input_image').length
+}
+
+const messageSchema = z
+  .object({
+    role: z.enum(['system', 'user', 'assistant', 'tool']),
+    content: messageContentSchema,
+    phase: z.enum(['commentary', 'final_answer']).optional(),
+    toolName: z.string().optional(),
+    toolCallId: z.string().optional(),
+  })
+  .strict()
+
+const agentRequestSchema = z
+  .object({
+    system: z.string().max(MAX_SYSTEM_LENGTH),
+    messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
+    mode: z.enum(['reader', 'writer', 'composer']).default('writer'),
+    aiConfig: aiConfigSchema,
+    runtimeOptions: runtimeOptionsSchema,
+  })
+  .superRefine((request, ctx) => {
+    const imageCount = request.messages.reduce(
+      (count, message) => count + countMessageImageInputs(message),
+      0
+    )
+    if (imageCount > MAX_VISUAL_ATTACHMENTS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['messages'],
+        message: `Attach no more than ${MAX_VISUAL_ATTACHMENTS} visual files.`,
+      })
+    }
+  })
 
 const agentSessionSchema = z.object({
   sessionId: z.string().min(1),
@@ -385,6 +454,7 @@ async function runAgentRuntimeTurnStream(req, res, data) {
         messages: [...data.messages, ...responseOutputItems],
         usage: response.contextBudget,
         mode: data.mode,
+        stripImageInputs: response.final,
       },
       runId
     )

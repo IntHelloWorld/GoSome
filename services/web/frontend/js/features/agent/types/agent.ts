@@ -49,6 +49,21 @@ export type AgentMessageKind =
   | 'operations'
   | 'status'
   | 'error'
+  | 'thinking'
+
+export type AgentMessageContentPart =
+  | { type: 'input_text'; text: string }
+  | { type: 'input_image'; image_url: string; detail: 'high' }
+
+export interface AgentVisualAttachment {
+  id: string
+  path: string
+  name: string
+  hash: string
+  kind: 'image' | 'pdf'
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf'
+  page?: number
+}
 
 export interface AgentToolActivity {
   id: string
@@ -162,6 +177,7 @@ export interface AgentChatMessage {
   role: 'user' | 'assistant' | 'system'
   kind: AgentMessageKind
   content?: string
+  attachments?: AgentVisualAttachment[]
   phase?: 'commentary' | 'final_answer'
   toolActivities?: AgentToolActivity[]
   operations?: AgentOperation[]

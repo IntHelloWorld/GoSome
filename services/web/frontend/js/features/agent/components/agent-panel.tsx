@@ -16,7 +16,12 @@ import { useAgentChat } from '../hooks/use-agent-chat'
 import { AgentCopyButton } from './agent-copy-button'
 import { AgentInput } from './agent-input'
 import { AgentMessage } from './agent-message'
-import type { AgentChatMessage, AgentSession } from '../types/agent'
+import { AgentAttachmentPreviewDialog } from './agent-attachment-preview'
+import type {
+  AgentChatMessage,
+  AgentSession,
+  AgentVisualAttachment,
+} from '../types/agent'
 
 function formatSessionMeta(session: AgentSession) {
   const updatedAt = new Date(session.updatedAt)
@@ -262,6 +267,7 @@ function AgentMessageRun({
   onFork,
   canRollback,
   onRollback,
+  onOpenAttachmentPreview,
 }: {
   messages: AgentChatMessage[]
   onReviewOperation: (
@@ -278,6 +284,7 @@ function AgentMessageRun({
   onFork: (messageId: string) => void
   canRollback?: boolean
   onRollback: () => void
+  onOpenAttachmentPreview: (attachment: AgentVisualAttachment) => void
 }) {
   const firstMessage = messages[0]
 
@@ -305,6 +312,7 @@ function AgentMessageRun({
                     ? () => onStartEdit(message)
                     : undefined
                 }
+                onOpenAttachmentPreview={onOpenAttachmentPreview}
               />
             )}
           </div>
@@ -325,6 +333,7 @@ function AgentMessageRun({
           message={message}
           key={message.id}
           onReviewOperation={onReviewOperation}
+          onOpenAttachmentPreview={onOpenAttachmentPreview}
         />
       ))}
       <div className="agent-message-run__copy">
@@ -402,6 +411,8 @@ export default function AgentPanel() {
   const messageRuns = useMemo(() => buildMessageRuns(messages), [messages])
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
+  const [previewAttachment, setPreviewAttachment] =
+    useState<AgentVisualAttachment | null>(null)
 
   const busy =
     status === 'running' ||
@@ -536,6 +547,7 @@ export default function AgentPanel() {
                           },
                         })
                       }}
+                      onOpenAttachmentPreview={setPreviewAttachment}
                     />
                   ))}
                 </div>
@@ -567,8 +579,17 @@ export default function AgentPanel() {
         onPermissionModeChange={setPermissionMode}
         onAgentModeChange={setAgentMode}
         onAutoCompileChange={setAutoCompileEnabled}
-        onSubmit={sendMessage}
+        onOpenAttachmentPreview={setPreviewAttachment}
+        onSubmit={(content, attachments) =>
+          sendMessage(content, { attachments })
+        }
       />
+      {previewAttachment && (
+        <AgentAttachmentPreviewDialog
+          attachment={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+        />
+      )}
     </div>
   )
 }

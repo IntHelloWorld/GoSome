@@ -2,6 +2,7 @@ import { postJSON } from '@/infrastructure/fetch-json'
 import getMeta from '@/utils/meta'
 import type {
   AgentContextBudget,
+  AgentMessageContentPart,
   AgentMode,
   AgentRuntimeSessionState,
   AgentRunTurnResponse,
@@ -11,7 +12,7 @@ import { AgentRuntimeError } from '../runtime/agent-errors'
 
 export interface AgentTurnMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string
+  content: string | AgentMessageContentPart[]
   phase?: 'commentary' | 'final_answer'
   toolName?: string
   toolCallId?: string
