@@ -130,6 +130,7 @@ const runtimeAgentRequestSchema = agentSessionSchema.extend({
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
   mode: agentModeSchema.default('writer'),
   aiConfig: aiConfigSchema,
+  stripImageInputsAfterRun: z.boolean().optional(),
 })
 
 function isAiConfigurationError(error) {
@@ -446,7 +447,7 @@ async function runAgentRuntimeTurnStream(req, res, data) {
         messages: [...data.messages, ...responseOutputItems],
         usage: response.contextBudget,
         mode: data.mode,
-        stripImageInputs: response.final,
+        stripImageInputs: response.final || data.stripImageInputsAfterRun,
       },
       runId
     )

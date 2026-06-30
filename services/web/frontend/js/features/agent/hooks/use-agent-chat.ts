@@ -3,6 +3,7 @@ import type {
   AgentChatMessage,
   AgentCompileResult,
   AgentContextBudget,
+  AgentMessageContentPart,
   AgentMode,
   AgentOperation,
   AgentPermissionMode,
@@ -162,6 +163,37 @@ function toModelCompileResult(result: AgentCompileResult) {
     typesettingCount: result.typesettingCount,
     entries: result.entries,
     stoppedOnFirstError: result.stoppedOnFirstError,
+    pdfPageCount: result.pdfPageCount,
+    pdfPageCountError: result.pdfPageCountError,
+  }
+}
+
+type AnalyzeImagesRuntimeResult = {
+  status: string
+  images: unknown
+  visualMessage: {
+    content: AgentMessageContentPart[]
+  }
+}
+
+function isAnalyzeImagesRuntimeResult(
+  result: unknown
+): result is AnalyzeImagesRuntimeResult {
+  if (typeof result !== 'object' || result === null) {
+    return false
+  }
+  const candidate = result as Partial<AnalyzeImagesRuntimeResult>
+  return Boolean(
+    candidate.visualMessage &&
+      Array.isArray(candidate.visualMessage.content) &&
+      'images' in candidate
+  )
+}
+
+function toModelAnalyzeImagesResult(result: AnalyzeImagesRuntimeResult) {
+  return {
+    status: result.status,
+    images: result.images,
   }
 }
 
@@ -182,6 +214,8 @@ function buildCompileLimitResult(
       ...(previousResult?.entries ?? []),
     ],
     stoppedOnFirstError: previousResult?.stoppedOnFirstError ?? false,
+    pdfPageCount: previousResult?.pdfPageCount,
+    pdfPageCountError: previousResult?.pdfPageCountError,
   }
 }
 
@@ -1097,6 +1131,7 @@ export function useAgentChat() {
       let compileAttemptCount = 0
       let latestCompileResult: AgentCompileResult | null = null
       let compileLimitReached = false
+      let stripImageInputsAfterNextRun = false
       const createTurnMessage = (
         message: Omit<AgentChatMessage, 'agentTurnId'>
       ): AgentChatMessage => ({
@@ -1402,6 +1437,8 @@ export function useAgentChat() {
                         aiConfig: {
                           model: aiConfig.model,
                         },
+                        stripImageInputsAfterRun:
+                          stripImageInputsAfterNextRun || undefined,
                       },
                       handleStreamEvent,
                       abortController.signal
@@ -1411,6 +1448,7 @@ export function useAgentChat() {
                     shouldRetry: () => !streamAccepted && !hasStreamedOutput,
                   }
                 )
+                stripImageInputsAfterNextRun = false
 
                 return {
                   message: doneResponse?.message ?? streamedMessage,
@@ -1599,10 +1637,23 @@ export function useAgentChat() {
                 const toolResultForModel =
                   toolCall.name === 'compileLatex'
                     ? toModelCompileResult(result as AgentCompileResult)
+                    : toolCall.name === 'analyzeImages' &&
+                        isAnalyzeImagesRuntimeResult(result)
+                      ? toModelAnalyzeImagesResult(result)
                     : result
                 nextMessages.push(
                   toToolMessage(toolCall.name, toolCall.id, toolResultForModel)
                 )
+                if (
+                  toolCall.name === 'analyzeImages' &&
+                  isAnalyzeImagesRuntimeResult(result)
+                ) {
+                  nextMessages.push({
+                    role: 'user',
+                    content: result.visualMessage.content,
+                  })
+                  stripImageInputsAfterNextRun = true
+                }
               }
             }
 

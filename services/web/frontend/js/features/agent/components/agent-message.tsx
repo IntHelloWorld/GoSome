@@ -72,6 +72,18 @@ function getToolActivityLabel(activity: AgentToolActivity) {
     return 'Compiling LaTeX'
   }
 
+  if (activity.name === 'renderPdfImages') {
+    return 'Rendering PDF pages'
+  }
+
+  if (activity.name === 'analyzeImages') {
+    return 'Analyzing PDF images'
+  }
+
+  if (activity.name === 'locatePdfPagesForSourceBlock') {
+    return 'Locating PDF pages'
+  }
+
   if (activity.name === 'insertBlock') {
     const targetBlockId =
       typeof activity.input?.targetBlockId === 'string'
@@ -134,7 +146,11 @@ function getCompileCardTone(result: AgentCompileResult) {
     return 'error'
   }
 
-  if (result.warningCount > 0 || result.stoppedOnFirstError) {
+  if (
+    result.warningCount > 0 ||
+    result.stoppedOnFirstError ||
+    result.pdfPageCountError
+  ) {
     return 'warning'
   }
 
@@ -199,6 +215,15 @@ function AgentCompileCard({ result }: { result: AgentCompileResult }) {
             />
             {result.pdfGenerated ? 'PDF generated' : 'PDF not generated'}
           </span>
+          {typeof result.pdfPageCount === 'number' && (
+            <span>
+              {result.pdfPageCount} page
+              {result.pdfPageCount === 1 ? '' : 's'}
+            </span>
+          )}
+          {result.pdfPageCountError && (
+            <span>{result.pdfPageCountError.message}</span>
+          )}
           {result.stoppedOnFirstError && <span>Stopped on first error</span>}
         </div>
 

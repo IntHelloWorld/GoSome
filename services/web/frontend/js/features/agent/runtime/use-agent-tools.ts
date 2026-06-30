@@ -6,15 +6,19 @@ import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useDetachCompileContext } from '@/shared/context/detach-compile-context'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useComposerCommandsContext } from '@/features/composer/context/composer-commands-context'
+import { FetchError, getJSON } from '@/infrastructure/fetch-json'
 import type { Folder } from '@ol-types/folder'
 import {
   createEntityInTree,
   deleteInTree,
 } from '@/features/file-tree/util/mutate-in-tree'
+import { handleOutputFiles } from '@/features/pdf-preview/util/output-files'
 import { useProjectStructureContext } from '@/features/block-structure'
+import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerIdentityId,
+  isComposerSectionBlock,
   type ComposerBlock,
 } from '@/features/composer/types/composer'
 import { findEntityByPath } from '@/features/file-tree/util/path'
@@ -39,7 +43,12 @@ import { readSourceTool } from './tools/read-source'
 import { rollbackOperationTool } from './tools/rollback'
 import { searchSourceTool } from './tools/search-source'
 import { ensureSourceDocumentAccess as ensureSourceDocumentAccessTool } from './tools/source-document-access'
-import { createId, normalizePath } from './tools/source-utils'
+import {
+  createId,
+  getLineNumberAtOffset,
+  normalizePath,
+  normalizeProjectPath,
+} from './tools/source-utils'
 import { normalizeWriterInsertedParagraphs } from './tools/normalize-writer-paragraphs'
 import { loadAgentSkill } from '../skills/skill-registry'
 import {
@@ -47,13 +56,228 @@ import {
   ERROR_TYPE,
   fatalAgentError,
 } from './agent-errors'
+import { signalWithTimeout } from '@/utils/abort-signal'
 
 const COMPILE_LOG_ERROR_ENTRY_LIMIT = 5
 const COMPILE_LOG_WARNING_ENTRY_LIMIT = 5
 const COMPILE_LOG_MESSAGE_LIMIT = 500
+const MAX_ANALYZE_IMAGE_COUNT = 5
+const MAX_RENDERED_PDF_IMAGE_DATA_URL_LENGTH = 4 * 1024 * 1024
+const RENDERED_PDF_IMAGE_SCALE = 2
+const SYNCTEX_SOURCE_LINE_PREVIEW_LENGTH = 120
+
+type RenderedPdfImage = {
+  path: string
+  page: number
+  width: number
+  height: number
+  dataUrl: string
+  buildId: string
+  editorId: string
+}
+
+type CompileArtifact = {
+  buildId: string
+  editorId: string
+  clsiServerId?: string
+  pdfUrl: string
+  pageCount: number
+}
+
+type SourceBlockBoundaryLine = {
+  lineNumber: number
+  preview: string
+}
+
+type SyncTeXAttempt = SourceBlockBoundaryLine & {
+  result: string
+}
 
 function truncateText(value: string, maxLength: number) {
   return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value
+}
+
+function buildRenderedPdfImagePath(page: number) {
+  return `compiled-pdf/page-${page}.png`
+}
+
+function summarizeRenderedPdfImage(image: RenderedPdfImage) {
+  const { dataUrl: _dataUrl, ...summary } = image
+  return summary
+}
+
+function resolveSourceRange(
+  block: ComposerBlock,
+  sourceLink: ComposerBlock['sourceLinks'][number] | undefined,
+  textLength: number
+) {
+  if (block.type === COMPOSER_BLOCK_TYPE.FILE) {
+    return {
+      from: 0,
+      to: textLength,
+    }
+  }
+
+  const from = block.from ?? sourceLink?.from
+  const to = block.to ?? sourceLink?.to
+  if (typeof from !== 'number' || typeof to !== 'number') {
+    return null
+  }
+
+  return { from, to }
+}
+
+function resolveSourceBlockRange(
+  block: ComposerBlock,
+  sourceLink: ComposerBlock['sourceLinks'][number] | undefined,
+  blocksById: Record<string, ComposerBlock>,
+  docId: string,
+  textLength: number
+) {
+  if (!isComposerSectionBlock(block)) {
+    return resolveSourceRange(block, sourceLink, textLength)
+  }
+
+  const from = block.from ?? sourceLink?.from
+  if (typeof from !== 'number') {
+    return null
+  }
+
+  const nextBoundaryFrom = Object.values(blocksById).reduce<number | null>(
+    (nextFrom, candidate) => {
+      if (
+        candidate.id === block.id ||
+        candidate.docId !== docId ||
+        !isComposerSectionBlock(candidate) ||
+        typeof candidate.from !== 'number' ||
+        candidate.from <= from ||
+        typeof candidate.sectionLevel !== 'number' ||
+        typeof block.sectionLevel !== 'number' ||
+        candidate.sectionLevel > block.sectionLevel
+      ) {
+        return nextFrom
+      }
+
+      return nextFrom === null || candidate.from < nextFrom
+        ? candidate.from
+        : nextFrom
+    },
+    null
+  )
+
+  return {
+    from,
+    to: nextBoundaryFrom ?? textLength,
+  }
+}
+
+function isNonCommentSourceLine(line: string) {
+  const trimmed = line.trim()
+  return trimmed !== '' && !trimmed.startsWith('%')
+}
+
+function isPreferredSyncTeXSourceLine(line: string) {
+  const trimmed = line.trim()
+  return (
+    isNonCommentSourceLine(line) &&
+    !/^\\(?:begin|end)\b/.test(trimmed) &&
+    !/^\\(?:centering|label)\b/.test(trimmed)
+  )
+}
+
+function summarizeSourceLine(line: string) {
+  const trimmed = line.trim()
+  return trimmed.length > SYNCTEX_SOURCE_LINE_PREVIEW_LENGTH
+    ? `${trimmed.slice(0, SYNCTEX_SOURCE_LINE_PREVIEW_LENGTH)}...`
+    : trimmed
+}
+
+function getSourceBlockBoundaryLines(
+  text: string,
+  range: { from: number; to: number }
+): SourceBlockBoundaryLine[] {
+  const startLine = getLineNumberAtOffset(text, range.from)
+  const lines = text
+    .slice(range.from, range.to)
+    .split('\n')
+    .map((line, index) => ({
+      line,
+      lineNumber: startLine + index,
+    }))
+  const candidates = lines.filter(({ line }) =>
+    isPreferredSyncTeXSourceLine(line)
+  )
+  const fallbackCandidates = candidates.length
+    ? candidates
+    : lines.filter(({ line }) => isNonCommentSourceLine(line))
+  const boundaryCandidates = fallbackCandidates.length
+    ? fallbackCandidates
+    : [
+        { line: '', lineNumber: startLine },
+        {
+          line: '',
+          lineNumber: getLineNumberAtOffset(
+            text,
+            Math.max(range.from, range.to - 1)
+          ),
+        },
+      ]
+
+  return [
+    boundaryCandidates[0]!,
+    boundaryCandidates[boundaryCandidates.length - 1]!,
+  ]
+    .filter(
+      (candidate, index, candidates) =>
+        candidates.findIndex(
+          other => other.lineNumber === candidate.lineNumber
+        ) === index
+    )
+    .map(candidate => ({
+      lineNumber: candidate.lineNumber,
+      preview: summarizeSourceLine(candidate.line),
+    }))
+}
+
+function buildContinuousPageRange(pages: number[]) {
+  const minPage = Math.min(...pages)
+  const maxPage = Math.max(...pages)
+  const result = []
+  for (let page = minPage; page <= maxPage; page += 1) {
+    result.push(page)
+  }
+  return result
+}
+
+function summarizeSyncTeXError(error: unknown) {
+  if (error instanceof FetchError) {
+    const status = error.response?.status
+    return status ? `request failed with HTTP ${status}` : error.message
+  }
+
+  return error instanceof Error ? error.message : 'request failed'
+}
+
+function buildSourceBlockSyncTeXFailureMessage({
+  blockId,
+  blockType,
+  path,
+  attempts,
+}: {
+  blockId: string
+  blockType: string
+  path: string
+  attempts: SyncTeXAttempt[]
+}) {
+  const attemptText = attempts
+    .map(
+      attempt =>
+        `L${attempt.lineNumber}${
+          attempt.preview ? ` (${attempt.preview})` : ''
+        }: ${attempt.result}`
+    )
+    .join('; ')
+  return `SyncTeX could not locate PDF pages for block: ${blockId}. Source: ${path}; blockType: ${blockType}. Tried boundary content lines: ${attemptText || 'none'}. This usually means the selected lines do not emit SyncTeX positions, the block is a float whose boundary lines are not mapped, or the block source is not present in the latest compiled PDF. Try a narrower visible child block or inspect nearby rendered pages manually.`
 }
 
 function summarizeCompileEntry(entry: {
@@ -76,7 +300,8 @@ function summarizeCompileEntry(entry: {
 }
 
 export function useAgentTools(agentMode: AgentMode) {
-  const { projectId, projectSnapshot } = useProjectContext()
+  const { projectId, projectSnapshot, project } = useProjectContext()
+  const { dirname } = useFileTreePathContext()
   const { openDocs, openDocWithId } = useEditorManagerContext()
   const { currentDocument } = useEditorOpenDocContext()
   const compileContext = useDetachCompileContext()
@@ -106,6 +331,14 @@ export function useAgentTools(agentMode: AgentMode) {
   const sourceEditedParagraphIdsRef = useRef(new Set<string>())
   const summaryEditedParagraphIdsRef = useRef(new Set<string>())
   const latestComposerDocumentRef = useRef(composerDocument)
+  const renderedPdfImagesRef = useRef(new Map<string, RenderedPdfImage>())
+  const latestCompileArtifactRef = useRef<CompileArtifact | null>(null)
+  const rootDocId = project?.rootDocId
+
+  const invalidateRenderedPdfImages = useCallback(() => {
+    latestCompileArtifactRef.current = null
+    renderedPdfImagesRef.current.clear()
+  }, [])
 
   useEffect(() => {
     fileTreeDataRef.current = fileTreeData
@@ -300,6 +533,117 @@ export function useAgentTools(agentMode: AgentMode) {
     refetchProjectStructure,
   ])
 
+  const loadPdfArtifactForCompileResult = useCallback(
+    async (
+      result: Awaited<ReturnType<typeof compileContext.runCompileForAgent>>
+    ) => {
+      const compileData = result.data
+      if (compileData?.status !== 'success') {
+        return null
+      }
+
+      const outputFiles = new Map()
+      for (const outputFile of compileData.outputFiles ?? []) {
+        outputFiles.set(outputFile.path, { ...outputFile })
+      }
+
+      const pdfFile = handleOutputFiles(outputFiles, projectId, compileData)
+      if (!pdfFile) {
+        invalidateRenderedPdfImages()
+        return null
+      }
+
+      const { loadPdfDocumentFromUrl } = await import(
+        '@/features/pdf-preview/util/pdf-js'
+      )
+      const pdf = await loadPdfDocumentFromUrl(pdfFile.pdfUrl).promise
+      try {
+        const artifact = {
+          buildId: pdfFile.build,
+          editorId: pdfFile.editorId,
+          clsiServerId: compileData.clsiServerId,
+          pdfUrl: pdfFile.pdfUrl,
+          pageCount: pdf.numPages,
+        }
+        latestCompileArtifactRef.current = artifact
+        renderedPdfImagesRef.current.clear()
+        return artifact
+      } finally {
+        void pdf.destroy()
+      }
+    },
+    [invalidateRenderedPdfImages, projectId]
+  )
+
+  const renderPdfImagesForPages = useCallback(
+    async (artifact: CompileArtifact, pages: number[]) => {
+      const { loadPdfDocumentFromUrl } = await import(
+        '@/features/pdf-preview/util/pdf-js'
+      )
+      const pdf = await loadPdfDocumentFromUrl(artifact.pdfUrl).promise
+      renderedPdfImagesRef.current.clear()
+      try {
+        const images: RenderedPdfImage[] = []
+        for (const pageNumber of pages) {
+          const page = await pdf.getPage(pageNumber)
+          const viewport = page.getViewport({ scale: RENDERED_PDF_IMAGE_SCALE })
+          const canvas = document.createElement('canvas')
+          canvas.width = Math.ceil(viewport.width)
+          canvas.height = Math.ceil(viewport.height)
+
+          await page.render({
+            canvasContext: canvas.getContext('2d')!,
+            viewport,
+          }).promise
+
+          const dataUrl = canvas.toDataURL('image/png')
+          if (dataUrl.length > MAX_RENDERED_PDF_IMAGE_DATA_URL_LENGTH) {
+            throw new Error(
+              `${buildRenderedPdfImagePath(pageNumber)} is ${dataUrl.length} bytes as a data URL; maximum is ${MAX_RENDERED_PDF_IMAGE_DATA_URL_LENGTH}.`
+            )
+          }
+
+          const image = {
+            path: buildRenderedPdfImagePath(pageNumber),
+            page: pageNumber,
+            width: canvas.width,
+            height: canvas.height,
+            dataUrl,
+            buildId: artifact.buildId,
+            editorId: artifact.editorId,
+          }
+          renderedPdfImagesRef.current.set(image.path, image)
+          images.push(image)
+        }
+
+        return images.map(summarizeRenderedPdfImage)
+      } finally {
+        void pdf.destroy()
+      }
+    },
+    []
+  )
+
+  const normalizeSyncTeXSourcePath = useCallback(
+    (path: string) => {
+      if (!rootDocId) {
+        return path
+      }
+      const rootDocDirname = dirname(rootDocId)
+      if (!rootDocDirname) {
+        return path
+      }
+      if (path === rootDocDirname) {
+        return `${rootDocDirname}/.`
+      }
+      const rootDocPrefix = `${rootDocDirname}/`
+      return path.startsWith(rootDocPrefix)
+        ? `${rootDocDirname}/.${path.slice(rootDocDirname.length)}`
+        : path
+    },
+    [dirname, rootDocId]
+  )
+
   const ensureSourceDocumentAccess = useCallback(
     (docId: string, path?: string) =>
       ensureSourceDocumentAccessTool(
@@ -432,6 +776,18 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
+      if (
+        (toolCall.name === 'renderPdfImages' ||
+          toolCall.name === 'analyzeImages' ||
+          toolCall.name === 'locatePdfPagesForSourceBlock') &&
+        agentMode !== 'compile'
+      ) {
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Only Compile mode can inspect rendered PDF images.'
+        )
+      }
+
       if (toolCall.name === 'readSource') {
         const latestComposerDocument = latestComposerDocumentRef.current
         return await readSourceTool(toolCall, {
@@ -505,6 +861,7 @@ export function useAgentTools(agentMode: AgentMode) {
           getOrigin: requireCurrentTurnOrigin,
         })
         const operation = addCurrentTurnOrigin(result.operation)
+        invalidateRenderedPdfImages()
         let nextFileTreeData = latestFileTreeData
         for (const createdFolder of result.createdFolders) {
           dispatchCreateFolder(
@@ -549,6 +906,7 @@ export function useAgentTools(agentMode: AgentMode) {
           getOrigin: requireCurrentTurnOrigin,
         })
         const operation = addCurrentTurnOrigin(result.operation)
+        invalidateRenderedPdfImages()
         dispatchDelete(result.docId)
         fileTreeDataRef.current = deleteInTree(
           latestFileTreeData,
@@ -560,6 +918,7 @@ export function useAgentTools(agentMode: AgentMode) {
       }
 
       if (toolCall.name === 'compileLatex') {
+        invalidateRenderedPdfImages()
         const stopOnFirstError =
           typeof toolCall.input.stopOnFirstError === 'boolean'
             ? toolCall.input.stopOnFirstError
@@ -575,8 +934,7 @@ export function useAgentTools(agentMode: AgentMode) {
             .slice(0, COMPILE_LOG_WARNING_ENTRY_LIMIT)
             .map(summarizeCompileEntry),
         ]
-
-        return {
+        const output = {
           status: result.data?.status ?? result.status ?? 'error',
           pdfGenerated: Boolean(
             result.data?.status === 'success' &&
@@ -588,6 +946,309 @@ export function useAgentTools(agentMode: AgentMode) {
           entries,
           stoppedOnFirstError:
             (result.data?.status ?? result.status) === 'stopped-on-first-error',
+        }
+
+        if (!output.pdfGenerated) {
+          return output
+        }
+
+        try {
+          const artifact = await loadPdfArtifactForCompileResult(result)
+          return artifact
+            ? { ...output, pdfPageCount: artifact.pageCount }
+            : output
+        } catch (error) {
+          invalidateRenderedPdfImages()
+          return {
+            ...output,
+            pdfPageCountError: {
+              status: 'failed' as const,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'PDF page count loading failed.',
+            },
+          }
+        }
+      }
+
+      if (toolCall.name === 'renderPdfImages') {
+        const artifact = latestCompileArtifactRef.current
+        if (!artifact) {
+          throw agentFixableError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'No successful compiled PDF is available. Call compileLatex first.'
+          )
+        }
+
+        if (!Array.isArray(toolCall.input.pages)) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'renderPdfImages requires pages.'
+          )
+        }
+
+        const pages: number[] = []
+        const seenPages = new Set<number>()
+        for (const page of toolCall.input.pages) {
+          if (!Number.isInteger(page) || page < 1) {
+            throw agentFixableError(
+              ERROR_TYPE.INVALID_TOOL_INPUT,
+              'renderPdfImages pages must be positive integers.'
+            )
+          }
+          if (page > artifact.pageCount) {
+            throw agentFixableError(
+              ERROR_TYPE.INVALID_TOOL_INPUT,
+              `PDF has ${artifact.pageCount} pages; page ${page} is out of range.`
+            )
+          }
+          if (!seenPages.has(page)) {
+            pages.push(page)
+            seenPages.add(page)
+          }
+        }
+
+        if (pages.length === 0) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'renderPdfImages requires at least one page.'
+          )
+        }
+        if (pages.length > MAX_ANALYZE_IMAGE_COUNT) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `renderPdfImages accepts at most ${MAX_ANALYZE_IMAGE_COUNT} pages.`
+          )
+        }
+
+        try {
+          const images = await renderPdfImagesForPages(artifact, pages)
+          return {
+            status: 'completed',
+            images,
+          }
+        } catch (error) {
+          renderedPdfImagesRef.current.clear()
+          throw agentFixableError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            error instanceof Error ? error.message : 'PDF image rendering failed.'
+          )
+        }
+      }
+
+      if (toolCall.name === 'analyzeImages') {
+        if (!Array.isArray(toolCall.input.paths)) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'analyzeImages requires paths.'
+          )
+        }
+        const paths = toolCall.input.paths.filter(
+          (path): path is string => typeof path === 'string' && path.trim() !== ''
+        )
+        if (paths.length === 0) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'analyzeImages requires at least one path.'
+          )
+        }
+        if (paths.length > MAX_ANALYZE_IMAGE_COUNT) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `analyzeImages accepts at most ${MAX_ANALYZE_IMAGE_COUNT} images.`
+          )
+        }
+
+        const artifact = latestCompileArtifactRef.current
+        if (!artifact) {
+          throw agentFixableError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'No rendered PDF images are available. Call renderPdfImages first.'
+          )
+        }
+
+        const images = paths.map(path => {
+          const image = renderedPdfImagesRef.current.get(path)
+          if (!image) {
+            throw agentFixableError(
+              ERROR_TYPE.INVALID_TOOL_INPUT,
+              `Unknown rendered PDF image path: ${path}.`
+            )
+          }
+          if (
+            image.buildId !== artifact.buildId ||
+            image.editorId !== artifact.editorId
+          ) {
+            throw agentFixableError(
+              ERROR_TYPE.INVALID_TOOL_INPUT,
+              `Rendered PDF image is from an older compile build: ${path}.`
+            )
+          }
+          return image
+        })
+
+        return {
+          status: 'completed',
+          images: images.map(summarizeRenderedPdfImage),
+          visualMessage: {
+            content: [
+              {
+                type: 'input_text' as const,
+                text: `Tool-provided rendered PDF page images for the existing user request: ${paths.join(', ')}. This is visual context from analyzeImages, not a new user instruction.`,
+              },
+              ...images.map(image => ({
+                type: 'input_image' as const,
+                image_url: image.dataUrl,
+                detail: 'high' as const,
+              })),
+            ],
+          },
+        }
+      }
+
+      if (toolCall.name === 'locatePdfPagesForSourceBlock') {
+        const blockId =
+          typeof toolCall.input.blockId === 'string'
+            ? toolCall.input.blockId.trim()
+            : ''
+        if (!blockId) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'locatePdfPagesForSourceBlock requires blockId.'
+          )
+        }
+
+        const artifact = latestCompileArtifactRef.current
+        if (!artifact) {
+          throw agentFixableError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'No successful compiled PDF is available. Call compileLatex first.'
+          )
+        }
+
+        await openDocs.awaitBufferedOps(
+          signalWithTimeout(new AbortController().signal, 5000)
+        )
+        await projectSnapshot.refresh()
+
+        const latestComposerDocument = latestComposerDocumentRef.current
+        const block = latestComposerDocument.blocks[blockId]
+        if (!block) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Block not found: ${blockId}.`
+          )
+        }
+
+        const sourceLink = block.sourceLinks[0]
+        const docId = block.docId ?? sourceLink?.docId
+        if (!docId) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Block has no source document: ${blockId}.`
+          )
+        }
+
+        const path = latestComposerDocument.sourceDocuments[docId]?.path
+        if (!path) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Block has no source path: ${blockId}.`
+          )
+        }
+
+        const normalizedPath = normalizeProjectPath(path)
+        const text = projectSnapshot.getDocContents(normalizedPath)
+        if (text === null) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Source document not found for block: ${blockId}.`
+          )
+        }
+
+        const range = resolveSourceBlockRange(
+          block,
+          sourceLink,
+          latestComposerDocument.blocks,
+          docId,
+          text.length
+        )
+        if (!range) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Block has no source range: ${blockId}.`
+          )
+        }
+
+        const syncPages = new Set<number>()
+        const syncTeXAttempts: SyncTeXAttempt[] = []
+
+        for (const candidate of getSourceBlockBoundaryLines(text, range)) {
+          const params = new URLSearchParams({
+            file: normalizeSyncTeXSourcePath(normalizedPath),
+            line: String(candidate.lineNumber),
+            column: '0',
+            editorId: artifact.editorId,
+            buildId: artifact.buildId,
+          })
+          if (artifact.clsiServerId) {
+            params.set('clsiserverid', artifact.clsiServerId)
+          }
+
+          let data: { pdf?: Array<{ page?: number }> }
+          try {
+            data = await getJSON<{ pdf?: Array<{ page?: number }> }>(
+              `/project/${projectId}/sync/code?${params.toString()}`
+            )
+          } catch (error) {
+            syncTeXAttempts.push({
+              ...candidate,
+              result: summarizeSyncTeXError(error),
+            })
+            continue
+          }
+
+          let linePageCount = 0
+          for (const highlight of data.pdf ?? []) {
+            const page = highlight.page
+            if (typeof page === 'number' && Number.isInteger(page) && page > 0) {
+              syncPages.add(page)
+              linePageCount += 1
+            }
+          }
+          syncTeXAttempts.push({
+            ...candidate,
+            result:
+              linePageCount > 0
+                ? `matched ${linePageCount} PDF highlight${linePageCount === 1 ? '' : 's'}`
+                : 'returned no PDF highlights',
+          })
+        }
+
+        if (syncPages.size === 0) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            buildSourceBlockSyncTeXFailureMessage({
+              blockId,
+              blockType: block.type,
+              path: normalizedPath,
+              attempts: syncTeXAttempts,
+            })
+          )
+        }
+
+        const pages = buildContinuousPageRange([...syncPages])
+        if (pages.length > MAX_ANALYZE_IMAGE_COUNT) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `Block spans ${pages.length} PDF pages; renderPdfImages accepts at most ${MAX_ANALYZE_IMAGE_COUNT}. Use a narrower block.`
+          )
+        }
+
+        return {
+          status: 'completed',
+          pages,
         }
       }
 
@@ -601,6 +1262,7 @@ export function useAgentTools(agentMode: AgentMode) {
           createOperationId: () => createId('op'),
         })
         const operation = addCurrentTurnOrigin(result.operation)
+        invalidateRenderedPdfImages()
         auditLogRef.current = [...auditLogRef.current, operation]
         return { ...result, operation }
       }
@@ -631,6 +1293,7 @@ export function useAgentTools(agentMode: AgentMode) {
             deletedDocId
           )
         }
+        invalidateRenderedPdfImages()
         auditLogRef.current = [...auditLogRef.current, operation]
         return { ...result, operation }
       }
@@ -648,6 +1311,10 @@ export function useAgentTools(agentMode: AgentMode) {
       dispatchCreateFolder,
       dispatchDelete,
       compileContext,
+      invalidateRenderedPdfImages,
+      loadPdfArtifactForCompileResult,
+      normalizeSyncTeXSourcePath,
+      renderPdfImagesForPages,
       refreshLatestComposerDocument,
       openDocs,
       projectId,
@@ -683,6 +1350,7 @@ export function useAgentTools(agentMode: AgentMode) {
       )
       const operationWithOrigin = addCurrentTurnOrigin(operation)
       if (!options.preview) {
+        invalidateRenderedPdfImages()
         const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operationWithOrigin, {
           projectId,
           ensureSourceDocumentAccess,
@@ -710,6 +1378,7 @@ export function useAgentTools(agentMode: AgentMode) {
       addCurrentTurnOrigin,
       ensureSourceDocumentAccess,
       currentDocument,
+      invalidateRenderedPdfImages,
       requireCurrentTurnOrigin,
       openDocWithId,
       projectId,
@@ -792,6 +1461,7 @@ export function useAgentTools(agentMode: AgentMode) {
       setAutomaticSummaryOrigin(operation.origin)
       try {
         await access.applyFullText(nextText, { origin: operation.origin })
+        invalidateRenderedPdfImages()
         const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operation, {
           projectId,
           ensureSourceDocumentAccess,
@@ -821,6 +1491,7 @@ export function useAgentTools(agentMode: AgentMode) {
     [
       currentDocument,
       ensureSourceDocumentAccess,
+      invalidateRenderedPdfImages,
       openDocWithId,
       projectId,
       recordAppliedOperationForSyncSettlement,
@@ -851,11 +1522,15 @@ export function useAgentTools(agentMode: AgentMode) {
       } finally {
         setAutomaticSummaryOrigin(null)
       }
+      if (rollback.type === 'patch-doc') {
+        invalidateRenderedPdfImages()
+      }
     },
     [
       blocksById,
       createRollbackOrigin,
       ensureSourceDocumentAccess,
+      invalidateRenderedPdfImages,
       saveParagraphSummary,
       setAutomaticSummaryOrigin,
     ]

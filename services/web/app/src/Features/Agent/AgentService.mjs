@@ -3,7 +3,7 @@ import AiService from '../AI/AiService.mjs'
 import { buildContextBudget } from './AgentContextBudget.mjs'
 
 const COMPILE_LATEX_BASE_DESCRIPTION =
-  'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Compile mode only. In Compile mode, call this at the start of every normal user turn and after each coherent repair batch until pdfGenerated=true and errorCount=0, no actionable fix remains, or 10 compile attempts have been used.'
+  'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Compile mode only. When compilation succeeds with a PDF, the tool returns pdfPageCount.'
 
 const paperAgentTools = [
   {
@@ -132,6 +132,61 @@ const paperAgentTools = [
   },
   {
     type: 'function',
+    name: 'renderPdfImages',
+    description:
+      'Render selected pages from the latest successful compiled PDF into temporary PNG handles. Requires compileLatex to have produced pdfGenerated=true first. Compile mode only. Accepts up to 5 1-based page numbers.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        pages: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 5,
+          items: { type: 'integer', minimum: 1 },
+        },
+      },
+      required: ['pages'],
+    },
+    modes: ['compile'],
+  },
+  {
+    type: 'function',
+    name: 'analyzeImages',
+    description:
+      'Attach temporary PNG handles from rendered PDF pages to the next model turn as image inputs for visual analysis. Handles must come from renderPdfImages. Compile mode only. Accepts up to 5 paths.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        paths: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 5,
+          items: { type: 'string', minLength: 1 },
+        },
+      },
+      required: ['paths'],
+    },
+    modes: ['compile'],
+  },
+  {
+    type: 'function',
+    name: 'locatePdfPagesForSourceBlock',
+    description:
+      'Locate PDF page numbers for a Composer/source block using SyncTeX. Input is a blockId only. The block may span multiple PDF pages, so the tool returns all matching 1-based page numbers. Requires the latest successful compileLatex result to have pdfGenerated=true. Compile mode only.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        blockId: { type: 'string', minLength: 1 },
+      },
+      required: ['blockId'],
+    },
+    modes: ['compile'],
+  },
+  {
+    type: 'function',
     name: 'insertBlock',
     description:
       'Insert a Composer structure block near an existing block. Composer mode only. Supports paragraph, section, subsection, subsubsection, and include. For paragraph blocks, content becomes the Composer summary and the inserted LaTeX source block starts empty. For include blocks, content is an existing project .tex path, not the target host document. The tool output includes insertedBlockId; use it for follow-up edits to the new block.',
@@ -172,7 +227,21 @@ const paperAgentTools = [
       required: ['blockId'],
     },
   },
-  { type: 'apply_patch' },
+  {
+    type: 'function',
+    name: 'apply_patch',
+    description:
+      'Edit an existing project LaTeX document with an OpenAI apply_patch V4A diff. Writer and Compile modes only. Provide the project .tex path and a headerless diff with @@ hunks, context lines, - removals, and + additions.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', minLength: 1 },
+        diff: { type: 'string', minLength: 1 },
+      },
+      required: ['path', 'diff'],
+    },
+  },
 ]
 
 const agentModeTools = {
@@ -201,6 +270,9 @@ const agentModeTools = {
     'searchSource',
     'createDoc',
     'compileLatex',
+    'renderPdfImages',
+    'analyzeImages',
+    'locatePdfPagesForSourceBlock',
     'apply_patch',
   ]),
 }
@@ -222,18 +294,12 @@ function buildPaperAgentTools(mode) {
       if (tool.modes && !tool.modes.includes(normalizedMode)) {
         return false
       }
-      return tool.type === 'apply_patch'
-        ? allowedTools.has('apply_patch')
-        : allowedTools.has(tool.name)
+      return allowedTools.has(tool.name)
     })
     .map((tool) => {
       const { modes, ...modelTool } = tool
       return modelTool
     })
-}
-
-function normalizeToolOutputStatus(status) {
-  return status === 'failed' || status === 'rejected' ? 'failed' : 'completed'
 }
 
 function normalizeToolOutputText(value) {
@@ -245,21 +311,6 @@ function normalizeToolOutputText(value) {
 }
 
 function normalizeToolMessage(message) {
-  if (message.toolName === 'apply_patch') {
-    const parsed = parseJsonText(message.content)
-    const status = normalizeToolOutputStatus(parsed.status)
-    return {
-      type: 'apply_patch_call_output',
-      call_id: message.toolCallId,
-      status,
-      output: normalizeToolOutputText(
-        status === 'failed'
-          ? parsed
-          : parsed.operation ?? parsed.output ?? parsed
-      ),
-    }
-  }
-
   return {
     type: 'function_call_output',
     call_id: message.toolCallId,
@@ -269,6 +320,27 @@ function normalizeToolMessage(message) {
 
 function normalizeMessages(messages) {
   return messages.map((message) => {
+    if (message?.type === 'apply_patch_call') {
+      return {
+        type: 'function_call',
+        id: message.id,
+        call_id: message.call_id || message.id,
+        name: 'apply_patch',
+        arguments: JSON.stringify({
+          path: message.operation?.path,
+          diff: message.operation?.diff,
+        }),
+      }
+    }
+
+    if (message?.type === 'apply_patch_call_output') {
+      return {
+        type: 'function_call_output',
+        call_id: message.call_id || message.id,
+        output: normalizeToolOutputText(message.output ?? message),
+      }
+    }
+
     if (message.type) {
       return message
     }
@@ -408,6 +480,10 @@ function normalizeResponseStreamToolCall(event) {
     return null
   }
 
+  if (item.name === 'apply_patch') {
+    return null
+  }
+
   return {
     id: item.call_id || item.id,
     name: item.name,
@@ -421,19 +497,35 @@ function normalizeResponseStreamApplyPatchCall(event) {
   }
 
   const item = event.item
-  if (
-    item?.type !== 'apply_patch_call' ||
-    item.operation?.type !== 'update_file'
-  ) {
+  if (item?.type === 'apply_patch_call') {
+    if (item.operation?.type !== 'update_file') {
+      return null
+    }
+
+    return {
+      id: item.call_id || item.id,
+      type: 'apply_patch_call',
+      status: item.status || 'completed',
+      call_id: item.call_id || item.id,
+      operation: item.operation,
+    }
+  }
+
+  if (item?.type !== 'function_call' || item.name !== 'apply_patch') {
     return null
   }
 
+  const input = parseJsonText(item.arguments)
   return {
     id: item.call_id || item.id,
     type: 'apply_patch_call',
     status: item.status || 'completed',
     call_id: item.call_id || item.id,
-    operation: item.operation,
+    operation: {
+      type: 'update_file',
+      path: typeof input.path === 'string' ? input.path : '',
+      diff: typeof input.diff === 'string' ? input.diff : '',
+    },
   }
 }
 

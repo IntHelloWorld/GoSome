@@ -43,6 +43,9 @@ export type PaperAgentTool =
   | 'createDoc'
   | 'deleteDoc'
   | 'compileLatex'
+  | 'renderPdfImages'
+  | 'analyzeImages'
+  | 'locatePdfPagesForSourceBlock'
 
 export type AgentMessageKind =
   | 'text'
@@ -86,6 +89,11 @@ export interface AgentCompileResult {
     message: string
   }>
   stoppedOnFirstError: boolean
+  pdfPageCount?: number
+  pdfPageCountError?: {
+    status: 'failed'
+    message: string
+  }
 }
 
 export type AgentOperationResource =

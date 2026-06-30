@@ -96,6 +96,7 @@ export async function runAgentTurnStream(
         messages: AgentTurnMessage[]
         mode?: AgentMode
         aiConfig?: AgentAiConfig
+        stripImageInputsAfterRun?: boolean
       }
     | {
         sessionId: string
@@ -104,6 +105,7 @@ export async function runAgentTurnStream(
         messages: AgentTurnMessage[]
         mode?: AgentMode
         aiConfig?: AgentAiConfig
+        stripImageInputsAfterRun?: boolean
       },
   onEvent: (event: AgentStreamEvent) => void | Promise<void>,
   signal?: AbortSignal
