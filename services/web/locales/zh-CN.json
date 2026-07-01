@@ -959,6 +959,7 @@
   "history_download_this_version": "下载此版本",
   "history_agent": "Agent",
   "history_agent_edited_project": "Agent 编辑了此项目",
+  "history_formatter": "Formatter",
   "history_agent_rollback": "Agent 回退",
   "history_agent_rollback_modal_confirm": "回退",
   "history_agent_rollback_modal_description": "您当前的项目将回退到此次 Agent 会话开始之前的状态（__timestamp__）。",

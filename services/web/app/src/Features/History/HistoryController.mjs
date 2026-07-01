@@ -17,6 +17,7 @@ import {
 import settings from '@overleaf/settings'
 import SessionManager from '../Authentication/SessionManager.mjs'
 import UserGetter from '../User/UserGetter.mjs'
+import DocstoreManager from '../Docstore/DocstoreManager.mjs'
 import ProjectGetter from '../Project/ProjectGetter.mjs'
 import Errors from '../Errors/Errors.js'
 import HistoryManager from './HistoryManager.mjs'
@@ -641,6 +642,32 @@ async function getChanges(req, res, next) {
   }
 }
 
+const getChangesUsersSchema = z.object({
+  params: z.object({
+    project_id: zz.objectId(),
+  }),
+})
+
+async function getChangesUsers(req, res, next) {
+  const { params } = parseReq(req, getChangesUsersSchema)
+  const userIds =
+    await DocstoreManager.promises.getTrackedChangesUserIds(params.project_id)
+  const users = await UserGetter.promises.getUsers(userIds, {
+    email: 1,
+    first_name: 1,
+    last_name: 1,
+  })
+
+  res.json(
+    users.map(user => ({
+      id: user._id.toString(),
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+    }))
+  )
+}
+
 function isPrematureClose(err) {
   return (
     err instanceof Error &&
@@ -667,6 +694,7 @@ export default {
   downloadZipOfVersion: expressify(downloadZipOfVersion),
   getLatestHistory: expressify(getLatestHistory),
   getChanges: expressify(getChanges),
+  getChangesUsers: expressify(getChangesUsers),
   _displayNameForUser,
   promises: {
     _pipeHistoryZipToResponse,

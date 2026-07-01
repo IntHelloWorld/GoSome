@@ -23,6 +23,8 @@ export interface IncludedFileReference {
   path: string
   from: number
   to: number
+  commandFrom: number
+  commandTo: number
 }
 
 export function extractIncludedFileMarkers(
@@ -88,6 +90,8 @@ export function extractIncludedFileReferences(
       path: matchedDoc.path,
       from: commandLine.from,
       to: commandLine.to,
+      commandFrom: commandLine.commandFrom,
+      commandTo: commandLine.commandTo,
     })
   }
 

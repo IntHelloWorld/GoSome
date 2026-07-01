@@ -19,14 +19,19 @@ interface SourceOp {
 }
 
 const normalizedDocumentHashes = new Map<string, string>()
-const projectNormalizationRequests = new Map<string, Promise<boolean>>()
+const projectNormalizationRequests = new Map<string, Promise<string[]>>()
 const MAX_SOURCE_OPS_PER_REQUEST = 1
 const MAX_MARKER_NORMALIZATION_ATTEMPTS = 2
+
+interface StructuralMarkerNormalizationOptions {
+  initializeParagraphs?: boolean
+}
 
 export interface ProjectStructuralMarkerNormalizationResult {
   docs: ProjectSourceDocument[]
   extractions: DocExtraction[]
   didNormalize: boolean
+  changedDocIds: string[]
 }
 
 function isSourceOpConflict(error: unknown) {
@@ -43,8 +48,48 @@ function hashText(text: string) {
   return hash.toString(16)
 }
 
-function getDocNormalizationCacheKey(projectId: string, docId: string) {
-  return `${projectId}:${docId}`
+function getDocNormalizationCacheKey(
+  projectId: string,
+  docId: string,
+  options: StructuralMarkerNormalizationOptions
+) {
+  const mode = options.initializeParagraphs
+    ? 'initialize-paragraphs'
+    : 'markers-only'
+  return `${projectId}:${docId}:${mode}`
+}
+
+function clearDocNormalizationCache(projectId: string, docId: string) {
+  const keyPrefix = `${projectId}:${docId}:`
+  for (const cacheKey of normalizedDocumentHashes.keys()) {
+    if (cacheKey.startsWith(keyPrefix)) {
+      normalizedDocumentHashes.delete(cacheKey)
+    }
+  }
+}
+
+function getDocNormalizationSignature(
+  doc: ProjectSourceDocument,
+  options: StructuralMarkerNormalizationOptions
+) {
+  const signatureParts = [hashText(doc.content)]
+
+  if (options.initializeParagraphs) {
+    signatureParts.push(
+      (doc.paragraphScanRanges ?? [])
+        .map(range => `${range.from}-${range.to}`)
+        .join(',')
+    )
+  }
+
+  return signatureParts.join(':')
+}
+
+function getProjectNormalizationRequestKey(
+  projectId: string,
+  options: StructuralMarkerNormalizationOptions
+) {
+  return `${projectId}:${options.initializeParagraphs ? 'initialize-paragraphs' : 'markers-only'}`
 }
 
 function applyChanges(
@@ -106,7 +151,8 @@ function buildMinimalReplaceOp(oldText: string, nextText: string): AnyOperation[
 
 function buildStructuralMarkerOps(
   docs: ProjectSourceDocument[],
-  extractions: DocExtraction[]
+  extractions: DocExtraction[],
+  options: StructuralMarkerNormalizationOptions = {}
 ) {
   const extractionsByDocId = new Map(
     extractions.map(extraction => [extraction.docId, extraction])
@@ -127,6 +173,9 @@ function buildStructuralMarkerOps(
       hostPath: doc.path,
       includeCandidates,
       normalizeParagraphs: true,
+      paragraphScanRanges: options.initializeParagraphs
+        ? (doc.paragraphScanRanges ?? [])
+        : [],
       normalizeBlockEnvironments: ['figure', 'table'],
       normalizeSections: true,
       normalizeIncludes: true,
@@ -147,9 +196,11 @@ function buildStructuralMarkerOps(
 }
 
 async function postSourceOps(projectId: string, ops: SourceOp[]) {
+  const changedDocIds = new Set<string>()
+
   for (let index = 0; index < ops.length; index += MAX_SOURCE_OPS_PER_REQUEST) {
     const batch = ops.slice(index, index + MAX_SOURCE_OPS_PER_REQUEST)
-    await postJSON<{ changedDocIds: string[] }>(
+    const result = await postJSON<{ changedDocIds: string[] }>(
       `/project/${projectId}/composer/source-ops`,
       {
         body: {
@@ -158,50 +209,61 @@ async function postSourceOps(projectId: string, ops: SourceOp[]) {
         },
       }
     )
+    result.changedDocIds.forEach(docId => changedDocIds.add(docId))
   }
+
+  return [...changedDocIds]
 }
 
 async function runProjectStructuralMarkerNormalization(
   projectId: string,
   docs: ProjectSourceDocument[],
-  extractions: DocExtraction[]
+  extractions: DocExtraction[],
+  options: StructuralMarkerNormalizationOptions = {}
 ) {
   const changedDocs = docs.filter(doc => {
-    const cacheKey = getDocNormalizationCacheKey(projectId, doc.docId)
-    return normalizedDocumentHashes.get(cacheKey) !== hashText(doc.content)
+    const cacheKey = getDocNormalizationCacheKey(
+      projectId,
+      doc.docId,
+      options
+    )
+    return (
+      normalizedDocumentHashes.get(cacheKey) !==
+      getDocNormalizationSignature(doc, options)
+    )
   })
 
   if (changedDocs.length === 0) {
-    return false
+    return []
   }
 
-  const ops = buildStructuralMarkerOps(changedDocs, extractions)
+  const ops = buildStructuralMarkerOps(changedDocs, extractions, options)
   if (ops.length === 0) {
     for (const doc of changedDocs) {
       normalizedDocumentHashes.set(
-        getDocNormalizationCacheKey(projectId, doc.docId),
-        hashText(doc.content)
+        getDocNormalizationCacheKey(projectId, doc.docId, options),
+        getDocNormalizationSignature(doc, options)
       )
     }
-    return false
+    return []
   }
 
-  await postSourceOps(projectId, ops)
-  for (const op of ops) {
-    normalizedDocumentHashes.delete(
-      getDocNormalizationCacheKey(projectId, op.docId)
-    )
-    clearProjectSourceDocumentCache(projectId, op.docId)
+  const changedDocIds = await postSourceOps(projectId, ops)
+  for (const docId of changedDocIds) {
+    clearDocNormalizationCache(projectId, docId)
+    clearProjectSourceDocumentCache(projectId, docId)
   }
-  return true
+  return changedDocIds
 }
 
 export async function normalizeProjectStructuralMarkers(
   projectId: string,
   docs: ProjectSourceDocument[],
-  extractions: DocExtraction[]
+  extractions: DocExtraction[],
+  options: StructuralMarkerNormalizationOptions = {}
 ) {
-  const existingRequest = projectNormalizationRequests.get(projectId)
+  const requestKey = getProjectNormalizationRequestKey(projectId, options)
+  const existingRequest = projectNormalizationRequests.get(requestKey)
   if (existingRequest) {
     return await existingRequest
   }
@@ -209,15 +271,16 @@ export async function normalizeProjectStructuralMarkers(
   const request = runProjectStructuralMarkerNormalization(
     projectId,
     docs,
-    extractions
+    extractions,
+    options
   )
-  projectNormalizationRequests.set(projectId, request)
+  projectNormalizationRequests.set(requestKey, request)
 
   try {
     return await request
   } finally {
-    if (projectNormalizationRequests.get(projectId) === request) {
-      projectNormalizationRequests.delete(projectId)
+    if (projectNormalizationRequests.get(requestKey) === request) {
+      projectNormalizationRequests.delete(requestKey)
     }
   }
 }
@@ -225,11 +288,12 @@ export async function normalizeProjectStructuralMarkers(
 export async function normalizeProjectStructuralMarkersWithRetry(
   projectId: string,
   docs: ProjectSourceDocument[],
-  extractions: DocExtraction[]
+  extractions: DocExtraction[],
+  options: StructuralMarkerNormalizationOptions = {}
 ): Promise<ProjectStructuralMarkerNormalizationResult> {
   let currentDocs = docs
   let currentExtractions = extractions
-  let didNormalize = false
+  const changedDocIds = new Set<string>()
 
   for (
     let attempt = 1;
@@ -237,13 +301,19 @@ export async function normalizeProjectStructuralMarkersWithRetry(
     attempt++
   ) {
     try {
-      didNormalize =
-        (await normalizeProjectStructuralMarkers(
-          projectId,
-          currentDocs,
-          currentExtractions
-        )) || didNormalize
-      return { docs: currentDocs, extractions: currentExtractions, didNormalize }
+      const attemptChangedDocIds = await normalizeProjectStructuralMarkers(
+        projectId,
+        currentDocs,
+        currentExtractions,
+        options
+      )
+      attemptChangedDocIds.forEach(docId => changedDocIds.add(docId))
+      return {
+        docs: currentDocs,
+        extractions: currentExtractions,
+        didNormalize: changedDocIds.size > 0,
+        changedDocIds: [...changedDocIds],
+      }
     } catch (error) {
       if (
         !isSourceOpConflict(error) ||
@@ -259,7 +329,12 @@ export async function normalizeProjectStructuralMarkersWithRetry(
     }
   }
 
-  return { docs: currentDocs, extractions: currentExtractions, didNormalize }
+  return {
+    docs: currentDocs,
+    extractions: currentExtractions,
+    didNormalize: changedDocIds.size > 0,
+    changedDocIds: [...changedDocIds],
+  }
 }
 
 export async function normalizeFreshProjectStructuralMarkers(projectId: string) {
@@ -268,6 +343,7 @@ export async function normalizeFreshProjectStructuralMarkers(projectId: string) 
   return await normalizeProjectStructuralMarkersWithRetry(
     projectId,
     docs,
-    extractions
+    extractions,
+    { initializeParagraphs: true }
   )
 }

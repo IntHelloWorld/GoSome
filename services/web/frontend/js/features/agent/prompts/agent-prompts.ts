@@ -75,14 +75,14 @@ function formatAttributes(attributes: Record<string, string | undefined>) {
 
 function getBlockText(block: AgentBlock) {
   if (block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-    return block.summary || block.title || ''
+    return block.summary?.trim() ? block.summary : 'No Summary'
   }
 
   if (
     block.type === COMPOSER_BLOCK_TYPE.FIGURE ||
     block.type === COMPOSER_BLOCK_TYPE.TABLE
   ) {
-    return block.title || block.summary || ''
+    return block.title?.trim() ? block.title : 'No Caption'
   }
 
   return ''

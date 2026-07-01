@@ -20,6 +20,14 @@ export {
   parseLatex,
 } from './utils/latex-structure-extraction'
 export {
+  buildParagraphWrappingChanges,
+  findUnmarkedLatexParagraphRuns,
+  getLatexDocumentBodyRanges,
+  type LatexParagraphRun,
+  type ParagraphWrappingChange,
+  type TextRange,
+} from './utils/latex-paragraph-runs'
+export {
   createBlockParagraphId,
   findContentRegions,
   isContentEndMarker,

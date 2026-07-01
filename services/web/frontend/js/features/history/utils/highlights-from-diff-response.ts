@@ -4,6 +4,17 @@ import { TFunction } from 'i18next'
 import displayNameForUser from './display-name-for-user'
 import { getHueForUserId } from '@/shared/utils/colors'
 
+function displayNameForDiffMeta(
+  meta: DocDiffChunk['meta'],
+  t: TFunction<'translation'>
+) {
+  if (meta?.origin?.kind === 'agent-turn' && meta.origin.phase === 'formatter') {
+    return t('history_formatter')
+  }
+
+  return displayNameForUser(meta?.users?.[0] ?? null)
+}
+
 export function highlightsFromDiffResponse(
   chunks: DocDiffChunk[],
   t: TFunction<'translation'> // Must be called `t` for i18next-scanner to find calls to it
@@ -29,7 +40,7 @@ export function highlightsFromDiffResponse(
         throw new Error('No meta found')
       }
       const user = meta.users?.[0]
-      const name = displayNameForUser(user)
+      const name = displayNameForDiffMeta(meta, t)
       const date = moment(meta.end_ts).format('Do MMM YYYY, h:mm a')
       if (isInsertion) {
         highlights.push({

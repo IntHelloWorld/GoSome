@@ -28,6 +28,11 @@ import {
   type ComposerShortIdPrefix,
 } from './composer-block-id-pool'
 import {
+  buildParagraphWrappingChanges,
+  findUnmarkedLatexParagraphRuns,
+  type TextRange,
+} from './latex-paragraph-runs'
+import {
   findCompleteUncommentedLatexEnvironments,
   rangeContainsCompleteUncommentedLatexEnvironment,
 } from './latex-comments'
@@ -48,8 +53,11 @@ export interface MarkerNormalizationParams {
   includeCandidates?: IncludeExtractorCandidate[]
   allocateMissingIds?: boolean
   normalizeParagraphs?: boolean
+  paragraphScanRanges?: TextRange[]
+  paragraphChangedRange?: TextRange
   normalizeBlockEnvironments?: Array<'figure' | 'table'>
   normalizeSections?: boolean
+  splitSameLineSectionContent?: boolean
   normalizeIncludes?: boolean
 }
 
@@ -78,12 +86,19 @@ interface ContentRegion {
   type: 'paragraph' | 'figure' | 'table'
 }
 
+interface ParagraphMarkerLine extends ComposerMarkerLine {
+  id: string | null
+  marker: 'start' | 'end'
+}
+
 interface IncludeCommandLine {
   from: number
   to: number
   resolvedPath: string | null
   marker: IncludeMarkerLine | null
 }
+
+const PARAGRAPH_LIST_ENVIRONMENT_PATTERN = '(?:itemize|enumerate|description)'
 
 function getSectionMarkerKind(level: number): SectionMarkerKind {
   if (level <= 3) return 'sec'
@@ -116,6 +131,90 @@ function getMarkerDeletionRange(
   return { from, to }
 }
 
+function isBlankLineText(text: string) {
+  return text.trim() === ''
+}
+
+function getNextLineRange(text: string, from: number) {
+  if (from >= text.length) return null
+
+  const to = getLineEnd(text, from)
+  const nextFrom = to < text.length ? to + 1 : to
+  return {
+    from,
+    to,
+    nextFrom,
+    text: text.slice(from, to),
+  }
+}
+
+function getPreviousLineRange(text: string, from: number) {
+  if (from <= 0) return null
+
+  const previousTo = text[from - 1] === '\n' ? from - 1 : from
+  if (previousTo <= 0) return null
+
+  const previousFrom = getLineStart(text, previousTo)
+  return {
+    from: previousFrom,
+    to: previousTo,
+    text: text.slice(previousFrom, previousTo),
+  }
+}
+
+function getParagraphMarkerCleanupDeletionRange(
+  text: string,
+  marker: ParagraphMarkerLine
+) {
+  let from = marker.from
+  let to = marker.to
+
+  if (text[to] === '\n') {
+    to += 1
+  }
+
+  while (true) {
+    const nextLine = getNextLineRange(text, to)
+    if (!nextLine || !isBlankLineText(nextLine.text)) break
+    to = nextLine.nextFrom
+  }
+
+  if (marker.marker === 'start') {
+    while (true) {
+      const previousLine = getPreviousLineRange(text, from)
+      if (!previousLine || !isBlankLineText(previousLine.text)) break
+      from = previousLine.from
+    }
+  }
+
+  return { from, to }
+}
+
+function mergeChanges(changes: MarkerNormalizationChange[]) {
+  const sorted = [...changes].sort((left, right) => left.from - right.from)
+  const merged: MarkerNormalizationChange[] = []
+
+  for (const change of sorted) {
+    const previous = merged[merged.length - 1]
+    const changeTo = change.to ?? change.from
+    const previousTo = previous?.to ?? previous?.from
+
+    if (
+      !previous ||
+      previous.insert !== '' ||
+      change.insert !== '' ||
+      previousTo < change.from
+    ) {
+      merged.push({ ...change, to: change.to ?? change.from })
+      continue
+    }
+
+    previous.to = Math.max(previousTo, changeTo)
+  }
+
+  return merged
+}
+
 function getMarkerInsertionText(
   text: string,
   insertionPoint: number,
@@ -130,6 +229,30 @@ function getMarkerInsertionText(
     return `\n${insert}`
   }
   return insert
+}
+
+function getSectionMarkerPlacement(text: string, sectionTo: number) {
+  if (text[sectionTo] === '\n') {
+    return {
+      insertionPoint: sectionTo + 1,
+      markerLineStart: sectionTo + 1,
+    }
+  }
+
+  return {
+    insertionPoint: sectionTo,
+    markerLineStart: sectionTo + 1,
+  }
+}
+
+function getSectionMarkerInsertionText(
+  text: string,
+  insertionPoint: number,
+  markerLine: string
+) {
+  const leadingNewline =
+    insertionPoint > 0 && text[insertionPoint - 1] !== '\n' ? '\n' : ''
+  return `${leadingNewline}${markerLine}\n`
 }
 
 function getPathVariants(rawPath: string) {
@@ -162,6 +285,10 @@ function resolveIncludedPath(
   }
 
   return null
+}
+
+function rangesOverlap(left: TextRange, right: TextRange) {
+  return left.from < right.to && left.to > right.from
 }
 
 function getIncludeArgumentNode(node: SyntaxNode) {
@@ -199,8 +326,11 @@ export class MarkerNormalizationVisitor {
   private readonly includeCandidates: IncludeExtractorCandidate[]
   private readonly allocateMissingIds: boolean
   private readonly normalizeParagraphs: boolean
+  private readonly paragraphScanRanges: TextRange[]
+  private readonly paragraphChangedRange?: TextRange
   private readonly normalizeBlockEnvironments: Array<'figure' | 'table'>
   private readonly normalizeSections: boolean
+  private readonly splitSameLineSectionContent: boolean
   private readonly normalizeIncludes: boolean
   private readonly lines: ComposerMarkerLine[]
   private readonly sectionMarkers: SectionMarkerLine[] = []
@@ -217,8 +347,11 @@ export class MarkerNormalizationVisitor {
     this.includeCandidates = params.includeCandidates ?? []
     this.allocateMissingIds = params.allocateMissingIds ?? true
     this.normalizeParagraphs = params.normalizeParagraphs ?? false
+    this.paragraphScanRanges = params.paragraphScanRanges ?? []
+    this.paragraphChangedRange = params.paragraphChangedRange
     this.normalizeBlockEnvironments = params.normalizeBlockEnvironments ?? []
     this.normalizeSections = params.normalizeSections ?? false
+    this.splitSameLineSectionContent = params.splitSameLineSectionContent ?? true
     this.normalizeIncludes = params.normalizeIncludes ?? false
     this.lines = scanLines(params.text)
   }
@@ -379,10 +512,14 @@ export class MarkerNormalizationVisitor {
   private buildParagraphMarkerChanges() {
     const changes: MarkerNormalizationChange[] = []
     let currentStart: ContentStartMarkerLine | null = null
+    const listMarkerCleanup = this.buildListEnvironmentParagraphMarkerCleanup()
 
     for (const line of this.lines) {
       const startMarker = parseContentStartMarker(line.text)
       if (startMarker) {
+        if (listMarkerCleanup.deletedMarkerLineStarts.has(line.from)) {
+          continue
+        }
         currentStart = { ...line, id: startMarker.id }
         continue
       }
@@ -391,6 +528,9 @@ export class MarkerNormalizationVisitor {
 
       const endMarker = parseContentEndMarker(line.text)
       if (!endMarker) continue
+      if (listMarkerCleanup.deletedMarkerLineStarts.has(line.from)) {
+        continue
+      }
 
       const nextId = currentStart.id ?? endMarker.id ?? this.allocateBlockId('para')
       if (!nextId) {
@@ -420,7 +560,134 @@ export class MarkerNormalizationVisitor {
       currentStart = null
     }
 
+    changes.push(...listMarkerCleanup.changes)
+
+    if (this.paragraphScanRanges.length > 0) {
+      const sameLineSectionBoundaries = new Set(
+        this.sections
+          .filter(section => this.text[section.to] !== '\n')
+          .map(section => section.to)
+      )
+      const runs = findUnmarkedLatexParagraphRuns(this.text, {
+        tree: this.tree,
+        scanRanges: this.paragraphScanRanges,
+        changedRange: this.paragraphChangedRange,
+      })
+      changes.push(
+        ...buildParagraphWrappingChanges(
+          this.text,
+          runs,
+          prefix => this.allocateBlockId(prefix),
+          { suppressLeadingNewlineAt: sameLineSectionBoundaries }
+        )
+      )
+    }
+
     return changes
+  }
+
+  private getParagraphMarkerLines() {
+    const markerLines: ParagraphMarkerLine[] = []
+
+    for (const line of this.lines) {
+      const startMarker = parseContentStartMarker(line.text)
+      if (startMarker) {
+        markerLines.push({
+          ...line,
+          id: startMarker.id,
+          marker: 'start',
+        })
+        continue
+      }
+
+      const endMarker = parseContentEndMarker(line.text)
+      if (endMarker) {
+        markerLines.push({
+          ...line,
+          id: endMarker.id,
+          marker: 'end',
+        })
+      }
+    }
+
+    return markerLines
+  }
+
+  private findOpenParagraphStartBefore(
+    markerLines: ParagraphMarkerLine[],
+    position: number,
+    deletedMarkerLineStarts: Set<number>
+  ) {
+    let currentStart: ParagraphMarkerLine | null = null
+
+    for (const marker of markerLines) {
+      if (marker.from >= position) break
+      if (deletedMarkerLineStarts.has(marker.from)) continue
+
+      if (marker.marker === 'start') {
+        currentStart = marker
+      } else if (marker.marker === 'end') {
+        currentStart = null
+      }
+    }
+
+    return currentStart
+  }
+
+  private buildListEnvironmentParagraphMarkerCleanup() {
+    if (this.paragraphScanRanges.length === 0) {
+      return {
+        changes: [],
+        deletedMarkerLineStarts: new Set<number>(),
+      }
+    }
+
+    const listEnvironmentRanges = findCompleteUncommentedLatexEnvironments(
+      this.text,
+      PARAGRAPH_LIST_ENVIRONMENT_PATTERN
+    ).filter(environmentRange =>
+      this.paragraphScanRanges.some(scanRange =>
+        rangesOverlap(environmentRange, scanRange)
+      )
+    )
+    const markerLines = this.getParagraphMarkerLines()
+    const eligibleListEnvironmentRanges = listEnvironmentRanges.filter(
+      environmentRange =>
+        this.findOpenParagraphStartBefore(
+          markerLines,
+          environmentRange.from,
+          new Set()
+        )
+    )
+    const deletedMarkerLineStarts = new Set<number>()
+    const deletionChanges: MarkerNormalizationChange[] = []
+
+    for (const environmentRange of eligibleListEnvironmentRanges) {
+      for (const marker of markerLines) {
+        if (
+          marker.from > environmentRange.from &&
+          marker.from < environmentRange.to
+        ) {
+          deletedMarkerLineStarts.add(marker.from)
+        }
+      }
+    }
+
+    for (const marker of markerLines) {
+      if (!deletedMarkerLineStarts.has(marker.from)) continue
+
+      const range = getParagraphMarkerCleanupDeletionRange(this.text, marker)
+      deletionChanges.push({
+        from: range.from,
+        to: range.to,
+        insert: '',
+      })
+    }
+
+    return {
+      changes: mergeChanges(deletionChanges),
+      deletedMarkerLineStarts,
+    }
   }
 
   private buildBlockEnvironmentMarkerChanges(type: 'figure' | 'table') {
@@ -544,10 +811,19 @@ export class MarkerNormalizationVisitor {
     const attachedMarkerStarts = new Set<number>()
 
     for (const section of this.sections) {
-      const sectionLineEnd = getLineEnd(this.text, section.to)
-      const insertionPoint =
-        sectionLineEnd === this.text.length ? this.text.length : sectionLineEnd + 1
-      const marker = markersByLineStart.get(insertionPoint)
+      if (
+        !this.splitSameLineSectionContent &&
+        section.to < this.text.length &&
+        this.text[section.to] !== '\n'
+      ) {
+        continue
+      }
+
+      const { insertionPoint, markerLineStart } = getSectionMarkerPlacement(
+        this.text,
+        section.to
+      )
+      const marker = markersByLineStart.get(markerLineStart)
       const currentId = marker?.id
       const kind = getSectionMarkerKind(section.level)
       const nextId = currentId ?? this.allocateBlockId(kind)
@@ -557,7 +833,7 @@ export class MarkerNormalizationVisitor {
 
         changes.push({
           from: insertionPoint,
-          insert: getMarkerInsertionText(
+          insert: getSectionMarkerInsertionText(
             this.text,
             insertionPoint,
             formatSectionMarker(nextId, kind)

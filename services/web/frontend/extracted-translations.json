@@ -836,6 +836,7 @@
   "history_download_this_version": "",
   "history_agent": "",
   "history_agent_edited_project": "",
+  "history_formatter": "",
   "history_agent_rollback": "",
   "history_agent_rollback_modal_confirm": "",
   "history_agent_rollback_modal_description": "",

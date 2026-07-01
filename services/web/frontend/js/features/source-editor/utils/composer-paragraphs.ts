@@ -8,6 +8,12 @@ import {
   parseContentEndMarker,
   parseContentStartMarker,
 } from '@/features/block-structure/utils/composer-marker-lines'
+import {
+  buildParagraphWrappingChanges,
+  findUnmarkedLatexParagraphRuns,
+  getLatexDocumentBodyRanges,
+} from '@/features/block-structure/utils/latex-paragraph-runs'
+import { parseLatex } from '@/features/block-structure/utils/latex-structure-extraction'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 export interface ComposerParagraphBlock {
@@ -114,82 +120,68 @@ function getLineIndent(lineText: string) {
   return lineText.match(/^\s*/)?.[0] ?? ''
 }
 
-function selectionIntersectsComposerParagraph(
-  state: EditorState,
-  from: number,
-  to: number
-) {
-  return getComposerParagraphBlocks(state).some(
-    paragraph => from < paragraph.deleteTo && to > paragraph.deleteFrom
-  )
-}
-
-function getSelectionBlockRange(state: EditorState) {
+function getSelectionParagraphWrappingChange(state: EditorState) {
   const { main } = state.selection
   if (main.empty) {
     return null
   }
 
-  let startLine = state.doc.lineAt(main.from)
-  const endPos = Math.max(main.from, main.to - 1)
-  let endLine = state.doc.lineAt(endPos)
-
-  while (startLine.number > 1) {
-    const previousLine = state.doc.line(startLine.number - 1)
-    if (previousLine.text.trim() === '') {
-      break
-    }
-    startLine = previousLine
+  const text = state.doc.toString()
+  const selectionRange = {
+    from: main.from,
+    to: main.to,
   }
-
-  while (endLine.number < state.doc.lines) {
-    const nextLine = state.doc.line(endLine.number + 1)
-    if (nextLine.text.trim() === '') {
-      break
-    }
-    endLine = nextLine
-  }
-
-  return {
-    from: startLine.from,
-    to: endLine.to,
-    indent: getLineIndent(startLine.text),
-  }
-}
-
-export function convertSelectionToComposerParagraph(view: EditorView) {
-  const blockRange = getSelectionBlockRange(view.state)
-  if (!blockRange) {
-    return false
+  if (!text.slice(selectionRange.from, selectionRange.to).trim()) {
+    return null
   }
 
   if (
-    selectionIntersectsComposerParagraph(
-      view.state,
-      blockRange.from,
-      blockRange.to
+    getComposerParagraphBlocks(state).some(
+      paragraph =>
+        selectionRange.from < paragraph.deleteTo &&
+        selectionRange.to > paragraph.deleteFrom
     )
   ) {
+    return null
+  }
+
+  const tree = parseLatex(text)
+  const documentBodyRanges = getLatexDocumentBodyRanges(text, tree)
+  const runs = findUnmarkedLatexParagraphRuns(text, {
+    tree,
+    scanRanges:
+      documentBodyRanges.length > 0
+        ? documentBodyRanges
+        : [{ from: 0, to: text.length }],
+    changedRange: selectionRange,
+  })
+  if (runs.length !== 1) {
+    return null
+  }
+
+  return buildParagraphWrappingChanges(
+    text,
+    runs,
+    () => createComposerParagraphId(state)
+  )[0] ?? null
+}
+
+export function convertSelectionToComposerParagraph(view: EditorView) {
+  const change = getSelectionParagraphWrappingChange(view.state)
+  if (!change) {
     return false
   }
 
-  const selectedText = view.state.doc.sliceString(blockRange.from, blockRange.to)
-  if (!selectedText.trim()) {
-    return false
-  }
-
-  const id = createComposerParagraphId(view.state)
-  const startLine = `${blockRange.indent}${formatContentStartMarker(id)}`
-  const endLine = `${blockRange.indent}${formatContentEndMarker(id)}`
-  const insert = `${startLine}\n${selectedText}\n${endLine}`
-  const contentFrom = blockRange.from + startLine.length + 1
-  const contentTo = contentFrom + selectedText.length
+  const source = view.state.doc.sliceString(change.from, change.to)
+  const sourceOffset = change.insert.indexOf(source)
+  const contentFrom = change.from + Math.max(0, sourceOffset)
+  const contentTo = contentFrom + source.length
 
   view.dispatch({
     changes: {
-      from: blockRange.from,
-      to: blockRange.to,
-      insert,
+      from: change.from,
+      to: change.to,
+      insert: change.insert,
     },
     annotations: composerGeneratedSourceAnnotation.of(true),
     selection: EditorSelection.range(contentFrom, contentTo),

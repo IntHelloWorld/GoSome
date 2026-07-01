@@ -24,6 +24,8 @@ export interface IncludeMarkerLine {
 export interface IncludeCommandLine {
   from: number
   to: number
+  commandFrom: number
+  commandTo: number
   resolvedPath: string | null
   marker: IncludeMarkerLine | null
 }
@@ -165,6 +167,8 @@ export function scanIncludeCommands(
       commandLines.push({
         from: lineStart,
         to: lineEnd,
+        commandFrom: nodeRef.from,
+        commandTo: nodeRef.to,
         resolvedPath: resolveIncludedPath(hostPath, filePath, knownPaths),
         marker: markersByLineStart.get(markerLineStart) ?? null,
       })

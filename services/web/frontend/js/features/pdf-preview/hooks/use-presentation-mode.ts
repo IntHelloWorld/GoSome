@@ -9,6 +9,8 @@ type StoredPDFState = {
   currentScaleValue?: string
 }
 
+const passiveWheelListenerOptions = { passive: true }
+
 export default function usePresentationMode(
   pdfJsWrapper: PDFJSWrapper | null | undefined,
   page: number | null,
@@ -104,7 +106,11 @@ export default function usePresentationMode(
     if (presentationMode) {
       window.addEventListener('keydown', arrowKeyListener)
       window.addEventListener('click', clickListener)
-      window.addEventListener('wheel', mouseWheelListener)
+      window.addEventListener(
+        'wheel',
+        mouseWheelListener,
+        passiveWheelListenerOptions
+      )
 
       return () => {
         window.removeEventListener('keydown', arrowKeyListener)

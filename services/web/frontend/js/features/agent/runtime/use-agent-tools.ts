@@ -49,7 +49,7 @@ import {
   normalizePath,
   normalizeProjectPath,
 } from './tools/source-utils'
-import { normalizeWriterInsertedParagraphs } from './tools/normalize-writer-paragraphs'
+import { formatWriterSourceAfterPatch } from './tools/format-writer-source'
 import { loadAgentSkill } from '../skills/skill-registry'
 import {
   agentFixableError,
@@ -1351,9 +1351,8 @@ export function useAgentTools(agentMode: AgentMode) {
       const operationWithOrigin = addCurrentTurnOrigin(operation)
       if (!options.preview) {
         invalidateRenderedPdfImages()
-        const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operationWithOrigin, {
+        const normalizedBlocks = await formatWriterSourceAfterPatch(operationWithOrigin, {
           projectId,
-          ensureSourceDocumentAccess,
           refreshCurrentDocument: async (docId, offset) => {
             if (currentDocument?.doc_id !== docId) {
               return
@@ -1365,8 +1364,8 @@ export function useAgentTools(agentMode: AgentMode) {
           },
           refreshComposerDocument: refreshLatestComposerDocument,
         })
-        if (normalizedParagraphs.length > 0) {
-          operationWithOrigin.normalizedParagraphs = normalizedParagraphs
+        if (normalizedBlocks.length > 0) {
+          operationWithOrigin.normalizedBlocks = normalizedBlocks
         }
         auditLogRef.current = [...auditLogRef.current, operationWithOrigin]
         recordAppliedOperationForSyncSettlement(operationWithOrigin)
@@ -1462,9 +1461,8 @@ export function useAgentTools(agentMode: AgentMode) {
       try {
         await access.applyFullText(nextText, { origin: operation.origin })
         invalidateRenderedPdfImages()
-        const normalizedParagraphs = await normalizeWriterInsertedParagraphs(operation, {
+        const normalizedBlocks = await formatWriterSourceAfterPatch(operation, {
           projectId,
-          ensureSourceDocumentAccess,
           refreshCurrentDocument: async (docId, offset) => {
             if (currentDocument?.doc_id !== docId) {
               return
@@ -1476,8 +1474,8 @@ export function useAgentTools(agentMode: AgentMode) {
           },
           refreshComposerDocument: refreshLatestComposerDocument,
         })
-        if (normalizedParagraphs.length > 0) {
-          operation.normalizedParagraphs = normalizedParagraphs
+        if (normalizedBlocks.length > 0) {
+          operation.normalizedBlocks = normalizedBlocks
         }
       } finally {
         setAutomaticSummaryOrigin(null)

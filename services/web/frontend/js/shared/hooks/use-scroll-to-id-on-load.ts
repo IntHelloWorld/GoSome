@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 const DEFAULT_TIMEOUT = 3000
 const hash = window.location.hash.substring(1)
 const events = <const>['keydown', 'touchmove', 'wheel']
+const passiveEventListenerOptions = { passive: true }
 
 const isKeyboardEvent = (event: Event): event is KeyboardEvent => {
   return event.constructor.name === 'KeyboardEvent'
@@ -99,7 +100,11 @@ function UseScrollToIdOnLoad({
     }
 
     events.forEach(eventType => {
-      window.addEventListener(eventType, eventListenersCallbackRef.current)
+      window.addEventListener(
+        eventType,
+        eventListenersCallbackRef.current,
+        passiveEventListenerOptions
+      )
     })
 
     return () => {

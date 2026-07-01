@@ -40,6 +40,7 @@ export interface Meta {
         turnId: string
         runId: string
         timestamp: number
+        phase?: 'formatter'
       }
     | {
         kind: 'agent-rollback'

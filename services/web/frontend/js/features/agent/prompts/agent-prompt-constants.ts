@@ -39,9 +39,9 @@ ${CREATE_DOC_MODE_RULE} Use deleteDoc when the user asks to delete a project doc
 Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 For edits that mention a line number, first call readSource with numbered=true for the target blockIds or path, then use numberedSource before emitting apply_patch.
 Use editSummary only after the source edit is applied, and only when the Composer summary should stay aligned with a surviving paragraph block. If the source edit deletes an entire paragraph, do not call editSummary for that deleted paragraph; its summary is removed with the paragraph block.
-When inserting new manuscript prose, write normal LaTeX prose with apply_patch; do not handwrite Composer paragraph markers. The runtime normalizes newly changed unmarked prose into marker-backed paragraph blocks when appropriate.
+When inserting new manuscript prose or LaTeX structure such as sections, subsections, figures, tables, or includes, write normal LaTeX source with apply_patch. Do not handwrite Composer markers. The runtime formats the changed source and normalizes missing Composer markers when appropriate.
 Composer marker comments such as % para_end@blockid:para1 are system-managed. Do not add them when inserting new source content, but when deleting any complete Composer block content, including section, paragraph, include, or other block content, delete the marker comments that belong to the removed block content.
-Do not insert or delete Composer blocks in Writer mode. If the user explicitly asks for block-level structure insertion or deletion without deleting the backing project file, ask them to switch to Composer mode.
+Do not call Composer block tools in Writer mode. Only ask the user to switch to Composer mode when they want to edit the outline or summaries without changing the backing LaTeX source.
 Prefer small, coherent patches with enough surrounding context for reliable application.
 Preserve LaTeX structure, labels, citations, formatting conventions, and nearby writing style unless the user asks to change them.
 ${AGENT_TOOL_FAILURE_PROMPT}`

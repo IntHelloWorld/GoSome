@@ -34,5 +34,6 @@ export const loadPdfDocumentFromUrl = (
     disableStream,
     isEvalSupported: false,
     enableXfa: false, // default is false (2021-10-12), but set explicitly to be sure
+    verbosity: PDFJS.VerbosityLevel.ERRORS,
     ...options,
   })

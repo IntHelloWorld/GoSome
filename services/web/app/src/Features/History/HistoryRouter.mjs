@@ -147,6 +147,12 @@ function apply(webRouter, privateApiRouter) {
     AuthorizationMiddleware.ensureUserCanReadProject,
     HistoryController.getChanges
   )
+  webRouter.get(
+    '/project/:project_id/changes/users',
+    AuthorizationMiddleware.blockRestrictedUserFromProject,
+    AuthorizationMiddleware.ensureUserCanReadProject,
+    HistoryController.getChangesUsers
+  )
 }
 
 export default { apply }

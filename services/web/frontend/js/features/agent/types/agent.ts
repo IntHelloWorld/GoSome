@@ -20,6 +20,7 @@ export type AgentTurnOrigin = {
   turnId: string
   runId: string
   timestamp: number
+  phase?: 'formatter'
 }
 
 export type AgentRollbackOrigin = {
@@ -171,6 +172,9 @@ export type AgentOperation =
       from: number
       to: number
       insert: string
+      normalizedBlocks?: Array<{
+        blockId: string
+      }>
       normalizedParagraphs?: Array<{
         blockId: string
       }>

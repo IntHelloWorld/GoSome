@@ -50,6 +50,11 @@ const mergeUpdatesWithOp = function (firstUpdate, secondUpdate, op) {
   return update
 }
 
+function getAgentTurnPhase(update) {
+  const origin = update.meta.origin
+  return origin?.kind === 'agent-turn' ? (origin.phase ?? null) : null
+}
+
 /**
  * Adjust the given length to account for the given op
  *
@@ -315,6 +320,10 @@ function _concatTwoUpdates(firstUpdate, secondUpdate) {
   }
 
   if (firstUpdate.meta.user_id !== secondUpdate.meta.user_id) {
+    return [firstUpdate, secondUpdate]
+  }
+
+  if (getAgentTurnPhase(firstUpdate) !== getAgentTurnPhase(secondUpdate)) {
     return [firstUpdate, secondUpdate]
   }
 

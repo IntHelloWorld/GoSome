@@ -1060,6 +1060,7 @@
   "history_download_this_version": "Download this version",
   "history_agent": "Agent",
   "history_agent_edited_project": "Agent edited this project",
+  "history_formatter": "Formatter",
   "history_agent_rollback": "Agent rollback",
   "history_agent_rollback_modal_confirm": "Roll back",
   "history_agent_rollback_modal_description": "Your current project will roll back to the state before this Agent session started at __timestamp__.",

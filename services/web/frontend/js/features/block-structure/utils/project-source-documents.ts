@@ -5,6 +5,10 @@ import {
 } from './project-structure-extraction'
 import { extractIncludedFileReferences } from './include-markers'
 import { parseLatex } from './latex-structure-extraction'
+import {
+  getLatexDocumentBodyRanges,
+  type TextRange,
+} from './latex-paragraph-runs'
 
 export interface ProjectSourceDocumentMetadata {
   docId: string
@@ -38,6 +42,10 @@ const sourceDocumentRequests = new Map<
 >()
 const sourceDocumentVersions = new Map<string, number>()
 const MAX_SOURCE_DOCUMENT_PREFETCHES = 4
+
+function rangeContainsPosition(ranges: TextRange[], position: number) {
+  return ranges.some(range => range.from <= position && position < range.to)
+}
 
 function getSourceDocumentVersion(projectId: string, docId: string) {
   return sourceDocumentVersions.get(`${projectId}:${docId}`) ?? 0
@@ -211,6 +219,7 @@ export async function fetchProjectSourceDocuments(
       parentDocId: string
       from: number
       to: number
+      isFromDocumentBody: boolean
     }
   ) {
     if (visitedDocIds.has(docMetadata.docId)) {
@@ -220,6 +229,15 @@ export async function fetchProjectSourceDocuments(
     visitedDocIds.add(docMetadata.docId)
     const doc = await fetchSourceDocument(projectId, docMetadata.docId)
     const tree = parseLatex(doc.content)
+    const isRootDocument = doc.docId === rootDoc?.docId
+    const documentBodyRanges = isRootDocument
+      ? getLatexDocumentBodyRanges(doc.content, tree)
+      : []
+    const paragraphScanRanges = isRootDocument
+      ? documentBodyRanges
+      : inclusion?.isFromDocumentBody
+        ? [{ from: 0, to: doc.content.length }]
+        : []
     orderedDocs.push({
       docId: doc.docId,
       name: doc.name,
@@ -227,6 +245,9 @@ export async function fetchProjectSourceDocuments(
       content: doc.content,
       version: doc.version,
       tree,
+      isRootDocument,
+      isIncludedFromDocumentBody: inclusion?.isFromDocumentBody ?? false,
+      paragraphScanRanges,
       includedByDocId: inclusion?.parentDocId ?? null,
       includeCommandFrom: inclusion?.from,
       includeCommandTo: inclusion?.to,
@@ -256,6 +277,10 @@ export async function fetchProjectSourceDocuments(
         parentDocId: doc.docId,
         from: include.from,
         to: include.to,
+        isFromDocumentBody: rangeContainsPosition(
+          paragraphScanRanges,
+          include.commandFrom
+        ),
       })
     }
   }

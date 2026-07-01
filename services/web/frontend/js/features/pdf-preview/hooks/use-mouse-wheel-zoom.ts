@@ -9,6 +9,7 @@ import PDFJSWrapper from '../util/pdf-js-wrapper'
 // that the scale doesn't suddenly change drastically from moving the mouse wheel quickly.
 const MAX_SCALE_FACTOR = 1.2
 const SCALE_FACTOR_DIVISOR = 20
+const activeWheelListenerOptions = { passive: false }
 
 export default function useMouseWheelZoom(
   pdfJsWrapper: PDFJSWrapper | null | undefined,
@@ -24,6 +25,7 @@ export default function useMouseWheelZoom(
   const isScrollingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   )
+  const isZoomWheelListenerActiveRef = useRef(false)
 
   const performZoom = useCallback(
     (event: WheelEvent, pdfJsWrapper: PDFJSWrapper) => {
@@ -69,35 +71,95 @@ export default function useMouseWheelZoom(
 
   useEffect(() => {
     if (pdfJsWrapper) {
-      const wheelListener = (event: WheelEvent) => {
-        if ((event.metaKey || event.ctrlKey) && !isScrollingRef.current) {
-          event.preventDefault()
+      isZoomWheelListenerActiveRef.current = false
 
-          if (!isZoomingRef.current) {
-            isZoomingRef.current = true
-
-            performZoom(event, pdfJsWrapper)
-
-            setTimeout(() => {
-              isZoomingRef.current = false
-            }, 5)
-          }
-        } else {
-          isScrollingRef.current = true
-          if (isScrollingTimeoutRef.current) {
-            clearTimeout(isScrollingTimeoutRef.current)
-          }
-
-          isScrollingTimeoutRef.current = setTimeout(() => {
-            isScrollingRef.current = false
-          }, 100)
+      const clearScrollingTimeout = () => {
+        if (isScrollingTimeoutRef.current) {
+          clearTimeout(isScrollingTimeoutRef.current)
+          isScrollingTimeoutRef.current = null
         }
       }
 
-      pdfJsWrapper.container.addEventListener('wheel', wheelListener)
+      const markScrolling = () => {
+        isScrollingRef.current = true
+        clearScrollingTimeout()
+
+        isScrollingTimeoutRef.current = setTimeout(() => {
+          isScrollingRef.current = false
+          isScrollingTimeoutRef.current = null
+        }, 100)
+      }
+
+      const wheelListener = (event: WheelEvent) => {
+        if (!(event.metaKey || event.ctrlKey)) {
+          markScrolling()
+          return
+        }
+
+        if (isScrollingRef.current) {
+          return
+        }
+
+        event.preventDefault()
+
+        if (!isZoomingRef.current) {
+          isZoomingRef.current = true
+
+          performZoom(event, pdfJsWrapper)
+
+          setTimeout(() => {
+            isZoomingRef.current = false
+          }, 5)
+        }
+      }
+
+      const addZoomWheelListener = () => {
+        if (isZoomWheelListenerActiveRef.current) {
+          return
+        }
+
+        isZoomWheelListenerActiveRef.current = true
+        pdfJsWrapper.container.addEventListener(
+          'wheel',
+          wheelListener,
+          activeWheelListenerOptions
+        )
+      }
+
+      const removeZoomWheelListener = () => {
+        if (!isZoomWheelListenerActiveRef.current) {
+          return
+        }
+
+        isZoomWheelListenerActiveRef.current = false
+        pdfJsWrapper.container.removeEventListener('wheel', wheelListener)
+      }
+
+      const mouseEnterListener = () => {
+        addZoomWheelListener()
+      }
+
+      const mouseLeaveListener = () => {
+        removeZoomWheelListener()
+      }
+
+      if (pdfJsWrapper.container.matches(':hover')) {
+        addZoomWheelListener()
+      }
+      pdfJsWrapper.container.addEventListener('mouseenter', mouseEnterListener)
+      pdfJsWrapper.container.addEventListener('mouseleave', mouseLeaveListener)
 
       return () => {
-        pdfJsWrapper.container.removeEventListener('wheel', wheelListener)
+        removeZoomWheelListener()
+        clearScrollingTimeout()
+        pdfJsWrapper.container.removeEventListener(
+          'mouseenter',
+          mouseEnterListener
+        )
+        pdfJsWrapper.container.removeEventListener(
+          'mouseleave',
+          mouseLeaveListener
+        )
       }
     }
   }, [pdfJsWrapper, setScale, performZoom])

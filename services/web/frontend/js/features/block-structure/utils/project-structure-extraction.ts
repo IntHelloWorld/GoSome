@@ -5,6 +5,7 @@ import type {
 import { extractLatexStructure } from './latex-structure-extraction'
 import type { IncludeExtractorCandidate } from './include-markers'
 import type { Tree } from '@lezer/common'
+import type { TextRange } from './latex-paragraph-runs'
 
 export interface ProjectSourceDocument {
   docId: string
@@ -13,6 +14,9 @@ export interface ProjectSourceDocument {
   content: string
   version?: number
   tree: Tree
+  isRootDocument?: boolean
+  isIncludedFromDocumentBody?: boolean
+  paragraphScanRanges?: TextRange[]
   includedByDocId?: string | null
   includeCommandFrom?: number
   includeCommandTo?: number

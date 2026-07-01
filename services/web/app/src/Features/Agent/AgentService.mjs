@@ -231,7 +231,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'apply_patch',
     description:
-      'Edit an existing project LaTeX document with an OpenAI apply_patch V4A diff. Writer and Compile modes only. Provide the project .tex path and a headerless diff with @@ hunks, context lines, - removals, and + additions.',
+      'Edit an existing project LaTeX document with an OpenAI apply_patch V4A diff. Writer and Compile modes only. In Writer mode, use this for manuscript prose and LaTeX structure edits; the runtime formats changed source and normalizes Composer markers after applying the patch. Provide the project .tex path and a headerless diff with @@ hunks, context lines, - removals, and + additions.',
     parameters: {
       type: 'object',
       additionalProperties: false,

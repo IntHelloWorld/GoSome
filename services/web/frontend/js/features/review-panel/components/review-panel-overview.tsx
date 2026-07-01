@@ -64,7 +64,13 @@ export const ReviewPanelOverview: FC = () => {
           {docs.map(doc => {
             const ranges = rangesForDocs.get(doc.doc.id)
             return (
-              ranges && <ReviewPanelOverviewFile doc={doc} ranges={ranges} />
+              ranges && (
+                <ReviewPanelOverviewFile
+                  key={doc.doc.id}
+                  doc={doc}
+                  ranges={ranges}
+                />
+              )
             )
           })}
         </div>

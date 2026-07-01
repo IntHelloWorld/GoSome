@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { EditorView } from '@codemirror/view'
-import { StateEffect, Transaction } from '@codemirror/state'
+import { EditorSelection, StateEffect, Transaction } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
@@ -37,6 +37,7 @@ import { signalWithTimeout } from '@/utils/abort-signal'
 
 const STRUCTURE_REFETCH_DEBOUNCE_MS = 1200
 const STRUCTURE_NORMALIZATION_SAVE_TIMEOUT_MS = 10000
+const STRUCTURE_NORMALIZATION_EDITOR_SYNC_TIMEOUT_MS = 1000
 const PROJECT_INITIALIZATION_SAVE_TIMEOUT_MS = 10000
 
 interface ComposerSourceOpsResult {
@@ -175,6 +176,101 @@ function getIncompleteSectionMarkerDeletionChanges(text: string) {
   }
 
   return changes
+}
+
+function mapPositionThroughMarkerChanges(
+  position: number,
+  text: string,
+  changes: Array<{ from: number; to?: number; insert: string }>
+) {
+  let delta = 0
+
+  for (const change of [...changes].sort((left, right) => left.from - right.from)) {
+    const changeTo = change.to ?? change.from
+    const insertedLength = change.insert.length
+    const replacedLength = changeTo - change.from
+
+    if (position < change.from) {
+      break
+    }
+
+    if (position <= changeTo) {
+      const keepAfterTypedBackslash =
+        position === change.from &&
+        changeTo === change.from &&
+        text[change.from] === '\\'
+      return (
+        change.from +
+        delta +
+        insertedLength +
+        (keepAfterTypedBackslash ? 1 : 0)
+      )
+    }
+
+    delta += insertedLength - replacedLength
+  }
+
+  return position + delta
+}
+
+function applyAllocatedIdsToMarkerChanges(
+  changes: Array<{ from: number; to?: number; insert: string }>,
+  allocatedIds: Record<string, string>
+) {
+  const entries = Object.entries(allocatedIds)
+  if (entries.length === 0) {
+    return changes
+  }
+
+  return changes.map(change => ({
+    ...change,
+    insert: entries.reduce(
+      (insert, [placeholder, allocatedId]) =>
+        insert.split(placeholder).join(allocatedId),
+      change.insert
+    ),
+  }))
+}
+
+function applyMarkerChanges(
+  text: string,
+  changes: Array<{ from: number; to?: number; insert: string }>
+) {
+  return [...changes]
+    .sort((left, right) => right.from - left.from)
+    .reduce(
+      (nextText, change) =>
+        `${nextText.slice(0, change.from)}${change.insert}${nextText.slice(
+          change.to ?? change.from
+        )}`,
+      text
+    )
+}
+
+async function waitForEditorTextAfterNormalization(
+  editorView: EditorView,
+  params: {
+    previousText: string
+    expectedText: string
+    timeoutMs?: number
+  }
+) {
+  const timeoutMs =
+    params.timeoutMs ?? STRUCTURE_NORMALIZATION_EDITOR_SYNC_TIMEOUT_MS
+  const startedAt = Date.now()
+
+  while (Date.now() - startedAt <= timeoutMs) {
+    const currentText = editorView.state.doc.toString()
+    if (currentText === params.expectedText) {
+      return 'expected'
+    }
+    if (currentText !== params.previousText) {
+      return 'changed'
+    }
+    await sleep(25)
+  }
+
+  return 'unchanged'
 }
 
 function isUserInputTransaction(transaction: Transaction) {
@@ -445,6 +541,9 @@ export function useProjectStructure(
       if (snapshot === undefined || version === undefined) {
         throw new Error('The source document is not ready for normalization.')
       }
+      if (editorView.state.doc.toString() !== snapshot) {
+        return false
+      }
 
       const changes = hasIncompleteSectionCommand(snapshot)
         ? getIncompleteSectionMarkerDeletionChanges(snapshot)
@@ -479,22 +578,16 @@ export function useProjectStructure(
         return false
       }
 
-      const nextText = [...changes]
-        .sort((left, right) => right.from - left.from)
-        .reduce(
-          (text, change) =>
-            `${text.slice(0, change.from)}${change.insert}${text.slice(
-              change.to ?? change.from
-            )}`,
-          snapshot
-        )
+      const nextText = applyMarkerChanges(snapshot, changes)
       const op = buildReplaceOp(snapshot, nextText)
       if (op.length === 0) {
         return false
       }
 
+      const selectionHeadBeforePost = editorView.state.selection.main.head
+      let sourceOpResult: ComposerSourceOpsResult
       try {
-        await postJSON<ComposerSourceOpsResult>(
+        sourceOpResult = await postJSON<ComposerSourceOpsResult>(
           `/project/${projectId}/composer/source-ops`,
           {
             body: {
@@ -515,13 +608,43 @@ export function useProjectStructure(
         throw error
       }
 
+      const allocatedChanges = applyAllocatedIdsToMarkerChanges(
+        changes,
+        sourceOpResult.allocatedIds
+      )
+      const expectedNextText = applyMarkerChanges(snapshot, allocatedChanges)
+      const nextSelectionHead = mapPositionThroughMarkerChanges(
+        selectionHeadBeforePost,
+        snapshot,
+        allocatedChanges
+      )
+
       clearProjectSourceDocumentCache(projectId, currentDocId)
       liveStateRef.current = createEmptyLiveProjectStructureState()
       dirtyParagraphIdsRef.current.clear()
-      await openDocWithId(currentDocId, {
-        gotoOffset: editorView.state.selection.main.head,
-        forceReopen: true,
-      })
+      const editorTextState = await waitForEditorTextAfterNormalization(
+        editorView,
+        {
+          previousText: snapshot,
+          expectedText: expectedNextText,
+        }
+      )
+      if (editorTextState === 'changed') {
+        return true
+      }
+      if (editorTextState === 'expected') {
+        const clampedSelectionHead = Math.min(
+          nextSelectionHead,
+          editorView.state.doc.length
+        )
+        const selection = EditorSelection.cursor(clampedSelectionHead)
+        editorView.dispatch({
+          selection,
+          scrollIntoView: true,
+        })
+        editorView.focus()
+        return true
+      }
       return true
     })()
 
@@ -758,14 +881,27 @@ export function useProjectStructure(
     const result = await normalizeFreshProjectStructuralMarkers(projectId)
     clearProjectSourceDocumentCache(projectId)
     invalidateLiveExtraction()
+    if (
+      view &&
+      currentDocumentId &&
+      result.changedDocIds.includes(currentDocumentId)
+    ) {
+      await openDocWithId(currentDocumentId, {
+        gotoOffset: view.state.selection.main.head,
+        forceReopen: true,
+      })
+    }
     await refetchStructures(getNextGeneration(), { fresh: true })
     return result.didNormalize
   }, [
+    currentDocumentId,
     getNextGeneration,
     invalidateLiveExtraction,
+    openDocWithId,
     openDocs,
     projectId,
     refetchStructures,
+    view,
   ])
 
   return useMemo(
