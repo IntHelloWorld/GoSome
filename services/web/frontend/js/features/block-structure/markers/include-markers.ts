@@ -4,7 +4,7 @@ import {
   scanIncludeCommands,
   scanIncludeMarkerLines,
   type IncludeExtractorCandidate,
-} from './latex-include-commands'
+} from '../latex/include-commands'
 import {
   getLineEnd,
   parseIncludeMarker,

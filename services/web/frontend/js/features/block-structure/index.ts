@@ -9,16 +9,16 @@ export type {
   RemoveSectionParams,
   UpdateParagraphParams,
   UpdateSectionParams,
-} from './types/document-extraction'
+} from './model/document-extraction'
 export type {
   ExtractedParagraph,
   ParagraphType,
-} from './types/extracted-paragraph'
-export type { SectionInfo } from './types/extracted-section'
+} from './model/extracted-paragraph'
+export type { SectionInfo } from './model/extracted-section'
 export {
   extractLatexStructure,
   parseLatex,
-} from './utils/latex-structure-extraction'
+} from './latex/structure-extraction'
 export {
   buildParagraphWrappingChanges,
   findUnmarkedLatexParagraphRuns,
@@ -26,23 +26,23 @@ export {
   type LatexParagraphRun,
   type ParagraphWrappingChange,
   type TextRange,
-} from './utils/latex-paragraph-runs'
+} from './latex/paragraph-runs'
 export {
   createBlockParagraphId,
   findContentRegions,
   isContentEndMarker,
   isContentStartMarker,
   parseContentStartMarker,
-} from './utils/paragraph-markers'
+} from './markers/paragraph-markers'
 export {
   extractIncludedFileReferences,
   extractIncludedFileMarkers,
   findIncludedFileMarkerById,
   parseIncludeMarker,
-} from './utils/include-markers'
+} from './markers/include-markers'
 export {
   getMarkerNormalizationChanges,
   MarkerNormalizationVisitor,
   type MarkerNormalizationChange,
   type MarkerNormalizationParams,
-} from './utils/marker-normalization-visitor'
+} from './markers/normalization/marker-normalization-visitor'

@@ -6,7 +6,7 @@ import {
   isIncludeMarkerLine,
   parseIncludeMarker,
   scanLines,
-} from './composer-marker-lines'
+} from '../markers/composer-marker-lines'
 
 export interface IncludeExtractorCandidate {
   docId: string

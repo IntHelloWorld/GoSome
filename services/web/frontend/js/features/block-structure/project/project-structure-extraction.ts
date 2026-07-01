@@ -1,11 +1,11 @@
 import type {
   DocExtraction,
   IncludedFileInfo,
-} from '../types/document-extraction'
-import { extractLatexStructure } from './latex-structure-extraction'
-import type { IncludeExtractorCandidate } from './include-markers'
+} from '../model/document-extraction'
+import { extractLatexStructure } from '../latex/structure-extraction'
+import type { IncludeExtractorCandidate } from '../markers/include-markers'
 import type { Tree } from '@lezer/common'
-import type { TextRange } from './latex-paragraph-runs'
+import type { TextRange } from '../latex/paragraph-runs'
 
 export interface ProjectSourceDocument {
   docId: string

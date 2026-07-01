@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectStructureContext } from '@/features/block-structure'
-import type { DocExtraction } from '@/features/block-structure/types/document-extraction'
+import type { DocExtraction } from '@/features/block-structure'
 import { syncDelete } from '@/features/file-tree/util/sync-mutation'
 import { useProjectContext } from '@/shared/context/project-context'
 import {

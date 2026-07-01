@@ -1,11 +1,11 @@
-import { findContentRegions } from '@/features/block-structure/utils/paragraph-markers'
 import {
+  findContentRegions,
+  findSectionMarkerById,
   isBlockEnvironmentEndMarker,
   isBlockEnvironmentStartMarker,
   isContentEndMarker,
   isContentStartMarker,
-} from '@/features/block-structure/utils/composer-marker-lines'
-import { findSectionMarkerById } from '@/features/block-structure/utils/section-markers'
+} from '@/features/block-structure/markers'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerSourceIdentity,

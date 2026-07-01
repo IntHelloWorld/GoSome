@@ -4,11 +4,11 @@ import type {
   RemoveSectionParams,
   UpdateParagraphParams,
   UpdateSectionParams,
-} from '../types/document-extraction'
-import { buildProjectExtractions } from '../utils/project-structure-extraction'
-import { fetchProjectSourceDocuments } from '../utils/project-source-documents'
-import { normalizeProjectStructuralMarkersWithRetry } from '../utils/project-structural-marker-normalization'
-import { hasDuplicateMarkerIds } from '../utils/project-structure-live'
+} from '../model/document-extraction'
+import { buildProjectExtractions } from '../project/project-structure-extraction'
+import { fetchProjectSourceDocuments } from '../project/project-source-documents'
+import { normalizeProjectStructuralMarkersWithRetry } from '../markers/normalization/project-structural-marker-normalization'
+import { hasDuplicateMarkerIds } from '../project/project-structure-live'
 
 interface ProjectStructureState {
   extractions: DocExtraction[]

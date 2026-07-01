@@ -3,12 +3,12 @@ import { parser } from '../../source-editor/lezer-latex/latex.mjs'
 import {
   LatexStructureExtractionVisitor,
   type LatexStructureExtractionVisitorOptions,
-} from './latex-structure-extraction-visitor'
-import type { LatexExtractionState } from './latex-structure-types'
+} from './structure-extraction-visitor'
+import type { LatexExtractionState } from './structure-types'
 
 export type {
   LatexExtractionState,
-} from './latex-structure-types'
+} from './structure-types'
 
 export type LatexStructureIncludeOptions =
   LatexStructureExtractionVisitorOptions['includeOptions']

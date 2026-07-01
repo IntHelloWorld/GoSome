@@ -1,16 +1,17 @@
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
-import type { AnyOperation } from '../../../../../types/change'
-import type { DocExtraction } from '../types/document-extraction'
+import type { AnyOperation } from '../../../../../../types/change'
+import type { DocExtraction } from '../../model/document-extraction'
 import {
   buildProjectExtractions,
   getIncludeMarkerCandidates,
   type ProjectSourceDocument,
-} from './project-structure-extraction'
+} from '../../project/project-structure-extraction'
 import {
   clearProjectSourceDocumentCache,
   fetchProjectSourceDocuments,
-} from './project-source-documents'
+} from '../../project/project-source-documents'
 import { getMarkerNormalizationChanges } from './marker-normalization-visitor'
+import { applyTextChanges } from '../../source/source-text-changes'
 
 interface SourceOp {
   docId: string
@@ -92,21 +93,6 @@ function getProjectNormalizationRequestKey(
   return `${projectId}:${options.initializeParagraphs ? 'initialize-paragraphs' : 'markers-only'}`
 }
 
-function applyChanges(
-  text: string,
-  changes: Array<{ from: number; to?: number; insert: string }>
-) {
-  return [...changes]
-    .sort((left, right) => right.from - left.from)
-    .reduce(
-      (nextText, change) =>
-        `${nextText.slice(0, change.from)}${change.insert}${nextText.slice(
-          change.to ?? change.from
-        )}`,
-      text
-    )
-}
-
 function buildMinimalReplaceOp(oldText: string, nextText: string): AnyOperation[] {
   if (oldText === nextText) {
     return []
@@ -180,7 +166,7 @@ function buildStructuralMarkerOps(
       normalizeSections: true,
       normalizeIncludes: true,
     })
-    const nextContent = applyChanges(doc.content, changes)
+    const nextContent = applyTextChanges(doc.content, changes)
     const op = buildMinimalReplaceOp(doc.content, nextContent)
 
     if (op.length > 0) {

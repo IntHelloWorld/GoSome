@@ -1,4 +1,4 @@
-import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
+import { createComposerBlockIdPlaceholder } from '@/features/block-structure/markers'
 import {
   COMPOSER_BLOCK_TYPE,
   isComposerFileBlock,

@@ -1,6 +1,6 @@
 import path from 'path-browserify'
 import type { SyntaxNode, Tree } from '@lezer/common'
-import type { SectionInfo } from '../types/extracted-section'
+import type { SectionInfo } from '../../model/extracted-section'
 import {
   formatBlockEnvironmentEndMarker,
   formatBlockEnvironmentStartMarker,
@@ -22,22 +22,23 @@ import {
   scanLines,
   type ComposerMarkerLine,
   type SectionMarkerKind,
-} from './composer-marker-lines'
+} from '../composer-marker-lines'
 import {
   createComposerBlockIdPlaceholder,
   type ComposerShortIdPrefix,
-} from './composer-block-id-pool'
+} from '../composer-block-id-pool'
 import {
   buildParagraphWrappingChanges,
   findUnmarkedLatexParagraphRuns,
   type TextRange,
-} from './latex-paragraph-runs'
+} from '../../latex/paragraph-runs'
 import {
   findCompleteUncommentedLatexEnvironments,
   rangeContainsCompleteUncommentedLatexEnvironment,
-} from './latex-comments'
-import { parseLatex } from './latex-structure-extraction'
-import type { IncludeExtractorCandidate } from './include-markers'
+} from '../../latex/comments'
+import { LATEX_LIST_ENVIRONMENT_PATTERN } from '../../latex/list-environments'
+import { parseLatex } from '../../latex/structure-extraction'
+import type { IncludeExtractorCandidate } from '../include-markers'
 
 export interface MarkerNormalizationChange {
   from: number
@@ -98,8 +99,6 @@ interface IncludeCommandLine {
   marker: IncludeMarkerLine | null
 }
 
-const PARAGRAPH_LIST_ENVIRONMENT_PATTERN = '(?:itemize|enumerate|description)'
-
 function getSectionMarkerKind(level: number): SectionMarkerKind {
   if (level <= 3) return 'sec'
   if (level === 4) return 'subsec'
@@ -109,6 +108,14 @@ function getSectionMarkerKind(level: number): SectionMarkerKind {
 function getLineStart(text: string, index: number) {
   const lineStart = text.lastIndexOf('\n', Math.max(0, index - 1))
   return lineStart === -1 ? 0 : lineStart + 1
+}
+
+function getLineIndent(text: string, index: number) {
+  const lineStart = getLineStart(text, index)
+  return (
+    text.slice(lineStart, getLineEnd(text, lineStart)).match(/^[ \t]*/)?.[0] ??
+    ''
+  )
 }
 
 function getLineDeleteTo(text: string, lineTo: number) {
@@ -578,7 +585,10 @@ export class MarkerNormalizationVisitor {
           this.text,
           runs,
           prefix => this.allocateBlockId(prefix),
-          { suppressLeadingNewlineAt: sameLineSectionBoundaries }
+          {
+            suppressLeadingNewlineAt: sameLineSectionBoundaries,
+            normalizeListBlankLines: true,
+          }
         )
       )
     }
@@ -644,31 +654,78 @@ export class MarkerNormalizationVisitor {
 
     const listEnvironmentRanges = findCompleteUncommentedLatexEnvironments(
       this.text,
-      PARAGRAPH_LIST_ENVIRONMENT_PATTERN
+      LATEX_LIST_ENVIRONMENT_PATTERN
     ).filter(environmentRange =>
       this.paragraphScanRanges.some(scanRange =>
         rangesOverlap(environmentRange, scanRange)
       )
     )
     const markerLines = this.getParagraphMarkerLines()
-    const eligibleListEnvironmentRanges = listEnvironmentRanges.filter(
-      environmentRange =>
+    const deletedMarkerLineStarts = new Set<number>()
+    const changes: MarkerNormalizationChange[] = []
+
+    for (const environmentRange of listEnvironmentRanges) {
+      const hasOpenStartBefore = Boolean(
         this.findOpenParagraphStartBefore(
           markerLines,
           environmentRange.from,
           new Set()
         )
-    )
-    const deletedMarkerLineStarts = new Set<number>()
-    const deletionChanges: MarkerNormalizationChange[] = []
+      )
+      let deletedMarkersInEnvironment = false
+      let hasUnclosedDeletedStart = false
 
-    for (const environmentRange of eligibleListEnvironmentRanges) {
       for (const marker of markerLines) {
-        if (
-          marker.from > environmentRange.from &&
-          marker.from < environmentRange.to
-        ) {
+        if (marker.from <= environmentRange.from) {
+          continue
+        }
+
+        if (marker.from < environmentRange.to) {
           deletedMarkerLineStarts.add(marker.from)
+          deletedMarkersInEnvironment = true
+          hasUnclosedDeletedStart = marker.marker === 'start'
+          continue
+        }
+
+        if (marker.from >= environmentRange.to) {
+          if (
+            !hasOpenStartBefore &&
+            hasUnclosedDeletedStart &&
+            marker.marker === 'end'
+          ) {
+            deletedMarkerLineStarts.add(marker.from)
+          }
+          break
+        }
+      }
+
+      if (deletedMarkersInEnvironment) {
+        for (const line of this.lines) {
+          if (line.from <= environmentRange.from) continue
+          if (line.from >= environmentRange.to) break
+          if (!isBlankLineText(line.text)) continue
+
+          const range = getMarkerDeletionRange(this.text, line)
+          changes.push({
+            from: range.from,
+            to: range.to,
+            insert: '',
+          })
+        }
+      }
+
+      if (!hasOpenStartBefore && deletedMarkersInEnvironment) {
+        const id = this.allocateBlockId('para')
+        const indent = getLineIndent(this.text, environmentRange.from)
+        if (id) {
+          changes.push({
+            from: environmentRange.from,
+            insert: `${indent}${formatContentStartMarker(id)}\n`,
+          })
+          changes.push({
+            from: environmentRange.to,
+            insert: `\n${indent}${formatContentEndMarker(id)}`,
+          })
         }
       }
     }
@@ -677,7 +734,7 @@ export class MarkerNormalizationVisitor {
       if (!deletedMarkerLineStarts.has(marker.from)) continue
 
       const range = getParagraphMarkerCleanupDeletionRange(this.text, marker)
-      deletionChanges.push({
+      changes.push({
         from: range.from,
         to: range.to,
         insert: '',
@@ -685,7 +742,7 @@ export class MarkerNormalizationVisitor {
     }
 
     return {
-      changes: mergeChanges(deletionChanges),
+      changes: mergeChanges(changes),
       deletedMarkerLineStarts,
     }
   }

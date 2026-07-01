@@ -7,13 +7,13 @@ import {
   parseBlockEnvironmentStartMarker,
   parseContentEndMarker,
   parseContentStartMarker,
-} from '@/features/block-structure/utils/composer-marker-lines'
+} from '@/features/block-structure/markers'
 import {
   buildParagraphWrappingChanges,
   findUnmarkedLatexParagraphRuns,
   getLatexDocumentBodyRanges,
-} from '@/features/block-structure/utils/latex-paragraph-runs'
-import { parseLatex } from '@/features/block-structure/utils/latex-structure-extraction'
+  parseLatex,
+} from '@/features/block-structure/latex'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 
 export interface ComposerParagraphBlock {

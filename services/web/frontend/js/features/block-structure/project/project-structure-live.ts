@@ -1,5 +1,5 @@
 import type { ChangeSet } from '@codemirror/state'
-import type { DocExtraction } from '../types/document-extraction'
+import type { DocExtraction } from '../model/document-extraction'
 
 export interface LiveProjectStructureState {
   generation: number
@@ -200,6 +200,35 @@ export function hasDuplicateMarkerIds(extractions: DocExtraction[]) {
   }
 
   return false
+}
+
+export function getRemovedParagraphIds(
+  previousExtraction: DocExtraction | null | undefined,
+  nextExtraction: DocExtraction
+) {
+  if (!previousExtraction || previousExtraction.docId !== nextExtraction.docId) {
+    return []
+  }
+
+  const nextIds = new Set(
+    nextExtraction.paragraphs
+      .map(paragraph => paragraph.id)
+      .filter((id): id is string => Boolean(id))
+  )
+
+  return previousExtraction.paragraphs
+    .map(paragraph => paragraph.id)
+    .filter((id): id is string => Boolean(id))
+    .filter(paragraphId => !nextIds.has(paragraphId))
+}
+
+export function extractionsEqual(
+  previousExtraction: DocExtraction | null | undefined,
+  nextExtraction: DocExtraction
+) {
+  return (
+    JSON.stringify(previousExtraction ?? null) === JSON.stringify(nextExtraction)
+  )
 }
 
 export function mergeLiveExtractionIntoExtractions(

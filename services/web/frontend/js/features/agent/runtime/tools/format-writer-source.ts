@@ -3,13 +3,20 @@ import { buildReplaceOp } from '@/features/composer/utils/composer-source-edits'
 import {
   clearProjectSourceDocumentCache,
   fetchProjectSourceDocuments,
-} from '@/features/block-structure/utils/project-source-documents'
-import {
   buildProjectExtractions,
   getIncludeMarkerCandidates,
-} from '@/features/block-structure/utils/project-structure-extraction'
-import { getMarkerNormalizationChanges } from '@/features/block-structure/utils/marker-normalization-visitor'
-import { findCompleteUncommentedLatexEnvironments } from '@/features/block-structure/utils/latex-comments'
+} from '@/features/block-structure/project'
+import { getMarkerNormalizationChanges } from '@/features/block-structure/markers/normalization'
+import {
+  buildListEnvironmentBlankLineChanges,
+  findCompleteUncommentedLatexEnvironments,
+} from '@/features/block-structure/latex'
+import {
+  applyTextChanges,
+  mapRangeThroughSourceChanges,
+  rangeContainsPosition,
+  type SourceTextChange,
+} from '@/features/block-structure/source'
 import type { AgentOperation } from '../../types/agent'
 import { ERROR_TYPE, fatalAgentError } from '../agent-errors'
 
@@ -26,40 +33,15 @@ interface WriterSourceFormatterContext {
   refreshComposerDocument: () => Promise<void>
 }
 
-type WriterSourceFormatterChange = {
-  from: number
-  to?: number
-  insert: string
-}
-
 const VERBATIM_LIKE_ENVIRONMENT_PATTERN =
   '(?:verbatim\\*?|lstlisting|minted|Verbatim|BVerbatim|LVerbatim)'
-
-function applyChanges(text: string, changes: WriterSourceFormatterChange[]) {
-  return [...changes]
-    .sort((left, right) => right.from - left.from)
-    .reduce(
-      (nextText, change) =>
-        `${nextText.slice(0, change.from)}${change.insert}${nextText.slice(
-          change.to ?? change.from
-        )}`,
-      text
-    )
-}
-
-function rangeContainsPosition(
-  ranges: Array<{ from: number; to: number }>,
-  position: number
-) {
-  return ranges.some(range => range.from <= position && position < range.to)
-}
 
 function buildExcessBlankLineChanges(text: string) {
   const protectedRanges = findCompleteUncommentedLatexEnvironments(
     text,
     VERBATIM_LIKE_ENVIRONMENT_PATTERN
   )
-  const changes: WriterSourceFormatterChange[] = []
+  const changes: SourceTextChange[] = []
   const blankRunPattern = /\n[ \t]*(?:\n[ \t]*){2,}/g
   let match: RegExpExecArray | null
 
@@ -130,9 +112,27 @@ export async function formatWriterSourceAfterPatch(
     normalizeSections: true,
     normalizeIncludes: true,
   })
-  const markerFormattedText = applyChanges(text, markerChanges)
-  const blankLineChanges = buildExcessBlankLineChanges(markerFormattedText)
-  const nextText = applyChanges(markerFormattedText, blankLineChanges)
+  const markerFormattedText = applyTextChanges(text, markerChanges)
+  const markerFormattedChangedRange = mapRangeThroughSourceChanges(
+    { from: changedFrom, to: changedTo },
+    markerChanges
+  )
+  const listBlankLineChanges = buildListEnvironmentBlankLineChanges(
+    markerFormattedText,
+    {
+      changedRange: markerFormattedChangedRange,
+      protectedRanges: findCompleteUncommentedLatexEnvironments(
+        markerFormattedText,
+        VERBATIM_LIKE_ENVIRONMENT_PATTERN
+      ),
+    }
+  )
+  const listFormattedText = applyTextChanges(
+    markerFormattedText,
+    listBlankLineChanges
+  )
+  const blankLineChanges = buildExcessBlankLineChanges(listFormattedText)
+  const nextText = applyTextChanges(listFormattedText, blankLineChanges)
 
   if (nextText === text) {
     return []

@@ -38,7 +38,7 @@ import {
   type ComposerBlockType,
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
-import { createComposerBlockIdPlaceholder } from '@/features/block-structure/utils/composer-block-id-pool'
+import { createComposerBlockIdPlaceholder } from '@/features/block-structure/markers'
 import {
   composerGeneratedSourceAnnotation,
   composerHistoryOriginAnnotation,

@@ -1,17 +1,17 @@
 import { SyntaxNode, SyntaxNodeRef, Tree } from '@lezer/common'
 import * as tokens from '../../source-editor/lezer-latex/latex.terms.mjs'
-import type { IncludedFileInfo } from '../types/document-extraction'
-import type { ExtractedParagraph } from '../types/extracted-paragraph'
-import type { SectionInfo } from '../types/extracted-section'
+import type { IncludedFileInfo } from '../model/document-extraction'
+import type { ExtractedParagraph } from '../model/extracted-paragraph'
+import type { SectionInfo } from '../model/extracted-section'
 import {
   findCompleteUncommentedLatexEnvironments,
   isPositionInLatexLineComment,
-} from './latex-comments'
-import { extractIncludedFileMarkers } from './include-markers'
-import type { IncludeExtractorCandidate } from './latex-include-commands'
-import { findContentRegions } from './paragraph-markers'
-import { parseSectionMarker } from './section-markers'
-import type { LatexExtractionState } from './latex-structure-types'
+} from './comments'
+import { extractIncludedFileMarkers } from '../markers/include-markers'
+import type { IncludeExtractorCandidate } from './include-commands'
+import { findContentRegions } from '../markers/paragraph-markers'
+import { parseSectionMarker } from '../markers/section-markers'
+import type { LatexExtractionState } from './structure-types'
 
 export interface LatexStructureIncludeOptions {
   hostPath: string

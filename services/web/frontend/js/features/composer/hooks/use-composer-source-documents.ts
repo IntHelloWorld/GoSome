@@ -6,7 +6,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import {
   clearProjectSourceDocumentCache,
   fetchProjectSourceDocumentFresh,
-} from '@/features/block-structure/utils/project-source-documents'
+} from '@/features/block-structure/project'
 import {
   isComposerFileBlock,
   type ComposerBlock,

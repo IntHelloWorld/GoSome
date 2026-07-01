@@ -8,7 +8,7 @@ import React, {
 } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useProjectStructureContext } from '@/features/block-structure'
-import type { DocExtraction } from '@/features/block-structure/types/document-extraction'
+import type { DocExtraction } from '@/features/block-structure'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { deleteJSON, putJSON } from '@/infrastructure/fetch-json'
 import {

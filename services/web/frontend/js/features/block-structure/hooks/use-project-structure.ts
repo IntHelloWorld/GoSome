@@ -1,331 +1,41 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { EditorView } from '@codemirror/view'
-import { EditorSelection, StateEffect, Transaction } from '@codemirror/state'
+import { StateEffect } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
-import { deleteJSON, FetchError, postJSON } from '@/infrastructure/fetch-json'
+import { deleteJSON } from '@/infrastructure/fetch-json'
 import { dispatchComposerSummaryDeleted } from '@/features/composer/utils/composer-summary-events'
-import type { DocExtraction } from '../types/document-extraction'
+import type { DocExtraction } from '../model/document-extraction'
 import {
   extractLatexStructure,
+  hasIncompleteSectionCommand,
   parseLatex,
-} from '../utils/latex-structure-extraction'
-import { getMarkerNormalizationChanges } from '../utils/marker-normalization-visitor'
-import {
-  getLineEnd,
-  isSectionMarkerLine,
-  scanLines,
-} from '../utils/composer-marker-lines'
+} from '../latex'
+import { normalizeFreshProjectStructuralMarkers } from '../markers/normalization'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useProjectStructureData } from './use-project-structure-data'
-import { getIncludeMarkerCandidates } from '../utils/project-structure-extraction'
-import { clearProjectSourceDocumentCache } from '../utils/project-source-documents'
-import { normalizeFreshProjectStructuralMarkers } from '../utils/project-structural-marker-normalization'
-import type { DocumentContainer } from '@/features/ide-react/editor/document-container'
+import {
+  clearProjectSourceDocumentCache,
+  getIncludeMarkerCandidates,
+} from '../project'
 import {
   createEmptyLiveProjectStructureState,
+  extractionsEqual,
   getAffectedParagraphIds,
+  getRemovedParagraphIds,
   mapLiveStateThroughDocumentChange,
   mergeLiveExtractionIntoExtractions,
   hasDuplicateMarkerIds,
   type LiveProjectStructureState,
-} from '../utils/project-structure-live'
-import { buildReplaceOp } from '@/features/composer/utils/composer-source-edits'
+} from '../project'
 import { signalWithTimeout } from '@/utils/abort-signal'
+import { isUserInputTransaction } from './project-structure-editor-sync'
+import { useDocumentMarkerNormalization } from './use-document-marker-normalization'
 
 const STRUCTURE_REFETCH_DEBOUNCE_MS = 1200
-const STRUCTURE_NORMALIZATION_SAVE_TIMEOUT_MS = 10000
-const STRUCTURE_NORMALIZATION_EDITOR_SYNC_TIMEOUT_MS = 1000
 const PROJECT_INITIALIZATION_SAVE_TIMEOUT_MS = 10000
-
-interface ComposerSourceOpsResult {
-  ok: true
-  changedDocIds: string[]
-  versions: Record<string, number>
-  allocatedIds: Record<string, string>
-}
-
-function sleep(ms: number) {
-  return new Promise(resolve => window.setTimeout(resolve, ms))
-}
-
-function findMatchingBrace(text: string, openIndex: number) {
-  let depth = 0
-
-  for (let index = openIndex; index < text.length; index++) {
-    const char = text[index]
-    if (char === '\\') {
-      index += 1
-      continue
-    }
-
-    if (char === '{') {
-      depth += 1
-      continue
-    }
-
-    if (char === '}') {
-      depth -= 1
-      if (depth === 0) {
-        return index
-      }
-    }
-  }
-
-  return -1
-}
-
-function hasIncompleteSectionCommand(text: string) {
-  const sectionCommandPattern =
-    /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?/g
-  let match: RegExpExecArray | null
-
-  while ((match = sectionCommandPattern.exec(text))) {
-    let index = match.index + match[0].length
-    while (index < text.length && /\s/.test(text[index])) {
-      index += 1
-    }
-
-    if (text[index] === '[') {
-      const optionalEnd = text.indexOf(']', index + 1)
-      if (optionalEnd === -1) {
-        return true
-      }
-      index = optionalEnd + 1
-      while (index < text.length && /\s/.test(text[index])) {
-        index += 1
-      }
-    }
-
-    if (text[index] !== '{' || findMatchingBrace(text, index) === -1) {
-      return true
-    }
-  }
-
-  return false
-}
-
-function getLineDeletionRange(
-  text: string,
-  line: { from: number; to: number }
-) {
-  let from = line.from
-  let to = line.to
-
-  if (text[to] === '\n') {
-    to += 1
-  } else if (from > 0 && text[from - 1] === '\n') {
-    from -= 1
-  }
-
-  return { from, to }
-}
-
-function getIncompleteSectionMarkerDeletionChanges(text: string) {
-  const changes: Array<{ from: number; to: number; insert: string }> = []
-  const markerLinesByStart = new Map(
-    scanLines(text)
-      .filter(line => isSectionMarkerLine(line.text))
-      .map(line => [line.from, line] as const)
-  )
-  const deletedMarkerStarts = new Set<number>()
-  const sectionCommandPattern =
-    /\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\s*\*?/g
-  let match: RegExpExecArray | null
-
-  while ((match = sectionCommandPattern.exec(text))) {
-    let index = match.index + match[0].length
-    while (index < text.length && /\s/.test(text[index])) {
-      index += 1
-    }
-
-    if (text[index] === '[') {
-      const optionalEnd = text.indexOf(']', index + 1)
-      if (optionalEnd === -1) {
-        index = getLineEnd(text, index)
-      } else {
-        index = optionalEnd + 1
-        while (index < text.length && /\s/.test(text[index])) {
-          index += 1
-        }
-      }
-    }
-
-    if (text[index] !== '{') {
-      continue
-    }
-
-    if (findMatchingBrace(text, index) !== -1) {
-      continue
-    }
-
-    const lineEnd = getLineEnd(text, index)
-    const markerStart = lineEnd < text.length ? lineEnd + 1 : lineEnd
-    const marker = markerLinesByStart.get(markerStart)
-    if (!marker || deletedMarkerStarts.has(marker.from)) {
-      continue
-    }
-
-    deletedMarkerStarts.add(marker.from)
-    changes.push({
-      ...getLineDeletionRange(text, marker),
-      insert: '',
-    })
-  }
-
-  return changes
-}
-
-function mapPositionThroughMarkerChanges(
-  position: number,
-  text: string,
-  changes: Array<{ from: number; to?: number; insert: string }>
-) {
-  let delta = 0
-
-  for (const change of [...changes].sort((left, right) => left.from - right.from)) {
-    const changeTo = change.to ?? change.from
-    const insertedLength = change.insert.length
-    const replacedLength = changeTo - change.from
-
-    if (position < change.from) {
-      break
-    }
-
-    if (position <= changeTo) {
-      const keepAfterTypedBackslash =
-        position === change.from &&
-        changeTo === change.from &&
-        text[change.from] === '\\'
-      return (
-        change.from +
-        delta +
-        insertedLength +
-        (keepAfterTypedBackslash ? 1 : 0)
-      )
-    }
-
-    delta += insertedLength - replacedLength
-  }
-
-  return position + delta
-}
-
-function applyAllocatedIdsToMarkerChanges(
-  changes: Array<{ from: number; to?: number; insert: string }>,
-  allocatedIds: Record<string, string>
-) {
-  const entries = Object.entries(allocatedIds)
-  if (entries.length === 0) {
-    return changes
-  }
-
-  return changes.map(change => ({
-    ...change,
-    insert: entries.reduce(
-      (insert, [placeholder, allocatedId]) =>
-        insert.split(placeholder).join(allocatedId),
-      change.insert
-    ),
-  }))
-}
-
-function applyMarkerChanges(
-  text: string,
-  changes: Array<{ from: number; to?: number; insert: string }>
-) {
-  return [...changes]
-    .sort((left, right) => right.from - left.from)
-    .reduce(
-      (nextText, change) =>
-        `${nextText.slice(0, change.from)}${change.insert}${nextText.slice(
-          change.to ?? change.from
-        )}`,
-      text
-    )
-}
-
-async function waitForEditorTextAfterNormalization(
-  editorView: EditorView,
-  params: {
-    previousText: string
-    expectedText: string
-    timeoutMs?: number
-  }
-) {
-  const timeoutMs =
-    params.timeoutMs ?? STRUCTURE_NORMALIZATION_EDITOR_SYNC_TIMEOUT_MS
-  const startedAt = Date.now()
-
-  while (Date.now() - startedAt <= timeoutMs) {
-    const currentText = editorView.state.doc.toString()
-    if (currentText === params.expectedText) {
-      return 'expected'
-    }
-    if (currentText !== params.previousText) {
-      return 'changed'
-    }
-    await sleep(25)
-  }
-
-  return 'unchanged'
-}
-
-function isUserInputTransaction(transaction: Transaction) {
-  const userEvent = transaction.annotation(Transaction.userEvent)
-  return (
-    userEvent?.startsWith('input') === true ||
-    userEvent?.startsWith('delete') === true
-  )
-}
-
-async function waitForDocumentClean(
-  document: DocumentContainer,
-  timeoutMs = STRUCTURE_NORMALIZATION_SAVE_TIMEOUT_MS
-) {
-  const startedAt = Date.now()
-  document.flush()
-
-  while (document.hasBufferedOps()) {
-    if (Date.now() - startedAt > timeoutMs) {
-      throw new Error('Timed out while waiting for the source document to save.')
-    }
-
-    await sleep(50)
-    document.flush()
-  }
-}
-
-function getRemovedParagraphIds(
-  previousExtraction: DocExtraction | null | undefined,
-  nextExtraction: DocExtraction
-) {
-  if (!previousExtraction || previousExtraction.docId !== nextExtraction.docId) {
-    return []
-  }
-
-  const nextIds = new Set(
-    nextExtraction.paragraphs
-      .map(paragraph => paragraph.id)
-      .filter((id): id is string => Boolean(id))
-  )
-
-  return previousExtraction.paragraphs
-    .map(paragraph => paragraph.id)
-    .filter((id): id is string => Boolean(id))
-    .filter(paragraphId => !nextIds.has(paragraphId))
-}
-
-function extractionsEqual(
-  previousExtraction: DocExtraction | null | undefined,
-  nextExtraction: DocExtraction
-) {
-  return (
-    JSON.stringify(previousExtraction ?? null) === JSON.stringify(nextExtraction)
-  )
-}
 
 export function useProjectStructure(
   view: EditorView | null,
@@ -336,7 +46,6 @@ export function useProjectStructure(
     useEditorManagerContext()
   const { currentDocumentId } = useEditorOpenDocContext()
   const structureGenerationRef = useRef(0)
-  const normalizationRequestRef = useRef<Promise<boolean> | null>(null)
   const liveStateRef = useRef<LiveProjectStructureState>(
     createEmptyLiveProjectStructureState()
   )
@@ -383,6 +92,7 @@ export function useProjectStructure(
   useEffect(() => {
     getDocIdRef.current = getCurrentDocumentId
   }, [getCurrentDocumentId])
+  const getActiveDocumentId = useCallback(() => getDocIdRef.current(), [])
 
   useEffect(() => {
     structureGenerationRef.current = 0
@@ -519,144 +229,14 @@ export function useProjectStructure(
     setLiveTick(t => t + 1)
   }, [deleteParagraphSummaries])
 
-  const normalizeDocumentMarkers = useCallback(async (editorView: EditorView) => {
-    const currentDocId = getDocIdRef.current()
-    if (!currentDocId) {
-      return false
-    }
-
-    if (normalizationRequestRef.current) {
-      return normalizationRequestRef.current
-    }
-
-    const document = openDocs.getOpenDocument(currentDocId)
-    if (!document) {
-      return false
-    }
-
-    const request = (async () => {
-      await waitForDocumentClean(document)
-      const snapshot = document.getSnapshot()
-      const version = document.getVersion()
-      if (snapshot === undefined || version === undefined) {
-        throw new Error('The source document is not ready for normalization.')
-      }
-      if (editorView.state.doc.toString() !== snapshot) {
-        return false
-      }
-
-      const changes = hasIncompleteSectionCommand(snapshot)
-        ? getIncompleteSectionMarkerDeletionChanges(snapshot)
-        : (() => {
-            const tree = parseLatex(snapshot)
-            const { sections } = extractLatexStructure({
-              text: snapshot,
-              tree,
-              docId: currentDocId,
-            })
-            const hostExtraction = extractionsRef.current.find(
-              extraction => extraction.docId === currentDocId
-            )
-            const hostPath =
-              hostExtraction?.path ?? liveStateRef.current.extraction?.path
-            return getMarkerNormalizationChanges({
-              text: snapshot,
-              tree,
-              sections,
-              normalizeParagraphs: true,
-              normalizeBlockEnvironments: ['figure', 'table'],
-              normalizeSections: true,
-              normalizeIncludes: Boolean(hostPath),
-              hostPath,
-              includeCandidates: hostPath
-                ? getIncludeMarkerCandidates(extractionsRef.current, currentDocId)
-                : [],
-            })
-          })()
-
-      if (changes.length === 0) {
-        return false
-      }
-
-      const nextText = applyMarkerChanges(snapshot, changes)
-      const op = buildReplaceOp(snapshot, nextText)
-      if (op.length === 0) {
-        return false
-      }
-
-      const selectionHeadBeforePost = editorView.state.selection.main.head
-      let sourceOpResult: ComposerSourceOpsResult
-      try {
-        sourceOpResult = await postJSON<ComposerSourceOpsResult>(
-          `/project/${projectId}/composer/source-ops`,
-          {
-            body: {
-              moveId: `project-structural-normalization:${currentDocId}:${Date.now()}`,
-              ops: [{ docId: currentDocId, version, op }],
-            },
-          }
-        )
-      } catch (error) {
-        if (
-          error instanceof FetchError &&
-          error.response?.status === 409 &&
-          error.data?.code === 'version-conflict'
-        ) {
-          return false
-        }
-
-        throw error
-      }
-
-      const allocatedChanges = applyAllocatedIdsToMarkerChanges(
-        changes,
-        sourceOpResult.allocatedIds
-      )
-      const expectedNextText = applyMarkerChanges(snapshot, allocatedChanges)
-      const nextSelectionHead = mapPositionThroughMarkerChanges(
-        selectionHeadBeforePost,
-        snapshot,
-        allocatedChanges
-      )
-
-      clearProjectSourceDocumentCache(projectId, currentDocId)
-      liveStateRef.current = createEmptyLiveProjectStructureState()
-      dirtyParagraphIdsRef.current.clear()
-      const editorTextState = await waitForEditorTextAfterNormalization(
-        editorView,
-        {
-          previousText: snapshot,
-          expectedText: expectedNextText,
-        }
-      )
-      if (editorTextState === 'changed') {
-        return true
-      }
-      if (editorTextState === 'expected') {
-        const clampedSelectionHead = Math.min(
-          nextSelectionHead,
-          editorView.state.doc.length
-        )
-        const selection = EditorSelection.cursor(clampedSelectionHead)
-        editorView.dispatch({
-          selection,
-          scrollIntoView: true,
-        })
-        editorView.focus()
-        return true
-      }
-      return true
-    })()
-
-    normalizationRequestRef.current = request
-    try {
-      return await request
-    } finally {
-      if (normalizationRequestRef.current === request) {
-        normalizationRequestRef.current = null
-      }
-    }
-  }, [openDocWithId, openDocs, projectId])
+  const normalizeDocumentMarkers = useDocumentMarkerNormalization({
+    projectId,
+    getCurrentDocumentId: getActiveDocumentId,
+    openDocs,
+    extractionsRef,
+    liveStateRef,
+    dirtyParagraphIdsRef,
+  })
 
   const currentDocumentHasIncompleteSectionCommand = useCallback(
     (editorView: EditorView) => {

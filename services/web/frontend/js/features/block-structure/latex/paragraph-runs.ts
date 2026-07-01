@@ -9,17 +9,20 @@ import {
   parseBlockEnvironmentStartMarker,
   parseContentStartMarker,
   scanLines,
-} from './composer-marker-lines'
+} from '../markers/composer-marker-lines'
 import {
   createComposerBlockIdPlaceholder,
   type ComposerShortIdPrefix,
-} from './composer-block-id-pool'
-import { findCompleteUncommentedLatexEnvironments } from './latex-comments'
+} from '../markers/composer-block-id-pool'
+import { findCompleteUncommentedLatexEnvironments } from './comments'
+import {
+  getLatexListEnvironmentRanges,
+  LATEX_LIST_ENVIRONMENT_PATTERN,
+  normalizeListEnvironmentBlankLines,
+} from './list-environments'
+import { rangeContainsPosition, type TextRange } from '../source/source-text-changes'
 
-export interface TextRange {
-  from: number
-  to: number
-}
+export type { TextRange } from '../source/source-text-changes'
 
 export interface LatexParagraphRun extends TextRange {
   indent: string
@@ -49,8 +52,6 @@ const EXCLUDED_COMMAND_PATTERN = new RegExp(
 )
 
 const EXCLUDED_ENVIRONMENT_NAMES = ['IEEEkeywords']
-
-const PARAGRAPH_LIST_ENVIRONMENT_PATTERN = '(?:itemize|enumerate|description)'
 
 const PREAMBLE_CONFIGURATION_COMMAND_NAMES = [
   'documentclass',
@@ -250,7 +251,7 @@ function collectTreeExclusionRanges(text: string, tree: Tree) {
     ),
     ...findCompleteUncommentedLatexEnvironments(
       text,
-      PARAGRAPH_LIST_ENVIRONMENT_PATTERN
+      LATEX_LIST_ENVIRONMENT_PATTERN
     ).filter(environmentRange =>
       rangeContainsParagraphMarker(text, environmentRange)
     ),
@@ -304,7 +305,11 @@ function hasParagraphContent(text: string, range: TextRange) {
   })
 }
 
-function splitCandidateSegment(text: string, segment: TextRange) {
+function splitCandidateSegment(
+  text: string,
+  segment: TextRange,
+  nonBreakingBlankLineRanges: TextRange[]
+) {
   const runs: TextRange[] = []
   const segmentText = text.slice(segment.from, segment.to)
   const blankLinePattern = /[ \t]*(?:\r?\n[ \t]*){2,}/g
@@ -312,6 +317,15 @@ function splitCandidateSegment(text: string, segment: TextRange) {
   let match: RegExpExecArray | null
 
   while ((match = blankLinePattern.exec(segmentText))) {
+    if (
+      rangeContainsPosition(
+        nonBreakingBlankLineRanges,
+        segment.from + match.index
+      )
+    ) {
+      continue
+    }
+
     const to = segment.from + match.index
     const trimmed = trimRunRange(text, { from, to })
     if (trimmed && hasParagraphContent(text, trimmed)) runs.push(trimmed)
@@ -346,6 +360,7 @@ export function findUnmarkedLatexParagraphRuns(
     ...collectLineExclusionRanges(text),
     ...collectTreeExclusionRanges(text, params.tree),
   ])
+  const listEnvironmentRanges = getLatexListEnvironmentRanges(text)
   const runs: LatexParagraphRun[] = []
 
   for (const scanRange of scanRanges) {
@@ -356,10 +371,14 @@ export function findUnmarkedLatexParagraphRuns(
       if (excludedRange.from >= scanRange.to) break
 
       if (excludedRange.from > from) {
-        for (const run of splitCandidateSegment(text, {
-          from,
-          to: Math.min(excludedRange.from, scanRange.to),
-        })) {
+        for (const run of splitCandidateSegment(
+          text,
+          {
+            from,
+            to: Math.min(excludedRange.from, scanRange.to),
+          },
+          listEnvironmentRanges
+        )) {
           if (!params.changedRange || rangesOverlap(run, params.changedRange)) {
             runs.push({
               ...run,
@@ -374,10 +393,14 @@ export function findUnmarkedLatexParagraphRuns(
     }
 
     if (from < scanRange.to) {
-      for (const run of splitCandidateSegment(text, {
-        from,
-        to: scanRange.to,
-      })) {
+      for (const run of splitCandidateSegment(
+        text,
+        {
+          from,
+          to: scanRange.to,
+        },
+        listEnvironmentRanges
+      )) {
         if (!params.changedRange || rangesOverlap(run, params.changedRange)) {
           runs.push({
             ...run,
@@ -398,6 +421,7 @@ export function buildParagraphWrappingChanges(
     createComposerBlockIdPlaceholder(),
   options: {
     suppressLeadingNewlineAt?: ReadonlySet<number>
+    normalizeListBlankLines?: boolean
   } = {}
 ) {
   const changes: ParagraphWrappingChange[] = []
@@ -406,7 +430,9 @@ export function buildParagraphWrappingChanges(
     const sourceId = allocateBlockId('para')
     if (!sourceId) continue
 
-    const source = text.slice(run.from, run.to)
+    const source = options.normalizeListBlankLines
+      ? normalizeListEnvironmentBlankLines(text.slice(run.from, run.to))
+      : text.slice(run.from, run.to)
     const startLine = `${run.indent}${formatContentStartMarker(sourceId)}`
     const endLine = `${run.indent}${formatContentEndMarker(sourceId)}`
     const leadingNewline =

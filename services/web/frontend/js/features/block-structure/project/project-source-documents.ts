@@ -3,12 +3,13 @@ import {
   clearProjectStructureExtractionCache,
   type ProjectSourceDocument,
 } from './project-structure-extraction'
-import { extractIncludedFileReferences } from './include-markers'
-import { parseLatex } from './latex-structure-extraction'
+import { extractIncludedFileReferences } from '../markers/include-markers'
+import { parseLatex } from '../latex/structure-extraction'
 import {
   getLatexDocumentBodyRanges,
   type TextRange,
-} from './latex-paragraph-runs'
+} from '../latex/paragraph-runs'
+import { rangeContainsPosition } from '../source/source-text-changes'
 
 export interface ProjectSourceDocumentMetadata {
   docId: string
@@ -42,10 +43,6 @@ const sourceDocumentRequests = new Map<
 >()
 const sourceDocumentVersions = new Map<string, number>()
 const MAX_SOURCE_DOCUMENT_PREFETCHES = 4
-
-function rangeContainsPosition(ranges: TextRange[], position: number) {
-  return ranges.some(range => range.from <= position && position < range.to)
-}
 
 function getSourceDocumentVersion(projectId: string, docId: string) {
   return sourceDocumentVersions.get(`${projectId}:${docId}`) ?? 0

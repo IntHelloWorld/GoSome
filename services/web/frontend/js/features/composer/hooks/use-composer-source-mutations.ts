@@ -1,7 +1,7 @@
 import { useCallback, type MutableRefObject } from 'react'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
-import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
+import { clearProjectSourceDocumentCache } from '@/features/block-structure/project'
 import {
   COMPOSER_BLOCK_TYPE,
   getComposerSourceIdentity,
@@ -32,8 +32,8 @@ import {
   formatIncludeMarker,
   formatSectionMarker,
   type SectionMarkerKind,
-} from '@/features/block-structure/utils/composer-marker-lines'
-import { findIncludedFileMarkerById } from '@/features/block-structure/utils/include-markers'
+  findIncludedFileMarkerById,
+} from '@/features/block-structure/markers'
 import { createMutationError } from './composer-source-sync-errors'
 import type {
   ComposerSourceDocumentAccess,

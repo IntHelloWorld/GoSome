@@ -1,7 +1,7 @@
 import { useCallback, type MutableRefObject } from 'react'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useProjectContext } from '@/shared/context/project-context'
-import { clearProjectSourceDocumentCache } from '@/features/block-structure/utils/project-source-documents'
+import { clearProjectSourceDocumentCache } from '@/features/block-structure/project'
 import {
   isComposerFileBlock,
   type ComposerBlock,

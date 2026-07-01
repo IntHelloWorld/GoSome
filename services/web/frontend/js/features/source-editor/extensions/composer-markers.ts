@@ -27,7 +27,7 @@ import {
   parseBlockEnvironmentStartMarker,
   parseContentEndMarker,
   parseContentStartMarker,
-} from '@/features/block-structure/utils/composer-marker-lines'
+} from '@/features/block-structure/markers'
 import { requestFigurePreview } from '@/features/schema-panel/utils/figure-preview'
 
 const composerMarkerMutation = Annotation.define<boolean>()
