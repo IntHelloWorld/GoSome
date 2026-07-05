@@ -84,8 +84,8 @@ export const SchemaPanelOverview: React.FC = () => {
 
   const STAT_ITEMS = [
     { key: 'synced', icon: 'check_circle', count: stats.synced },
-    { key: 'text-unsynced', icon: 'arrow_back', count: stats.textUnsynced },
-    { key: 'summary-unsynced', icon: 'arrow_forward', count: stats.summaryUnsynced },
+    { key: 'summary-stale', icon: 'arrow_back', count: stats.summaryStale },
+    { key: 'source-stale', icon: 'arrow_forward', count: stats.sourceStale },
     { key: 'empty', icon: 'radio_button_unchecked', count: stats.empty },
     { key: 'generating', icon: 'sync', count: stats.generating },
     { key: 'error', icon: 'error', count: stats.errored },

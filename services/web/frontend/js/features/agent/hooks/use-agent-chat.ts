@@ -1199,7 +1199,6 @@ export function useAgentChat() {
       abortControllerRef.current = abortController
       continuationRef.current = null
       setPendingOperations([])
-      tools.beginSyncSettlement()
       try {
         if (options.historyMessages) {
           await replaceSessionMessages(sessionId, [
@@ -1668,7 +1667,6 @@ export function useAgentChat() {
                   createdAt: now(),
                 }),
               ])
-              await tools.finalizeSyncSettlement()
               await settleSessionRunningToolActivities(sessionId, 'failed')
               await flushSessionMessages(sessionId)
               setPendingOperations(appliedOperations)
@@ -1891,9 +1889,6 @@ export function useAgentChat() {
                 )
                   ? 'waiting_confirmation'
                   : 'completed'
-              if (nextStatus === 'completed') {
-                await tools.finalizeSyncSettlement()
-              }
               await flushSessionMessages(sessionId)
               setPendingOperations(appliedOperations)
               setStatus(nextStatus)

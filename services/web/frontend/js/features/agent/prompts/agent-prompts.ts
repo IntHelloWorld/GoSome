@@ -126,6 +126,7 @@ function buildComposerSkeletonXml(context: AgentContext) {
     const attributes = formatAttributes({
       blockId: block.blockId,
       loc: formatSourceLocation(block),
+      syncStatus: block.syncStatus,
       title:
         block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH ||
         block.type === COMPOSER_BLOCK_TYPE.FIGURE ||

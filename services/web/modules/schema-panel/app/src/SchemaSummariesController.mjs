@@ -66,7 +66,7 @@ async function updateSummary(req, res, next) {
       from: from || 0,
       to: to || 0,
       status: 'completed',
-      syncStatus: syncStatus || (summary ? 'summary_unsynced' : 'empty'),
+      syncStatus: syncStatus || (summary ? 'source_stale' : 'empty'),
       userId,
     }
     if (isVirtual !== undefined) data.isVirtual = isVirtual
@@ -217,7 +217,7 @@ async function updateSyncStatus(req, res, next) {
     const userId = SessionManager.getLoggedInUserId(req.session)
     const { syncStatus, origin } = req.body
 
-    const allowedValues = ['synced', 'summary_unsynced', 'text_unsynced']
+    const allowedValues = ['synced', 'source_stale', 'summary_stale']
     if (!allowedValues.includes(syncStatus)) {
       return res.status(400).json({ error: 'Invalid syncStatus value' })
     }

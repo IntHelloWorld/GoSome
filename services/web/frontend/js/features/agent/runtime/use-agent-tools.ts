@@ -20,6 +20,7 @@ import {
   getComposerIdentityId,
   isComposerSectionBlock,
   type ComposerBlock,
+  type ComposerSyncStatus,
 } from '@/features/composer/types/composer'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import type {
@@ -57,6 +58,11 @@ import {
   fatalAgentError,
 } from './agent-errors'
 import { signalWithTimeout } from '@/utils/abort-signal'
+
+type AgentSummarySyncStatus = Extract<
+  ComposerSyncStatus,
+  'synced' | 'source_stale'
+>
 
 const COMPILE_LOG_ERROR_ENTRY_LIMIT = 5
 const COMPILE_LOG_WARNING_ENTRY_LIMIT = 5
@@ -328,8 +334,6 @@ export function useAgentTools(agentMode: AgentMode) {
   const auditLogRef = useRef<AgentOperation[]>([])
   const currentTurnOriginRef = useRef<AgentTurnOrigin | null>(null)
   const fileTreeDataRef = useRef<Folder | undefined>(fileTreeData)
-  const sourceEditedParagraphIdsRef = useRef(new Set<string>())
-  const summaryEditedParagraphIdsRef = useRef(new Set<string>())
   const latestComposerDocumentRef = useRef(composerDocument)
   const renderedPdfImagesRef = useRef(new Map<string, RenderedPdfImage>())
   const latestCompileArtifactRef = useRef<CompileArtifact | null>(null)
@@ -348,15 +352,15 @@ export function useAgentTools(agentMode: AgentMode) {
     latestComposerDocumentRef.current = composerDocument
   }, [composerDocument])
 
-  const getSourceEditedParagraphIds = useCallback(
-    (operation: AgentOperation) => {
-      if (operation.type !== 'patch-doc') {
-        return []
-      }
-
-      return Object.values(blocksById)
+  const getPatchAffectedSummaryParagraphIds = useCallback(
+    (patch: { docId: string; from: number; to: number }) => {
+      const latestComposerDocument = latestComposerDocumentRef.current
+      return Object.values(latestComposerDocument.blocks)
         .filter(block => {
-          if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+          if (
+            block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH ||
+            !block.summary.hasRecord
+          ) {
             return false
           }
 
@@ -374,50 +378,32 @@ export function useAgentTools(agentMode: AgentMode) {
           return sourceLinks.some(link => {
             if (
               !link.docId ||
-              link.docId !== operation.docId ||
+              link.docId !== patch.docId ||
               link.from === undefined ||
               link.to === undefined
             ) {
               return false
             }
 
-            return operation.from <= link.to && operation.to >= link.from
+            return patch.from <= link.to && patch.to >= link.from
           })
         })
         .map(block => getComposerIdentityId(block, 'paragraph'))
         .filter((paragraphId): paragraphId is string => !!paragraphId)
     },
-    [blocksById]
+    []
   )
 
-  const recordAppliedOperationForSyncSettlement = useCallback(
-    (operation: AgentOperation) => {
-      if (operation.status !== 'applied') {
-        return
-      }
-
-      if (operation.type === 'update-summary') {
-        const block = blocksById[operation.blockId]
-        const paragraphId = block
-          ? getComposerIdentityId(block, 'paragraph')
-          : null
-        if (paragraphId) {
-          summaryEditedParagraphIdsRef.current.add(paragraphId)
-        }
-        return
-      }
-
-      for (const paragraphId of getSourceEditedParagraphIds(operation)) {
-        sourceEditedParagraphIdsRef.current.add(paragraphId)
-      }
+  const markParagraphsSynced = useCallback(
+    async (paragraphIds: string[], origin: AgentOperationOrigin) => {
+      await Promise.all(
+        paragraphIds.map(paragraphId =>
+          setParagraphSyncStatus(paragraphId, 'synced', { origin })
+        )
+      )
     },
-    [blocksById, getSourceEditedParagraphIds]
+    [setParagraphSyncStatus]
   )
-
-  const beginSyncSettlement = useCallback(() => {
-    sourceEditedParagraphIdsRef.current.clear()
-    summaryEditedParagraphIdsRef.current.clear()
-  }, [])
 
   const beginAgentTurn = useCallback((origin: AgentTurnOrigin) => {
     currentTurnOriginRef.current = origin
@@ -474,22 +460,6 @@ export function useAgentTools(agentMode: AgentMode) {
     },
     []
   )
-
-  const finalizeSyncSettlement = useCallback(async () => {
-    const syncedParagraphIds = [...sourceEditedParagraphIdsRef.current].filter(
-      paragraphId => summaryEditedParagraphIdsRef.current.has(paragraphId)
-    )
-    const origin = requireCurrentTurnOrigin()
-
-    sourceEditedParagraphIdsRef.current.clear()
-    summaryEditedParagraphIdsRef.current.clear()
-
-    await Promise.all(
-      syncedParagraphIds.map(paragraphId =>
-        setParagraphSyncStatus(paragraphId, 'synced', { origin })
-      )
-    )
-  }, [requireCurrentTurnOrigin, setParagraphSyncStatus])
 
   const resolveDocByPath = useCallback(
     (path: string) => {
@@ -661,7 +631,10 @@ export function useAgentTools(agentMode: AgentMode) {
     async (
       block: ComposerBlock,
       nextSummary: string,
-      options?: { origin?: AgentOperationOrigin }
+      options: {
+        origin?: AgentOperationOrigin
+        syncStatus: AgentSummarySyncStatus
+      }
     ) => {
       if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
         throw agentFixableError(
@@ -688,7 +661,7 @@ export function useAgentTools(agentMode: AgentMode) {
                 errorTarget: undefined,
                 streamingText: undefined,
               },
-              syncStatus: 'summary_unsynced',
+              syncStatus: options.syncStatus,
             } as ComposerBlock,
           },
         }
@@ -827,12 +800,15 @@ export function useAgentTools(agentMode: AgentMode) {
       if (toolCall.name === 'editSummary') {
         const latestComposerDocument = latestComposerDocumentRef.current
         const origin = requireCurrentTurnOrigin()
+        const summarySyncStatus: AgentSummarySyncStatus =
+          agentMode === 'composer' ? 'source_stale' : 'synced'
         const result = await editSummaryTool(
           toolCall,
           {
             blocksById: latestComposerDocument.blocks,
             saveParagraphSummary,
             saveParagraphSummaryForBlock: saveAgentParagraphSummary,
+            summarySyncStatus,
             createOperationId: () => createId('op'),
             origin,
           },
@@ -841,7 +817,6 @@ export function useAgentTools(agentMode: AgentMode) {
         const operation = result.operation
         if (!options.preview) {
           auditLogRef.current = [...auditLogRef.current, operation]
-          recordAppliedOperationForSyncSettlement(operation)
         }
         return { ...result, operation }
       }
@@ -1319,7 +1294,6 @@ export function useAgentTools(agentMode: AgentMode) {
       openDocs,
       projectId,
       projectSnapshot,
-      recordAppliedOperationForSyncSettlement,
       resolveDocByPath,
       saveAgentParagraphSummary,
       saveParagraphSummary,
@@ -1338,6 +1312,7 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
+      const origin = requireCurrentTurnOrigin()
       const operation = await applyPatchCallTool(
         call,
         {
@@ -1345,12 +1320,24 @@ export function useAgentTools(agentMode: AgentMode) {
           ensureSourceDocumentAccess,
           createOperationId: () => createId('op'),
         },
-        requireCurrentTurnOrigin(),
+        origin,
         options.preview ? 'preview' : 'apply'
       )
-      const operationWithOrigin = addCurrentTurnOrigin(operation)
+      const operationWithOrigin = addCurrentTurnOrigin(
+        operation.type === 'patch-doc'
+          ? {
+              ...operation,
+              paragraphSyncStatus: 'synced' as const,
+            }
+          : operation
+      )
       if (!options.preview) {
         invalidateRenderedPdfImages()
+        const syncedParagraphIds =
+          operationWithOrigin.type === 'patch-doc' &&
+          operationWithOrigin.paragraphSyncStatus === 'synced'
+            ? getPatchAffectedSummaryParagraphIds(operationWithOrigin)
+            : []
         const normalizedBlocks = await formatWriterSourceAfterPatch(operationWithOrigin, {
           projectId,
           refreshCurrentDocument: async (docId, offset) => {
@@ -1367,8 +1354,8 @@ export function useAgentTools(agentMode: AgentMode) {
         if (normalizedBlocks.length > 0) {
           operationWithOrigin.normalizedBlocks = normalizedBlocks
         }
+        await markParagraphsSynced(syncedParagraphIds, origin)
         auditLogRef.current = [...auditLogRef.current, operationWithOrigin]
-        recordAppliedOperationForSyncSettlement(operationWithOrigin)
       }
       return operationWithOrigin
     },
@@ -1377,12 +1364,13 @@ export function useAgentTools(agentMode: AgentMode) {
       addCurrentTurnOrigin,
       ensureSourceDocumentAccess,
       currentDocument,
+      getPatchAffectedSummaryParagraphIds,
       invalidateRenderedPdfImages,
+      markParagraphsSynced,
       requireCurrentTurnOrigin,
       openDocWithId,
       projectId,
       refreshLatestComposerDocument,
-      recordAppliedOperationForSyncSettlement,
       resolveDocByPath,
     ]
   )
@@ -1424,12 +1412,9 @@ export function useAgentTools(agentMode: AgentMode) {
 
         await saveAgentParagraphSummary(block, operation.summary, {
           origin: operation.origin,
+          syncStatus: operation.syncStatus,
         })
         auditLogRef.current = [...auditLogRef.current, operation]
-        recordAppliedOperationForSyncSettlement({
-          ...operation,
-          status: 'applied',
-        })
         return
       }
 
@@ -1452,6 +1437,20 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
+      const appliedPatchRange = {
+        docId: operation.docId,
+        from: index,
+        to: index + rollback.beforeText.length,
+      }
+      const syncedParagraphIds =
+        operation.paragraphSyncStatus === 'synced'
+          ? getPatchAffectedSummaryParagraphIds(appliedPatchRange)
+          : []
+      const operationAtAppliedRange = {
+        ...operation,
+        ...appliedPatchRange,
+      }
+
       const nextText =
         access.text.slice(0, index) +
         rollback.afterText +
@@ -1461,38 +1460,39 @@ export function useAgentTools(agentMode: AgentMode) {
       try {
         await access.applyFullText(nextText, { origin: operation.origin })
         invalidateRenderedPdfImages()
-        const normalizedBlocks = await formatWriterSourceAfterPatch(operation, {
-          projectId,
-          refreshCurrentDocument: async (docId, offset) => {
-            if (currentDocument?.doc_id !== docId) {
-              return
-            }
-            await openDocWithId(docId, {
-              gotoOffset: offset,
-              forceReopen: true,
-            })
-          },
-          refreshComposerDocument: refreshLatestComposerDocument,
-        })
+        const normalizedBlocks = await formatWriterSourceAfterPatch(
+          operationAtAppliedRange,
+          {
+            projectId,
+            refreshCurrentDocument: async (docId, offset) => {
+              if (currentDocument?.doc_id !== docId) {
+                return
+              }
+              await openDocWithId(docId, {
+                gotoOffset: offset,
+                forceReopen: true,
+              })
+            },
+            refreshComposerDocument: refreshLatestComposerDocument,
+          }
+        )
         if (normalizedBlocks.length > 0) {
           operation.normalizedBlocks = normalizedBlocks
         }
+        await markParagraphsSynced(syncedParagraphIds, operation.origin)
       } finally {
         setAutomaticSummaryOrigin(null)
       }
       auditLogRef.current = [...auditLogRef.current, operation]
-      recordAppliedOperationForSyncSettlement({
-        ...operation,
-        status: 'applied',
-      })
     },
     [
       currentDocument,
       ensureSourceDocumentAccess,
+      getPatchAffectedSummaryParagraphIds,
       invalidateRenderedPdfImages,
+      markParagraphsSynced,
       openDocWithId,
       projectId,
-      recordAppliedOperationForSyncSettlement,
       refreshLatestComposerDocument,
       saveAgentParagraphSummary,
       setAutomaticSummaryOrigin,
@@ -1507,8 +1507,11 @@ export function useAgentTools(agentMode: AgentMode) {
     ) => {
       const rollbackOrigin = createRollbackOrigin(operation, rollbackRunId)
       setAutomaticSummaryOrigin(rollbackOrigin)
+      let appliedRange:
+        | { docId: string; from: number; to: number }
+        | undefined
       try {
-        await rollbackOperationTool(
+        const result = await rollbackOperationTool(
           rollback,
           {
             blocksById,
@@ -1517,18 +1520,31 @@ export function useAgentTools(agentMode: AgentMode) {
           },
           rollbackOrigin
         )
+        appliedRange = result.appliedRange
       } finally {
         setAutomaticSummaryOrigin(null)
       }
       if (rollback.type === 'patch-doc') {
         invalidateRenderedPdfImages()
+        if (
+          operation.type === 'patch-doc' &&
+          operation.paragraphSyncStatus === 'synced' &&
+          appliedRange
+        ) {
+          await markParagraphsSynced(
+            getPatchAffectedSummaryParagraphIds(appliedRange),
+            rollbackOrigin
+          )
+        }
       }
     },
     [
       blocksById,
       createRollbackOrigin,
       ensureSourceDocumentAccess,
+      getPatchAffectedSummaryParagraphIds,
       invalidateRenderedPdfImages,
+      markParagraphsSynced,
       saveParagraphSummary,
       setAutomaticSummaryOrigin,
     ]
@@ -1539,9 +1555,7 @@ export function useAgentTools(agentMode: AgentMode) {
     applyPatchCall,
     applyReviewedOperation,
     beginAgentTurn,
-    beginSyncSettlement,
     endAgentTurn,
-    finalizeSyncSettlement,
     parseUnifiedPatch,
     rollbackOperation,
     runToolCall,

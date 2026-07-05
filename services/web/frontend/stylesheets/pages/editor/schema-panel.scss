@@ -1040,11 +1040,11 @@ $highlight-color: #098842;
     color: $highlight-color;
   }
 
-  &--text-unsynced .schema-panel-overview-stat-icon {
+  &--summary-stale .schema-panel-overview-stat-icon {
     color: #e67e22;
   }
 
-  &--summary-unsynced .schema-panel-overview-stat-icon {
+  &--source-stale .schema-panel-overview-stat-icon {
     color: #e67e22;
   }
 
@@ -1363,8 +1363,8 @@ $highlight-color: #098842;
     color: #10B981;
   }
 
-  &--text-unsynced,
-  &--summary-unsynced {
+  &--summary-stale,
+  &--source-stale {
     color: #F59E0B;
   }
 

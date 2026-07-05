@@ -2,13 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import classnames from 'classnames'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
+import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import { findEntityByPath } from '@/features/file-tree/util/path'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
+import { useProjectStructureContext } from '@/features/block-structure'
+import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
+import { requestSchemaPanelView } from '@/features/schema-panel/utils/schema-panel-view-events'
 import type { AgentOperation } from '../types/agent'
+import type { Doc } from '../../../../../types/doc'
 
 type DiffDecision = 'pending' | 'approved' | 'rejected'
 type DiffTargetType = 'latex' | 'summary' | 'composer'
 type DiffLineKind = 'context' | 'added' | 'removed'
+type TargetDoc =
+  | { kind: 'doc-id'; docId: string }
+  | { kind: 'doc'; doc: Doc }
+  | { kind: 'summary'; docId: string; gotoOffset: number }
 
 interface DiffLine {
   id: string
@@ -176,10 +185,28 @@ export function AgentDiffCard({
   const rejectHintTimeoutRef = useRef<number | null>(null)
   const { fileTreeData } = useFileTreeData()
   const { openDoc, openDocWithId } = useEditorManagerContext()
+  const { setShowVisual } = useEditorPropertiesContext()
+  const { extractions } = useProjectStructureContext()
+  const { openSchemaPanel } = useSchemaPanelLayout()
   const target = getOperationTarget(operation)
   const lines = createDiffLines(operation)
   const jumpLine = getJumpLine(lines)
-  const targetDoc = useMemo(() => {
+  const targetDoc: TargetDoc | null = useMemo(() => {
+    if (operation.type === 'update-summary') {
+      for (const extraction of extractions) {
+        const paragraph = extraction.paragraphs.find(
+          item => item.id === operation.blockId
+        )
+        if (paragraph) {
+          return {
+            kind: 'summary' as const,
+            docId: extraction.docId,
+            gotoOffset: paragraph.from,
+          }
+        }
+      }
+    }
+
     if (target.type !== 'latex') {
       return null
     }
@@ -202,7 +229,7 @@ export function AgentDiffCard({
     return result?.type === 'doc'
       ? { kind: 'doc' as const, doc: result.entity }
       : null
-  }, [fileTreeData, operation, target.absolutePath, target.type])
+  }, [extractions, fileTreeData, operation, target.absolutePath, target.type])
   const decision =
     operation.reviewDecision && operation.reviewDecision !== 'pending'
       ? operation.reviewDecision
@@ -213,13 +240,31 @@ export function AgentDiffCard({
       return
     }
 
+    if (targetDoc.kind === 'summary') {
+      setShowVisual(false)
+      openSchemaPanel()
+      requestSchemaPanelView('cur_file')
+      await openDocWithId(targetDoc.docId, {
+        gotoOffset: targetDoc.gotoOffset,
+        keepCurrentView: true,
+      })
+      return
+    }
+
     if (targetDoc.kind === 'doc-id') {
       await openDocWithId(targetDoc.docId, { gotoLine: jumpLine })
       return
     }
 
     await openDoc(targetDoc.doc, { gotoLine: jumpLine })
-  }, [jumpLine, openDoc, openDocWithId, targetDoc])
+  }, [
+    jumpLine,
+    openDoc,
+    openDocWithId,
+    openSchemaPanel,
+    setShowVisual,
+    targetDoc,
+  ])
 
   const handleDecision = async (nextDecision: DiffDecision) => {
     if (nextDecision === 'pending' || reviewing) {

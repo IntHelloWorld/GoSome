@@ -1,7 +1,7 @@
 export type ComposerSummarySyncStatus =
   | 'empty'
-  | 'text_unsynced'
-  | 'summary_unsynced'
+  | 'summary_stale'
+  | 'source_stale'
   | 'synced'
 
 export type ComposerSummaryStatus =

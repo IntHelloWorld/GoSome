@@ -5,8 +5,8 @@ import type { ComposerSyncStatus } from '../types/composer'
 export interface BlockStats {
   total: number
   synced: number
-  textUnsynced: number
-  summaryUnsynced: number
+  summaryStale: number
+  sourceStale: number
   empty: number
   generating: number
   errored: number
@@ -27,8 +27,8 @@ export interface ComposerDocumentState {
 const EMPTY_STATS: BlockStats = {
   total: 0,
   synced: 0,
-  textUnsynced: 0,
-  summaryUnsynced: 0,
+  summaryStale: 0,
+  sourceStale: 0,
   empty: 0,
   generating: 0,
   errored: 0,
@@ -66,11 +66,11 @@ function computeStats(doc: ComposerDocument): BlockStats {
       case 'synced':
         stats.synced++
         break
-      case 'text_unsynced':
-        stats.textUnsynced++
+      case 'summary_stale':
+        stats.summaryStale++
         break
-      case 'summary_unsynced':
-        stats.summaryUnsynced++
+      case 'source_stale':
+        stats.sourceStale++
         break
       case 'empty':
         stats.empty++

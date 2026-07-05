@@ -23,16 +23,16 @@ interface SchemaPanelStatusIconProps {
 const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; description: string }> = {
   empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', description: 'No summary yet' },
   synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', description: 'Summary is up to date' },
-  text_unsynced: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--text-unsynced', description: 'Source text changed, summary may be outdated' },
-  summary_unsynced: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--summary-unsynced', description: 'Summary edited, document not updated' },
+  summary_stale: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale', description: 'Summary may be stale' },
+  source_stale: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--source-stale', description: 'Source may be stale' },
   generating: { icon: 'progress_activity', colorClass: 'schema-panel-status-icon--generating', description: 'Generating summary...' },
   error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', description: 'Error - click to retry' },
 }
 
 const CHANGEABLE_STATUSES: { value: SyncStatusValue; icon: string; colorClass: string }[] = [
   { value: 'synced', icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced' },
-  { value: 'summary_unsynced', icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--summary-unsynced' },
-  { value: 'text_unsynced', icon: 'arrow_back', colorClass: 'schema-panel-status-icon--text-unsynced' },
+  { value: 'source_stale', icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--source-stale' },
+  { value: 'summary_stale', icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale' },
 ]
 
 const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({

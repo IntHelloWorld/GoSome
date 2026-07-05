@@ -57,6 +57,10 @@ import {
   FIGURE_PREVIEW_REQUEST_EVENT,
   type FigurePreviewRequestDetail,
 } from '@/features/schema-panel/utils/figure-preview'
+import {
+  isSchemaPanelViewRequest,
+  SCHEMA_PANEL_VIEW_REQUEST_EVENT,
+} from '@/features/schema-panel/utils/schema-panel-view-events'
 
 // TODO: remove this when definitely no longer used
 export * from './codemirror-context'
@@ -195,6 +199,27 @@ function CodeMirrorEditorContent() {
       )
     }
   }, [openFigurePreview])
+
+  useEffect(() => {
+    const handleSchemaPanelViewRequest = (event: Event) => {
+      if (!isSchemaPanelViewRequest(event)) {
+        return
+      }
+      setSchemaPanelView(event.detail.view)
+    }
+
+    window.addEventListener(
+      SCHEMA_PANEL_VIEW_REQUEST_EVENT,
+      handleSchemaPanelViewRequest
+    )
+
+    return () => {
+      window.removeEventListener(
+        SCHEMA_PANEL_VIEW_REQUEST_EVENT,
+        handleSchemaPanelViewRequest
+      )
+    }
+  }, [setSchemaPanelView])
 
   useEffect(() => {
     setView(view)

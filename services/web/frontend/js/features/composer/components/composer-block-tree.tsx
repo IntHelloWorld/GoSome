@@ -51,8 +51,8 @@ interface ComposerBlockTreeProps {
 
 const STAT_ITEMS = [
   { key: 'synced', icon: 'check_circle', field: 'synced' as const },
-  { key: 'text-unsynced', icon: 'arrow_back', field: 'textUnsynced' as const },
-  { key: 'summary-unsynced', icon: 'arrow_forward', field: 'summaryUnsynced' as const },
+  { key: 'summary-stale', icon: 'arrow_back', field: 'summaryStale' as const },
+  { key: 'source-stale', icon: 'arrow_forward', field: 'sourceStale' as const },
   { key: 'empty', icon: 'radio_button_unchecked', field: 'empty' as const },
   { key: 'generating', icon: 'sync', field: 'generating' as const },
   { key: 'error', icon: 'error', field: 'errored' as const },

@@ -177,7 +177,7 @@ export function useProjectStructure(
     const paragraphs = extraction.paragraphs.map(
       paragraph =>
         paragraph.id && dirtyParagraphIdsRef.current.has(paragraph.id)
-          ? { ...paragraph, isTextUnsynced: true }
+          ? { ...paragraph, isSummaryStale: true }
           : paragraph
     )
     const includedFiles = new Map(
@@ -447,7 +447,20 @@ export function useProjectStructure(
     setLiveTick(t => t + 1)
   }, [])
 
+  const clearPendingStructureUpdates = useCallback(() => {
+    if (normalizationTimerRef.current) {
+      clearTimeout(normalizationTimerRef.current)
+      normalizationTimerRef.current = null
+    }
+    if (structureRefetchTimerRef.current) {
+      clearTimeout(structureRefetchTimerRef.current)
+      structureRefetchTimerRef.current = null
+    }
+  }, [])
+
   const initializeProjectMarkers = useCallback(async () => {
+    clearPendingStructureUpdates()
+
     const abortController = new AbortController()
     const signal = signalWithTimeout(
       abortController.signal,
@@ -459,8 +472,10 @@ export function useProjectStructure(
     }
 
     const result = await normalizeFreshProjectStructuralMarkers(projectId)
+    clearPendingStructureUpdates()
     clearProjectSourceDocumentCache(projectId)
     invalidateLiveExtraction()
+    await refetchStructures(getNextGeneration(), { fresh: true, force: true })
     if (
       view &&
       currentDocumentId &&
@@ -471,9 +486,9 @@ export function useProjectStructure(
         forceReopen: true,
       })
     }
-    await refetchStructures(getNextGeneration(), { fresh: true })
     return result.didNormalize
   }, [
+    clearPendingStructureUpdates,
     currentDocumentId,
     getNextGeneration,
     invalidateLiveExtraction,

@@ -177,7 +177,7 @@ export type RawSummaryState = {
   anchorParagraphId?: string
   status?: 'pending' | 'generating' | 'completed' | 'error'
   language?: string
-  syncStatus?: 'empty' | 'text_unsynced' | 'summary_unsynced' | 'synced'
+  syncStatus?: 'empty' | 'summary_stale' | 'source_stale' | 'synced'
   paragraphHash?: string
   lastSyncAt?: string
   createdAt?: string

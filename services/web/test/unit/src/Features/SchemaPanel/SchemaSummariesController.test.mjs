@@ -140,7 +140,7 @@ describe('SchemaSummariesController', function () {
           from: ctx.req.body.from,
           to: ctx.req.body.to,
           status: 'completed',
-          syncStatus: 'summary_unsynced',
+          syncStatus: 'source_stale',
         })
       )
       expect(ctx.res.json).to.have.been.calledWith({ summary: ctx.mockSummary })

@@ -46,7 +46,7 @@ export function initialize(app) {
         position: Joi.string().valid('above', 'below').optional(),
         anchorParagraphId: Joi.string().optional(),
         syncStatus: Joi.string()
-          .valid('empty', 'text_unsynced', 'summary_unsynced', 'synced')
+          .valid('empty', 'summary_stale', 'source_stale', 'synced')
           .optional(),
         paragraphHash: Joi.string().optional(),
         lastSyncAt: Joi.string().optional(),

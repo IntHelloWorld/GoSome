@@ -43,6 +43,7 @@ import {
   composerGeneratedSourceAnnotation,
   composerHistoryOriginAnnotation,
 } from '../utils/composer-editor-annotations'
+import type { ComposerHistoryOrigin } from '../types/history-origin'
 import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
 import type { ComposerInsertBlockType } from './composer-block-node'
@@ -88,6 +89,10 @@ function getInsertHostDocId(block: ComposerBlock) {
   return block.docId ?? block.sourceLinks[0]?.docId ?? null
 }
 
+function isAgentOrigin(origin: ComposerHistoryOrigin | undefined) {
+  return origin?.kind === 'agent-turn' || origin?.kind === 'agent-rollback'
+}
+
 function ComposerEditor() {
   const { t } = useTranslation()
   const view = useCodeMirrorViewContext()
@@ -101,7 +106,7 @@ function ComposerEditor() {
     document: composerDocument,
     stats,
     getOrderedChildren,
-    markBlockTextUnsynced,
+    markBlockSummaryStale,
     loading,
     error: summariesError,
     reloadSummaries,
@@ -122,7 +127,7 @@ function ComposerEditor() {
     useState<IncludeInsertTarget | null>(null)
   const composerDocumentRef = useRef(composerDocument)
   const currentDocumentIdRef = useRef(currentDocumentId)
-  const markBlockTextUnsyncedRef = useRef(markBlockTextUnsynced)
+  const markBlockSummaryStaleRef = useRef(markBlockSummaryStale)
   const hasVisibleBlocks = composerDocument
     ? getOrderedChildren(composerDocument.rootId).length > 0
     : false
@@ -150,8 +155,8 @@ function ComposerEditor() {
   }, [currentDocumentId])
 
   useEffect(() => {
-    markBlockTextUnsyncedRef.current = markBlockTextUnsynced
-  }, [markBlockTextUnsynced])
+    markBlockSummaryStaleRef.current = markBlockSummaryStale
+  }, [markBlockSummaryStale])
 
   useEffect(() => {
     if (!draftBlock || !composerDocument) {
@@ -239,6 +244,9 @@ function ComposerEditor() {
           transaction.annotation(composerHistoryOriginAnnotation)
         )
         .find(origin => origin !== undefined)
+      if (isAgentOrigin(historyOrigin)) {
+        return
+      }
 
       if (!latestComposerDocument || !latestCurrentDocumentId) {
         return
@@ -273,12 +281,12 @@ function ComposerEditor() {
         if (
           block.summary.status === 'generating' ||
           block.summary.status === 'error' ||
-          block.syncStatus === 'text_unsynced'
+          block.syncStatus === 'summary_stale'
         ) {
           continue
         }
 
-        void markBlockTextUnsyncedRef.current(block.id, {
+        void markBlockSummaryStaleRef.current(block.id, {
           ...(historyOrigin ? { origin: historyOrigin } : {}),
         })
       }

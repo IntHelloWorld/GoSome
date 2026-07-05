@@ -66,7 +66,7 @@ export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParag
     imagePaths:
       block.type === COMPOSER_BLOCK_TYPE.FIGURE ? block.imagePaths : undefined,
     caption: block.caption,
-    isTextUnsynced: block.syncStatus === 'text_unsynced',
+    isSummaryStale: block.syncStatus === 'summary_stale',
   }
 }
 

@@ -20,6 +20,7 @@ interface ProjectStructureState {
 interface FetchStructuresOptions {
   fresh?: boolean
   normalizeMarkers?: boolean
+  force?: boolean
 }
 
 const projectStructureCache = new Map<string, DocExtraction[]>()
@@ -122,7 +123,7 @@ export function useProjectStructureData(
 
         if (
           requestId !== latestFetchRequestIdRef.current ||
-          isGenerationCurrent?.(generation) === false
+          (!options.force && isGenerationCurrent?.(generation) === false)
         ) {
           return
         }
@@ -139,7 +140,7 @@ export function useProjectStructureData(
         console.error('[useProjectStructure] Failed to fetch:', error)
         if (
           requestId !== latestFetchRequestIdRef.current ||
-          isGenerationCurrent?.(generation) === false
+          (!options.force && isGenerationCurrent?.(generation) === false)
         ) {
           return
         }

@@ -14,7 +14,7 @@ const User = UserHelper.promises
  * Tests the following scenarios:
  * 1. Edit-Save-Refresh: Edit summary → save → refresh → verify persisted
  * 2. Generate Summary: Click "Generate Summary" button → verify summary appears (with mocked AI)
- * 3. Unsynced Detection: Edit document → verify summary status changes to unsynced
+ * 3. Summary Stale Detection: Edit document → verify summary status changes to summary_stale
  */
 describe('Schema Panel E2E Workflow', function () {
   let user
@@ -181,8 +181,8 @@ describe('Schema Panel E2E Workflow', function () {
     })
   })
 
-  describe('Unsynced Detection Workflow', function () {
-    it('should mark summary as unsynced when document content changes', async function () {
+  describe('Summary Stale Detection Workflow', function () {
+    it('should mark summary as summary_stale when document content changes', async function () {
       const paragraphId = 'para-0'
       const initialSummary = 'Summary of the original paragraph content.'
 
@@ -210,20 +210,20 @@ describe('Schema Panel E2E Workflow', function () {
       expect(initialSummaryDoc).to.exist
       expect(initialSummaryDoc.syncStatus).to.equal('synced')
 
-      // Step 2: Mark summary as unsynced (simulating what the system would do after document change)
+      // Step 2: Mark summary as summary_stale (simulating what the system would do after document change)
       await SchemaSummary.updateOne(
         { docId: new ObjectId(docId), paragraphId },
-        { $set: { syncStatus: 'unsynced' } }
+        { $set: { syncStatus: 'summary_stale' } }
       ).exec()
 
-      // Verify sync status changed to unsynced
+      // Verify sync status changed to summary_stale
       const updatedSummaryDoc = await SchemaSummary.findOne({ 
         docId: new ObjectId(docId), 
         paragraphId 
       }).exec()
       
       expect(updatedSummaryDoc).to.exist
-      expect(updatedSummaryDoc.syncStatus).to.equal('unsynced')
+      expect(updatedSummaryDoc.syncStatus).to.equal('summary_stale')
     })
 
     it('should track multiple summaries with different sync statuses', async function () {
@@ -244,23 +244,23 @@ describe('Schema Panel E2E Workflow', function () {
           projectId: new ObjectId(projectId),
           docId: new ObjectId(docId),
           paragraphId: 'para-1',
-          summary: 'Unsynced summary',
+          summary: 'Summary stale summary',
           sectionTitle: 'Methods',
           sectionLevel: 1,
           language: 'en',
-          syncStatus: 'unsynced',
+          syncStatus: 'summary_stale',
           status: 'completed'
         },
         {
           projectId: new ObjectId(projectId),
           docId: new ObjectId(docId),
           paragraphId: 'para-2',
-          summary: 'Pending summary',
+          summary: 'Source stale summary',
           sectionTitle: 'Results',
           sectionLevel: 1,
           language: 'en',
-          syncStatus: 'pending',
-          status: 'generating'
+          syncStatus: 'source_stale',
+          status: 'completed'
         }
       ])
 
@@ -272,12 +272,12 @@ describe('Schema Panel E2E Workflow', function () {
       expect(allSummaries).to.have.lengthOf(3)
       
       const syncedSummary = allSummaries.find(s => s.paragraphId === 'para-0')
-      const unsyncedSummary = allSummaries.find(s => s.paragraphId === 'para-1')
-      const pendingSummary = allSummaries.find(s => s.paragraphId === 'para-2')
+      const summaryStaleSummary = allSummaries.find(s => s.paragraphId === 'para-1')
+      const sourceStaleSummary = allSummaries.find(s => s.paragraphId === 'para-2')
       
       expect(syncedSummary.syncStatus).to.equal('synced')
-      expect(unsyncedSummary.syncStatus).to.equal('unsynced')
-      expect(pendingSummary.syncStatus).to.equal('pending')
+      expect(summaryStaleSummary.syncStatus).to.equal('summary_stale')
+      expect(sourceStaleSummary.syncStatus).to.equal('source_stale')
     })
 
     it('should detect content drift between paragraph and summary', async function () {
@@ -311,21 +311,21 @@ describe('Schema Panel E2E Workflow', function () {
           { docId: new ObjectId(docId), paragraphId },
           { 
             $set: { 
-              syncStatus: 'unsynced',
+              syncStatus: 'summary_stale',
               contentHash: newContentHash
             } 
           }
         ).exec()
       }
 
-      // Verify the summary is now marked as unsynced
+      // Verify the summary is now marked as summary_stale
       const updatedSummary = await SchemaSummary.findOne({ 
         docId: new ObjectId(docId), 
         paragraphId 
       }).exec()
       
       expect(updatedSummary).to.exist
-      expect(updatedSummary.syncStatus).to.equal('unsynced')
+      expect(updatedSummary.syncStatus).to.equal('summary_stale')
       expect(updatedSummary.contentHash).to.equal(newContentHash)
     })
   })

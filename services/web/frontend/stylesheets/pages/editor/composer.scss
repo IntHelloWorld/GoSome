@@ -121,8 +121,8 @@
   color: #098842;
 }
 
-.composer-block-tree__stat--text-unsynced .composer-block-tree__stat-icon,
-.composer-block-tree__stat--summary-unsynced .composer-block-tree__stat-icon,
+.composer-block-tree__stat--summary-stale .composer-block-tree__stat-icon,
+.composer-block-tree__stat--source-stale .composer-block-tree__stat-icon,
 .composer-block-tree__stat--generating .composer-block-tree__stat-icon {
   color: #e67e22;
 }

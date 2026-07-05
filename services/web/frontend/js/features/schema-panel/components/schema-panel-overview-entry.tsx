@@ -95,7 +95,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
                     allowedStatuses={
                         hasParagraphText
                             ? undefined
-                            : ['synced', 'summary_unsynced']
+                            : ['synced', 'source_stale']
                     }
                 />
             </span>

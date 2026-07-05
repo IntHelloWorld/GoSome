@@ -53,6 +53,7 @@ export function useAgentContext(): AgentContext {
       identity: block.identity,
       title: block.title ?? block.sectionTitle,
       summary: block.summary.text,
+      syncStatus: 'syncStatus' in block ? block.syncStatus : undefined,
       docId: block.docId ?? block.sourceLinks[0]?.docId,
       path:
         (block.docId && document.sourceDocuments[block.docId]?.path) ||

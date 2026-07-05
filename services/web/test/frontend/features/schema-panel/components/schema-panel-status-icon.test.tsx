@@ -15,18 +15,18 @@ describe('SchemaPanelStatusIcon', () => {
       expect(screen.getByTitle('No summary yet')).toBeInTheDocument()
     })
 
-    it('renders text_unsynced state', () => {
-      render(<SchemaPanelStatusIcon status="text_unsynced" />)
+    it('renders summary_stale state', () => {
+      render(<SchemaPanelStatusIcon status="summary_stale" />)
       const icon = screen.getByRole('img', {
-        name: 'Source text changed, summary may be outdated',
+        name: 'Summary may be stale',
       })
       expect(icon).toBeInTheDocument()
     })
 
-    it('renders summary_unsynced state', () => {
-      render(<SchemaPanelStatusIcon status="summary_unsynced" />)
+    it('renders source_stale state', () => {
+      render(<SchemaPanelStatusIcon status="source_stale" />)
       const icon = screen.getByRole('img', {
-        name: 'Summary edited, document not updated',
+        name: 'Source may be stale',
       })
       expect(icon).toBeInTheDocument()
     })
@@ -64,8 +64,8 @@ describe('SchemaPanelStatusIcon', () => {
     it('shows correct tooltip for each status', () => {
       const statusTooltips: Record<string, string> = {
         empty: 'No summary yet',
-        text_unsynced: 'Source text changed, summary may be outdated',
-        summary_unsynced: 'Summary edited, document not updated',
+        summary_stale: 'Summary may be stale',
+        source_stale: 'Source may be stale',
         synced: 'Summary is up to date',
         generating: 'Generating summary...',
         error: 'Error - click to retry',
@@ -125,8 +125,8 @@ describe('SchemaPanelStatusIcon', () => {
     it('has descriptive aria-label for each status', () => {
       const statusLabels: Record<string, string> = {
         empty: 'No summary yet',
-        text_unsynced: 'Source text changed, summary may be outdated',
-        summary_unsynced: 'Summary edited, document not updated',
+        summary_stale: 'Summary may be stale',
+        source_stale: 'Source may be stale',
         synced: 'Summary is up to date',
         generating: 'Generating summary...',
         error: 'Error - click to retry',

@@ -57,7 +57,7 @@ interface ProjectBlocksContextValue {
     id: string,
     keys?: Array<keyof ComposerBlock | 'summary'>
   ) => void
-  markBlockTextUnsynced: (
+  markBlockSummaryStale: (
     blockId: string,
     options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
@@ -97,12 +97,18 @@ interface ProjectBlocksContextValue {
   saveParagraphSummary: (
     blockId: string,
     summary: string,
-    options?: { origin?: ComposerHistoryOrigin }
+    options?: {
+      origin?: ComposerHistoryOrigin
+      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+    }
   ) => Promise<void>
   saveParagraphSummaryForBlock: (
     block: ComposerBlock,
     summary: string,
-    options?: { origin?: ComposerHistoryOrigin }
+    options?: {
+      origin?: ComposerHistoryOrigin
+      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+    }
   ) => Promise<void>
   createSummary: (params: {
     docId?: string
@@ -112,6 +118,7 @@ interface ProjectBlocksContextValue {
     sectionLevel?: number
     from: number
     to: number
+    syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     origin?: ComposerHistoryOrigin
   }) => Promise<void>
   createEmptySummary: (params: {
@@ -126,7 +133,7 @@ interface ProjectBlocksContextValue {
     paragraphId: string,
     status: Extract<
       ComposerSummarySyncStatus,
-      'synced' | 'summary_unsynced' | 'text_unsynced'
+      'synced' | 'source_stale' | 'summary_stale'
     >,
     options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
@@ -347,10 +354,10 @@ export const ProjectBlocksProvider: React.FC<{
     [document.blocks]
   )
 
-  const persistedUnsyncedRef = useRef(new Set<string>())
+  const persistedSummaryStaleRef = useRef(new Set<string>())
   const automaticSummaryOriginRef = useRef<ComposerHistoryOrigin | null>(null)
 
-  const markParagraphTextUnsynced = useCallback(
+  const markParagraphSummaryStale = useCallback(
     async (
       paragraphId: string,
       options: { origin?: ComposerHistoryOrigin } = {}
@@ -372,33 +379,33 @@ export const ProjectBlocksProvider: React.FC<{
         return
       }
 
-      if (block.syncStatus !== 'text_unsynced') {
-        updateBlock(block.id, { syncStatus: 'text_unsynced' })
+      if (block.syncStatus !== 'summary_stale') {
+        updateBlock(block.id, { syncStatus: 'summary_stale' })
       }
 
-      summaryActions.updateSyncStatus(paragraphId, 'text_unsynced')
+      summaryActions.updateSyncStatus(paragraphId, 'summary_stale')
 
       const summary = localSummaries[paragraphId]
       if (
         summary &&
-        summary.syncStatus !== 'text_unsynced' &&
-        !persistedUnsyncedRef.current.has(paragraphId)
+        summary.syncStatus !== 'summary_stale' &&
+        !persistedSummaryStaleRef.current.has(paragraphId)
       ) {
-        persistedUnsyncedRef.current.add(paragraphId)
+        persistedSummaryStaleRef.current.add(paragraphId)
         try {
           const origin = options.origin ?? automaticSummaryOriginRef.current
-          await summaryActions.setSyncStatus(paragraphId, 'text_unsynced', {
+          await summaryActions.setSyncStatus(paragraphId, 'summary_stale', {
             ...(origin ? { origin } : {}),
           })
         } finally {
-          persistedUnsyncedRef.current.delete(paragraphId)
+          persistedSummaryStaleRef.current.delete(paragraphId)
         }
       }
     },
     [getBlockByParagraphId, summaryActions, localSummaries, updateBlock]
   )
 
-  const markBlockTextUnsynced = useCallback(
+  const markBlockSummaryStale = useCallback(
     async (
       blockId: string,
       options: { origin?: ComposerHistoryOrigin } = {}
@@ -408,16 +415,19 @@ export const ProjectBlocksProvider: React.FC<{
       if (!paragraphId) {
         return
       }
-      await markParagraphTextUnsynced(paragraphId, options)
+      await markParagraphSummaryStale(paragraphId, options)
     },
-    [document.blocks, markParagraphTextUnsynced]
+    [document.blocks, markParagraphSummaryStale]
   )
 
   const saveParagraphSummaryForBlock = useCallback(
     async (
       block: ComposerBlock,
       nextSummary: string,
-      options: { origin?: ComposerHistoryOrigin } = {}
+      options: {
+        origin?: ComposerHistoryOrigin
+        syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      } = {}
     ) => {
       if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
         throw new Error('Only paragraph summaries can be edited in Composer.')
@@ -430,6 +440,7 @@ export const ProjectBlocksProvider: React.FC<{
         throw new Error('This paragraph has no summary identity to update.')
       }
       const trimmedSummary = nextSummary.trim()
+      const syncStatus = options.syncStatus ?? 'source_stale'
 
       const savedSummary = await saveSummary(projectId, docId, summaryId, {
         summary: trimmedSummary,
@@ -439,16 +450,12 @@ export const ProjectBlocksProvider: React.FC<{
         to: sourceLink?.to ?? 0,
         language:
           localSummaries[summaryId]?.language ?? block.summary.language ?? 'en',
-        syncStatus: 'summary_unsynced',
+        syncStatus,
         ...(options.origin ? { origin: options.origin } : {}),
       })
 
       if (docId === activeSummaryDocId) {
-        summaryActions.upsertLocalSummary(
-          summaryId,
-          savedSummary,
-          'summary_unsynced'
-        )
+        summaryActions.upsertLocalSummary(summaryId, savedSummary, syncStatus)
         clearBlockPatch(block.id)
         return
       }
@@ -460,7 +467,7 @@ export const ProjectBlocksProvider: React.FC<{
           hasRecord: true,
           status: 'completed',
         },
-        syncStatus: 'summary_unsynced',
+        syncStatus,
       } as Partial<ComposerBlock>)
     },
     [
@@ -477,7 +484,10 @@ export const ProjectBlocksProvider: React.FC<{
     async (
       blockId: string,
       nextSummary: string,
-      options: { origin?: ComposerHistoryOrigin } = {}
+      options: {
+        origin?: ComposerHistoryOrigin
+        syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      } = {}
     ) => {
       const block = document.blocks[blockId]
       await saveParagraphSummaryForBlock(block, nextSummary, options)
@@ -655,6 +665,7 @@ export const ProjectBlocksProvider: React.FC<{
       sectionLevel?: number
       from: number
       to: number
+      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
       origin?: ComposerHistoryOrigin
     }) => {
       if (params.docId && params.docId !== activeSummaryDocId) {
@@ -665,7 +676,7 @@ export const ProjectBlocksProvider: React.FC<{
           from: params.from,
           to: params.to,
           language: 'en',
-          syncStatus: 'summary_unsynced',
+          syncStatus: params.syncStatus ?? 'source_stale',
           ...(params.origin ? { origin: params.origin } : {}),
         })
         return
@@ -709,12 +720,12 @@ export const ProjectBlocksProvider: React.FC<{
       paragraphId: string,
       status: Extract<
         ComposerSummarySyncStatus,
-        'synced' | 'summary_unsynced' | 'text_unsynced'
+        'synced' | 'source_stale' | 'summary_stale'
       >,
       options: { origin?: ComposerHistoryOrigin } = {}
     ) => {
       const block = getBlockByParagraphId(paragraphId)
-      if (status === 'text_unsynced' && block && !hasBlockSourceContent(block)) {
+      if (status === 'summary_stale' && block && !hasBlockSourceContent(block)) {
         return
       }
 
@@ -747,7 +758,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlockByParagraphId,
       updateBlock,
       clearBlockPatch,
-      markBlockTextUnsynced,
+      markBlockSummaryStale,
       generateSummary,
       generateDocument,
       retrySummary,
@@ -779,7 +790,7 @@ export const ProjectBlocksProvider: React.FC<{
       getBlockByParagraphId,
       updateBlock,
       clearBlockPatch,
-      markBlockTextUnsynced,
+      markBlockSummaryStale,
       generateSummary,
       generateDocument,
       retrySummary,

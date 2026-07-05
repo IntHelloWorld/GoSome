@@ -15,6 +15,7 @@ export async function editSummaryTool(
     blocksById,
     saveParagraphSummary,
     saveParagraphSummaryForBlock,
+    summarySyncStatus,
     createOperationId,
     origin,
   } = context
@@ -51,9 +52,15 @@ export async function editSummaryTool(
   const beforeSummary = block.summary.text
   if (mode === 'apply') {
     if (saveParagraphSummaryForBlock) {
-      await saveParagraphSummaryForBlock(block, summary, { origin })
+      await saveParagraphSummaryForBlock(block, summary, {
+        origin,
+        syncStatus: summarySyncStatus,
+      })
     } else {
-      await saveParagraphSummary(blockId, summary, { origin })
+      await saveParagraphSummary(blockId, summary, {
+        origin,
+        syncStatus: summarySyncStatus,
+      })
     }
   }
   const operation: AgentOperation = {
@@ -62,6 +69,7 @@ export async function editSummaryTool(
     type: 'update-summary',
     blockId,
     summary,
+    syncStatus: summarySyncStatus,
     resources: [
       { kind: 'composer-block', blockId, access: 'write' },
       { kind: 'summary', paragraphId, access: 'write' },

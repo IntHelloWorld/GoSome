@@ -1,4 +1,8 @@
-import type { ComposerInsertBlockKind } from '@/features/composer/types/composer'
+import type {
+  ComposerBlockType,
+  ComposerInsertBlockKind,
+  ComposerSyncStatus,
+} from '@/features/composer/types/composer'
 
 export type AgentRunStatus =
   | 'idle'
@@ -145,6 +149,7 @@ export type AgentOperation =
       type: 'update-summary'
       blockId: string
       summary: string
+      syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
     })
   | (AgentOperationBase & {
       type: 'insert-composer-block'
@@ -172,6 +177,7 @@ export type AgentOperation =
       from: number
       to: number
       insert: string
+      paragraphSyncStatus?: Extract<ComposerSyncStatus, 'synced'>
       normalizedBlocks?: Array<{
         blockId: string
       }>
@@ -245,6 +251,7 @@ export interface AgentContext {
     }
     title?: string
     summary?: string
+    syncStatus?: ComposerSyncStatus
     docId?: string
     path?: string
     from?: number

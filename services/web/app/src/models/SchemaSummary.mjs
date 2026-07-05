@@ -24,7 +24,7 @@ const SchemaSummarySchema = new Schema(
     language: { type: String, default: 'en' },
     syncStatus: {
       type: String,
-      enum: ['empty', 'text_unsynced', 'summary_unsynced', 'synced'],
+      enum: ['empty', 'summary_stale', 'source_stale', 'synced'],
       default: 'empty',
     },
     paragraphHash: { type: String },

@@ -91,8 +91,8 @@ export function mapLiveStateThroughDocumentChange(params: {
         ...paragraph,
         from: changes.mapPos(paragraph.from, 1),
         to: changes.mapPos(paragraph.to, -1),
-        isTextUnsynced:
-          paragraph.isTextUnsynced ||
+        isSummaryStale:
+          paragraph.isSummaryStale ||
           Boolean(paragraph.id && affectedParagraphIds.has(paragraph.id)),
       })),
     },

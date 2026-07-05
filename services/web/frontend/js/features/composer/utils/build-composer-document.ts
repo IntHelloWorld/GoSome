@@ -140,16 +140,16 @@ function getInitialSyncStatus(
     return 'empty' as const
   }
 
-  if (!paragraph.text.trim() && summary.syncStatus === 'text_unsynced') {
+  if (!paragraph.text.trim() && summary.syncStatus === 'summary_stale') {
     return 'synced' as const
   }
 
-  if (summary.syncStatus === 'text_unsynced') {
-    return 'text_unsynced' as const
+  if (summary.syncStatus === 'summary_stale') {
+    return 'summary_stale' as const
   }
 
-  if (summary.syncStatus === 'summary_unsynced') {
-    return 'summary_unsynced' as const
+  if (summary.syncStatus === 'source_stale') {
+    return 'source_stale' as const
   }
 
   return 'synced' as const

@@ -29,7 +29,7 @@ function normalizeSummary(summary, existingSummary) {
     language: summary.language ?? 'en',
     syncStatus:
       summary.syncStatus ??
-      (summary.summary?.trim() ? 'summary_unsynced' : 'empty'),
+      (summary.summary?.trim() ? 'source_stale' : 'empty'),
     paragraphHash: summary.paragraphHash,
     lastSyncAt: summary.lastSyncAt,
     createdAt: summary.createdAt ?? existingSummary?.createdAt ?? now,

@@ -16,5 +16,5 @@ export interface ExtractedParagraph {
 
   /** 段落文本中是否包含 \section{} 等章节定义命令 */
   containsSectionCommand?: boolean
-  isTextUnsynced?: boolean
+  isSummaryStale?: boolean
 }

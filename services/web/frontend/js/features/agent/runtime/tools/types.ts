@@ -5,6 +5,7 @@ import type { Folder } from '@ol-types/folder'
 import type {
   ComposerBlock,
   ComposerDocument,
+  ComposerSyncStatus,
 } from '@/features/composer/types/composer'
 import type {
   ComposerCommand,
@@ -73,13 +74,20 @@ export interface EditSummaryContext {
   saveParagraphSummary: (
     blockId: string,
     summary: string,
-    options?: { origin?: AgentOperationOrigin }
+    options: {
+      origin?: AgentOperationOrigin
+      syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
+    }
   ) => Promise<void>
   saveParagraphSummaryForBlock?: (
     block: ComposerBlock,
     summary: string,
-    options?: { origin?: AgentOperationOrigin }
+    options: {
+      origin?: AgentOperationOrigin
+      syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
+    }
   ) => Promise<void>
+  summarySyncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
   createOperationId: () => string
   origin: AgentTurnOrigin
 }
@@ -119,7 +127,10 @@ export interface RollbackContext {
   saveParagraphSummary: (
     blockId: string,
     summary: string,
-    options?: { origin?: AgentOperationOrigin }
+    options: {
+      origin?: AgentOperationOrigin
+      syncStatus: Extract<ComposerSyncStatus, 'synced'>
+    }
   ) => Promise<void>
   ensureSourceDocumentAccess: EnsureSourceDocumentAccess
 }

@@ -68,8 +68,8 @@ describe('useSyncStatus', () => {
     })
   })
 
-  describe('status: unsynced', () => {
-    it('returns "unsynced" when paragraph hash differs from stored hash', () => {
+  describe('status: summary_stale', () => {
+    it('returns "summary_stale" when paragraph hash differs from stored hash', () => {
       const paragraph = createParagraph('Different text')
       const summary = createSummary({
         paragraphHash: 'different-hash',
@@ -80,12 +80,12 @@ describe('useSyncStatus', () => {
         useSyncStatus(paragraph, summary)
       )
 
-      expect(result.current.status).toBe('unsynced')
+      expect(result.current.status).toBe('summary_stale')
       expect(result.current.isSynced).toBe(false)
       expect(result.current.needsUpdate).toBe(true)
     })
 
-    it('returns "unsynced" when paragraph changed but summary has hash', () => {
+    it('returns "summary_stale" when paragraph changed but summary has hash', () => {
       const paragraph = createParagraph('Modified paragraph text')
       const summary = createSummary({
         paragraphHash: 'original-hash',
@@ -95,40 +95,40 @@ describe('useSyncStatus', () => {
         useSyncStatus(paragraph, summary)
       )
 
-      expect(result.current.status).toBe('unsynced')
+      expect(result.current.status).toBe('summary_stale')
       expect(result.current.isSynced).toBe(false)
       expect(result.current.needsUpdate).toBe(true)
     })
   })
 
-  describe('status: edited', () => {
-    it('returns "edited" when summary was edited', () => {
+  describe('status: source_stale', () => {
+    it('returns "source_stale" when summary was edited', () => {
       const paragraph = createParagraph('Test paragraph text')
       const summary = createSummary({
         status: 'completed',
-        syncStatus: 'edited',
+        syncStatus: 'source_stale',
         paragraphHash: '-12345678', // Same hash
       })
       const { result } = renderHook(() =>
         useSyncStatus(paragraph, summary)
       )
 
-      expect(result.current.status).toBe('edited')
+      expect(result.current.status).toBe('source_stale')
       expect(result.current.isSynced).toBe(false)
       expect(result.current.needsUpdate).toBe(true)
     })
 
-    it('returns "edited" when summary has edited syncStatus', () => {
+    it('returns "source_stale" when summary has source_stale syncStatus', () => {
       const paragraph = createParagraph('Test paragraph text')
       const summary = createSummary({
         status: 'completed',
-        syncStatus: 'edited' as any,
+        syncStatus: 'source_stale' as any,
       })
       const { result } = renderHook(() =>
         useSyncStatus(paragraph, summary)
       )
 
-      expect(result.current.status).toBe('edited')
+      expect(result.current.status).toBe('source_stale')
       expect(result.current.isSynced).toBe(false)
       expect(result.current.needsUpdate).toBe(true)
     })
@@ -203,20 +203,20 @@ describe('useSyncStatus', () => {
       )
       expect(emptyResult.current.isSynced).toBe(false)
 
-      // Test unsynced
-      const unsyncedSummary = createSummary({
+      // Test summary_stale
+      const summaryStaleSummary = createSummary({
         status: 'completed',
         paragraphHash: 'different',
       })
-      const { result: unsyncedResult } = renderHook(() =>
-        useSyncStatus(paragraph, unsyncedSummary)
+      const { result: summaryStaleResult } = renderHook(() =>
+        useSyncStatus(paragraph, summaryStaleSummary)
       )
-      expect(unsyncedResult.current.isSynced).toBe(false)
+      expect(summaryStaleResult.current.isSynced).toBe(false)
     })
   })
 
   describe('needsUpdate flag', () => {
-    it('is true when status is "empty", "unsynced", or "edited"', () => {
+    it('is true when status is "empty", "summary_stale", or "source_stale"', () => {
       const paragraph = createParagraph('Test paragraph text')
 
       // Test empty
@@ -225,25 +225,25 @@ describe('useSyncStatus', () => {
       )
       expect(emptyResult.current.needsUpdate).toBe(true)
 
-      // Test unsynced
-      const unsyncedSummary = createSummary({
+      // Test summary_stale
+      const summaryStaleSummary = createSummary({
         status: 'completed',
         paragraphHash: 'different',
       })
-      const { result: unsyncedResult } = renderHook(() =>
-        useSyncStatus(paragraph, unsyncedSummary)
+      const { result: summaryStaleResult } = renderHook(() =>
+        useSyncStatus(paragraph, summaryStaleSummary)
       )
-      expect(unsyncedResult.current.needsUpdate).toBe(true)
+      expect(summaryStaleResult.current.needsUpdate).toBe(true)
 
-      // Test edited
-      const editedSummary = createSummary({
+      // Test source_stale
+      const sourceStaleSummary = createSummary({
         status: 'completed',
-        syncStatus: 'edited',
+        syncStatus: 'source_stale',
       })
-      const { result: editedResult } = renderHook(() =>
-        useSyncStatus(paragraph, editedSummary)
+      const { result: sourceStaleResult } = renderHook(() =>
+        useSyncStatus(paragraph, sourceStaleSummary)
       )
-      expect(editedResult.current.needsUpdate).toBe(true)
+      expect(sourceStaleResult.current.needsUpdate).toBe(true)
     })
 
     it('is false when status is "synced", "generating", or "error"', () => {

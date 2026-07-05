@@ -19,6 +19,7 @@ import {
 } from '../types/composer'
 import type { ComposerBlockMoveSlot } from '../utils/composer-block-move'
 import type { ComposerHistoryOrigin } from '../types/history-origin'
+import type { ComposerSummarySyncStatus } from '../types/composer-summary'
 import type {
   ComposerMutationErrorCode,
   ComposerMutationResult,
@@ -28,6 +29,10 @@ import type {
 
 type ComposerCommandBase = {
   origin?: ComposerHistoryOrigin
+}
+
+function isAgentTurnOrigin(origin: ComposerHistoryOrigin | undefined) {
+  return origin?.kind === 'agent-turn'
 }
 
 export type ComposerCommand =
@@ -130,6 +135,7 @@ type CreateSummary = (params: {
   sectionLevel?: number
   from: number
   to: number
+  syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
   origin?: ComposerHistoryOrigin
 }) => Promise<void>
 
@@ -435,6 +441,9 @@ export function useComposerCommands({
               ...getInsertedParagraphSectionContext(targetBlock),
               from: mutationResult.insertedRange.from,
               to: mutationResult.insertedRange.to,
+              syncStatus: isAgentTurnOrigin(command.origin)
+                ? 'synced'
+                : undefined,
               origin: command.origin,
             })
             await refetchSummaries()

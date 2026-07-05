@@ -22,8 +22,9 @@ export async function rollbackOperationTool(
     }
     await saveParagraphSummary(rollback.blockId, rollback.beforeSummary, {
       origin,
+      syncStatus: 'synced',
     })
-    return
+    return { appliedRange: undefined }
   }
 
   const access = await ensureSourceDocumentAccess(rollback.docId, rollback.path)
@@ -39,4 +40,11 @@ export async function rollbackOperationTool(
     rollback.beforeText +
     access.text.slice(index + rollback.afterText.length)
   await access.applyFullText(nextText, { origin })
+  return {
+    appliedRange: {
+      docId: rollback.docId,
+      from: index,
+      to: index + rollback.afterText.length,
+    },
+  }
 }

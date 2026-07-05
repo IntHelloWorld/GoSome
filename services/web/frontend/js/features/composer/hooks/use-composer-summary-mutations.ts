@@ -115,7 +115,7 @@ export function useComposerSummaryMutations({
     sectionLevel,
     from,
     to,
-    syncStatus = 'summary_unsynced',
+    syncStatus = 'source_stale',
   }: UpdateSummaryParams) => {
     const existingSummary = summaries[summaryId]
     if (!existingSummary) return
@@ -178,7 +178,7 @@ export function useComposerSummaryMutations({
         language: params.language || 'en',
         from: params.from,
         to: params.to,
-        syncStatus: params.syncStatus || 'summary_unsynced',
+        syncStatus: params.syncStatus || 'source_stale',
         ...(params.origin ? { origin: params.origin } : {}),
       })
       setState(prev => ({
@@ -188,7 +188,7 @@ export function useComposerSummaryMutations({
           [summaryId]: {
             ...response,
             status: 'completed',
-            syncStatus: params.syncStatus || 'summary_unsynced',
+            syncStatus: params.syncStatus || 'source_stale',
           },
         },
         error: null
@@ -210,7 +210,7 @@ export function useComposerSummaryMutations({
             to: params.to,
             sectionTitle: params.sectionTitle,
             sectionLevel: params.sectionLevel,
-            syncStatus: params.syncStatus || 'summary_unsynced',
+            syncStatus: params.syncStatus || 'source_stale',
           })
         }
       }))
