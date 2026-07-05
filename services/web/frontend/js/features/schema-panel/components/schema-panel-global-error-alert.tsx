@@ -13,20 +13,16 @@ export const SchemaPanelGlobalErrorAlert: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false)
 
   const latestError = useMemo<{ key: string; message: string } | null>(() => {
-    const latestSummaryError = getAllSummaries()
-      .filter(summary => !!summary.errorTarget)
-      .sort((a, b) => {
-        const aTime = new Date(a.updatedAt || a.createdAt || 0).getTime()
-        const bTime = new Date(b.updatedAt || b.createdAt || 0).getTime()
-        return bTime - aTime
-      })[0]
+    const latestSummaryError = getAllSummaries().find(
+      summary => !!summary.errorTarget
+    )
 
     if (!latestSummaryError) {
       return null
     }
 
     return {
-      key: `${latestSummaryError.paragraphId}:${latestSummaryError.errorTarget || 'unknown'}:${new Date(latestSummaryError.updatedAt || latestSummaryError.createdAt || 0).getTime()}`,
+      key: `${latestSummaryError.paragraphId}:${latestSummaryError.errorTarget || 'unknown'}`,
       message:
         latestSummaryError.errorTarget === 'document'
           ? t('schema_panel_error_generating_document')

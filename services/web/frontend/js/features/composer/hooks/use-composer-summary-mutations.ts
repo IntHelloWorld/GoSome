@@ -26,11 +26,15 @@ interface UseComposerSummaryMutationsParams {
 interface UpdateSummaryParams {
   summaryId: string
   summary: string
-  sectionTitle?: string
-  sectionLevel?: number
-  from?: number
-  to?: number
   syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+}
+
+function isSummaryVersionConflict(error: unknown) {
+  return (
+    error instanceof FetchError &&
+    error.response?.status === 409 &&
+    error.data?.code === 'version-conflict'
+  )
 }
 
 export function useComposerSummaryMutations({
@@ -55,11 +59,7 @@ export function useComposerSummaryMutations({
     try {
       await saveSummary(projectId, docId, summary.paragraphId, {
         summary: summary.summary,
-        sectionTitle: summary.sectionTitle,
-        sectionLevel: summary.sectionLevel,
-        language: summary.language,
-        from: summary.from,
-        to: summary.to,
+        expectedVersion: summary.summaryVersion,
       })
       await refreshSummaries()
     } catch (error) {
@@ -68,7 +68,6 @@ export function useComposerSummaryMutations({
         ...updateSummaryEntry(prev, summaryId, existing => ({
           ...existing,
           status: 'error',
-          updatedAt: new Date(),
           errorTarget: 'summary',
         })),
         error: error as FetchError
@@ -111,10 +110,6 @@ export function useComposerSummaryMutations({
   const updateSummary = useCallback(async ({
     summaryId,
     summary,
-    sectionTitle,
-    sectionLevel,
-    from,
-    to,
     syncStatus = 'source_stale',
   }: UpdateSummaryParams) => {
     const existingSummary = summaries[summaryId]
@@ -123,12 +118,8 @@ export function useComposerSummaryMutations({
     try {
       const response = await saveSummary(projectId, docId, existingSummary.paragraphId, {
         summary,
-        sectionTitle,
-        sectionLevel,
-        language: existingSummary.language,
-        from: from ?? existingSummary.from,
-        to: to ?? existingSummary.to,
         syncStatus,
+        expectedVersion: existingSummary.summaryVersion,
       })
       setState(prev => ({
         ...prev,
@@ -149,7 +140,6 @@ export function useComposerSummaryMutations({
         ...updateSummaryEntry(prev, summaryId, existing => ({
           ...existing,
           status: 'error',
-          updatedAt: new Date(),
           errorTarget: undefined,
         })),
         error: error as FetchError
@@ -160,11 +150,6 @@ export function useComposerSummaryMutations({
   const createSummary = useCallback(async (params: {
     paragraphId: string
     summary: string
-    sectionTitle?: string
-    sectionLevel?: number
-    from: number
-    to: number
-    language?: string
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     origin?: ComposerHistoryOrigin
   }) => {
@@ -173,11 +158,6 @@ export function useComposerSummaryMutations({
     try {
       const response = await saveSummary(projectId, docId, params.paragraphId, {
         summary: params.summary,
-        sectionTitle: params.sectionTitle,
-        sectionLevel: params.sectionLevel,
-        language: params.language || 'en',
-        from: params.from,
-        to: params.to,
         syncStatus: params.syncStatus || 'source_stale',
         ...(params.origin ? { origin: params.origin } : {}),
       })
@@ -201,15 +181,8 @@ export function useComposerSummaryMutations({
         summaries: {
           ...prev.summaries,
           [summaryId]: createFallbackSummary({
-            summaryId,
-            docId,
             paragraphId: params.paragraphId,
             summary: params.summary,
-            language: params.language || 'en',
-            from: params.from,
-            to: params.to,
-            sectionTitle: params.sectionTitle,
-            sectionLevel: params.sectionLevel,
             syncStatus: params.syncStatus || 'source_stale',
           })
         }
@@ -219,21 +192,11 @@ export function useComposerSummaryMutations({
 
   const createEmptySummary = useCallback(async (params: {
     paragraphId: string
-    sectionTitle?: string
-    sectionLevel?: number
-    from: number
-    to: number
-    language?: string
   }) => {
     const summaryId = params.paragraphId
     try {
       const response = await saveSummary(projectId, docId, params.paragraphId, {
         summary: '',
-        sectionTitle: params.sectionTitle,
-        sectionLevel: params.sectionLevel,
-        language: params.language || 'en',
-        from: params.from,
-        to: params.to,
         syncStatus: 'empty',
       })
 
@@ -266,21 +229,7 @@ export function useComposerSummaryMutations({
       updateSummaryEntry(prev, paragraphId, existing => ({
         ...existing,
         syncStatus: status,
-        updatedAt: new Date(),
       }))
-    )
-  }, [setState])
-
-  const updateParagraphHash = useCallback((paragraphId: string, hash: string) => {
-    setState(prev =>
-      updateSummaryEntry(prev, paragraphId, existing =>
-        existing.paragraphHash === hash
-          ? existing
-          : {
-              ...existing,
-              paragraphHash: hash,
-            }
-      )
     )
   }, [setState])
 
@@ -300,9 +249,29 @@ export function useComposerSummaryMutations({
     )
 
     try {
-      await saveSummarySyncStatus(projectId, docId, paragraphId, status, {
-        origin: options.origin,
-      })
+      const response = await saveSummarySyncStatus(
+        projectId,
+        docId,
+        paragraphId,
+        status,
+        {
+          origin: options.origin,
+          expectedVersion: existingSummary.summaryVersion,
+        }
+      )
+      setState(prev => ({
+        ...prev,
+        summaries: {
+          ...prev.summaries,
+          [paragraphId]: {
+            ...response,
+            status: 'completed',
+            syncStatus: status,
+            errorTarget: undefined,
+          },
+        },
+      }))
+      return response
     } catch (error) {
       console.error('[SchemaSummaries] setSyncStatus failed:', error)
       setState(prev =>
@@ -311,6 +280,9 @@ export function useComposerSummaryMutations({
           syncStatus: existingSummary.syncStatus,
         }))
       )
+      if (isSummaryVersionConflict(error)) {
+        throw error
+      }
     }
   }, [docId, projectId, setState, summaries])
 
@@ -321,7 +293,6 @@ export function useComposerSummaryMutations({
     createSummary,
     createEmptySummary,
     updateSyncStatus,
-    updateParagraphHash,
     setSyncStatus,
   }
 }

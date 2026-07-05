@@ -131,27 +131,9 @@ type CreateSummary = (params: {
   docId?: string
   paragraphId: string
   summary: string
-  sectionTitle?: string
-  sectionLevel?: number
-  from: number
-  to: number
   syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
   origin?: ComposerHistoryOrigin
 }) => Promise<void>
-
-function getInsertedParagraphSectionContext(block: ComposerBlock) {
-  if (isComposerSectionBlock(block)) {
-    return {
-      sectionTitle: block.title,
-      sectionLevel: block.sectionLevel,
-    }
-  }
-
-  return {
-    sectionTitle: block.sectionTitle,
-    sectionLevel: block.sectionLevel,
-  }
-}
 
 function collectSubtreeParagraphIds(
   document: ComposerDocument,
@@ -438,9 +420,6 @@ export function useComposerCommands({
               docId: mutationResult.insertedRange.docId,
               paragraphId: mutationResult.insertedSourceId,
               summary: command.content,
-              ...getInsertedParagraphSectionContext(targetBlock),
-              from: mutationResult.insertedRange.from,
-              to: mutationResult.insertedRange.to,
               syncStatus: isAgentTurnOrigin(command.origin)
                 ? 'synced'
                 : undefined,

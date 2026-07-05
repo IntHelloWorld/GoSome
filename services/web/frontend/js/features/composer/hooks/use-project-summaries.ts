@@ -101,15 +101,14 @@ export function useProjectSummaries() {
         return
       }
 
-      const { projectId: eventProjectId, docId, paragraphId } = event.detail
+      const { projectId: eventProjectId, paragraphId } = event.detail
       if (eventProjectId !== projectId) {
         return
       }
 
       setState(prev => {
         const summaries = prev.summaries.filter(
-          summary =>
-            summary.docId !== docId || summary.paragraphId !== paragraphId
+          summary => summary.paragraphId !== paragraphId
         )
         projectSummariesCache.set(projectId, summaries)
 

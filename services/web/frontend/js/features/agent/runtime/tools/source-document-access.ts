@@ -107,6 +107,19 @@ export async function ensureSourceDocumentAccess(
       }
     },
     async applyFullText(nextText, options) {
+      const latestVersion = document.getVersion()
+      if (latestVersion === undefined) {
+        throw fatalAgentError(
+          ERROR_TYPE.DOCUMENT_SNAPSHOT_UNAVAILABLE,
+          'The source document version is not available.'
+        )
+      }
+      if (latestVersion !== version) {
+        throw fatalAgentError(
+          ERROR_TYPE.REVIEW_CONFLICT,
+          'The source document changed while Agent was preparing this edit. Another user may be editing this project. Please refresh the Agent context and try again.'
+        )
+      }
       dispatchFullTextReplacement(document, nextText, options)
       await awaitSavedOpenDocumentOps(context)
       syncActiveEditorFromDocumentSnapshot(

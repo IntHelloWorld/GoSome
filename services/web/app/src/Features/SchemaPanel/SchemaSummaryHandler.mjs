@@ -1,6 +1,6 @@
 import { callbackify } from '@overleaf/promise-utils'
 import settings from '@overleaf/settings'
-import { fetchJson } from '@overleaf/fetch-utils'
+import { fetchJson, RequestFailedError } from '@overleaf/fetch-utils'
 import OError from '@overleaf/o-error'
 import ProjectEntityHandler from '../Project/ProjectEntityHandler.mjs'
 import DocumentUpdaterHandler from '../DocumentUpdater/DocumentUpdaterHandler.mjs'
@@ -10,6 +10,20 @@ const PARAGRAPH_MARKER_REGEX =
 
 function projectHistoryUrl(projectId, path) {
   return `${settings.apis.project_history.url}/project/${projectId}${path}`
+}
+
+function isProjectHistoryVersionConflict(error) {
+  return error instanceof RequestFailedError && error.response?.status === 409
+}
+
+function toSummaryVersionConflictError(error) {
+  const conflict = new Error(
+    'The summary changed while Agent was preparing this edit. Another user may be editing this project. Please refresh the Agent context and try again.'
+  )
+  conflict.code = 'version-conflict'
+  conflict.statusCode = 409
+  conflict.cause = error
+  return conflict
 }
 
 function getParagraphIdsFromLines(lines) {
@@ -49,29 +63,12 @@ async function getParagraphDocIds(projectId) {
   return paragraphDocIds
 }
 
-function toSummaryDto(projectId, docId, summary) {
-  const timestamp = new Date().toISOString()
+function toSummaryDto(summary) {
   return {
-    id: `${projectId}:${summary.paragraphId}`,
-    docId,
     paragraphId: summary.paragraphId,
-    from: 0,
-    to: 0,
     summary: summary.summary ?? '',
-    sectionTitle: summary.sectionTitle,
-    sectionLevel: summary.sectionLevel,
-    isVirtual: summary.isVirtual,
-    insertAfter: summary.insertAfter,
-    insertPosition: summary.insertPosition,
-    position: summary.position,
-    anchorParagraphId: summary.anchorParagraphId,
-    status: summary.status ?? 'completed',
-    language: summary.language ?? 'en',
     syncStatus: summary.syncStatus ?? 'empty',
-    paragraphHash: summary.paragraphHash,
-    lastSyncAt: summary.lastSyncAt,
-    createdAt: summary.createdAt ?? timestamp,
-    updatedAt: summary.updatedAt ?? timestamp,
+    summaryVersion: summary.summaryVersion,
   }
 }
 
@@ -92,7 +89,7 @@ async function getSummariesForDoc(projectId, docId) {
   ])
   return summaries
     .filter(summary => paragraphIds.has(summary.paragraphId))
-    .map(summary => toSummaryDto(projectId, docId, summary))
+    .map(summary => toSummaryDto(summary))
 }
 
 async function getSummariesForProject(projectId) {
@@ -103,9 +100,7 @@ async function getSummariesForProject(projectId) {
 
   return summaries
     .filter(summary => paragraphDocIds.has(summary.paragraphId))
-    .map(summary =>
-      toSummaryDto(projectId, paragraphDocIds.get(summary.paragraphId), summary)
-    )
+    .map(summary => toSummaryDto(summary))
 }
 
 async function assertParagraphExists(projectId, docId, paragraphId) {
@@ -121,17 +116,36 @@ async function assertParagraphExists(projectId, docId, paragraphId) {
 
 async function upsertSummary(projectId, docId, paragraphId, data) {
   await assertParagraphExists(projectId, docId, paragraphId)
-  const { summary } = await fetchJson(
-    projectHistoryUrl(projectId, `/summaries/${paragraphId}`),
-    {
-      method: 'PUT',
-      json: {
-        ...data,
-        user_id: data.userId,
-      },
+  const {
+    summary: inputSummary,
+    syncStatus,
+    expectedVersion,
+    userId,
+    origin,
+  } = data
+  let savedSummary
+  try {
+    const result = await fetchJson(
+      projectHistoryUrl(projectId, `/summaries/${paragraphId}`),
+      {
+        method: 'PUT',
+        json: {
+          summary: inputSummary ?? '',
+          syncStatus,
+          expectedVersion,
+          origin,
+          user_id: userId,
+        },
+      }
+    )
+    savedSummary = result.summary
+  } catch (error) {
+    if (isProjectHistoryVersionConflict(error)) {
+      throw toSummaryVersionConflictError(error)
     }
-  )
-  return toSummaryDto(projectId, docId, summary)
+    throw error
+  }
+  return toSummaryDto(savedSummary)
 }
 
 async function updateSummary(projectId, docId, paragraphId, summary) {
@@ -148,15 +162,6 @@ async function deleteSummary(projectId, docId, paragraphId, options = {}) {
   })
 }
 
-async function deleteVirtualSummaries(projectId, docId) {
-  const summaries = await getSummariesForDoc(projectId, docId)
-  await Promise.all(
-    summaries
-      .filter(summary => summary.isVirtual)
-      .map(summary => deleteSummary(projectId, docId, summary.paragraphId))
-  )
-}
-
 async function updateSyncStatus(
   projectId,
   docId,
@@ -169,10 +174,11 @@ async function updateSyncStatus(
     return null
   }
   return await upsertSummary(projectId, docId, paragraphId, {
-    ...existing,
+    summary: existing.summary ?? '',
     syncStatus,
     userId: options.userId,
     origin: options.origin,
+    expectedVersion: options.expectedVersion ?? existing.summaryVersion,
   })
 }
 
@@ -199,7 +205,6 @@ export default {
   upsertSummary: callbackify(upsertSummary),
   updateSummary: callbackify(updateSummary),
   deleteSummary: callbackify(deleteSummary),
-  deleteVirtualSummaries: callbackify(deleteVirtualSummaries),
   deleteAllSummariesForProject: callbackify(deleteAllSummariesForProject),
   updateSyncStatus: callbackify(updateSyncStatus),
   promises: {
@@ -209,7 +214,6 @@ export default {
     upsertSummary,
     updateSummary,
     deleteSummary,
-    deleteVirtualSummaries,
     deleteAllSummariesForProject,
     updateSyncStatus,
   },

@@ -29,10 +29,6 @@ function createEmptySummary(): ComposerSummary {
   }
 }
 
-function getSummaryKey(docId: string, paragraphId: string) {
-  return `${docId}:${paragraphId}`
-}
-
 function appendChild(
   blocks: Record<string, ComposerBlock>,
   parentId: string,
@@ -253,10 +249,7 @@ export function buildComposerDocument(params: {
     (extractions ?? []).map(extraction => [extraction.docId, extraction])
   )
   const summariesByParagraphId = new Map(
-    (summaries ?? []).map(summary => [
-      getSummaryKey(summary.docId, summary.paragraphId),
-      summary,
-    ])
+    (summaries ?? []).map(summary => [summary.paragraphId, summary])
   )
   ;(extractions ?? []).forEach(docExtraction => {
     sourceDocuments[docExtraction.docId] = {
@@ -495,9 +488,7 @@ export function buildComposerDocument(params: {
         return
       }
 
-      const summary = summariesByParagraphId.get(
-        getSummaryKey(docExtraction.docId, paragraphId)
-      )
+      const summary = summariesByParagraphId.get(paragraphId)
       const parentId =
         sectionStack.length > 0
           ? sectionStack[sectionStack.length - 1].id
@@ -535,14 +526,7 @@ export function buildComposerDocument(params: {
           ? {
               text: summary.summary,
               hasRecord: true,
-              createdAt: summary.createdAt,
-              updatedAt: summary.updatedAt,
-              language: summary.language,
-              status: summary.status,
-              paragraphHash: summary.paragraphHash,
-              lastSyncAt: summary.lastSyncAt,
-              errorTarget: summary.errorTarget,
-              streamingText: summary.streamingText,
+              summaryVersion: summary.summaryVersion,
             }
           : createEmptySummary(),
         title:

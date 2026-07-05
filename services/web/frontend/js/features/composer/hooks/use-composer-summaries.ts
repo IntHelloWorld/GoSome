@@ -37,29 +37,16 @@ export interface ComposerSummariesActions {
   updateSummary: (params: {
     summaryId: string
     summary: string
-    sectionTitle?: string
-    sectionLevel?: number
-    from?: number
-    to?: number
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
   }) => Promise<void>
   createSummary: (params: {
     paragraphId: string
     summary: string
-    sectionTitle?: string
-    sectionLevel?: number
-    from: number
-    to: number
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     origin?: ComposerHistoryOrigin
   }) => Promise<void>
   createEmptySummary: (params: {
     paragraphId: string
-    sectionTitle?: string
-    sectionLevel?: number
-    from: number
-    to: number
-    language?: string
   }) => Promise<void>
   generateDocument: (
     paragraphId: string,
@@ -70,7 +57,6 @@ export interface ComposerSummariesActions {
     paragraphId: string,
     status: ComposerSummarySyncStatus
   ) => void
-  updateParagraphHash: (paragraphId: string, hash: string) => void
   retry: (
     paragraphId: string,
     text: string,
@@ -83,7 +69,7 @@ export interface ComposerSummariesActions {
     paragraphId: string,
     status: Exclude<ComposerSummarySyncStatus, 'empty'>,
     options?: { origin?: ComposerHistoryOrigin }
-  ) => Promise<void>
+  ) => Promise<ComposerSummaryDto | undefined>
   upsertLocalSummary: (
     summaryId: string,
     summary: ComposerSummaryDto,
@@ -155,8 +141,10 @@ export function useComposerSummaries(docId: string | null) {
             merged[id] = existing
               ? {
                   ...backendSummary,
-                  paragraphHash:
-                    existing.paragraphHash ?? backendSummary.paragraphHash,
+                  status: existing.status,
+                  errorTarget: existing.errorTarget,
+                  streamingText: existing.streamingText,
+                  _prevSyncStatus: existing._prevSyncStatus,
                 }
               : backendSummary
           }
@@ -243,12 +231,8 @@ export function useComposerSummaries(docId: string | null) {
         return
       }
 
-      const {
-        projectId: eventProjectId,
-        docId: eventDocId,
-        paragraphId,
-      } = event.detail
-      if (eventProjectId !== projectId || eventDocId !== docId) {
+      const { projectId: eventProjectId, paragraphId } = event.detail
+      if (eventProjectId !== projectId) {
         return
       }
 
@@ -323,7 +307,6 @@ export function useComposerSummaries(docId: string | null) {
     createSummary,
     createEmptySummary,
     updateSyncStatus,
-    updateParagraphHash,
     setSyncStatus,
   } = useComposerSummaryMutations({
     projectId,
@@ -342,7 +325,6 @@ export function useComposerSummaries(docId: string | null) {
     createEmptySummary,
     generateDocument,
     updateSyncStatus,
-    updateParagraphHash,
     retry,
     cancelGeneration,
     setSyncStatus,

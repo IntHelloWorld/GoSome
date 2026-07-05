@@ -643,7 +643,11 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
-      await saveParagraphSummaryForBlock(block, nextSummary, options)
+      const savedSummary = await saveParagraphSummaryForBlock(
+        block,
+        nextSummary,
+        options
+      )
 
       const latestDocument = latestComposerDocumentRef.current
       if (latestDocument.blocks[block.id]) {
@@ -658,6 +662,7 @@ export function useAgentTools(agentMode: AgentMode) {
                 text: nextSummary.trim(),
                 hasRecord: true,
                 status: 'completed',
+                summaryVersion: savedSummary.summaryVersion,
                 errorTarget: undefined,
                 streamingText: undefined,
               },

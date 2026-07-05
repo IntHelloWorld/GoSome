@@ -35,23 +35,10 @@ export function initialize(app) {
     validate({
       body: {
         summary: Joi.string().allow('').required(),
-        sectionTitle: Joi.string().allow('').optional(),
-        sectionLevel: Joi.number().integer().optional(),
-        language: Joi.string().optional(),
-        from: Joi.number().integer().optional(),
-        to: Joi.number().integer().optional(),
-        isVirtual: Joi.boolean().optional(),
-        insertAfter: Joi.string().optional(),
-        insertPosition: Joi.number().integer().optional(),
-        position: Joi.string().valid('above', 'below').optional(),
-        anchorParagraphId: Joi.string().optional(),
         syncStatus: Joi.string()
           .valid('empty', 'summary_stale', 'source_stale', 'synced')
           .optional(),
-        paragraphHash: Joi.string().optional(),
-        lastSyncAt: Joi.string().optional(),
-        createdAt: Joi.string().optional(),
-        updatedAt: Joi.string().optional(),
+        expectedVersion: Joi.number().integer().optional(),
         user_id: Joi.string().optional(),
         origin: Joi.object({
           kind: Joi.string().required(),

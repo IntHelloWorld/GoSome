@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import { hashText } from '@/features/schema-panel/utils/hash-text'
 import { FetchError } from '@/infrastructure/fetch-json'
 import {
   generateDocumentStream,
@@ -51,6 +50,7 @@ export function useComposerSummaryGeneration({
     }
 
     const summaryId = paragraphId
+    const existingSummary = summaries[summaryId]
     const abortController = new AbortController()
 
     setState(prev => {
@@ -65,18 +65,13 @@ export function useComposerSummaryGeneration({
           ...nextState.summaries,
           [summaryId]: {
             ...(existingSummary ? existingSummary : {
-              id: summaryId,
-              docId,
               paragraphId,
-              from: 0,
-              to: 0,
-              createdAt: new Date(),
+              summary: fallbackSummary,
+              syncStatus: 'empty',
             }),
             summary: existingSummary ? existingSummary.summary : fallbackSummary,
-            updatedAt: new Date(),
             status: 'generating',
             _prevSyncStatus: existingSummary?.syncStatus ?? 'empty',
-            language,
             errorTarget: undefined,
             streamingText: '',
           }
@@ -92,6 +87,7 @@ export function useComposerSummaryGeneration({
         paragraphText: text,
         language,
         sectionTitle,
+        expectedVersion: existingSummary?.summaryVersion,
         signal: abortController.signal,
         onChunk: chunk => {
           setState(prev =>
@@ -112,12 +108,10 @@ export function useComposerSummaryGeneration({
 
       await refreshSummaries()
 
-      const textHash = hashText(text)
       setState(prev =>
         updateSummaryEntry(prev, summaryId, summary => ({
           ...summary,
           status: 'completed',
-          paragraphHash: textHash,
           syncStatus: 'synced',
           _prevSyncStatus: undefined,
           errorTarget: undefined,
@@ -144,7 +138,6 @@ export function useComposerSummaryGeneration({
           ...summary,
           status: 'error',
           syncStatus: getPreviousSyncStatus(summary, 'empty'),
-          updatedAt: new Date(),
           errorTarget: 'summary',
           _prevSyncStatus: undefined,
           streamingText: undefined,
@@ -154,7 +147,7 @@ export function useComposerSummaryGeneration({
     } finally {
       setState(prev => clearAbortController(prev, summaryId))
     }
-  }, [docId, projectId, refreshSummaries, setState])
+  }, [docId, projectId, refreshSummaries, setState, summaries])
 
   const generateDocument = useCallback(async (
     paragraphId: string,
@@ -186,7 +179,6 @@ export function useComposerSummaryGeneration({
         docId,
         paragraphId,
         summary,
-        sectionTitle: existingSummary.sectionTitle,
         signal: abortController.signal,
         onChunk: chunk => {
           if (onChunk) {
@@ -211,7 +203,6 @@ export function useComposerSummaryGeneration({
           ...existing,
           status: 'completed',
           syncStatus: 'synced',
-          updatedAt: new Date(),
           errorTarget: undefined,
           streamingText: undefined
         })),
@@ -239,7 +230,6 @@ export function useComposerSummaryGeneration({
           ...summ,
           status: 'error',
           syncStatus: getPreviousSyncStatus(summ, 'synced'),
-          updatedAt: new Date(),
           errorTarget: 'document',
           _prevSyncStatus: undefined,
           streamingText: undefined
@@ -276,7 +266,6 @@ export function useComposerSummaryGeneration({
       updateSummaryEntry(prev, paragraphId, existing => ({
         ...existing,
         status: 'generating',
-        updatedAt: new Date(),
         errorTarget: undefined,
       }))
     )
@@ -289,7 +278,7 @@ export function useComposerSummaryGeneration({
     await generateSummary({
       paragraphId,
       text,
-      language: summary.language,
+      language: 'en',
       currentSummaryText: currentSummaryText || summary.summary,
       force: true,
     })

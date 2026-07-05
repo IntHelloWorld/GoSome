@@ -7,7 +7,6 @@ import type { ExtractedParagraph } from '@/features/block-structure'
 import { positionSchemaItems } from '../utils/position-schema-items'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useEditorSelectionContext } from '@/shared/context/editor-selection-context'
-import { hashText } from '../utils/hash-text'
 import {
   getComposerParagraphBlocks,
   insertComposerParagraphRelativeToSource,
@@ -109,7 +108,6 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     getSummaryByParagraphId,
     createEmptySummary,
     deleteSummary,
-    updateParagraphHash,
     loading,
     error,
   } = useProjectBlocks()
@@ -186,11 +184,6 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     for (const para of newParagraphs) {
       createEmptySummary({
         paragraphId: para.id,
-        sectionTitle: para.sectionTitle,
-        sectionLevel: para.sectionLevel,
-        language: 'en',
-        from: para.from,
-        to: para.to,
       }).catch(error => {
         // Remove from synced set so it can be retried
         syncedIdsRef.current.delete(para.id)
@@ -198,18 +191,6 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       })
     }
   }, [createEmptySummary, docId, error, loading, paragraphBlocksById, paragraphs])
-
-  // Backfill paragraphHash for existing summaries that have content but no hash.
-  // This preserves a baseline for refresh-time status restoration.
-  useEffect(() => {
-    for (const para of paragraphs) {
-      const summary = getSummaryByParagraphId(para.id)
-      if (!summary || !summary.summary?.trim()) continue
-      if (summary.paragraphHash) continue // Already has hash
-      // Set the hash to current text — baseline for future comparison
-      updateParagraphHash(para.id, hashText(para.text))
-    }
-  }, [paragraphs, getSummaryByParagraphId, updateParagraphHash])
 
   const handleEntryHover = (paragraphId: string | null) => {
     setHoveredParagraphId(paragraphId)
@@ -228,10 +209,6 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
 
     createEmptySummary({
       paragraphId: insertedParagraph.id,
-      sectionTitle: paragraph.sectionTitle,
-      sectionLevel: paragraph.sectionLevel,
-      from: insertedParagraph.from,
-      to: insertedParagraph.to,
     }).catch(error => {
       console.error('[SchemaPanelCurrentFile] Failed to create empty summary for inserted paragraph:', error)
     })

@@ -282,16 +282,31 @@ export function getSummarySnapshot(req, res, next) {
 
 export function upsertSummary(req, res, next) {
   const { project_id: projectId, paragraph_id: paragraphId } = req.params
-  const { origin, user_id: userId, ...summary } = req.body
+  const {
+    origin,
+    user_id: userId,
+    expectedVersion,
+    ...summary
+  } = req.body
   SummaryHistoryManager.upsertSummary(
     projectId,
     { ...summary, paragraphId },
-    { origin, userId }
+    { origin, userId, expectedVersion }
   )
     .then(result => {
       res.json({ summary: result })
     })
-    .catch(error => next(OError.tag(error)))
+    .catch(error => {
+      if (error instanceof SummaryHistoryManager.SummaryVersionConflictError) {
+        return res.status(409).json({
+          ok: false,
+          code: 'version-conflict',
+          expectedVersion: error.expectedVersion,
+          actualVersion: error.actualVersion,
+        })
+      }
+      next(OError.tag(error))
+    })
 }
 
 export function deleteSummary(req, res, next) {

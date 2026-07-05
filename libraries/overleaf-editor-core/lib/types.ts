@@ -168,20 +168,8 @@ export type RawEditOperation =
 export type RawSummaryState = {
   paragraphId: string
   summary?: string
-  sectionTitle?: string
-  sectionLevel?: number
-  isVirtual?: boolean
-  insertAfter?: string
-  insertPosition?: number
-  position?: 'above' | 'below'
-  anchorParagraphId?: string
-  status?: 'pending' | 'generating' | 'completed' | 'error'
-  language?: string
   syncStatus?: 'empty' | 'summary_stale' | 'source_stale' | 'synced'
-  paragraphHash?: string
-  lastSyncAt?: string
-  createdAt?: string
-  updatedAt?: string
+  summaryVersion?: number
 }
 
 export type RawSummaryMap = Record<string, RawSummaryState>

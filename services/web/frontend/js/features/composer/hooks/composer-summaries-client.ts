@@ -8,12 +8,8 @@ import type { ComposerHistoryOrigin } from '../types/history-origin'
 
 interface SummaryUpsertBody {
   summary: string
-  sectionTitle?: string
-  sectionLevel?: number
-  language: string
-  from: number
-  to: number
   syncStatus?: ComposerSummarySyncStatus
+  expectedVersion?: number
   origin?: ComposerHistoryOrigin
 }
 
@@ -24,6 +20,7 @@ interface SummaryStreamParams {
   paragraphText: string
   language: string
   sectionTitle?: string
+  expectedVersion?: number
   signal: AbortSignal
   onChunk: (chunk: string) => void
 }
@@ -145,16 +142,23 @@ export async function saveSummarySyncStatus(
   docId: string,
   paragraphId: string,
   syncStatus: Exclude<ComposerSummarySyncStatus, 'empty'>,
-  options: { origin?: ComposerHistoryOrigin } = {}
+  options: { origin?: ComposerHistoryOrigin; expectedVersion?: number } = {}
 ) {
-  await withRetry(() =>
-    putJSON(`/project/${projectId}/docs/${docId}/summaries/${paragraphId}/sync-status`, {
-      body: {
-        syncStatus,
-        ...(options.origin ? { origin: options.origin } : {}),
+  const response = await withRetry(() =>
+    putJSON<{ summary: ComposerSummaryDto }>(
+      `/project/${projectId}/docs/${docId}/summaries/${paragraphId}/sync-status`,
+      {
+        body: {
+          syncStatus,
+          ...(options.expectedVersion !== undefined
+            ? { expectedVersion: options.expectedVersion }
+            : {}),
+          ...(options.origin ? { origin: options.origin } : {}),
+        },
       }
-    })
+    )
   )
+  return response.summary
 }
 
 export async function generateSummaryStream({
@@ -164,6 +168,7 @@ export async function generateSummaryStream({
   paragraphText,
   language,
   sectionTitle,
+  expectedVersion,
   signal,
   onChunk,
 }: SummaryStreamParams) {
@@ -180,6 +185,7 @@ export async function generateSummaryStream({
         paragraphText,
         language,
         sectionTitle,
+        ...(expectedVersion !== undefined ? { expectedVersion } : {}),
       }),
       signal,
     }

@@ -2,10 +2,14 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { FetchError } from '@/infrastructure/fetch-json'
 import type {
   ComposerSummaryDto,
+  ComposerSummaryStatus,
   ComposerSummarySyncStatus,
 } from '../types/composer-summary'
 
 export interface ComposerSummaryDtoInternal extends ComposerSummaryDto {
+  status?: ComposerSummaryStatus
+  errorTarget?: 'summary' | 'document'
+  streamingText?: string
   _prevSyncStatus?: ComposerSummarySyncStatus
 }
 
@@ -81,29 +85,13 @@ export function getPreviousSyncStatus(
 }
 
 export function createFallbackSummary(params: {
-  summaryId: string
-  docId: string
   paragraphId: string
   summary: string
-  language: string
-  from: number
-  to: number
-  sectionTitle?: string
-  sectionLevel?: number
   syncStatus: ComposerSummarySyncStatus
 }): ComposerSummaryDtoInternal {
   return {
-    id: params.summaryId,
-    docId: params.docId,
     paragraphId: params.paragraphId,
-    from: params.from,
-    to: params.to,
     summary: params.summary,
-    sectionTitle: params.sectionTitle,
-    sectionLevel: params.sectionLevel,
-    language: params.language,
-    createdAt: new Date(),
-    updatedAt: new Date(),
     status: 'error',
     syncStatus: params.syncStatus,
   }

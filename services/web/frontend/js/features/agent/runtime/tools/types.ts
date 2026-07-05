@@ -7,6 +7,7 @@ import type {
   ComposerDocument,
   ComposerSyncStatus,
 } from '@/features/composer/types/composer'
+import type { ComposerSummaryDto } from '@/features/composer/types/composer-summary'
 import type {
   ComposerCommand,
   ComposerCommandResult,
@@ -78,7 +79,7 @@ export interface EditSummaryContext {
       origin?: AgentOperationOrigin
       syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
     }
-  ) => Promise<void>
+  ) => Promise<ComposerSummaryDto>
   saveParagraphSummaryForBlock?: (
     block: ComposerBlock,
     summary: string,
@@ -86,7 +87,7 @@ export interface EditSummaryContext {
       origin?: AgentOperationOrigin
       syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
     }
-  ) => Promise<void>
+  ) => Promise<ComposerSummaryDto>
   summarySyncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
   createOperationId: () => string
   origin: AgentTurnOrigin
@@ -131,7 +132,7 @@ export interface RollbackContext {
       origin?: AgentOperationOrigin
       syncStatus: Extract<ComposerSyncStatus, 'synced'>
     }
-  ) => Promise<void>
+  ) => Promise<ComposerSummaryDto>
   ensureSourceDocumentAccess: EnsureSourceDocumentAccess
 }
 

@@ -8,32 +8,28 @@ import * as WebApiManager from './WebApiManager.js'
 
 const keys = Settings.redis.lock.key_schema
 
+class SummaryVersionConflictError extends Error {
+  constructor(expectedVersion, actualVersion) {
+    super('summary version conflict')
+    this.name = 'SummaryVersionConflictError'
+    this.expectedVersion = expectedVersion
+    this.actualVersion = actualVersion
+  }
+}
+
 function normalizeSummary(summary, existingSummary) {
   const paragraphId = summary.paragraphId
   if (!paragraphId) {
     throw new OError('summary paragraphId is required')
   }
-  const now = new Date().toISOString()
 
   return {
     paragraphId,
     summary: summary.summary ?? '',
-    sectionTitle: summary.sectionTitle,
-    sectionLevel: summary.sectionLevel,
-    isVirtual: summary.isVirtual,
-    insertAfter: summary.insertAfter,
-    insertPosition: summary.insertPosition,
-    position: summary.position,
-    anchorParagraphId: summary.anchorParagraphId,
-    status: summary.status ?? 'completed',
-    language: summary.language ?? 'en',
     syncStatus:
       summary.syncStatus ??
       (summary.summary?.trim() ? 'source_stale' : 'empty'),
-    paragraphHash: summary.paragraphHash,
-    lastSyncAt: summary.lastSyncAt,
-    createdAt: summary.createdAt ?? existingSummary?.createdAt ?? now,
-    updatedAt: summary.updatedAt ?? now,
+    summaryVersion: (existingSummary?.summaryVersion ?? 0) + 1,
   }
 }
 
@@ -171,7 +167,20 @@ async function getSummary(projectId, paragraphId) {
 async function upsertSummary(projectId, summary, options = {}) {
   return await queueSummaryChange(
     projectId,
-    summaries => buildUpsertSummaryOperation(summary, summaries),
+    summaries => {
+      const existingSummary = summaries[summary.paragraphId]
+      if (
+        existingSummary
+          ? options.expectedVersion !== existingSummary.summaryVersion
+          : options.expectedVersion !== undefined
+      ) {
+        throw new SummaryVersionConflictError(
+          options.expectedVersion,
+          existingSummary?.summaryVersion
+        )
+      }
+      return buildUpsertSummaryOperation(summary, summaries)
+    },
     options
   )
 }
@@ -188,6 +197,7 @@ async function deleteSummary(projectId, paragraphId, options = {}) {
 }
 
 export {
+  SummaryVersionConflictError,
   getSummaries,
   getSummary,
   upsertSummary,

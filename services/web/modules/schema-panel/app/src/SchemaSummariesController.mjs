@@ -4,6 +4,17 @@ import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/Schem
 import AiSummaryService from '../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs'
 import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
 
+function isSummaryVersionConflict(error) {
+  return error?.code === 'version-conflict' || error?.statusCode === 409
+}
+
+function sendSummaryVersionConflict(res, error) {
+  res.status(409).json({
+    error: error.message,
+    code: 'version-conflict',
+  })
+}
+
 async function getSummaries(req, res, next) {
   try {
     const { doc_id } = req.params
@@ -34,18 +45,9 @@ async function updateSummary(req, res, next) {
     const userId = SessionManager.getLoggedInUserId(req.session)
     const {
       summary,
-      sectionTitle,
-      sectionLevel,
-      language,
-      from,
-      to,
-      isVirtual,
-      insertAfter,
-      insertPosition,
-      position,
-      anchorParagraphId,
       syncStatus,
       origin,
+      expectedVersion,
     } = req.body
 
     console.log('[SchemaSummariesController] updateSummary:', {
@@ -53,28 +55,15 @@ async function updateSummary(req, res, next) {
       doc_id,
       paragraph_id,
       summaryLength: summary?.length,
-      from,
-      to,
-      isVirtual,
     })
 
     const data = {
       summary: summary || '',
-      sectionTitle,
-      sectionLevel,
-      language: language || 'en',
-      from: from || 0,
-      to: to || 0,
-      status: 'completed',
       syncStatus: syncStatus || (summary ? 'source_stale' : 'empty'),
       userId,
     }
-    if (isVirtual !== undefined) data.isVirtual = isVirtual
-    if (insertAfter !== undefined) data.insertAfter = insertAfter
-    if (insertPosition !== undefined) data.insertPosition = insertPosition
-    if (position !== undefined) data.position = position
-    if (anchorParagraphId !== undefined) data.anchorParagraphId = anchorParagraphId
     if (origin !== undefined) data.origin = origin
+    if (expectedVersion !== undefined) data.expectedVersion = expectedVersion
 
     const result = await SchemaSummaryHandler.promises.upsertSummary(
       project_id,
@@ -84,13 +73,16 @@ async function updateSummary(req, res, next) {
     )
 
     console.log('[SchemaSummariesController] updateSummary result:', {
-      id: result._id,
-      status: result.status,
+      paragraphId: result.paragraphId,
       syncStatus: result.syncStatus,
+      summaryVersion: result.summaryVersion,
     })
 
     res.json({ summary: result })
   } catch (error) {
+    if (isSummaryVersionConflict(error)) {
+      return sendSummaryVersionConflict(res, error)
+    }
     console.error('[SchemaSummariesController] updateSummary error:', error)
     next(error)
   }
@@ -136,7 +128,7 @@ async function generateSummaryStream(req, res, next) {
 
   try {
     const { project_id, doc_id, paragraph_id } = req.params
-    const { paragraphText, sectionTitle, language } = req.body
+    const { paragraphText, sectionTitle, language, expectedVersion } = req.body
     const userId = SessionManager.getLoggedInUserId(req.session)
 
     const result = await AiSummaryService.generateSummaryStream(
@@ -161,13 +153,9 @@ async function generateSummaryStream(req, res, next) {
       paragraph_id,
       {
         summary: generatedSummary,
-        sectionTitle,
-        language: language || 'en',
-        from: 0,
-        to: 0,
-        status: 'completed',
         syncStatus: 'synced',
         userId,
+        expectedVersion,
       }
     )
   } catch (error) {
@@ -215,7 +203,7 @@ async function updateSyncStatus(req, res, next) {
   try {
     const { project_id, doc_id, paragraph_id } = req.params
     const userId = SessionManager.getLoggedInUserId(req.session)
-    const { syncStatus, origin } = req.body
+    const { syncStatus, origin, expectedVersion } = req.body
 
     const allowedValues = ['synced', 'source_stale', 'summary_stale']
     if (!allowedValues.includes(syncStatus)) {
@@ -227,7 +215,7 @@ async function updateSyncStatus(req, res, next) {
       doc_id,
       paragraph_id,
       syncStatus,
-      { userId, origin }
+      { userId, origin, expectedVersion }
     )
 
     if (!result) {
@@ -236,6 +224,9 @@ async function updateSyncStatus(req, res, next) {
 
     res.json({ summary: result })
   } catch (error) {
+    if (isSummaryVersionConflict(error)) {
+      return sendSummaryVersionConflict(res, error)
+    }
     next(error)
   }
 }

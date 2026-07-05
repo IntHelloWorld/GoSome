@@ -27,13 +27,8 @@ export interface SummaryView {
   summary: string
   sectionTitle?: string
   sectionLevel?: number
-  createdAt: Date
-  updatedAt: Date
   status: ComposerSummaryStatus
-  language: string
   syncStatus: ComposerSummarySyncStatus
-  paragraphHash?: string
-  lastSyncAt?: Date
   errorTarget?: 'summary' | 'document'
   streamingText?: string
 }
@@ -92,13 +87,8 @@ export function toSummaryView(block: ParagraphEntryBlock): SummaryView | undefin
     summary: block.summary.text,
     sectionTitle: block.sectionTitle,
     sectionLevel: block.sectionLevel,
-    createdAt: block.summary.createdAt ?? new Date(),
-    updatedAt: block.summary.updatedAt ?? new Date(),
     status: block.summary.status ?? 'completed',
-    language: block.summary.language ?? 'en',
     syncStatus: block.syncStatus ?? 'empty',
-    paragraphHash: block.summary.paragraphHash,
-    lastSyncAt: block.summary.lastSyncAt,
     errorTarget: block.summary.errorTarget,
     streamingText: block.summary.streamingText,
   }

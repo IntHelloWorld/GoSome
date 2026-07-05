@@ -176,6 +176,23 @@ const STRUCTURED_ERROR_CLASSIFIERS: readonly AgentErrorClassifier[] = [
     })
   },
   context => {
+    if (
+      !(context.error instanceof FetchError) ||
+      context.error.response?.status !== 409 ||
+      context.error.data?.code !== 'version-conflict'
+    ) {
+      return null
+    }
+
+    return {
+      errorType: ERROR_TYPE.REVIEW_CONFLICT,
+      recoverability: ERROR_RECOVERABILITY.FATAL,
+      message: context.error.data.error || context.message,
+      code: context.error.data.code,
+      statusCode: context.statusCode,
+    }
+  },
+  context => {
     const status = context.statusCode
     if (status !== 429 && (status === undefined || status < 500)) {
       return null
