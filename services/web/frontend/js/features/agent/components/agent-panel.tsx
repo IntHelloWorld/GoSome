@@ -43,10 +43,12 @@ function AgentEmptyThread() {
 
 function AgentSessionList({
   sessions,
+  lockedSessionIds,
   onSelectSession,
   onDeleteSession,
 }: {
   sessions: AgentSession[]
+  lockedSessionIds: Set<string>
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => void
 }) {
@@ -56,33 +58,42 @@ function AgentSessionList({
 
   return (
     <div className="agent-history-list">
-      {sessions.map(session => (
-        <div className="agent-history-list__item" key={session.id}>
-          <button
-            className="agent-history-list__open"
-            type="button"
-            onClick={() => onSelectSession(session.id)}
-          >
-            <span className="agent-history-list__title">{session.title}</span>
-            {session.lastMessagePreview && (
-              <span className="agent-history-list__preview">
-                {session.lastMessagePreview}
+      {sessions.map(session => {
+        const locked = lockedSessionIds.has(session.id)
+        const itemClassName = locked
+          ? 'agent-history-list__item agent-history-list__item--locked'
+          : 'agent-history-list__item'
+
+        return (
+          <div className={itemClassName} key={session.id}>
+            <button
+              className="agent-history-list__open"
+              type="button"
+              disabled={locked}
+              onClick={() => onSelectSession(session.id)}
+            >
+              <span className="agent-history-list__title">{session.title}</span>
+              {session.lastMessagePreview && (
+                <span className="agent-history-list__preview">
+                  {session.lastMessagePreview}
+                </span>
+              )}
+              <span className="agent-history-list__meta">
+                {locked ? 'Open in another tab' : formatSessionMeta(session)}
               </span>
-            )}
-            <span className="agent-history-list__meta">
-              {formatSessionMeta(session)}
-            </span>
-          </button>
-          <button
-            className="agent-history-list__delete"
-            type="button"
-            aria-label="Delete session"
-            onClick={() => onDeleteSession(session.id)}
-          >
-            <MaterialIcon type="delete" />
-          </button>
-        </div>
-      ))}
+            </button>
+            <button
+              className="agent-history-list__delete"
+              type="button"
+              aria-label="Delete session"
+              disabled={locked}
+              onClick={() => onDeleteSession(session.id)}
+            >
+              <MaterialIcon type="delete" />
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -257,6 +268,8 @@ function AgentEditMessageForm({
 function AgentMessageRun({
   messages,
   onReviewOperation,
+  onPatchConflictDecision,
+  activePatchConflictMessageId,
   lastEditableUserMessageId,
   editingMessageId,
   editValue,
@@ -274,6 +287,8 @@ function AgentMessageRun({
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
   ) => boolean | Promise<boolean>
+  onPatchConflictDecision?: (decision: 'continue' | 'cancel') => void
+  activePatchConflictMessageId?: string
   lastEditableUserMessageId?: string
   editingMessageId: string | null
   editValue: string
@@ -304,6 +319,11 @@ function AgentMessageRun({
               <AgentMessage
                 message={message}
                 onReviewOperation={onReviewOperation}
+                onPatchConflictDecision={
+                  message.id === activePatchConflictMessageId
+                    ? onPatchConflictDecision
+                    : undefined
+                }
                 copyContent={
                   message.role === 'user' ? getMessageCopyContent(message) : ''
                 }
@@ -333,6 +353,11 @@ function AgentMessageRun({
           message={message}
           key={message.id}
           onReviewOperation={onReviewOperation}
+          onPatchConflictDecision={
+            message.id === activePatchConflictMessageId
+              ? onPatchConflictDecision
+              : undefined
+          }
           onOpenAttachmentPreview={onOpenAttachmentPreview}
         />
       ))}
@@ -384,6 +409,8 @@ export default function AgentPanel() {
   const { showGenericConfirmModal } = useModalsContext()
   const {
     sessions,
+    lockedSessionIds,
+    currentSessionLocked,
     currentSession,
     currentSessionId,
     messages,
@@ -402,6 +429,8 @@ export default function AgentPanel() {
     editLastUserMessage,
     cancelRun,
     reviewOperation,
+    continuePatchConflict,
+    cancelPatchConflict,
     setPermissionMode,
     setAgentMode,
   } = useAgentChat()
@@ -416,12 +445,20 @@ export default function AgentPanel() {
     status === 'running' ||
     status === 'cancelling' ||
     status === 'applying' ||
-    status === 'waiting_confirmation'
+    status === 'waiting_confirmation' ||
+    status === 'waiting_patch_conflict'
   const lastEditableUserMessage = useMemo(
     () =>
       [...messages]
         .reverse()
         .find(message => message.role === 'user' && message.kind === 'text'),
+    [messages]
+  )
+  const activePatchConflictMessageId = useMemo(
+    () =>
+      [...messages]
+        .reverse()
+        .find(message => message.patchConflict?.status === 'pending')?.id,
     [messages]
   )
   useEffect(() => {
@@ -472,6 +509,7 @@ export default function AgentPanel() {
           <div className="agent-panel__scroll">
             <AgentSessionList
               sessions={sessions}
+              lockedSessionIds={lockedSessionIds}
               onDeleteSession={deleteSession}
               onSelectSession={sessionId => {
                 void selectSession(sessionId)
@@ -496,6 +534,18 @@ export default function AgentPanel() {
                       messages={messageRun}
                       key={messageRun[0].id}
                       onReviewOperation={reviewOperation}
+                      activePatchConflictMessageId={
+                        activePatchConflictMessageId
+                      }
+                      onPatchConflictDecision={
+                        decision => {
+                          if (decision === 'continue') {
+                            void continuePatchConflict()
+                          } else {
+                            void cancelPatchConflict()
+                          }
+                        }
+                      }
                       lastEditableUserMessageId={
                         busy ? undefined : lastEditableUserMessage?.id
                       }
@@ -558,14 +608,17 @@ export default function AgentPanel() {
       <AgentInput
         disabled={
           busy ||
+          currentSessionLocked ||
           (currentSessionId
             ? !runtimeSession || runtimeSession.isOwner === false
             : false)
         }
         statusHint={
-          currentSessionId && runtimeSession?.isOwner === false
-            ? 'Active in another tab'
-            : undefined
+          currentSessionLocked
+            ? 'Open in another tab'
+            : currentSessionId && runtimeSession?.isOwner === false
+              ? 'Active in another tab'
+              : undefined
         }
         isRunning={status === 'running' || status === 'cancelling'}
         isWaitingForReview={status === 'waiting_confirmation'}

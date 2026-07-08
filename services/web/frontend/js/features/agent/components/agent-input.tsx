@@ -11,7 +11,6 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import classnames from 'classnames'
-import { useAiConfig } from '@/features/schema-panel/hooks/use-ai-config'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
@@ -30,6 +29,8 @@ import {
   encodeAgentVisualAttachments,
 } from '../utils/visual-attachments'
 import { AgentAttachmentPreview } from './agent-attachment-preview'
+import { useAgentSettings } from '../hooks/use-agent-settings'
+import { AGENT_MODEL_OPTIONS } from '../settings/agent-settings'
 
 type AgentStatusMenu = 'mode' | 'access' | 'model'
 
@@ -61,13 +62,6 @@ const ACCESS_OPTIONS: Array<{
     value: 'autonomous',
     icon: 'bolt',
   },
-]
-const MODEL_OPTIONS: Array<{
-  label: string
-  value: string
-}> = [
-  { label: 'GPT-5.4', value: 'gpt-5.4' },
-  { label: 'GPT-5.5', value: 'gpt-5.5' },
 ]
 const TEXTAREA_MIN_ROWS = 3
 const TEXTAREA_MAX_ROWS = 10
@@ -147,9 +141,7 @@ function ContextDetails({
 
   return (
     <span className="agent-status-tooltip-detail">
-      <span className="agent-status-tooltip-detail__title">
-        Context window
-      </span>
+      <span className="agent-status-tooltip-detail__title">Context window</span>
       <span>
         Used: {formatTokenCount(contextBudget.inputTokens)} /{' '}
         {formatTokenCount(contextBudget.contextWindowTokens)} tokens
@@ -190,7 +182,7 @@ function AgentStatusPanel({
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
 }) {
-  const { model, setConfig } = useAiConfig()
+  const { defaultModel, setSettings } = useAgentSettings()
   const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const selectedAccess = ACCESS_OPTIONS.find(
@@ -198,7 +190,8 @@ function AgentStatusPanel({
   )
   const selectedMode = MODE_OPTIONS.find(option => option.value === agentMode)
   const selectedModel =
-    MODEL_OPTIONS.find(option => option.value === model) ?? MODEL_OPTIONS[0]
+    AGENT_MODEL_OPTIONS.find(option => option.value === defaultModel) ??
+    AGENT_MODEL_OPTIONS[0]
   const contextPercent = formatPercent(contextBudget?.usedRatio)
   const contextRingValue =
     typeof contextBudget?.usedRatio === 'number'
@@ -230,7 +223,11 @@ function AgentStatusPanel({
   }, [openMenu])
 
   return (
-    <div ref={panelRef} className="agent-status-panel" aria-label="Agent status">
+    <div
+      ref={panelRef}
+      className="agent-status-panel"
+      aria-label="Agent status"
+    >
       <span className="agent-status-panel__slot agent-status-panel__slot--mode">
         <OLTooltip
           id="agent-status-mode"
@@ -344,10 +341,10 @@ function AgentStatusPanel({
         </OLTooltip>
         {openMenu === 'model' && (
           <AgentStatusMenu
-            activeValue={model}
-            options={MODEL_OPTIONS}
+            activeValue={defaultModel}
+            options={AGENT_MODEL_OPTIONS}
             onSelect={value => {
-              setConfig({ model: value })
+              setSettings({ defaultModel: value })
               setOpenMenu(null)
             }}
           />
@@ -519,9 +516,7 @@ export function AgentInput({
     [scrollbar.height, updateScrollbar]
   )
 
-  const handleScrollbarPointerDown = (
-    event: PointerEvent<HTMLSpanElement>
-  ) => {
+  const handleScrollbarPointerDown = (event: PointerEvent<HTMLSpanElement>) => {
     const textarea = textareaRef.current
     if (!textarea) {
       return
@@ -536,9 +531,7 @@ export function AgentInput({
     }
   }
 
-  const handleScrollbarPointerMove = (
-    event: PointerEvent<HTMLSpanElement>
-  ) => {
+  const handleScrollbarPointerMove = (event: PointerEvent<HTMLSpanElement>) => {
     if (dragStateRef.current?.pointerId !== event.pointerId) {
       return
     }

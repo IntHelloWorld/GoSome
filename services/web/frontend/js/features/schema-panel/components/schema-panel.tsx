@@ -8,6 +8,7 @@ import SchemaPanelTabs from './schema-panel-tabs'
 import { SchemaPanelGlobalErrorAlert } from './schema-panel-global-error-alert'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useSchemaPanelStyles } from '../hooks/use-schema-panel-styles'
+import { useRegisterSchemaPanelAgentGeneration } from '../hooks/use-schema-panel-agent-generation'
 
 interface SchemaPanelProps {
   view: any
@@ -21,6 +22,7 @@ export const SchemaPanel: React.FC<SchemaPanelProps> = ({
   const { view: currentView } = useSchemaPanelView()
   const newEditor = useIsNewEditorEnabled()
   const styles = useSchemaPanelStyles()
+  useRegisterSchemaPanelAgentGeneration()
 
   const activeView = useMemo(
     () => (mini ? 'cur_file' : currentView),

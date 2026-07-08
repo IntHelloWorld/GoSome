@@ -40,6 +40,8 @@ import {
   isRenderableParagraphBlock,
   toSummaryView,
 } from '@/features/schema-panel/utils/project-block-views'
+import type { AgentLanguage } from '@/features/agent/settings/agent-settings'
+import type { ComposerSummaryAgentGenerator } from '../hooks/use-composer-summary-generation'
 
 interface ProjectBlocksContextValue {
   document: ComposerDocument
@@ -64,25 +66,30 @@ interface ProjectBlocksContextValue {
     blockId: string,
     options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
-  generateSummary: (
-    paragraphId: string,
-    text: string,
-    language: string,
-    sectionTitle?: string,
-    currentSummaryText?: string,
+  generateSummary: (params: {
+    paragraphId: string
+    text: string
+    language: AgentLanguage
+    sectionTitle?: string
+    currentSummaryText?: string
     force?: boolean
-  ) => Promise<void>
+  }) => Promise<void>
   generateDocument: (
     paragraphId: string,
     summary: string,
-    onChunk?: (chunk: string, isFirstChunk: boolean) => void
+    language: AgentLanguage,
+    onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+    sectionTitle?: string
   ) => Promise<string | undefined>
   retrySummary: (
     paragraphId: string,
     text: string,
+    summaryLanguage: AgentLanguage,
+    bodyLanguage: AgentLanguage,
     currentSummaryText?: string,
     force?: boolean,
-    onChunk?: (chunk: string, isFirstChunk: boolean) => void
+    onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+    sectionTitle?: string
   ) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   deleteSummary: (paragraphId: string) => Promise<void>
@@ -104,6 +111,7 @@ interface ProjectBlocksContextValue {
       origin?: ComposerHistoryOrigin
       baseSummary?: string
       syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
   saveParagraphSummaryForBlock: (
@@ -113,6 +121,7 @@ interface ProjectBlocksContextValue {
       origin?: ComposerHistoryOrigin
       baseSummary?: string
       syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
   createSummary: (params: {
@@ -122,9 +131,7 @@ interface ProjectBlocksContextValue {
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     origin?: ComposerHistoryOrigin
   }) => Promise<void>
-  createEmptySummary: (params: {
-    paragraphId: string
-  }) => Promise<void>
+  createEmptySummary: (params: { paragraphId: string }) => Promise<void>
   setParagraphSyncStatus: (
     paragraphId: string,
     status: Extract<
@@ -132,15 +139,20 @@ interface ProjectBlocksContextValue {
       'synced' | 'source_stale' | 'summary_stale'
     >,
     options?: { origin?: ComposerHistoryOrigin }
-  ) => Promise<void>
+  ) => Promise<ComposerSummaryDto | undefined>
   setAutomaticSummaryOrigin: (origin: ComposerHistoryOrigin | null) => void
   stats: BlockStats
   loading: boolean
   error: Error | null
   reloadSummaries: () => Promise<void>
+  registerSummaryAgentGenerator: (
+    generator: ComposerSummaryAgentGenerator | null
+  ) => void
 }
 
-const ProjectBlocksContext = createContext<ProjectBlocksContextValue | null>(null)
+const ProjectBlocksContext = createContext<ProjectBlocksContextValue | null>(
+  null
+)
 
 function hasBlockSourceContent(block: ComposerBlock) {
   return (block.content ?? '').trim().length > 0
@@ -160,6 +172,8 @@ export const ProjectBlocksProvider: React.FC<{
 }> = ({ children }) => {
   const { projectId } = useProjectContext()
   const { currentDocumentId } = useEditorOpenDocContext()
+  const summaryAgentGeneratorRef =
+    useRef<ComposerSummaryAgentGenerator | null>(null)
   const {
     extractions,
     loading: extractionsLoading,
@@ -171,7 +185,7 @@ export const ProjectBlocksProvider: React.FC<{
     docId: activeSummaryDocId,
     actions: summaryActions,
     summaries: localSummaries,
-  } = useComposerSummaries(summaryDocId)
+  } = useComposerSummaries(summaryDocId, summaryAgentGeneratorRef)
   const {
     summaries: apiSummaries,
     loading: summariesLoading,
@@ -223,8 +237,7 @@ export const ProjectBlocksProvider: React.FC<{
     clearBlockPatch,
     resetPatches,
     stats,
-  } =
-    useComposerDocumentState(baseDocument)
+  } = useComposerDocumentState(baseDocument)
   const document = runtimeDocument ?? baseDocument
 
   useEffect(() => {
@@ -328,7 +341,7 @@ export const ProjectBlocksProvider: React.FC<{
   const getBlockByParagraphId = useCallback(
     (paragraphId: string) => {
       const blockId = indexByParagraphId.get(paragraphId)
-      return blockId ? document.blocks[blockId] ?? null : null
+      return blockId ? (document.blocks[blockId] ?? null) : null
     },
     [document.blocks, indexByParagraphId]
   )
@@ -336,7 +349,9 @@ export const ProjectBlocksProvider: React.FC<{
   const getSummaryByParagraphId = useCallback(
     (paragraphId: string) => {
       const block = getBlockByParagraphId(paragraphId)
-      return block && isRenderableParagraphBlock(block) ? toSummaryView(block) : undefined
+      return block && isRenderableParagraphBlock(block)
+        ? toSummaryView(block)
+        : undefined
     },
     [getBlockByParagraphId]
   )
@@ -371,7 +386,10 @@ export const ProjectBlocksProvider: React.FC<{
         return
       }
 
-      if (block.summary.status === 'generating' || block.summary.status === 'error') {
+      if (
+        block.summary.status === 'generating' ||
+        block.summary.status === 'error'
+      ) {
         return
       }
 
@@ -407,7 +425,9 @@ export const ProjectBlocksProvider: React.FC<{
       options: { origin?: ComposerHistoryOrigin } = {}
     ) => {
       const block = document.blocks[blockId]
-      const paragraphId = block ? getComposerIdentityId(block, 'paragraph') : null
+      const paragraphId = block
+        ? getComposerIdentityId(block, 'paragraph')
+        : null
       if (!paragraphId) {
         return
       }
@@ -424,6 +444,7 @@ export const ProjectBlocksProvider: React.FC<{
         origin?: ComposerHistoryOrigin
         baseSummary?: string
         syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+        expectedVersion?: number
       } = {}
     ) => {
       if (!block || block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
@@ -445,7 +466,8 @@ export const ProjectBlocksProvider: React.FC<{
           ? { baseSummary: options.baseSummary }
           : {}),
         syncStatus,
-        expectedVersion: block.summary.summaryVersion,
+        expectedVersion:
+          options.expectedVersion ?? block.summary.summaryVersion,
         ...(options.origin ? { origin: options.origin } : {}),
       })
 
@@ -484,6 +506,7 @@ export const ProjectBlocksProvider: React.FC<{
         origin?: ComposerHistoryOrigin
         baseSummary?: string
         syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+        expectedVersion?: number
       } = {}
     ) => {
       const block = document.blocks[blockId]
@@ -496,14 +519,13 @@ export const ProjectBlocksProvider: React.FC<{
     async (params: {
       paragraphId: string
       text: string
-      language: string
+      language: AgentLanguage
       sectionTitle?: string
       currentSummaryText?: string
       force?: boolean
     }) => {
       await summaryActions.generateSummary(params)
 
-      await summaryActions.setSyncStatus(params.paragraphId, 'synced')
       const block = getBlockByParagraphId(params.paragraphId)
       if (block && 'syncStatus' in block) {
         clearBlockPatch(block.id)
@@ -516,13 +538,21 @@ export const ProjectBlocksProvider: React.FC<{
     async (
       paragraphId: string,
       summary: string,
-      onChunk?: (chunk: string, isFirstChunk: boolean) => void
+      language: AgentLanguage,
+      onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+      sectionTitle?: string
     ) => {
       const result = await summaryActions.generateDocument(
         paragraphId,
         summary,
-        onChunk
+        language,
+        onChunk,
+        sectionTitle
       )
+
+      if (result === undefined) {
+        return result
+      }
 
       await summaryActions.setSyncStatus(paragraphId, 'synced')
       const block = getBlockByParagraphId(paragraphId)
@@ -539,16 +569,22 @@ export const ProjectBlocksProvider: React.FC<{
     async (
       paragraphId: string,
       text: string,
+      summaryLanguage: AgentLanguage,
+      bodyLanguage: AgentLanguage,
       currentSummaryText?: string,
       force?: boolean,
-      onChunk?: (chunk: string, isFirstChunk: boolean) => void
+      onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+      sectionTitle?: string
     ) => {
       await summaryActions.retry(
         paragraphId,
         text,
+        summaryLanguage,
+        bodyLanguage,
         currentSummaryText,
         force,
-        onChunk
+        onChunk,
+        sectionTitle
       )
     },
     [summaryActions]
@@ -631,9 +667,7 @@ export const ProjectBlocksProvider: React.FC<{
   )
 
   const createEmptySummary = useCallback(
-    async (params: {
-      paragraphId: string
-    }) => {
+    async (params: { paragraphId: string }) => {
       await summaryActions.createEmptySummary(params)
     },
     [summaryActions]
@@ -642,6 +676,13 @@ export const ProjectBlocksProvider: React.FC<{
   const setAutomaticSummaryOrigin = useCallback(
     (origin: ComposerHistoryOrigin | null) => {
       automaticSummaryOriginRef.current = origin
+    },
+    []
+  )
+
+  const registerSummaryAgentGenerator = useCallback(
+    (generator: ComposerSummaryAgentGenerator | null) => {
+      summaryAgentGeneratorRef.current = generator
     },
     []
   )
@@ -656,7 +697,11 @@ export const ProjectBlocksProvider: React.FC<{
       options: { origin?: ComposerHistoryOrigin } = {}
     ) => {
       const block = getBlockByParagraphId(paragraphId)
-      if (status === 'summary_stale' && block && !hasBlockSourceContent(block)) {
+      if (
+        status === 'summary_stale' &&
+        block &&
+        !hasBlockSourceContent(block)
+      ) {
         return
       }
 
@@ -682,6 +727,7 @@ export const ProjectBlocksProvider: React.FC<{
         }
         clearBlockPatch(block.id)
       }
+      return savedSummary
     },
     [clearBlockPatch, getBlockByParagraphId, summaryActions, updateBlock]
   )
@@ -719,6 +765,7 @@ export const ProjectBlocksProvider: React.FC<{
       loading: extractionsLoading || summariesLoading,
       error,
       reloadSummaries: refetch,
+      registerSummaryAgentGenerator,
     }),
     [
       document,
@@ -751,6 +798,7 @@ export const ProjectBlocksProvider: React.FC<{
       summariesLoading,
       error,
       refetch,
+      registerSummaryAgentGenerator,
     ]
   )
 
@@ -765,7 +813,9 @@ export function useProjectBlocks() {
   const context = useContext(ProjectBlocksContext)
 
   if (!context) {
-    throw new Error('useProjectBlocks must be used within ProjectBlocksProvider')
+    throw new Error(
+      'useProjectBlocks must be used within ProjectBlocksProvider'
+    )
   }
 
   return context

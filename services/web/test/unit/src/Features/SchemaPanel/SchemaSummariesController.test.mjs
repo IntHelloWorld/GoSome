@@ -46,19 +46,8 @@ describe('SchemaSummariesController', function () {
       },
     }
 
-    ctx.AiSummaryService = {
-      generateSummary: sinon.stub(),
-      generateSummaryStream: sinon.stub(),
-      generateDocument: sinon.stub(),
-      generateDocumentStream: sinon.stub(),
-    }
-
     vi.doMock('../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs', () => ({
       default: ctx.SchemaSummaryHandler,
-    }))
-
-    vi.doMock('../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs', () => ({
-      default: ctx.AiSummaryService,
     }))
 
     ctx.SchemaSummariesController = (await import(MODULE_PATH)).default
@@ -213,119 +202,4 @@ describe('SchemaSummariesController', function () {
     })
   })
 
-  describe('generateSummary', function () {
-    beforeEach(function (ctx) {
-      ctx.req.params = {
-        project_id: new ObjectId().toString(),
-        doc_id: new ObjectId().toString(),
-        paragraph_id: 'para-123',
-      }
-      ctx.req.body = {
-        paragraphText: 'This is a test paragraph for summarization.',
-        sectionTitle: 'Introduction',
-        language: 'en',
-      }
-      ctx.generatedSummary = 'This is a generated summary.'
-    })
-
-    it('should generate a summary using AI and save it', async function (ctx) {
-      ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
-      ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
-
-      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.AiSummaryService.generateSummary).to.have.been.calledWith(
-        ctx.req.body.paragraphText,
-        ctx.req.body.sectionTitle,
-        ctx.req.body.language
-      )
-      expect(ctx.SchemaSummaryHandler.promises.upsertSummary).to.have.been.calledWith(
-        ctx.req.params.project_id,
-        ctx.req.params.doc_id,
-        ctx.req.params.paragraph_id,
-        {
-          summary: ctx.generatedSummary,
-          sectionTitle: ctx.req.body.sectionTitle,
-          language: ctx.req.body.language,
-          from: 0,
-          to: 0,
-          status: 'completed',
-          syncStatus: 'synced',
-        }
-      )
-      expect(ctx.res.json).to.have.been.calledWith({ summary: ctx.mockSummary })
-      expect(ctx.next).to.not.have.been.called
-    })
-
-    it('should use default language when not provided', async function (ctx) {
-      ctx.req.body = {
-        paragraphText: 'Test paragraph',
-        sectionTitle: 'Methods',
-      }
-      ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
-      ctx.SchemaSummaryHandler.promises.upsertSummary.resolves(ctx.mockSummary)
-
-      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.AiSummaryService.generateSummary).to.have.been.calledWith(
-        ctx.req.body.paragraphText,
-        ctx.req.body.sectionTitle,
-        'en'
-      )
-    })
-
-    it('should pass AI errors to next middleware', async function (ctx) {
-      const error = new Error('AI service error')
-      ctx.AiSummaryService.generateSummary.rejects(error)
-
-      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.next).to.have.been.calledWith(error)
-    })
-
-    it('should pass database errors to next middleware', async function (ctx) {
-      const error = new Error('Database error')
-      ctx.AiSummaryService.generateSummary.resolves(ctx.generatedSummary)
-      ctx.SchemaSummaryHandler.promises.upsertSummary.rejects(error)
-
-      await ctx.SchemaSummariesController.generateSummary(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.next).to.have.been.calledWith(error)
-    })
-  })
-
-  describe('generateDocument', function () {
-    beforeEach(function (ctx) {
-      ctx.req.params = {
-        paragraph_id: 'para-123',
-      }
-      ctx.req.body = {
-        summary: 'This is a summary to expand.',
-        sectionTitle: 'Discussion',
-      }
-      ctx.generatedDocument = 'This is the generated document content.'
-    })
-
-    it('should generate document content from summary using AI', async function (ctx) {
-      ctx.AiSummaryService.generateDocument.resolves(ctx.generatedDocument)
-
-      await ctx.SchemaSummariesController.generateDocument(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.AiSummaryService.generateDocument).to.have.been.calledWith(
-        ctx.req.body.summary,
-        ctx.req.body.sectionTitle
-      )
-      expect(ctx.res.json).to.have.been.calledWith({ documentContent: ctx.generatedDocument })
-      expect(ctx.next).to.not.have.been.called
-    })
-
-    it('should pass errors to next middleware', async function (ctx) {
-      const error = new Error('AI generation failed')
-      ctx.AiSummaryService.generateDocument.rejects(error)
-
-      await ctx.SchemaSummariesController.generateDocument(ctx.req, ctx.res, ctx.next)
-
-      expect(ctx.next).to.have.been.calledWith(error)
-    })
-  })
 })

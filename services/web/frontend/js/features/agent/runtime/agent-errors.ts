@@ -53,6 +53,8 @@ const ERROR_TYPE = {
   PATCH_CONTEXT_MISSING: 'patch_context_missing',
   REVIEW_CONFLICT: 'review_conflict',
   ROLLBACK_CONFLICT: 'rollback_conflict',
+  SUMMARY_VERSION_CONFLICT: 'summary_version_conflict',
+  SOURCE_VERSION_CONFLICT: 'source_version_conflict',
   RATE_LIMITED: 'rate_limited',
   SERVER_UNAVAILABLE: 'server_unavailable',
   TARGET_NOT_FOUND: 'target_not_found',
@@ -185,8 +187,8 @@ const STRUCTURED_ERROR_CLASSIFIERS: readonly AgentErrorClassifier[] = [
     }
 
     return {
-      errorType: ERROR_TYPE.REVIEW_CONFLICT,
-      recoverability: ERROR_RECOVERABILITY.FATAL,
+      errorType: ERROR_TYPE.SUMMARY_VERSION_CONFLICT,
+      recoverability: ERROR_RECOVERABILITY.AGENT_FIXABLE,
       message: context.error.data.error || context.message,
       code: context.error.data.code,
       statusCode: context.statusCode,

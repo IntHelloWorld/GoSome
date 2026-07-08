@@ -11,13 +11,18 @@ export type ComposerSummaryStatus =
   | 'error'
   | 'deleting'
 
+export type ComposerSummaryGenerationTarget = 'summary' | 'document'
+
 export interface ComposerSummary {
   text: string
   hasRecord: boolean
   status?: ComposerSummaryStatus
   summaryVersion?: number
   errorTarget?: 'summary' | 'document'
+  generationTarget?: ComposerSummaryGenerationTarget
+  generationId?: string
   streamingText?: string
+  activityText?: string
 }
 
 export interface ComposerSummaryDto {

@@ -16,10 +16,7 @@ import type {
   SectionBlock,
   TableBlock,
 } from '../types/composer'
-import {
-  COMPOSER_BLOCK_TYPE,
-  type ComposerBlock,
-} from '../types/composer'
+import { COMPOSER_BLOCK_TYPE, type ComposerBlock } from '../types/composer'
 import { COMPOSER_ROOT_BLOCK_ID } from './composer-block-ids'
 
 function createEmptySummary(): ComposerSummary {
@@ -124,9 +121,21 @@ function claimSourceBackedBlockId(
   )
 }
 
+type ComposerSummarySource = ComposerSummaryDto &
+  Partial<
+    Pick<
+      ComposerSummary,
+      | 'errorTarget'
+      | 'generationTarget'
+      | 'status'
+      | 'streamingText'
+      | 'activityText'
+    >
+  >
+
 function getInitialSyncStatus(
   paragraph: DocExtraction['paragraphs'][number],
-  summary?: ComposerSummaryDto
+  summary?: ComposerSummarySource
 ) {
   if (!summary) {
     return 'empty' as const
@@ -155,7 +164,9 @@ function getBlockSourceOrderPosition(block: ComposerBlock) {
   return block.from ?? block.sourceLinks[0]?.from ?? Number.MAX_SAFE_INTEGER
 }
 
-function reorderChildrenBySourcePosition(blocks: Record<string, ComposerBlock>) {
+function reorderChildrenBySourcePosition(
+  blocks: Record<string, ComposerBlock>
+) {
   for (const parent of Object.values(blocks)) {
     if (!parent.childIds?.length) {
       continue
@@ -221,7 +232,7 @@ function getIncludedFileParentId(params: {
 export function buildComposerDocument(params: {
   projectId: string
   extractions: DocExtraction[]
-  summaries: ComposerSummaryDto[]
+  summaries: ComposerSummarySource[]
 }): ComposerDocument {
   const { projectId, extractions, summaries } = params
   const importedAt = new Date().toISOString()
@@ -388,14 +399,10 @@ export function buildComposerDocument(params: {
         if (!sourceSectionId) {
           return
         }
-        const sectionId = claimSourceBackedBlockId(
-          blocks,
-          sourceSectionId,
-          {
-            kind: 'section',
-            docId: docExtraction.docId,
-          }
-        )
+        const sectionId = claimSourceBackedBlockId(blocks, sourceSectionId, {
+          kind: 'section',
+          docId: docExtraction.docId,
+        })
 
         while (
           sectionStack.length > 0 &&
@@ -498,14 +505,10 @@ export function buildComposerDocument(params: {
       if (!sourceBlockId) {
         return
       }
-      const blockId = claimSourceBackedBlockId(
-        blocks,
-        sourceBlockId,
-        {
-          kind: 'paragraph',
-          docId: docExtraction.docId,
-        }
-      )
+      const blockId = claimSourceBackedBlockId(blocks, sourceBlockId, {
+        kind: 'paragraph',
+        docId: docExtraction.docId,
+      })
       const baseBlock = {
         id: blockId,
         type: blockType,
@@ -526,6 +529,11 @@ export function buildComposerDocument(params: {
           ? {
               text: summary.summary,
               hasRecord: true,
+              status: summary.status,
+              errorTarget: summary.errorTarget,
+              generationTarget: summary.generationTarget,
+              streamingText: summary.streamingText,
+              activityText: summary.activityText,
               summaryVersion: summary.summaryVersion,
             }
           : createEmptySummary(),

@@ -16,14 +16,30 @@ function isProjectHistoryVersionConflict(error) {
   return error instanceof RequestFailedError && error.response?.status === 409
 }
 
+function isSummaryVersionConflict(error) {
+  return (
+    isProjectHistoryVersionConflict(error) ||
+    error?.code === 'version-conflict' ||
+    error?.statusCode === 409
+  )
+}
+
 function toSummaryVersionConflictError(error) {
   const conflict = new Error(
-    'The summary changed while Agent was preparing this edit. Another user may be editing this project. Please refresh the Agent context and try again.'
+    'The Composer summary context changed while Agent was preparing this edit. Another user may be editing this project. Please refresh the Agent context and try again.'
   )
   conflict.code = 'version-conflict'
   conflict.statusCode = 409
   conflict.cause = error
   return conflict
+}
+
+function isCompletedSyncStatusUpdate(existing, latest, syncStatus) {
+  return (
+    latest &&
+    latest.summary === existing.summary &&
+    latest.syncStatus === syncStatus
+  )
 }
 
 function getParagraphIdsFromLines(lines) {
@@ -175,13 +191,26 @@ async function updateSyncStatus(
   if (!existing) {
     return null
   }
-  return await upsertSummary(projectId, docId, paragraphId, {
-    summary: existing.summary ?? '',
-    syncStatus,
-    userId: options.userId,
-    origin: options.origin,
-    expectedVersion: options.expectedVersion ?? existing.summaryVersion,
-  })
+  try {
+    return await upsertSummary(projectId, docId, paragraphId, {
+      summary: existing.summary ?? '',
+      syncStatus,
+      userId: options.userId,
+      origin: options.origin,
+      expectedVersion: options.expectedVersion ?? existing.summaryVersion,
+    })
+  } catch (error) {
+    if (!isSummaryVersionConflict(error)) {
+      throw error
+    }
+
+    const latest = await getSummary(projectId, docId, paragraphId)
+    if (isCompletedSyncStatusUpdate(existing, latest, syncStatus)) {
+      return latest
+    }
+
+    throw error
+  }
 }
 
 async function deleteAllSummariesForProject(projectId, options = {}) {

@@ -4,6 +4,7 @@ import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import type {
   AgentChatMessage,
   AgentCompileResult,
+  AgentPatchConflictPrompt,
   AgentToolActivity,
   AgentVisualAttachment,
 } from '../types/agent'
@@ -233,22 +234,90 @@ function AgentCompileCard({ result }: { result: AgentCompileResult }) {
   )
 }
 
+function getPatchConflictStatusText(conflict: AgentPatchConflictPrompt) {
+  if (conflict.status === 'retrying') {
+    return 'Continuing with the latest context'
+  }
+
+  if (conflict.status === 'cancelled') {
+    return 'Agent run cancelled'
+  }
+
+  return 'The target source or Composer context changed before this edit could finish'
+}
+
+function AgentPatchConflictCard({
+  conflict,
+  onDecision,
+}: {
+  conflict: AgentPatchConflictPrompt
+  onDecision?: (decision: 'continue' | 'cancel') => void
+}) {
+  const pending = conflict.status === 'pending'
+
+  return (
+    <div className="agent-patch-conflict-card">
+      <span className="agent-patch-conflict-card__icon" aria-hidden="true">
+        !
+      </span>
+      <div className="agent-patch-conflict-card__content">
+        <div className="agent-patch-conflict-card__title">
+          Context changed
+        </div>
+        <div className="agent-patch-conflict-card__message">
+          {getPatchConflictStatusText(conflict)}
+        </div>
+        <div className="agent-patch-conflict-card__path">{conflict.path}</div>
+      </div>
+      {pending && onDecision && (
+        <div className="agent-patch-conflict-card__actions">
+          <button
+            type="button"
+            className="agent-patch-conflict-card__button agent-patch-conflict-card__button--continue"
+            onClick={() => onDecision('continue')}
+          >
+            <MaterialIcon type="refresh" />
+            <span>Retry</span>
+          </button>
+          <button
+            type="button"
+            className="agent-patch-conflict-card__button"
+            onClick={() => onDecision('cancel')}
+          >
+            <MaterialIcon type="close" />
+            <span>Cancel</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function AgentStatusMessage({
   message,
   onReviewOperation,
+  onPatchConflictDecision,
 }: {
   message: AgentChatMessage
   onReviewOperation?: (
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
   ) => boolean | Promise<boolean>
+  onPatchConflictDecision?: (decision: 'continue' | 'cancel') => void
 }) {
   const hasActivities = Boolean(message.toolActivities?.length)
   const hasOperations = Boolean(message.operations?.length)
   const hasCompileResult = Boolean(message.compileResult)
-  const statusText = message.content || ''
+  const hasPatchConflict = Boolean(message.patchConflict)
+  const statusText = hasPatchConflict ? '' : message.content || ''
 
-  if (!statusText && !hasActivities && !hasOperations && !hasCompileResult) {
+  if (
+    !statusText &&
+    !hasActivities &&
+    !hasOperations &&
+    !hasCompileResult &&
+    !hasPatchConflict
+  ) {
     return null
   }
 
@@ -264,6 +333,12 @@ function AgentStatusMessage({
       )}
       {message.compileResult && (
         <AgentCompileCard result={message.compileResult} />
+      )}
+      {message.patchConflict && (
+        <AgentPatchConflictCard
+          conflict={message.patchConflict}
+          onDecision={onPatchConflictDecision}
+        />
       )}
       {hasOperations && (
         <div className="agent-status-run__operations">
@@ -295,6 +370,7 @@ function AgentThinkingMessage() {
 export function AgentMessage({
   message,
   onReviewOperation,
+  onPatchConflictDecision,
   copyContent,
   onEdit,
   onOpenAttachmentPreview,
@@ -304,6 +380,7 @@ export function AgentMessage({
     operationId: string,
     reviewDecision: 'approved' | 'rejected'
   ) => boolean | Promise<boolean>
+  onPatchConflictDecision?: (decision: 'continue' | 'cancel') => void
   copyContent?: string
   onEdit?: () => void
   onOpenAttachmentPreview?: (attachment: AgentVisualAttachment) => void
@@ -343,6 +420,7 @@ export function AgentMessage({
           <AgentStatusMessage
             message={message}
             onReviewOperation={onReviewOperation}
+            onPatchConflictDecision={onPatchConflictDecision}
           />
         </div>
       )}

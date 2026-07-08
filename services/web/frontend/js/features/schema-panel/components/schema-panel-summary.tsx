@@ -1,9 +1,18 @@
-import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react'
+import React, {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ExtractedParagraph } from '@/features/block-structure'
 import classnames from 'classnames'
 import { getParagraphIcon } from '../utils/paragraph-icon'
-import { calculateParagraphNumbering, formatParagraphNumber } from '../utils/paragraph-numbering'
+import {
+  calculateParagraphNumbering,
+  formatParagraphNumber,
+} from '../utils/paragraph-numbering'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
@@ -13,6 +22,7 @@ import OLButton from '@/shared/components/ol/ol-button'
 import type { SummaryView } from '../utils/project-block-views'
 import { useFigurePreviewOpener } from '../hooks/use-figure-preview-opener'
 import { mergeSummaryDraftWithLatest } from '../utils/summary-ot-merge'
+import { useAgentSettings } from '@/features/agent/hooks/use-agent-settings'
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -50,6 +60,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     saveParagraphSummary,
     setParagraphSyncStatus,
   } = useProjectBlocks()
+  const { summaryLanguage, bodyLanguage } = useAgentSettings()
   const { t } = useTranslation()
   const { showGenericConfirmModal } = useModalsContext()
   const openFigurePreview = useFigurePreviewOpener()
@@ -66,24 +77,32 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   const paragraphIcon = getParagraphIcon(paragraph)
 
-  const numberingMap = allParagraphs ? calculateParagraphNumbering(allParagraphs) : new Map()
+  const numberingMap = allParagraphs
+    ? calculateParagraphNumbering(allParagraphs)
+    : new Map()
   const numbering = numberingMap.get(paragraph.id)
   const paragraphNumber = numbering ? formatParagraphNumber(numbering) : ''
 
-  const isStreaming = summary?.status === 'generating' && typeof summary.streamingText === 'string'
+  const isGenerating = summary?.status === 'generating'
+  const isStreaming =
+    isGenerating &&
+    (typeof summary?.streamingText === 'string' ||
+      typeof summary?.activityText === 'string')
+  const streamingDisplayText = summary?.streamingText ?? currentText
   const hasParagraphText = paragraph.text.trim().length > 0
-  const showEmptyState = !isStreaming && (!summary || (
-    summary.syncStatus === 'empty' &&
-    !summary.summary?.trim() &&
-    summary.status !== 'error'
-  ))
+  const showEmptyState =
+    !isStreaming &&
+    (!summary ||
+      (summary.syncStatus === 'empty' &&
+        !summary.summary?.trim() &&
+        summary.status !== 'error'))
 
   // 流式输出时自动滚动到底部
   useEffect(() => {
     if (isStreaming && streamingRef.current) {
       streamingRef.current.scrollTop = streamingRef.current.scrollHeight
     }
-  }, [isStreaming, summary?.streamingText])
+  }, [isStreaming, summary?.activityText, summary?.streamingText])
 
   useEffect(() => {
     setIsContentExpanded(false)
@@ -104,88 +123,106 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [])
 
-  const saveSummaryContent = useCallback(async (
-    content: string,
-    options: { allowDeleteEmpty?: boolean } = {}
-  ) => {
-    if (!isEditable) return
+  const saveSummaryContent = useCallback(
+    async (content: string, options: { allowDeleteEmpty?: boolean } = {}) => {
+      if (!isEditable) return
 
-    const draftContent = content.trim()
-    const currentSummary = getSummaryByParagraphId(paragraph.id) || summary
-    const currentContent = (currentSummary?.summary ?? '').trim()
-    const latestPersistedContent =
-      currentSummary ? currentContent : latestPersistedContentRef.current
-    const localEditBaseContent = localEditBaseContentRef.current
-    const hasLocalEditBase = localEditBaseContent !== null
-    const newContent =
-      hasLocalEditBase && localEditBaseContent !== latestPersistedContent
-        ? mergeSummaryDraftWithLatest(
-            localEditBaseContent,
-            draftContent,
-            latestPersistedContent
-          )
-        : draftContent
-    const baseSummary = latestPersistedContent
+      const draftContent = content.trim()
+      const currentSummary = getSummaryByParagraphId(paragraph.id) || summary
+      const currentContent = (currentSummary?.summary ?? '').trim()
+      const latestPersistedContent = currentSummary
+        ? currentContent
+        : latestPersistedContentRef.current
+      const localEditBaseContent = localEditBaseContentRef.current
+      const hasLocalEditBase = localEditBaseContent !== null
+      const newContent =
+        hasLocalEditBase && localEditBaseContent !== latestPersistedContent
+          ? mergeSummaryDraftWithLatest(
+              localEditBaseContent,
+              draftContent,
+              latestPersistedContent
+            )
+          : draftContent
+      const baseSummary = latestPersistedContent
 
-    if (newContent === latestPersistedContent) {
-      localEditBaseContentRef.current = null
-      setSummaryText(latestPersistedContent)
-      setCurrentText(latestPersistedContent)
-      return
-    }
-
-    if (newContent === '') {
-      if (!options.allowDeleteEmpty) {
+      if (newContent === latestPersistedContent) {
+        localEditBaseContentRef.current = null
+        setSummaryText(latestPersistedContent)
+        setCurrentText(latestPersistedContent)
         return
       }
 
-      const shouldKeepEmptySummary =
-        !!currentSummary &&
-        currentSummary.syncStatus === 'empty' &&
-        !currentSummary.summary?.trim()
-
-      if (!shouldKeepEmptySummary && currentSummary) {
-        try {
-          await deleteSummary(paragraph.id)
-        } catch (error) {
-          console.error('[SchemaPanel] Failed to delete summary:', error)
+      if (newContent === '') {
+        if (!options.allowDeleteEmpty) {
           return
         }
+
+        const shouldKeepEmptySummary =
+          !!currentSummary &&
+          currentSummary.syncStatus === 'empty' &&
+          !currentSummary.summary?.trim()
+
+        if (!shouldKeepEmptySummary && currentSummary) {
+          try {
+            await deleteSummary(paragraph.id)
+          } catch (error) {
+            console.error('[SchemaPanel] Failed to delete summary:', error)
+            return
+          }
+        }
+        latestPersistedContentRef.current = ''
+        localEditBaseContentRef.current = null
+        return
       }
-      latestPersistedContentRef.current = ''
-      localEditBaseContentRef.current = null
-      return
-    }
 
-    const block = getBlockByParagraphId(paragraph.id)
-    if (!block) {
-      return
-    }
+      const block = getBlockByParagraphId(paragraph.id)
+      if (!block) {
+        return
+      }
 
-    try {
-      await saveParagraphSummary(block.id, newContent, { baseSummary })
-      latestPersistedContentRef.current = newContent
-      localEditBaseContentRef.current = null
-      setSummaryText(newContent)
-      setCurrentText(newContent)
-    } catch (error) {
-      console.error('[SchemaPanel] Failed to save summary:', error)
-    }
-  }, [
-    deleteSummary,
-    getBlockByParagraphId,
-    getSummaryByParagraphId,
-    isEditable,
-    paragraph.id,
-    saveParagraphSummary,
-    summary,
-  ])
+      try {
+        await saveParagraphSummary(block.id, newContent, { baseSummary })
+        latestPersistedContentRef.current = newContent
+        localEditBaseContentRef.current = null
+        setSummaryText(newContent)
+        setCurrentText(newContent)
+      } catch (error) {
+        console.error('[SchemaPanel] Failed to save summary:', error)
+      }
+    },
+    [
+      deleteSummary,
+      getBlockByParagraphId,
+      getSummaryByParagraphId,
+      isEditable,
+      paragraph.id,
+      saveParagraphSummary,
+      summary,
+    ]
+  )
 
   const handleStatusIconClick = useCallback(() => {
     if (canRetry) {
-      retrySummary(paragraph.id, paragraph.text)
+      retrySummary(
+        paragraph.id,
+        paragraph.text,
+        summaryLanguage,
+        bodyLanguage,
+        undefined,
+        undefined,
+        undefined,
+        paragraph.sectionTitle
+      )
     }
-  }, [canRetry, retrySummary, paragraph.id, paragraph.text])
+  }, [
+    bodyLanguage,
+    canRetry,
+    retrySummary,
+    paragraph.id,
+    paragraph.sectionTitle,
+    paragraph.text,
+    summaryLanguage,
+  ])
 
   const handleFigurePreview = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -212,14 +249,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
   }, [])
 
-  const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value
-    markLocalSummaryEdit(newValue)
-    setSummaryText(newValue)
-    if (contentRef.current) {
-      contentRef.current.innerText = newValue
-    }
-  }, [markLocalSummaryEdit])
+  const handleTextareaChange = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      const newValue = e.target.value
+      markLocalSummaryEdit(newValue)
+      setSummaryText(newValue)
+      if (contentRef.current) {
+        contentRef.current.innerText = newValue
+      }
+    },
+    [markLocalSummaryEdit]
+  )
 
   const resetContentScrollToTop = useCallback(() => {
     if (editableRef.current) {
@@ -381,6 +421,23 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     )
   }
 
+  const renderActivityText = () => {
+    if (!isGenerating || !summary?.activityText) {
+      return null
+    }
+
+    return (
+      <div className="schema-panel-summary__activity">
+        <span className="schema-panel-summary__activity-icon">
+          <span className="material-symbols">progress_activity</span>
+        </span>
+        <span className="schema-panel-summary__activity-text">
+          {summary.activityText}
+        </span>
+      </div>
+    )
+  }
+
   const renderHeader = () => (
     <>
       <div className="schema-panel-summary__meta">
@@ -388,12 +445,17 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           <MaterialIcon type={paragraphIcon} />
         </span>
         {paragraph.sectionTitle && (
-          <span className="schema-panel-summary__section-title" title={paragraph.sectionTitle}>
+          <span
+            className="schema-panel-summary__section-title"
+            title={paragraph.sectionTitle}
+          >
             {paragraph.sectionTitle}
           </span>
         )}
         {paragraphNumber && (
-          <span className="schema-panel-summary__number">{paragraphNumber}</span>
+          <span className="schema-panel-summary__number">
+            {paragraphNumber}
+          </span>
         )}
       </div>
       <div className="schema-panel-summary__actions">
@@ -411,14 +473,24 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
         <SchemaPanelStatusIcon
           status={displayStatus}
           size={14}
-          className={canRetry ? 'schema-panel-summary__status-icon--clickable' : undefined}
+          className={
+            canRetry
+              ? 'schema-panel-summary__status-icon--clickable'
+              : undefined
+          }
           onClick={handleStatusIconClick}
-          onStatusChange={(newStatus) => void setParagraphSyncStatus(paragraph.id, newStatus)}
-          canChangeStatus={!!summary && !!summary.summary?.trim() && displayStatus !== 'generating' && displayStatus !== 'error' && syncStatus !== 'empty'}
+          onStatusChange={newStatus =>
+            void setParagraphSyncStatus(paragraph.id, newStatus)
+          }
+          canChangeStatus={
+            !!summary &&
+            !!summary.summary?.trim() &&
+            displayStatus !== 'generating' &&
+            displayStatus !== 'error' &&
+            syncStatus !== 'empty'
+          }
           allowedStatuses={
-            hasParagraphText
-              ? undefined
-              : ['synced', 'source_stale']
+            hasParagraphText ? undefined : ['synced', 'source_stale']
           }
         />
         {paragraph.containsSectionCommand && (
@@ -456,9 +528,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   if (isLoading) {
     return (
       <div className="schema-panel-summary">
-        <div className="schema-panel-summary__header">
-          {renderHeader()}
-        </div>
+        <div className="schema-panel-summary__header">{renderHeader()}</div>
         <div className="schema-panel-summary__skeleton">
           <div className="schema-panel-summary__skeleton__line" />
           <div className="schema-panel-summary__skeleton__line" />
@@ -482,22 +552,23 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   if (showEmptyState) {
     return (
       <div className="schema-panel-summary">
-        <div className="schema-panel-summary__header">
-          {renderHeader()}
-        </div>
+        <div className="schema-panel-summary__header">{renderHeader()}</div>
         <textarea
           ref={editableRef}
           className={classnames(
             'schema-panel-summary__empty-state-textarea',
             'schema-panel-summary__content--collapsible',
             {
-              'schema-panel-summary__empty-state-textarea--readonly': !isEditable,
+              'schema-panel-summary__empty-state-textarea--readonly':
+                !isEditable,
               'schema-panel-summary__content--collapsed': !isContentExpanded,
             }
           )}
-          placeholder={isEditable ? t('schema_panel_edit_placeholder') : undefined}
+          placeholder={
+            isEditable ? t('schema_panel_edit_placeholder') : undefined
+          }
           value={isEditable ? summaryText : environmentCaption}
-          onChange={(e) => {
+          onChange={e => {
             if (!isEditable) return
             handleTextareaChange(e)
             setCurrentText(e.target.value)
@@ -532,9 +603,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   if (summary.errorTarget) {
     return (
       <div className="schema-panel-summary">
-        <div className="schema-panel-summary__header">
-          {renderHeader()}
-        </div>
+        <div className="schema-panel-summary__header">{renderHeader()}</div>
         {isEditable ? (
           <textarea
             ref={editableRef}
@@ -596,9 +665,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   if (isStreaming) {
     return (
       <div className="schema-panel-summary">
-        <div className="schema-panel-summary__header">
-          {renderHeader()}
-        </div>
+        <div className="schema-panel-summary__header">{renderHeader()}</div>
         <div
           className={classnames(
             'schema-panel-summary__content',
@@ -610,15 +677,16 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           )}
           ref={streamingRef}
         >
-          {isEditable ? summary.streamingText || '' : environmentCaption}
+          {isEditable ? streamingDisplayText : environmentCaption}
         </div>
         {renderExpandToggle()}
+        {renderActivityText()}
         {paragraph.type === 'paragraph' && (
           <div className="schema-panel-summary__empty-state-actions">
             <SchemaPanelAiButtons
               paragraphId={paragraph.id}
               paragraphText={paragraph.text}
-              summary={summary.streamingText || ''}
+              summary={currentText}
               disabled={true}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
@@ -632,9 +700,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   return (
     <div className="schema-panel-summary">
-      <div className="schema-panel-summary__header">
-        {renderHeader()}
-      </div>
+      <div className="schema-panel-summary__header">{renderHeader()}</div>
       {isEditable ? (
         <textarea
           ref={editableRef}

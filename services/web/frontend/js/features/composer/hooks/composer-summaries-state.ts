@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { FetchError } from '@/infrastructure/fetch-json'
 import type {
   ComposerSummaryDto,
+  ComposerSummaryGenerationTarget,
   ComposerSummaryStatus,
   ComposerSummarySyncStatus,
 } from '../types/composer-summary'
@@ -9,7 +10,10 @@ import type {
 export interface ComposerSummaryDtoInternal extends ComposerSummaryDto {
   status?: ComposerSummaryStatus
   errorTarget?: 'summary' | 'document'
+  generationTarget?: ComposerSummaryGenerationTarget
+  generationId?: string
   streamingText?: string
+  activityText?: string
   _prevSyncStatus?: ComposerSummarySyncStatus
 }
 
@@ -41,7 +45,7 @@ export function updateSummaryEntry(
     summaries: {
       ...state.summaries,
       [summaryId]: updater(summary),
-    }
+    },
   }
 }
 
@@ -64,7 +68,7 @@ export function setAbortController(
     abortControllers: {
       ...state.abortControllers,
       [summaryId]: controller,
-    }
+    },
   }
 }
 
@@ -77,11 +81,11 @@ export function clearAbortController(
   return { ...state, abortControllers }
 }
 
-export function getPreviousSyncStatus(
+export function getRestoredSyncStatus(
   summary: ComposerSummaryDtoInternal | undefined,
   fallback: ComposerSummarySyncStatus
 ) {
-  return summary?._prevSyncStatus ?? fallback
+  return summary?._prevSyncStatus ?? summary?.syncStatus ?? fallback
 }
 
 export function createFallbackSummary(params: {

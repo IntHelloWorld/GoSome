@@ -177,3 +177,16 @@ export function loadAgentSkill(name: string): AgentSkill {
     instructions: skill.instructions,
   }
 }
+
+export function getBundledAgentSkill(name: string): AgentSkill {
+  const skill = skills.find(item => item.name === name)
+  if (!skill) {
+    throw new Error(`Unknown Agent skill: ${name}`)
+  }
+
+  return {
+    name: skill.name,
+    description: skill.description,
+    instructions: skill.instructions,
+  }
+}

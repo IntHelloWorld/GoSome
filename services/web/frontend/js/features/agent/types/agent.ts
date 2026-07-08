@@ -9,6 +9,7 @@ export type AgentRunStatus =
   | 'running'
   | 'cancelling'
   | 'waiting_confirmation'
+  | 'waiting_patch_conflict'
   | 'applying'
   | 'completed'
   | 'error'
@@ -101,6 +102,12 @@ export interface AgentCompileResult {
   }
 }
 
+export interface AgentPatchConflictPrompt {
+  id: string
+  path: string
+  status: 'pending' | 'retrying' | 'cancelled'
+}
+
 export type AgentOperationResource =
   | { kind: 'doc'; id: string; access: 'read' | 'write' }
   | { kind: 'file-tree'; access: 'read' | 'write' }
@@ -122,7 +129,14 @@ export interface AgentOperationBase {
     content: string
     lineNumber?: number
   }>
-  status?: 'proposed' | 'applying' | 'applied' | 'skipped' | 'conflict' | 'error'
+  status?:
+    | 'proposed'
+    | 'applying'
+    | 'applied'
+    | 'skipped'
+    | 'conflict'
+    | 'cancelled'
+    | 'error'
   error?: string
   rollback?: AgentRollbackOperation
 }
@@ -150,6 +164,7 @@ export type AgentOperation =
       blockId: string
       summary: string
       syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
+      expectedVersion?: number
     })
   | (AgentOperationBase & {
       type: 'insert-composer-block'
@@ -200,6 +215,7 @@ export interface AgentChatMessage {
   toolActivities?: AgentToolActivity[]
   operations?: AgentOperation[]
   compileResult?: AgentCompileResult
+  patchConflict?: AgentPatchConflictPrompt
   createdAt: string
 }
 

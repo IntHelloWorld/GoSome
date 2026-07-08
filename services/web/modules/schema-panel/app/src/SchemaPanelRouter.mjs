@@ -94,19 +94,5 @@ export default {
       AuthorizationMiddleware.ensureUserCanWriteProjectContent,
       SchemaSummariesController.updateSyncStatus
     )
-
-    // Generate summary stream for a paragraph
-    webRouter.post(
-      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate-stream',
-      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      SchemaSummariesController.generateSummaryStream
-    )
-
-    // Generate document stream from summary
-    webRouter.post(
-      '/project/:project_id/docs/:doc_id/summaries/:paragraph_id/generate-doc-stream',
-      AuthorizationMiddleware.ensureUserCanWriteProjectContent,
-      SchemaSummariesController.generateDocumentStream
-    )
   },
 }

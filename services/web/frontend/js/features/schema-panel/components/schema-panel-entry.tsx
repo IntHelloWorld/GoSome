@@ -48,6 +48,12 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   }
 
   const handleInsertText = (text: string) => {
+    const currentText = view.state.doc.sliceString(paragraph.from, paragraph.to)
+    if (currentText !== paragraph.text) {
+      throw new Error(
+        'The target paragraph changed before generated text could be inserted.'
+      )
+    }
     view.dispatch({
       annotations: composerGeneratedSourceAnnotation.of(true),
       changes: {
@@ -60,6 +66,15 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
 
   const handleInsertChunk = (chunk: string, isFirstChunk: boolean) => {
     if (isFirstChunk) {
+      const currentText = view.state.doc.sliceString(
+        paragraph.from,
+        paragraph.to
+      )
+      if (currentText !== paragraph.text) {
+        throw new Error(
+          'The target paragraph changed before generated text could be inserted.'
+        )
+      }
       view.dispatch({
         annotations: composerGeneratedSourceAnnotation.of(true),
         changes: {

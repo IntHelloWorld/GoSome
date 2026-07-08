@@ -29,6 +29,7 @@ import DarkModePdfSetting from '../components/settings/appearance-settings/dark-
 import { useProjectSettingsContext } from '@/features/editor-left-menu/context/project-settings-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import ProjectNotificationsSetting from '../components/settings/editor-settings/project-notifications-setting'
+import AgentSettings from '../components/settings/agent-settings/agent-settings'
 
 const [referenceSearchSettingModule] = importOverleafModules(
   'referenceSearchSetting'
@@ -232,6 +233,23 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
                 key: 'newEditor',
                 component: <NewEditorSetting />,
                 hidden: noNewEditorOptOut,
+              },
+            ],
+          },
+        ],
+      },
+
+      {
+        key: 'agent',
+        title: 'Agent',
+        icon: 'smart_toy' as const,
+        sections: [
+          {
+            key: 'general',
+            settings: [
+              {
+                key: 'agentSettings',
+                component: <AgentSettings />,
               },
             ],
           },

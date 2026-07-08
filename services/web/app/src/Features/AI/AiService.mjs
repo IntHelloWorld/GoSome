@@ -2,8 +2,12 @@ import OpenAI from 'openai'
 import Settings from '@overleaf/settings'
 import logger from '@overleaf/logger'
 
+const AI_REQUEST_MODEL_NAMES = {
+  'gpt-5.4': 'gpt-5.4',
+  'gpt-5.5': 'gpt-5.5',
+}
 export const DEFAULT_AI_MODEL = 'gpt-5.4'
-export const ALLOWED_AI_MODELS = ['gpt-5.4', 'gpt-5.5']
+export const ALLOWED_AI_MODELS = Object.keys(AI_REQUEST_MODEL_NAMES)
 const RESPONSES_STREAM_CONNECT_TIMEOUT_MS = 20_000
 
 export function getAiApiKey() {
@@ -12,6 +16,11 @@ export function getAiApiKey() {
 
 export function getAiModelName(customConfig) {
   return customConfig?.model || DEFAULT_AI_MODEL
+}
+
+export function getAiRequestModelName(customConfig) {
+  const model = getAiModelName(customConfig)
+  return AI_REQUEST_MODEL_NAMES[model]
 }
 
 export function createAiClient() {
@@ -173,10 +182,23 @@ function createResponsesConnectSignal(parentSignal) {
   return {
     signal: controller.signal,
     getTimeoutError: () => timeoutError,
+    clearConnectTimeout: () => {
+      clearTimeout(timeout)
+    },
     dispose: () => {
       clearTimeout(timeout)
       parentSignal?.removeEventListener('abort', abortFromParent)
     },
+  }
+}
+
+async function* disposeAfterStream(stream, dispose) {
+  try {
+    for await (const event of stream) {
+      yield event
+    }
+  } finally {
+    dispose()
   }
 }
 
@@ -192,7 +214,7 @@ export async function streamAiText({
   assertAiConfigured(aiConfig)
   const client = createAiClient()
   const request = {
-    model: getAiModelName(aiConfig),
+    model: getAiRequestModelName(aiConfig),
     input: messages ?? prompt,
     instructions,
     stream: true,
@@ -214,6 +236,7 @@ export async function streamAiText({
     const stream = await client.responses.create(request, {
       signal: connectSignal.signal,
     })
+    connectSignal.clearConnectTimeout()
     logger.info(
       {
         model: request.model,
@@ -222,7 +245,7 @@ export async function streamAiText({
       },
       'AI responses.create stream request returned'
     )
-    return stream
+    return disposeAfterStream(stream, connectSignal.dispose)
   } catch (error) {
     const timeoutError = connectSignal.getTimeoutError()
     const loggedError = timeoutError ?? error
@@ -235,16 +258,15 @@ export async function streamAiText({
       },
       'AI responses.create stream request failed'
     )
-    throw loggedError
-  } finally {
     connectSignal.dispose()
+    throw loggedError
   }
 }
 
 export async function testAiModel({ aiConfig, abortSignal }) {
   assertAiConfigured(aiConfig)
   const client = createAiClient()
-  const model = getAiModelName(aiConfig)
+  const model = getAiRequestModelName(aiConfig)
   const request = {
     model,
     input: 'Hi',
@@ -306,6 +328,7 @@ export default {
   assertAiConfigured,
   createAiClient,
   getAiModelName,
+  getAiRequestModelName,
   streamAiText,
   testAiModel,
 }

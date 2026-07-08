@@ -8,7 +8,12 @@ import type {
   SourceDocumentAccessContext,
 } from './types'
 import type { AgentOperationOrigin } from '../../types/agent'
-import { ERROR_TYPE, fatalAgentError, retryableAgentError } from '../agent-errors'
+import {
+  agentFixableError,
+  ERROR_TYPE,
+  fatalAgentError,
+  retryableAgentError,
+} from '../agent-errors'
 
 async function awaitSavedOpenDocumentOps(
   context: SourceDocumentAccessContext,
@@ -115,9 +120,9 @@ export async function ensureSourceDocumentAccess(
         )
       }
       if (latestVersion !== version) {
-        throw fatalAgentError(
-          ERROR_TYPE.REVIEW_CONFLICT,
-          'The source document changed while Agent was preparing this edit. Another user may be editing this project. Please refresh the Agent context and try again.'
+        throw agentFixableError(
+          ERROR_TYPE.SOURCE_VERSION_CONFLICT,
+          'The source document changed while Agent was preparing this edit. Read the latest source before retrying.'
         )
       }
       dispatchFullTextReplacement(document, nextText, options)

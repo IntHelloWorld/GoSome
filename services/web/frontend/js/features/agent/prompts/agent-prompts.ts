@@ -1,4 +1,5 @@
 import type { AgentContext, AgentMode } from '../types/agent'
+import type { AgentSettings } from '../settings/agent-settings'
 import { COMPOSER_BLOCK_TYPE } from '@/features/composer/types/composer'
 import {
   AGENT_BASE_PROMPT,
@@ -7,11 +8,30 @@ import {
   AGENT_SKILL_PROMPT,
 } from './agent-prompt-constants'
 import {
+  getBundledAgentSkill,
   getAvailableAgentSkills,
   getDefaultAgentSkills,
 } from '../skills/skill-registry'
 
 type AgentBlock = AgentContext['composerOutline'][number]
+type AgentPromptSettings = Pick<
+  AgentSettings,
+  'summaryLanguage' | 'bodyLanguage'
+>
+
+interface AgentSystemPromptOptions {
+  taskInstructions?: string
+  forceLoadedSkillNames?: string[]
+}
+
+const LANGUAGE_LABELS: Record<
+  AgentPromptSettings[keyof AgentPromptSettings],
+  string
+> = {
+  zh: 'Chinese',
+  en: 'English',
+}
+
 function escapeXml(value: string) {
   return value
     .replace(/&/g, '&amp;')
@@ -98,8 +118,7 @@ function buildComposerSkeletonXml(context: AgentContext) {
   const rootBlocks =
     context.composerOutline.filter(
       block =>
-        block.type === COMPOSER_BLOCK_TYPE.ROOT ||
-        !childIds.has(block.blockId)
+        block.type === COMPOSER_BLOCK_TYPE.ROOT || !childIds.has(block.blockId)
     ) || []
   const visited = new Set<string>()
   const lines = [
@@ -195,11 +214,43 @@ function buildDefaultSkillsPrompt(mode: AgentMode) {
   return lines.join('\n')
 }
 
-export function buildAgentSystemPrompt(context: AgentContext, mode: AgentMode) {
+function buildForcedSkillsPrompt(skillNames: string[] = []) {
+  if (!skillNames.length) {
+    return ''
+  }
+
+  const lines = ['Task-loaded skills:']
+  for (const name of skillNames) {
+    const skill = getBundledAgentSkill(name)
+    lines.push(
+      `## ${skill.name}`,
+      `Description: ${skill.description}`,
+      skill.instructions
+    )
+  }
+
+  return lines.join('\n')
+}
+
+function buildLanguagePreferencePrompt(settings: AgentPromptSettings) {
+  return `Default language preferences:
+- Composer summaries created or rewritten through editSummary should use ${LANGUAGE_LABELS[settings.summaryLanguage]} unless the user explicitly asks for another language.
+- Manuscript body prose written into LaTeX source should use ${LANGUAGE_LABELS[settings.bodyLanguage]} unless the user explicitly asks for another language.`
+}
+
+export function buildAgentSystemPrompt(
+  context: AgentContext,
+  mode: AgentMode,
+  settings: AgentPromptSettings,
+  options: AgentSystemPromptOptions = {}
+) {
   return [
     AGENT_BASE_PROMPT,
     AGENT_MODE_PROMPTS[mode],
+    buildLanguagePreferencePrompt(settings),
     buildDefaultSkillsPrompt(mode),
+    buildForcedSkillsPrompt(options.forceLoadedSkillNames),
+    options.taskInstructions,
     AGENT_SKILL_PROMPT,
     'Available skills:',
     buildAvailableSkillsXml(),

@@ -11,7 +11,13 @@ import { requestSchemaPanelView } from '@/features/schema-panel/utils/schema-pan
 import type { AgentOperation } from '../types/agent'
 import type { Doc } from '../../../../../types/doc'
 
-type DiffDecision = 'pending' | 'approved' | 'rejected'
+type DiffDecision =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'conflict'
+  | 'cancelled'
+type ReviewAction = 'approved' | 'rejected'
 type DiffTargetType = 'latex' | 'summary' | 'composer'
 type DiffLineKind = 'context' | 'added' | 'removed'
 type TargetDoc =
@@ -164,6 +170,25 @@ function normalizeDiffTargetPath(path: string) {
   return path.replace(/^\/+/, '')
 }
 
+function getOperationReviewDecision(
+  operation: AgentOperation,
+  localDecision: DiffDecision
+): DiffDecision {
+  if (operation.status === 'conflict') {
+    return 'conflict'
+  }
+
+  if (operation.status === 'cancelled') {
+    return 'cancelled'
+  }
+
+  if (operation.reviewDecision && operation.reviewDecision !== 'pending') {
+    return operation.reviewDecision
+  }
+
+  return localDecision
+}
+
 function getJumpLine(lines: DiffLine[]) {
   return lines.find(line => typeof line.lineNumber === 'number')?.lineNumber ?? 1
 }
@@ -230,10 +255,7 @@ export function AgentDiffCard({
       ? { kind: 'doc' as const, doc: result.entity }
       : null
   }, [extractions, fileTreeData, operation, target.absolutePath, target.type])
-  const decision =
-    operation.reviewDecision && operation.reviewDecision !== 'pending'
-      ? operation.reviewDecision
-      : localDecision
+  const decision = getOperationReviewDecision(operation, localDecision)
 
   const handleOpenTarget = useCallback(async () => {
     if (!targetDoc) {
@@ -266,15 +288,15 @@ export function AgentDiffCard({
     targetDoc,
   ])
 
-  const handleDecision = async (nextDecision: DiffDecision) => {
-    if (nextDecision === 'pending' || reviewing) {
+  const handleDecision = async (nextDecision: ReviewAction) => {
+    if (!onReviewDecision || reviewing) {
       return
     }
 
     setReviewing(true)
     let reviewed = false
     try {
-      reviewed = (await onReviewDecision?.(operation.id, nextDecision)) ?? true
+      reviewed = await onReviewDecision(operation.id, nextDecision)
     } finally {
       setReviewing(false)
     }
@@ -308,6 +330,8 @@ export function AgentDiffCard({
       className={classnames('agent-diff-card', {
         'agent-diff-card--approved': decision === 'approved',
         'agent-diff-card--rejected': decision === 'rejected',
+        'agent-diff-card--conflict': decision === 'conflict',
+        'agent-diff-card--cancelled': decision === 'cancelled',
       })}
     >
       <div className="agent-diff-card__header">
@@ -329,7 +353,7 @@ export function AgentDiffCard({
         </span>
 
         <span className="agent-diff-card__header-actions">
-          {decision === 'pending' && (
+          {decision === 'pending' && onReviewDecision && (
             <>
               <span className="agent-diff-card__reject-action">
                 {showRejectHint && (
@@ -372,6 +396,16 @@ export function AgentDiffCard({
           {decision === 'rejected' && (
             <span className="agent-diff-card__review-label agent-diff-card__review-label--rejected">
               Rejected
+            </span>
+          )}
+          {decision === 'conflict' && (
+            <span className="agent-diff-card__review-label agent-diff-card__review-label--conflict">
+              Conflict
+            </span>
+          )}
+          {decision === 'cancelled' && (
+            <span className="agent-diff-card__review-label agent-diff-card__review-label--cancelled">
+              Cancelled
             </span>
           )}
           <button

@@ -1,4 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  type MutableRefObject,
+} from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { FetchError } from '@/infrastructure/fetch-json'
 import type {
@@ -11,6 +17,7 @@ import {
   type ComposerSummariesState,
 } from './composer-summaries-state'
 import { useComposerSummaryGeneration } from './use-composer-summary-generation'
+import type { ComposerSummaryAgentGenerator } from './use-composer-summary-generation'
 import { useComposerSummaryMutations } from './use-composer-summary-mutations'
 import {
   COMPOSER_SUMMARY_DELETED_EVENT,
@@ -19,12 +26,13 @@ import {
   isComposerSummaryDeletedEvent,
 } from '../utils/composer-summary-events'
 import type { ComposerHistoryOrigin } from '../types/history-origin'
+import type { AgentLanguage } from '@/features/agent/settings/agent-settings'
 
 export interface ComposerSummariesActions {
   generateSummary: (params: {
     paragraphId: string
     text: string
-    language: string
+    language: AgentLanguage
     sectionTitle?: string
     currentSummaryText?: string
     force?: boolean
@@ -45,13 +53,13 @@ export interface ComposerSummariesActions {
     syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     origin?: ComposerHistoryOrigin
   }) => Promise<void>
-  createEmptySummary: (params: {
-    paragraphId: string
-  }) => Promise<void>
+  createEmptySummary: (params: { paragraphId: string }) => Promise<void>
   generateDocument: (
     paragraphId: string,
     summary: string,
-    onChunk?: (chunk: string, isFirstChunk: boolean) => void
+    language: AgentLanguage,
+    onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+    sectionTitle?: string
   ) => Promise<string | undefined>
   updateSyncStatus: (
     paragraphId: string,
@@ -60,9 +68,12 @@ export interface ComposerSummariesActions {
   retry: (
     paragraphId: string,
     text: string,
+    summaryLanguage: AgentLanguage,
+    bodyLanguage: AgentLanguage,
     currentSummaryText?: string,
     force?: boolean,
-    onChunk?: (chunk: string, isFirstChunk: boolean) => void
+    onChunk?: (chunk: string, isFirstChunk: boolean) => void,
+    sectionTitle?: string
   ) => Promise<void>
   cancelGeneration: (paragraphId: string) => void
   setSyncStatus: (
@@ -78,7 +89,10 @@ export interface ComposerSummariesActions {
   refreshSummaries: () => Promise<void>
 }
 
-export function useComposerSummaries(docId: string | null) {
+export function useComposerSummaries(
+  docId: string | null,
+  agentGeneratorRef: MutableRefObject<ComposerSummaryAgentGenerator | null>
+) {
   const { projectId } = useProjectContext()
   const latestFetchRequestIdRef = useRef(0)
   const summariesRequestAbortControllerRef = useRef<AbortController | null>(
@@ -126,9 +140,7 @@ export function useComposerSummaries(docId: string | null) {
         )) {
           summariesMap[summary.paragraphId] = summary
         }
-        if (
-          summariesRequestAbortControllerRef.current === abortController
-        ) {
+        if (summariesRequestAbortControllerRef.current === abortController) {
           summariesRequestAbortControllerRef.current = null
         }
         if (requestId !== latestFetchRequestIdRef.current) {
@@ -138,12 +150,20 @@ export function useComposerSummaries(docId: string | null) {
           const merged: ComposerSummaries = {}
           for (const [id, backendSummary] of Object.entries(summariesMap)) {
             const existing = prev.summaries[id]
-            merged[id] = existing
+            const shouldPreserveRuntime =
+              existing?.status === 'error' ||
+              (existing?.status === 'generating' &&
+                Boolean(prev.abortControllers[id]))
+
+            merged[id] = shouldPreserveRuntime
               ? {
                   ...backendSummary,
                   status: existing.status,
                   errorTarget: existing.errorTarget,
+                  generationTarget: existing.generationTarget,
+                  generationId: existing.generationId,
                   streamingText: existing.streamingText,
+                  activityText: existing.activityText,
                   _prevSyncStatus: existing._prevSyncStatus,
                 }
               : backendSummary
@@ -156,9 +176,7 @@ export function useComposerSummaries(docId: string | null) {
           }
         })
       } catch (error) {
-        if (
-          summariesRequestAbortControllerRef.current === abortController
-        ) {
+        if (summariesRequestAbortControllerRef.current === abortController) {
           summariesRequestAbortControllerRef.current = null
         }
         console.error('Failed to get summaries after retries:', error)
@@ -280,6 +298,10 @@ export function useComposerSummaries(docId: string | null) {
             status: 'completed',
             syncStatus: syncStatus ?? summary.syncStatus,
             errorTarget: undefined,
+            generationTarget: undefined,
+            generationId: undefined,
+            streamingText: undefined,
+            activityText: undefined,
           },
         },
         error: null,
@@ -288,18 +310,15 @@ export function useComposerSummaries(docId: string | null) {
     []
   )
 
-  const {
-    generateSummary,
-    generateDocument,
-    retry,
-    cancelGeneration,
-  } = useComposerSummaryGeneration({
-    projectId,
-    docId: activeDocId,
-    summaries: state.summaries,
-    setState,
-    refreshSummaries: getSummariesForDoc,
-  })
+  const { generateSummary, generateDocument, retry, cancelGeneration } =
+    useComposerSummaryGeneration({
+      projectId,
+      docId: activeDocId,
+      summaries: state.summaries,
+      setState,
+      refreshSummaries: getSummariesForDoc,
+      agentGeneratorRef,
+    })
   const {
     regenerateSummary,
     deleteSummary,

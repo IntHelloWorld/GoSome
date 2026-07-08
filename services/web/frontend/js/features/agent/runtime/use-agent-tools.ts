@@ -335,6 +335,9 @@ export function useAgentTools(agentMode: AgentMode) {
   const currentTurnOriginRef = useRef<AgentTurnOrigin | null>(null)
   const fileTreeDataRef = useRef<Folder | undefined>(fileTreeData)
   const latestComposerDocumentRef = useRef(composerDocument)
+  const currentTurnSummaryVersionsRef = useRef<Map<string, number | undefined>>(
+    new Map()
+  )
   const renderedPdfImagesRef = useRef(new Map<string, RenderedPdfImage>())
   const latestCompileArtifactRef = useRef<CompileArtifact | null>(null)
   const rootDocId = project?.rootDocId
@@ -351,6 +354,44 @@ export function useAgentTools(agentMode: AgentMode) {
   useEffect(() => {
     latestComposerDocumentRef.current = composerDocument
   }, [composerDocument])
+
+  const refreshCurrentTurnSummaryVersions = useCallback(() => {
+    const versions = new Map<string, number | undefined>()
+    for (const block of Object.values(
+      latestComposerDocumentRef.current.blocks
+    )) {
+      if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+        continue
+      }
+
+      const paragraphId = getComposerIdentityId(block, 'paragraph')
+      if (paragraphId) {
+        versions.set(paragraphId, block.summary.summaryVersion)
+      }
+    }
+    currentTurnSummaryVersionsRef.current = versions
+  }, [])
+
+  const getCurrentTurnSummaryVersion = useCallback((block: ComposerBlock) => {
+    if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+      return undefined
+    }
+
+    const paragraphId = getComposerIdentityId(block, 'paragraph')
+    if (!paragraphId) {
+      return undefined
+    }
+    return currentTurnSummaryVersionsRef.current.has(paragraphId)
+      ? currentTurnSummaryVersionsRef.current.get(paragraphId)
+      : block.summary.summaryVersion
+  }, [])
+
+  const setCurrentTurnSummaryVersion = useCallback(
+    (paragraphId: string, summaryVersion?: number) => {
+      currentTurnSummaryVersionsRef.current.set(paragraphId, summaryVersion)
+    },
+    []
+  )
 
   const getPatchAffectedSummaryParagraphIds = useCallback(
     (patch: { docId: string; from: number; to: number }) => {
@@ -396,22 +437,32 @@ export function useAgentTools(agentMode: AgentMode) {
 
   const markParagraphsSynced = useCallback(
     async (paragraphIds: string[], origin: AgentOperationOrigin) => {
-      await Promise.all(
+      const savedSummaries = await Promise.all(
         paragraphIds.map(paragraphId =>
           setParagraphSyncStatus(paragraphId, 'synced', { origin })
         )
       )
+      savedSummaries.forEach((summary, index) => {
+        if (summary) {
+          setCurrentTurnSummaryVersion(
+            paragraphIds[index],
+            summary.summaryVersion
+          )
+        }
+      })
     },
-    [setParagraphSyncStatus]
+    [setCurrentTurnSummaryVersion, setParagraphSyncStatus]
   )
 
   const beginAgentTurn = useCallback((origin: AgentTurnOrigin) => {
     currentTurnOriginRef.current = origin
+    refreshCurrentTurnSummaryVersions()
     setAutomaticSummaryOrigin(origin)
-  }, [setAutomaticSummaryOrigin])
+  }, [refreshCurrentTurnSummaryVersions, setAutomaticSummaryOrigin])
 
   const endAgentTurn = useCallback(() => {
     currentTurnOriginRef.current = null
+    currentTurnSummaryVersionsRef.current = new Map()
     setAutomaticSummaryOrigin(null)
   }, [setAutomaticSummaryOrigin])
 
@@ -634,6 +685,7 @@ export function useAgentTools(agentMode: AgentMode) {
       options: {
         origin?: AgentOperationOrigin
         syncStatus: AgentSummarySyncStatus
+        expectedVersion?: number
       }
     ) => {
       if (block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH) {
@@ -643,11 +695,24 @@ export function useAgentTools(agentMode: AgentMode) {
         )
       }
 
+      const paragraphId = getComposerIdentityId(block, 'paragraph')
+      if (!paragraphId) {
+        throw agentFixableError(
+          ERROR_TYPE.TARGET_NOT_FOUND,
+          'Summary edit could not resolve the paragraph identity.'
+        )
+      }
+
       const savedSummary = await saveParagraphSummaryForBlock(
         block,
         nextSummary,
-        options
+        {
+          ...options,
+          expectedVersion:
+            options.expectedVersion ?? getCurrentTurnSummaryVersion(block),
+        }
       )
+      setCurrentTurnSummaryVersion(paragraphId, savedSummary.summaryVersion)
 
       const latestDocument = latestComposerDocumentRef.current
       if (latestDocument.blocks[block.id]) {
@@ -665,6 +730,7 @@ export function useAgentTools(agentMode: AgentMode) {
                 summaryVersion: savedSummary.summaryVersion,
                 errorTarget: undefined,
                 streamingText: undefined,
+                activityText: undefined,
               },
               syncStatus: options.syncStatus,
             } as ComposerBlock,
@@ -672,7 +738,11 @@ export function useAgentTools(agentMode: AgentMode) {
         }
       }
     },
-    [saveParagraphSummaryForBlock]
+    [
+      getCurrentTurnSummaryVersion,
+      saveParagraphSummaryForBlock,
+      setCurrentTurnSummaryVersion,
+    ]
   )
 
   const dispatchLatestComposerCommand = useCallback(
@@ -692,7 +762,10 @@ export function useAgentTools(agentMode: AgentMode) {
   const runToolCall = useCallback(
     async (
       toolCall: AgentToolCall,
-      options: { preview?: boolean } = {}
+      options: {
+        preview?: boolean
+        summarySyncStatus?: AgentSummarySyncStatus
+      } = {}
     ) => {
       if (toolCall.name === 'loadSkill') {
         const name = String(toolCall.input.name ?? '').trim()
@@ -806,7 +879,16 @@ export function useAgentTools(agentMode: AgentMode) {
         const latestComposerDocument = latestComposerDocumentRef.current
         const origin = requireCurrentTurnOrigin()
         const summarySyncStatus: AgentSummarySyncStatus =
-          agentMode === 'composer' ? 'source_stale' : 'synced'
+          options.summarySyncStatus ??
+          (agentMode === 'composer' ? 'source_stale' : 'synced')
+        const blockId =
+          typeof toolCall.input.blockId === 'string'
+            ? toolCall.input.blockId
+            : ''
+        const block = latestComposerDocument.blocks[blockId]
+        const expectedVersion = block
+          ? getCurrentTurnSummaryVersion(block)
+          : undefined
         const result = await editSummaryTool(
           toolCall,
           {
@@ -820,6 +902,9 @@ export function useAgentTools(agentMode: AgentMode) {
           options.preview ? 'preview' : 'apply'
         )
         const operation = result.operation
+        if (operation.type === 'update-summary') {
+          operation.expectedVersion = expectedVersion
+        }
         if (!options.preview) {
           auditLogRef.current = [...auditLogRef.current, operation]
         }
@@ -1291,6 +1376,7 @@ export function useAgentTools(agentMode: AgentMode) {
       dispatchCreateFolder,
       dispatchDelete,
       compileContext,
+      getCurrentTurnSummaryVersion,
       invalidateRenderedPdfImages,
       loadPdfArtifactForCompileResult,
       normalizeSyncTeXSourcePath,
@@ -1409,15 +1495,16 @@ export function useAgentTools(agentMode: AgentMode) {
           )
         }
         if (block.summary.text !== rollback.beforeSummary) {
-          throw fatalAgentError(
-            ERROR_TYPE.REVIEW_CONFLICT,
-            'Summary could not be applied because the summary changed.'
+          throw agentFixableError(
+            ERROR_TYPE.SUMMARY_VERSION_CONFLICT,
+            'The Composer summary context changed before this summary edit could apply.'
           )
         }
 
         await saveAgentParagraphSummary(block, operation.summary, {
           origin: operation.origin,
           syncStatus: operation.syncStatus,
+          expectedVersion: operation.expectedVersion,
         })
         auditLogRef.current = [...auditLogRef.current, operation]
         return
@@ -1436,8 +1523,8 @@ export function useAgentTools(agentMode: AgentMode) {
       )
       const index = access.text.indexOf(rollback.beforeText)
       if (index === -1) {
-        throw fatalAgentError(
-          ERROR_TYPE.REVIEW_CONFLICT,
+        throw agentFixableError(
+          ERROR_TYPE.SOURCE_VERSION_CONFLICT,
           'Patch could not be applied because the document changed.'
         )
       }

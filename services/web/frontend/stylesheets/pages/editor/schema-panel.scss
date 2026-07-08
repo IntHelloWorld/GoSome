@@ -489,6 +489,37 @@ $highlight-color: #098842;
     }
   }
 
+  &__activity {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-02);
+    min-height: 20px;
+    padding: 0 var(--spacing-01);
+    color: var(--schema-panel-color-secondary);
+    font-size: var(--font-size-00);
+    line-height: 1.35;
+  }
+
+  &__activity-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    color: #3B82F6;
+
+    .material-symbols {
+      font-size: 13px;
+      animation: spin 0.8s linear infinite;
+    }
+  }
+
+  &__activity-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
 
   &__generate-btn {
     width: 100%;

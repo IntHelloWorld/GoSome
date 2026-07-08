@@ -78,6 +78,7 @@ export interface EditSummaryContext {
     options: {
       origin?: AgentOperationOrigin
       syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
+      expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
   saveParagraphSummaryForBlock?: (
@@ -86,6 +87,7 @@ export interface EditSummaryContext {
     options: {
       origin?: AgentOperationOrigin
       syncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>
+      expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
   summarySyncStatus: Extract<ComposerSyncStatus, 'synced' | 'source_stale'>

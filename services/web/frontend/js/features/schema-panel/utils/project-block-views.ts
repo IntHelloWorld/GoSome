@@ -11,6 +11,7 @@ import {
   isComposerContentBlock,
 } from '@/features/composer/types/composer'
 import type {
+  ComposerSummaryGenerationTarget,
   ComposerSummaryStatus,
   ComposerSummarySyncStatus,
 } from '@/features/composer/types/composer-summary'
@@ -30,7 +31,9 @@ export interface SummaryView {
   status: ComposerSummaryStatus
   syncStatus: ComposerSummarySyncStatus
   errorTarget?: 'summary' | 'document'
+  generationTarget?: ComposerSummaryGenerationTarget
   streamingText?: string
+  activityText?: string
 }
 
 export function isRenderableParagraphBlock(
@@ -39,7 +42,9 @@ export function isRenderableParagraphBlock(
   return isComposerContentBlock(block)
 }
 
-export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParagraph {
+export function toExtractedParagraph(
+  block: ParagraphEntryBlock
+): ExtractedParagraph {
   const paragraphId = getComposerIdentityId(block, 'paragraph')
   if (!paragraphId) {
     throw new Error('Expected paragraph-compatible block.')
@@ -56,8 +61,7 @@ export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParag
         : 'environment',
     sectionTitle: block.sectionTitle,
     sectionLevel: block.sectionLevel,
-    environmentType:
-      isComposerCaptionBlock(block) ? block.type : undefined,
+    environmentType: isComposerCaptionBlock(block) ? block.type : undefined,
     imagePaths:
       block.type === COMPOSER_BLOCK_TYPE.FIGURE ? block.imagePaths : undefined,
     caption: block.caption,
@@ -65,11 +69,14 @@ export function toExtractedParagraph(block: ParagraphEntryBlock): ExtractedParag
   }
 }
 
-export function toSummaryView(block: ParagraphEntryBlock): SummaryView | undefined {
+export function toSummaryView(
+  block: ParagraphEntryBlock
+): SummaryView | undefined {
   if (
     !block.summary.hasRecord &&
     !block.summary.text.trim() &&
     !block.summary.streamingText &&
+    !block.summary.activityText &&
     !block.summary.errorTarget &&
     block.summary.status === undefined
   ) {
@@ -90,6 +97,8 @@ export function toSummaryView(block: ParagraphEntryBlock): SummaryView | undefin
     status: block.summary.status ?? 'completed',
     syncStatus: block.syncStatus ?? 'empty',
     errorTarget: block.summary.errorTarget,
+    generationTarget: block.summary.generationTarget,
     streamingText: block.summary.streamingText,
+    activityText: block.summary.activityText,
   }
 }
