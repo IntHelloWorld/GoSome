@@ -12,6 +12,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import type { SummaryView } from '../utils/project-block-views'
 import { useFigurePreviewOpener } from '../hooks/use-figure-preview-opener'
+import { mergeSummaryDraftWithLatest } from '../utils/summary-ot-merge'
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -38,7 +39,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   const [isContentOverflowing, setIsContentOverflowing] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const editableRef = useRef<HTMLTextAreaElement>(null)
-  const lastSavedContentRef = useRef<string>('')
+  const latestPersistedContentRef = useRef<string>('')
+  const localEditBaseContentRef = useRef<string | null>(null)
   const pendingAutoSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const {
     getBlockByParagraphId,
@@ -108,14 +110,27 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   ) => {
     if (!isEditable) return
 
-    const newContent = content.trim()
+    const draftContent = content.trim()
     const currentSummary = getSummaryByParagraphId(paragraph.id) || summary
     const currentContent = (currentSummary?.summary ?? '').trim()
+    const latestPersistedContent =
+      currentSummary ? currentContent : latestPersistedContentRef.current
+    const localEditBaseContent = localEditBaseContentRef.current
+    const hasLocalEditBase = localEditBaseContent !== null
+    const newContent =
+      hasLocalEditBase && localEditBaseContent !== latestPersistedContent
+        ? mergeSummaryDraftWithLatest(
+            localEditBaseContent,
+            draftContent,
+            latestPersistedContent
+          )
+        : draftContent
+    const baseSummary = latestPersistedContent
 
-    if (
-      newContent === currentContent ||
-      newContent === lastSavedContentRef.current
-    ) {
+    if (newContent === latestPersistedContent) {
+      localEditBaseContentRef.current = null
+      setSummaryText(latestPersistedContent)
+      setCurrentText(latestPersistedContent)
       return
     }
 
@@ -137,7 +152,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           return
         }
       }
-      lastSavedContentRef.current = ''
+      latestPersistedContentRef.current = ''
+      localEditBaseContentRef.current = null
       return
     }
 
@@ -147,8 +163,11 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     }
 
     try {
-      await saveParagraphSummary(block.id, newContent)
-      lastSavedContentRef.current = newContent
+      await saveParagraphSummary(block.id, newContent, { baseSummary })
+      latestPersistedContentRef.current = newContent
+      localEditBaseContentRef.current = null
+      setSummaryText(newContent)
+      setCurrentText(newContent)
     } catch (error) {
       console.error('[SchemaPanel] Failed to save summary:', error)
     }
@@ -181,13 +200,26 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     [figurePreviewPath, openFigurePreview]
   )
 
+  const markLocalSummaryEdit = useCallback((value: string) => {
+    const nextContent = value.trim()
+    if (
+      localEditBaseContentRef.current === null &&
+      nextContent !== latestPersistedContentRef.current
+    ) {
+      localEditBaseContentRef.current = latestPersistedContentRef.current
+    } else if (nextContent === latestPersistedContentRef.current) {
+      localEditBaseContentRef.current = null
+    }
+  }, [])
+
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value
+    markLocalSummaryEdit(newValue)
     setSummaryText(newValue)
     if (contentRef.current) {
       contentRef.current.innerText = newValue
     }
-  }, [])
+  }, [markLocalSummaryEdit])
 
   const resetContentScrollToTop = useCallback(() => {
     if (editableRef.current) {
@@ -214,22 +246,48 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   }, [resetContentScrollToTop])
 
   useEffect(() => {
+    const previousPersistedContent = latestPersistedContentRef.current
+
     if (!summary) {
-      lastSavedContentRef.current = ''
-      setSummaryText('')
-      setCurrentText('')
-    } else if (summary.summary) {
-      if (lastSavedContentRef.current === '') {
-        lastSavedContentRef.current = summary.summary
+      latestPersistedContentRef.current = ''
+      setSummaryText(text =>
+        text === '' || text.trim() === previousPersistedContent ? '' : text
+      )
+      setCurrentText(text =>
+        text === '' || text.trim() === previousPersistedContent ? '' : text
+      )
+      if (localEditBaseContentRef.current === previousPersistedContent) {
+        localEditBaseContentRef.current = null
       }
-      if (currentText === '' || currentText === lastSavedContentRef.current) {
-        setCurrentText(summary.summary)
-      }
-      setSummaryText(summary.summary)
-    } else {
-      setSummaryText('')
-      setCurrentText('')
+      return
     }
+
+    const persistedContent = summary.summary ?? ''
+    latestPersistedContentRef.current = persistedContent.trim()
+
+    if (!persistedContent) {
+      setSummaryText(text =>
+        text === '' || text.trim() === previousPersistedContent ? '' : text
+      )
+      setCurrentText(text =>
+        text === '' || text.trim() === previousPersistedContent ? '' : text
+      )
+      if (localEditBaseContentRef.current === previousPersistedContent) {
+        localEditBaseContentRef.current = null
+      }
+      return
+    }
+
+    setSummaryText(text =>
+      text === '' || text.trim() === previousPersistedContent
+        ? persistedContent
+        : text
+    )
+    setCurrentText(text =>
+      text === '' || text.trim() === previousPersistedContent
+        ? persistedContent
+        : text
+    )
   }, [summary])
 
   useEffect(() => {
@@ -239,7 +297,8 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
     const content = showEmptyState ? summaryText : currentText
     const nextContent = content.trim()
-    if (nextContent === lastSavedContentRef.current) {
+    if (nextContent === latestPersistedContentRef.current) {
+      localEditBaseContentRef.current = null
       return
     }
 
@@ -488,7 +547,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               }
             )}
             value={currentText}
-            onChange={e => setCurrentText(e.target.value)}
+            onChange={e => {
+              const newValue = e.target.value
+              markLocalSummaryEdit(newValue)
+              setCurrentText(newValue)
+              setSummaryText(newValue)
+            }}
             onFocus={() => {
               if (isContentOverflowing) {
                 setIsContentExpanded(true)
@@ -583,7 +647,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             }
           )}
           value={currentText}
-          onChange={e => setCurrentText(e.target.value)}
+          onChange={e => {
+            const newValue = e.target.value
+            markLocalSummaryEdit(newValue)
+            setCurrentText(newValue)
+            setSummaryText(newValue)
+          }}
           onFocus={() => {
             if (isContentOverflowing) {
               setIsContentExpanded(true)

@@ -3,6 +3,7 @@ import { expressify } from '@overleaf/promise-utils'
 import SchemaSummaryHandler from '../../../../app/src/Features/SchemaPanel/SchemaSummaryHandler.mjs'
 import AiSummaryService from '../../../../app/src/Features/SchemaPanel/AiSummaryService.mjs'
 import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
+import EditorRealTimeController from '../../../../app/src/Features/Editor/EditorRealTimeController.mjs'
 
 function isSummaryVersionConflict(error) {
   return error?.code === 'version-conflict' || error?.statusCode === 409
@@ -12,6 +13,13 @@ function sendSummaryVersionConflict(res, error) {
   res.status(409).json({
     error: error.message,
     code: 'version-conflict',
+  })
+}
+
+function broadcastSummaryChanged(projectId, payload = {}) {
+  EditorRealTimeController.emitToRoom(projectId, 'project:summary:changed', {
+    projectId,
+    ...payload,
   })
 }
 
@@ -45,6 +53,7 @@ async function updateSummary(req, res, next) {
     const userId = SessionManager.getLoggedInUserId(req.session)
     const {
       summary,
+      baseSummary,
       syncStatus,
       origin,
       expectedVersion,
@@ -59,6 +68,7 @@ async function updateSummary(req, res, next) {
 
     const data = {
       summary: summary || '',
+      baseSummary,
       syncStatus: syncStatus || (summary ? 'source_stale' : 'empty'),
       userId,
     }
@@ -76,6 +86,12 @@ async function updateSummary(req, res, next) {
       paragraphId: result.paragraphId,
       syncStatus: result.syncStatus,
       summaryVersion: result.summaryVersion,
+    })
+
+    broadcastSummaryChanged(project_id, {
+      action: 'upsert',
+      docId: doc_id,
+      paragraphId: paragraph_id,
     })
 
     res.json({ summary: result })
@@ -99,6 +115,11 @@ async function deleteSummary(req, res, next) {
       paragraph_id,
       { userId, origin }
     )
+    broadcastSummaryChanged(project_id, {
+      action: 'delete',
+      docId: doc_id,
+      paragraphId: paragraph_id,
+    })
     console.log('[SchemaSummariesController] deleteSummary success:', { project_id, doc_id, paragraph_id })
     res.json({ success: true })
   } catch (error) {
@@ -116,6 +137,7 @@ async function deleteProjectSummaries(req, res, next) {
         project_id,
         { userId }
       )
+    broadcastSummaryChanged(project_id, { action: 'delete-all' })
     res.json({ success: true, deletedCount: result.deletedCount })
   } catch (error) {
     next(error)
@@ -158,6 +180,11 @@ async function generateSummaryStream(req, res, next) {
         expectedVersion,
       }
     )
+    broadcastSummaryChanged(project_id, {
+      action: 'upsert',
+      docId: doc_id,
+      paragraphId: paragraph_id,
+    })
   } catch (error) {
     if (error.name === 'AbortError') {
       return
@@ -221,6 +248,12 @@ async function updateSyncStatus(req, res, next) {
     if (!result) {
       return res.status(404).json({ error: 'Summary not found' })
     }
+
+    broadcastSummaryChanged(project_id, {
+      action: 'upsert',
+      docId: doc_id,
+      paragraphId: paragraph_id,
+    })
 
     res.json({ summary: result })
   } catch (error) {

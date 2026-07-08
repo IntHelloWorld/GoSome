@@ -120,6 +120,7 @@ async function upsertSummary(projectId, docId, paragraphId, data) {
     summary: inputSummary,
     syncStatus,
     expectedVersion,
+    baseSummary,
     userId,
     origin,
   } = data
@@ -131,6 +132,7 @@ async function upsertSummary(projectId, docId, paragraphId, data) {
         method: 'PUT',
         json: {
           summary: inputSummary ?? '',
+          baseSummary,
           syncStatus,
           expectedVersion,
           origin,

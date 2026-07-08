@@ -102,6 +102,7 @@ interface ProjectBlocksContextValue {
     summary: string,
     options?: {
       origin?: ComposerHistoryOrigin
+      baseSummary?: string
       syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     }
   ) => Promise<ComposerSummaryDto>
@@ -110,6 +111,7 @@ interface ProjectBlocksContextValue {
     summary: string,
     options?: {
       origin?: ComposerHistoryOrigin
+      baseSummary?: string
       syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
     }
   ) => Promise<ComposerSummaryDto>
@@ -420,6 +422,7 @@ export const ProjectBlocksProvider: React.FC<{
       nextSummary: string,
       options: {
         origin?: ComposerHistoryOrigin
+        baseSummary?: string
         syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
       } = {}
     ) => {
@@ -438,6 +441,9 @@ export const ProjectBlocksProvider: React.FC<{
 
       const savedSummary = await saveSummary(projectId, docId, summaryId, {
         summary: trimmedSummary,
+        ...(options.baseSummary !== undefined
+          ? { baseSummary: options.baseSummary }
+          : {}),
         syncStatus,
         expectedVersion: block.summary.summaryVersion,
         ...(options.origin ? { origin: options.origin } : {}),
@@ -476,6 +482,7 @@ export const ProjectBlocksProvider: React.FC<{
       nextSummary: string,
       options: {
         origin?: ComposerHistoryOrigin
+        baseSummary?: string
         syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
       } = {}
     ) => {

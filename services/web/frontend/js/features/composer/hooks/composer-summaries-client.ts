@@ -8,6 +8,7 @@ import type { ComposerHistoryOrigin } from '../types/history-origin'
 
 interface SummaryUpsertBody {
   summary: string
+  baseSummary?: string
   syncStatus?: ComposerSummarySyncStatus
   expectedVersion?: number
   origin?: ComposerHistoryOrigin

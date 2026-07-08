@@ -5,6 +5,7 @@ import * as HistoryStoreManager from './HistoryStoreManager.js'
 import * as LockManager from './LockManager.js'
 import * as UpdatesProcessor from './UpdatesProcessor.js'
 import * as WebApiManager from './WebApiManager.js'
+import { mergeSummaryDraftWithLatest } from './SummaryMerge.js'
 
 const keys = Settings.redis.lock.key_schema
 
@@ -174,6 +175,20 @@ async function upsertSummary(projectId, summary, options = {}) {
           ? options.expectedVersion !== existingSummary.summaryVersion
           : options.expectedVersion !== undefined
       ) {
+        if (typeof summary.baseSummary === 'string') {
+          return buildUpsertSummaryOperation(
+            {
+              ...summary,
+              summary: mergeSummaryDraftWithLatest(
+                summary.baseSummary,
+                summary.summary ?? '',
+                existingSummary?.summary ?? ''
+              ),
+            },
+            summaries
+          )
+        }
+
         throw new SummaryVersionConflictError(
           options.expectedVersion,
           existingSummary?.summaryVersion

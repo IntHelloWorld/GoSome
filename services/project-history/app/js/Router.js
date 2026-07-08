@@ -35,6 +35,7 @@ export function initialize(app) {
     validate({
       body: {
         summary: Joi.string().allow('').required(),
+        baseSummary: Joi.string().allow('').optional(),
         syncStatus: Joi.string()
           .valid('empty', 'summary_stale', 'source_stale', 'synced')
           .optional(),

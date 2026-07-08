@@ -12,6 +12,7 @@ import { debugConsole } from '@/utils/debugging'
 import { useCallback } from 'react'
 import { PublicAccessLevel } from '../../../../../types/public-access-level'
 import { useLocation } from '@/shared/hooks/use-location'
+import { dispatchComposerSummariesRefresh } from '@/features/composer/utils/composer-summary-events'
 
 function useSocketListeners() {
   const { t } = useTranslation()
@@ -102,6 +103,21 @@ function useSocketListeners() {
         }
       },
       [projectId, updateProject, permissionsLevel]
+    )
+  )
+
+  useSocketListener(
+    socket,
+    'project:summary:changed',
+    useCallback(
+      (data: { projectId?: string }) => {
+        if (data.projectId !== projectId) {
+          return
+        }
+
+        dispatchComposerSummariesRefresh({ projectId })
+      },
+      [projectId]
     )
   )
 
