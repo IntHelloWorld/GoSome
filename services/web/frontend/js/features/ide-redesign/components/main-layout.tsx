@@ -73,7 +73,7 @@ export default function MainLayout() {
                 minSize={5}
                 defaultSize={50}
                 tagName="section"
-                aria-label={t('editor')}
+                aria-label={t('editor_interface')}
               >
                 <div className="ide-redesign-editor-container">
                   <EditorPanel />

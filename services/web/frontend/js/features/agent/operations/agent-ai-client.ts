@@ -9,6 +9,7 @@ import type {
   AgentStreamEvent,
 } from '../types/agent'
 import { AgentRuntimeError } from '../runtime/agent-errors'
+import { t } from 'i18next'
 
 export interface AgentTurnMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
@@ -123,7 +124,8 @@ export async function runAgentTurnStream(
   })
 
   if (!response.ok) {
-    let message = response.statusText || `Agent stream failed: ${response.status}`
+    let message =
+      response.statusText || `Agent stream failed: ${response.status}`
     let code: string | undefined
     try {
       const body = await response.json()
@@ -155,7 +157,7 @@ export async function runAgentTurnStream(
     throw new AgentRuntimeError({
       errorType: 'agent_stream_missing_body',
       recoverability: 'retryable',
-      message: 'Agent stream response did not include a body.',
+      message: t('agent_stream_missing_body'),
     })
   }
 

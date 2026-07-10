@@ -76,7 +76,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
       showGenericConfirmModal({
         title: t('confirm'),
         message: t('schema_panel_overwrite_existing_content'),
-        confirmLabel: 'Summarize',
+        confirmLabel: t('schema_panel_summarize'),
         onConfirm: async () => {
           setPendingAction('summary')
           try {
@@ -151,7 +151,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
           showGenericConfirmModal({
             title: t('confirm'),
             message: t('schema_panel_overwrite_existing_content'),
-            confirmLabel: 'Retry Summarize',
+            confirmLabel: t('schema_panel_retry_summarize'),
             onConfirm: async () => {
               setPendingAction('retry-summary')
               try {
@@ -204,7 +204,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onMouseDown={preventBlurOnMouseDown}
             onClick={() => cancelGeneration(paragraphId)}
           >
-            Stop
+            {t('stop')}
           </OLButton>
         ) : hasError && errorTarget === 'summary' ? (
           <OLButton
@@ -215,7 +215,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onClick={handleRetry}
             disabled={disabled || isProcessing || !hasParagraphText}
           >
-            Retry Summarize
+            {t('schema_panel_retry_summarize')}
           </OLButton>
         ) : (
           <OLButton
@@ -227,7 +227,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onClick={handleGenerateSummary}
             disabled={disabled || isProcessing || !hasParagraphText}
           >
-            Summarize
+            {t('schema_panel_summarize')}
           </OLButton>
         )}
         {isDocumentProcessing ? (
@@ -239,7 +239,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onMouseDown={preventBlurOnMouseDown}
             onClick={() => cancelGeneration(paragraphId)}
           >
-            Stop
+            {t('stop')}
           </OLButton>
         ) : hasError && errorTarget === 'document' ? (
           <OLButton
@@ -250,7 +250,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onClick={handleRetry}
             disabled={disabled || isProcessing}
           >
-            Retry Generate
+            {t('schema_panel_retry_generate')}
           </OLButton>
         ) : (
           <OLButton
@@ -262,7 +262,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             onClick={handleGenerateDocument}
             disabled={disabled || isProcessing || !summary}
           >
-            Generate
+            {t('generate')}
           </OLButton>
         )}
       </div>

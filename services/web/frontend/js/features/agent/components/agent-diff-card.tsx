@@ -10,6 +10,8 @@ import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel
 import { requestSchemaPanelView } from '@/features/schema-panel/utils/schema-panel-view-events'
 import type { AgentOperation } from '../types/agent'
 import type { Doc } from '../../../../../types/doc'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 type DiffDecision =
   | 'pending'
@@ -93,7 +95,7 @@ function getOperationTarget(operation: AgentOperation): {
   }
 }
 
-function createDiffLines(operation: AgentOperation): DiffLine[] {
+function createDiffLines(operation: AgentOperation, t: TFunction): DiffLine[] {
   if (operation.diffLines) {
     return operation.diffLines
       .filter(line => !line.content.trim().startsWith('@@'))
@@ -131,14 +133,13 @@ function createDiffLines(operation: AgentOperation): DiffLine[] {
         {
           id: `${operation.id}-delete`,
           kind: 'removed',
-          content:
-            operation.deleteProjectFile
-              ? `File: ${operation.blockId}`
-              : operation.deleteIncludedFile
-              ? `Include and file: ${operation.blockId}`
+          content: operation.deleteProjectFile
+            ? t('agent_diff_file', { id: operation.blockId })
+            : operation.deleteIncludedFile
+              ? t('agent_diff_include_and_file', { id: operation.blockId })
               : operation.mode === 'sectionHeader'
-              ? `Section header only: ${operation.blockId}`
-              : `Block: ${operation.blockId}`,
+                ? t('agent_diff_section_header_only', { id: operation.blockId })
+                : t('agent_diff_block', { id: operation.blockId }),
         },
       ]
     case 'replace-paragraph-source':
@@ -190,7 +191,9 @@ function getOperationReviewDecision(
 }
 
 function getJumpLine(lines: DiffLine[]) {
-  return lines.find(line => typeof line.lineNumber === 'number')?.lineNumber ?? 1
+  return (
+    lines.find(line => typeof line.lineNumber === 'number')?.lineNumber ?? 1
+  )
 }
 
 export function AgentDiffCard({
@@ -203,6 +206,7 @@ export function AgentDiffCard({
     reviewDecision: 'approved' | 'rejected'
   ) => boolean | Promise<boolean>
 }) {
+  const { t } = useTranslation()
   const [localDecision, setLocalDecision] = useState<DiffDecision>('pending')
   const [expanded, setExpanded] = useState(true)
   const [reviewing, setReviewing] = useState(false)
@@ -214,7 +218,7 @@ export function AgentDiffCard({
   const { extractions } = useProjectStructureContext()
   const { openSchemaPanel } = useSchemaPanelLayout()
   const target = getOperationTarget(operation)
-  const lines = createDiffLines(operation)
+  const lines = createDiffLines(operation, t)
   const jumpLine = getJumpLine(lines)
   const targetDoc: TargetDoc | null = useMemo(() => {
     if (operation.type === 'update-summary') {
@@ -341,7 +345,10 @@ export function AgentDiffCard({
               className="agent-diff-card__title agent-diff-card__title-button"
               type="button"
               onClick={handleOpenTarget}
-              title={`Open ${target.absolutePath}:${jumpLine}`}
+              title={t('agent_open_diff_target', {
+                path: target.absolutePath,
+                line: jumpLine,
+              })}
             >
               {target.absolutePath}
             </button>
@@ -364,14 +371,14 @@ export function AgentDiffCard({
                     >
                       <MaterialIcon type="warning" />
                     </span>
-                    Context changed, reject failed.
+                    {t('agent_reject_context_changed')}
                   </span>
                 )}
                 <button
                   className="agent-diff-card__icon-button agent-diff-card__icon-button--reject"
                   type="button"
                   onClick={() => handleDecision('rejected')}
-                  aria-label="Reject change"
+                  aria-label={t('agent_reject_change')}
                   disabled={reviewing}
                 >
                   <MaterialIcon type="close" />
@@ -381,7 +388,7 @@ export function AgentDiffCard({
                 className="agent-diff-card__icon-button agent-diff-card__icon-button--approve"
                 type="button"
                 onClick={() => handleDecision('approved')}
-                aria-label="Approve change"
+                aria-label={t('agent_approve_change')}
                 disabled={reviewing}
               >
                 <MaterialIcon type="check" />
@@ -390,29 +397,31 @@ export function AgentDiffCard({
           )}
           {decision === 'approved' && (
             <span className="agent-diff-card__review-label agent-diff-card__review-label--approved">
-              Applied
+              {t('agent_change_applied')}
             </span>
           )}
           {decision === 'rejected' && (
             <span className="agent-diff-card__review-label agent-diff-card__review-label--rejected">
-              Rejected
+              {t('agent_change_rejected')}
             </span>
           )}
           {decision === 'conflict' && (
             <span className="agent-diff-card__review-label agent-diff-card__review-label--conflict">
-              Conflict
+              {t('agent_change_conflict')}
             </span>
           )}
           {decision === 'cancelled' && (
             <span className="agent-diff-card__review-label agent-diff-card__review-label--cancelled">
-              Cancelled
+              {t('agent_change_cancelled')}
             </span>
           )}
           <button
             className="agent-diff-card__icon-button agent-diff-card__icon-button--collapse"
             type="button"
             onClick={() => setExpanded(value => !value)}
-            aria-label={expanded ? 'Collapse diff' : 'Expand diff'}
+            aria-label={t(
+              expanded ? 'agent_collapse_diff' : 'agent_expand_diff'
+            )}
             aria-expanded={expanded}
           >
             <MaterialIcon type={expanded ? 'expand_less' : 'expand_more'} />
@@ -421,7 +430,10 @@ export function AgentDiffCard({
       </div>
 
       {expanded && (
-        <pre className="agent-diff-card__diff" aria-label="Diff preview">
+        <pre
+          className="agent-diff-card__diff"
+          aria-label={t('agent_diff_preview')}
+        >
           {lines.map((line, index) => (
             <span
               className={`agent-diff-card__line agent-diff-card__line--${line.kind}`}

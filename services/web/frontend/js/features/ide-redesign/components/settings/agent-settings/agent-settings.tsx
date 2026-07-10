@@ -12,8 +12,10 @@ import type {
   AgentPermissionMode,
 } from '@/features/agent/types/agent'
 import DropdownSetting from '../dropdown-setting'
+import { useTranslation } from 'react-i18next'
 
 export default function AgentSettings() {
+  const { t } = useTranslation()
   const {
     defaultModel,
     defaultMode,
@@ -44,46 +46,58 @@ export default function AgentSettings() {
     (value: AgentLanguage) => setSettings({ bodyLanguage: value }),
     [setSettings]
   )
+  const modeOptions = AGENT_MODE_OPTIONS.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+  }))
+  const permissionModeOptions = AGENT_PERMISSION_MODE_OPTIONS.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+  }))
+  const languageOptions = AGENT_LANGUAGE_OPTIONS.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+  }))
 
   return (
     <>
       <DropdownSetting
         id="agentDefaultModel"
-        label="Default model"
-        description="The model Agent uses for new turns unless changed in the Agent panel."
+        label={t('agent_settings_default_model')}
+        description={t('agent_settings_default_model_description')}
         options={AGENT_MODEL_OPTIONS}
         onChange={setDefaultModel}
         value={defaultModel}
       />
       <DropdownSetting
         id="agentDefaultMode"
-        label="Default mode"
-        description="The Agent mode selected for new Agent sessions."
-        options={AGENT_MODE_OPTIONS}
+        label={t('agent_settings_default_mode')}
+        description={t('agent_settings_default_mode_description')}
+        options={modeOptions}
         onChange={setDefaultMode}
         value={defaultMode}
       />
       <DropdownSetting
         id="agentDefaultAccessMode"
-        label="Default access mode"
-        description="The review behavior selected for new Agent sessions."
-        options={AGENT_PERMISSION_MODE_OPTIONS}
+        label={t('agent_settings_default_access')}
+        description={t('agent_settings_default_access_description')}
+        options={permissionModeOptions}
         onChange={setDefaultPermissionMode}
         value={defaultPermissionMode}
       />
       <DropdownSetting
         id="agentSummaryLanguage"
-        label="Summary language"
-        description="The default language for Composer summaries written by Agent."
-        options={AGENT_LANGUAGE_OPTIONS}
+        label={t('agent_settings_summary_language')}
+        description={t('agent_settings_summary_language_description')}
+        options={languageOptions}
         onChange={setSummaryLanguage}
         value={summaryLanguage}
       />
       <DropdownSetting
         id="agentBodyLanguage"
-        label="Body language"
-        description="The default language for manuscript prose written by Agent."
-        options={AGENT_LANGUAGE_OPTIONS}
+        label={t('agent_settings_body_language')}
+        description={t('agent_settings_body_language_description')}
+        options={languageOptions}
         onChange={setBodyLanguage}
         value={bodyLanguage}
       />

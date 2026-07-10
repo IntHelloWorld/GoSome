@@ -37,7 +37,10 @@ import {
 } from '../runtime/agent-errors'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
 import { useAgentSettings } from './use-agent-settings'
-import { readStoredAgentSettings } from '../settings/agent-settings'
+import {
+  DEFAULT_AGENT_SESSION_TITLE,
+  readStoredAgentSettings,
+} from '../settings/agent-settings'
 import {
   deleteAgentSession,
   listAgentSessions,
@@ -59,6 +62,7 @@ import {
   buildAgentVisualMessageContent,
   describeAgentAttachmentsForModel,
 } from '../utils/visual-attachments'
+import { t } from 'i18next'
 
 const AGENT_RETRY_ATTEMPTS = 3
 const AGENT_RETRY_BASE_DELAY_MS = 600
@@ -248,9 +252,9 @@ function getMessagePreview(message: AgentChatMessage) {
   }
 
   if (message.operations?.length) {
-    return `${message.operations.length} project change${
-      message.operations.length === 1 ? '' : 's'
-    }`
+    return t('agent_project_change_count', {
+      count: message.operations.length,
+    })
   }
 
   return ''
@@ -273,7 +277,10 @@ function getSessionPreview(messages: AgentChatMessage[]) {
 }
 
 function getSessionTitle(content: string) {
-  return content.trim().replace(/\s+/g, ' ').slice(0, 48) || 'New session'
+  return (
+    content.trim().replace(/\s+/g, ' ').slice(0, 48) ||
+    DEFAULT_AGENT_SESSION_TITLE
+  )
 }
 
 function createSession(projectId: string): AgentSession {
@@ -281,7 +288,7 @@ function createSession(projectId: string): AgentSession {
   return {
     id: createId('session'),
     projectId,
-    title: 'New session',
+    title: DEFAULT_AGENT_SESSION_TITLE,
     createdAt,
     updatedAt: createdAt,
     messageCount: 0,
@@ -2066,8 +2073,7 @@ export function useAgentChat() {
                       id: promptMessageId,
                       role: 'assistant',
                       kind: 'status',
-                      content:
-                        'The source or Composer context changed before this edit could finish.',
+                      content: t('agent_context_changed_before_edit'),
                       patchConflict: {
                         id: toolCall.id,
                         path: blockId ? `/summary/${blockId}` : '/summary',
@@ -2137,8 +2143,7 @@ export function useAgentChat() {
                           id: createId('msg'),
                           role: 'assistant',
                           kind: 'text',
-                          content:
-                            'Stopped because the source or Composer context changed before the edit could finish.',
+                          content: t('agent_stopped_context_changed'),
                           phase: 'final_answer',
                           createdAt: now(),
                         }),
@@ -2329,8 +2334,7 @@ export function useAgentChat() {
                       id: promptMessageId,
                       role: 'assistant',
                       kind: 'status',
-                      content:
-                        'The source or Composer context changed before this edit could finish.',
+                      content: t('agent_context_changed_before_edit'),
                       patchConflict: {
                         id: patchCall.id,
                         path: patchCall.operation.path,
@@ -2400,8 +2404,7 @@ export function useAgentChat() {
                           id: createId('msg'),
                           role: 'assistant',
                           kind: 'text',
-                          content:
-                            'Stopped because the source or Composer context changed before the edit could finish.',
+                          content: t('agent_stopped_context_changed'),
                           phase: 'final_answer',
                           createdAt: now(),
                         }),
@@ -2548,7 +2551,7 @@ export function useAgentChat() {
                     id: createId('msg'),
                     role: 'assistant',
                     kind: 'text',
-                    content: 'Done.',
+                    content: t('agent_done'),
                     phase: 'final_answer',
                     createdAt: now(),
                   }),
@@ -2868,8 +2871,7 @@ export function useAgentChat() {
               id: promptMessageId,
               role: 'assistant',
               kind: 'status',
-              content:
-                'The source or Composer context changed before this edit could finish.',
+              content: t('agent_context_changed_before_edit'),
               patchConflict: {
                 id: operationId,
                 path,
@@ -2923,8 +2925,7 @@ export function useAgentChat() {
                   id: createId('msg'),
                   role: 'assistant',
                   kind: 'text',
-                  content:
-                    'Stopped because the source or Composer context changed before the edit could finish.',
+                  content: t('agent_stopped_context_changed'),
                   phase: 'final_answer',
                   createdAt: now(),
                   agentTurnId: operation.origin?.turnId,
@@ -2949,7 +2950,7 @@ export function useAgentChat() {
             content:
               error instanceof Error
                 ? error.message
-                : 'Patch could not be applied because the document changed.',
+                : t('agent_patch_document_changed'),
             createdAt: now(),
           },
         ])
@@ -3057,9 +3058,7 @@ export function useAgentChat() {
           role: 'system',
           kind: 'error',
           content:
-            error instanceof Error
-              ? error.message
-              : 'Agent turn rollback failed.',
+            error instanceof Error ? error.message : t('agent_rollback_failed'),
           createdAt: now(),
         },
       ])

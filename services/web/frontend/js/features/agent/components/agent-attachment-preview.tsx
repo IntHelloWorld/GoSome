@@ -4,6 +4,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import { useProjectContext } from '@/shared/context/project-context'
 import type { AgentVisualAttachment } from '../types/agent'
 import { renderProjectPdfFirstPageDataUrl } from '../utils/visual-attachments'
+import { useTranslation } from 'react-i18next'
 
 const PREVIEW_SCALE_STEP = 0.25
 const PREVIEW_SCALE_MIN = 0.5
@@ -96,6 +97,8 @@ export function AgentAttachmentPreview({
   onRemove?: (attachmentId: string) => void
   onOpenPreview?: (attachment: AgentVisualAttachment) => void
 }) {
+  const { t } = useTranslation()
+
   if (attachments.length === 0) {
     return null
   }
@@ -108,7 +111,9 @@ export function AgentAttachmentPreview({
             <button
               type="button"
               className="agent-attachment-preview__trigger"
-              aria-label={`Preview ${attachment.name}`}
+              aria-label={t('agent_preview_attachment', {
+                name: attachment.name,
+              })}
               onClick={() => onOpenPreview(attachment)}
             >
               <AgentAttachmentThumbnail attachment={attachment} />
@@ -120,7 +125,9 @@ export function AgentAttachmentPreview({
             <button
               type="button"
               className="agent-attachment-preview__remove"
-              aria-label={`Remove ${attachment.name}`}
+              aria-label={t('agent_remove_attachment', {
+                name: attachment.name,
+              })}
               onClick={() => onRemove(attachment.id)}
             >
               <MaterialIcon type="close" />
@@ -139,6 +146,7 @@ export function AgentAttachmentPreviewDialog({
   attachment: AgentVisualAttachment
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const { projectId } = useProjectContext()
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState('')
   const [failed, setFailed] = useState(false)
@@ -211,12 +219,12 @@ export function AgentAttachmentPreviewDialog({
     <div className="agent-attachment-preview-dialog" role="dialog" aria-modal>
       <div
         className="agent-attachment-preview-dialog__toolbar"
-        aria-label="Preview controls"
+        aria-label={t('agent_preview_controls')}
       >
         <button
           type="button"
           className="agent-attachment-preview-dialog__control"
-          aria-label="Zoom out"
+          aria-label={t('agent_zoom_out')}
           disabled={!canZoomOut}
           onClick={zoomOut}
         >
@@ -228,7 +236,7 @@ export function AgentAttachmentPreviewDialog({
         <button
           type="button"
           className="agent-attachment-preview-dialog__control"
-          aria-label="Zoom in"
+          aria-label={t('agent_zoom_in')}
           disabled={!canZoomIn}
           onClick={zoomIn}
         >
@@ -237,7 +245,7 @@ export function AgentAttachmentPreviewDialog({
         <button
           type="button"
           className="agent-attachment-preview-dialog__control"
-          aria-label="Reset zoom"
+          aria-label={t('agent_reset_zoom')}
           disabled={scale === 1}
           onClick={() => setScale(1)}
         >
@@ -247,7 +255,7 @@ export function AgentAttachmentPreviewDialog({
       <button
         type="button"
         className="agent-attachment-preview-dialog__close"
-        aria-label="Close preview"
+        aria-label={t('agent_close_preview')}
         onClick={onClose}
       >
         <MaterialIcon type="close" />

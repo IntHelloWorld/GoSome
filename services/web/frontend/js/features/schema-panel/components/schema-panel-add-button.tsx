@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface SchemaPanelAddButtonProps {
     position: 'above' | 'below'
@@ -9,6 +10,8 @@ export const SchemaPanelAddButton: React.FC<SchemaPanelAddButtonProps> = ({
     position,
     onAdd,
 }) => {
+    const { t } = useTranslation()
+
     return (
         <button
             type="button"
@@ -17,8 +20,12 @@ export const SchemaPanelAddButton: React.FC<SchemaPanelAddButtonProps> = ({
                 e.stopPropagation()
                 onAdd()
             }}
-            title="添加新段落"
-            aria-label={position === 'above' ? '在上方添加新段落' : '在下方添加新段落'}
+            title={t('schema_panel_add_paragraph')}
+            aria-label={t(
+                position === 'above'
+                    ? 'schema_panel_add_paragraph_above'
+                    : 'schema_panel_add_paragraph_below'
+            )}
         >
             <span className="schema-panel-add-btn__icon">+</span>
         </button>

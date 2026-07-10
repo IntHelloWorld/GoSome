@@ -21,6 +21,7 @@ import type {
   PaperAgentTool,
 } from '@/features/agent/types/agent'
 import { createId } from '@/features/agent/utils/create-id'
+import { t } from 'i18next'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import type { ComposerSummaryAgentGenerator } from '@/features/composer/hooks/use-composer-summary-generation'
 
@@ -115,18 +116,18 @@ Rules:
 
 function getToolActivityText(toolName: PaperAgentTool) {
   if (toolName === 'loadSkill') {
-    return 'Loading writing rules...'
+    return t('schema_panel_agent_loading_rules')
   }
   if (toolName === 'readSource') {
-    return 'Reading source context...'
+    return t('schema_panel_agent_reading_source')
   }
   if (toolName === 'searchSource') {
-    return 'Searching related source...'
+    return t('schema_panel_agent_searching_source')
   }
   if (toolName === 'editSummary') {
-    return 'Updating current summary...'
+    return t('schema_panel_agent_updating_summary')
   }
-  return 'Running Agent tool...'
+  return t('schema_panel_agent_running_tool')
 }
 
 function throwIfAborted(signal: AbortSignal) {
@@ -174,7 +175,7 @@ async function runAgentTask(params: {
   params.tools.beginAgentTurn(origin)
   try {
     throwIfAborted(params.signal)
-    params.onActivity?.('Preparing Agent task...')
+    params.onActivity?.(t('schema_panel_agent_preparing_task'))
     const state = await openAgentRuntimeSession(params.projectId, {
       sessionId,
       clientInstanceId,
@@ -186,7 +187,7 @@ async function runAgentTask(params: {
     sessionOpened = true
     stateVersion = state.stateVersion
     throwIfAborted(params.signal)
-    params.onActivity?.('Preparing project context...')
+    params.onActivity?.(t('schema_panel_agent_preparing_context'))
 
     for (let step = 0; step < MAX_AGENT_TASK_STEPS; step += 1) {
       throwIfAborted(params.signal)
@@ -210,7 +211,7 @@ async function runAgentTask(params: {
           throwIfAborted(params.signal)
           if (event.type === 'text_delta') {
             if (event.phase === 'final_answer') {
-              params.onActivity?.('Writing result...')
+              params.onActivity?.(t('schema_panel_agent_writing_result'))
               finalText += event.delta
               params.onFinalTextDelta?.(event.delta)
             }
@@ -288,7 +289,7 @@ async function runAgentTask(params: {
         })
         throwIfAborted(params.signal)
         params.onToolResult?.(toolCall, result)
-        params.onActivity?.('Processing tool result...')
+        params.onActivity?.(t('schema_panel_agent_processing_result'))
         nextMessages.push(toToolMessage(toolCall.name, toolCall.id, result))
       }
     }

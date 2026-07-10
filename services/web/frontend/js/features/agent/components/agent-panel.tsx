@@ -22,15 +22,22 @@ import type {
   AgentSession,
   AgentVisualAttachment,
 } from '../types/agent'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { DEFAULT_AGENT_SESSION_TITLE } from '../settings/agent-settings'
 
-function formatSessionMeta(session: AgentSession) {
+function formatSessionMeta(session: AgentSession, t: TFunction) {
   const updatedAt = new Date(session.updatedAt)
   const timestamp = Number.isNaN(updatedAt.getTime())
     ? ''
     : updatedAt.toLocaleString()
-  return [timestamp, `${session.messageCount} messages`]
+  return [timestamp, t('agent_message_count', { count: session.messageCount })]
     .filter(Boolean)
     .join(' · ')
+}
+
+function getSessionDisplayTitle(title: string, t: TFunction) {
+  return title === DEFAULT_AGENT_SESSION_TITLE ? t('agent_new_session') : title
 }
 
 function AgentEmptyThread() {
@@ -52,6 +59,8 @@ function AgentSessionList({
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => void
 }) {
+  const { t } = useTranslation()
+
   if (sessions.length === 0) {
     return <AgentEmptyThread />
   }
@@ -72,20 +81,24 @@ function AgentSessionList({
               disabled={locked}
               onClick={() => onSelectSession(session.id)}
             >
-              <span className="agent-history-list__title">{session.title}</span>
+              <span className="agent-history-list__title">
+                {getSessionDisplayTitle(session.title, t)}
+              </span>
               {session.lastMessagePreview && (
                 <span className="agent-history-list__preview">
                   {session.lastMessagePreview}
                 </span>
               )}
               <span className="agent-history-list__meta">
-                {locked ? 'Open in another tab' : formatSessionMeta(session)}
+                {locked
+                  ? t('agent_open_in_another_tab')
+                  : formatSessionMeta(session, t)}
               </span>
             </button>
             <button
               className="agent-history-list__delete"
               type="button"
-              aria-label="Delete session"
+              aria-label={t('agent_delete_session')}
               disabled={locked}
               onClick={() => onDeleteSession(session.id)}
             >
@@ -105,19 +118,24 @@ function AgentThreadHeader({
   session: AgentSession
   onBack: () => void
 }) {
+  const { t } = useTranslation()
+
   return (
     <div className="agent-thread-header">
       <button
         className="agent-thread-header__back"
         type="button"
-        aria-label="Back to sessions"
+        aria-label={t('agent_back_to_sessions')}
         onClick={onBack}
       >
         <MaterialIcon type="chevron_left" />
       </button>
       <div className="agent-thread-header__main">
-        <span className="agent-thread-header__title" title={session.title}>
-          {session.title}
+        <span
+          className="agent-thread-header__title"
+          title={getSessionDisplayTitle(session.title, t)}
+        >
+          {getSessionDisplayTitle(session.title, t)}
         </span>
       </div>
     </div>
@@ -129,10 +147,7 @@ function getMessageCopyContent(message: AgentChatMessage) {
 }
 
 function getAssistantTurnCopyContent(messages: AgentChatMessage[]) {
-  return messages
-    .map(getMessageCopyContent)
-    .filter(Boolean)
-    .join('\n\n')
+  return messages.map(getMessageCopyContent).filter(Boolean).join('\n\n')
 }
 
 function buildMessageRuns(messages: AgentChatMessage[]) {
@@ -178,6 +193,7 @@ function AgentEditMessageForm({
   onCancel: () => void
   onSubmit: (content: string) => void
 }) {
+  const { t } = useTranslation()
   const [value, setValue] = useState(initialValue)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -251,14 +267,14 @@ function AgentEditMessageForm({
           onClick={onCancel}
           disabled={disabled}
         >
-          Cancel
+          {t('cancel')}
         </button>
         <button
           className="agent-message-edit__button agent-message-edit__button--send"
           type="submit"
           disabled={disabled || !value.trim()}
         >
-          Send
+          {t('send')}
         </button>
       </div>
     </form>
@@ -301,6 +317,7 @@ function AgentMessageRun({
   onRollback: () => void
   onOpenAttachmentPreview: (attachment: AgentVisualAttachment) => void
 }) {
+  const { t } = useTranslation()
   const firstMessage = messages[0]
 
   if (firstMessage?.role !== 'assistant') {
@@ -370,14 +387,14 @@ function AgentMessageRun({
         )}
         <OLTooltip
           id={`agent-fork-turn-${messages[messages.length - 1].id}`}
-          description="Fork session"
+          description={t('agent_fork_session')}
           overlayProps={{ delay: 250 }}
         >
           <OLIconButton
             onClick={() => onFork(messages[messages.length - 1].id)}
             variant="link"
             size="sm"
-            accessibilityLabel="Fork session"
+            accessibilityLabel={t('agent_fork_session')}
             className="agent-copy-button"
             icon="call_split"
             unfilled
@@ -386,14 +403,14 @@ function AgentMessageRun({
         {canRollback && (
           <OLTooltip
             id={`agent-rollback-turn-${messages[messages.length - 1].id}`}
-            description="Rollback this turn"
+            description={t('agent_rollback_turn')}
             overlayProps={{ delay: 250 }}
           >
             <OLIconButton
               onClick={onRollback}
               variant="link"
               size="sm"
-              accessibilityLabel="Rollback this turn"
+              accessibilityLabel={t('agent_rollback_turn')}
               className="agent-copy-button"
               icon="turn_left"
               unfilled
@@ -406,6 +423,7 @@ function AgentMessageRun({
 }
 
 export default function AgentPanel() {
+  const { t } = useTranslation()
   const { showGenericConfirmModal } = useModalsContext()
   const {
     sessions,
@@ -483,18 +501,18 @@ export default function AgentPanel() {
   return (
     <div className="agent-panel">
       <RailPanelHeader
-        title="Agent"
+        title={t('agent')}
         actions={[
           <OLTooltip
             id="agent-new-session"
-            description="New session"
+            description={t('agent_new_session')}
             overlayProps={{ placement: 'bottom' }}
             key="new-session"
           >
             <OLIconButton
               className="rail-panel-header-button-subdued"
               icon="add"
-              accessibilityLabel="New session"
+              accessibilityLabel={t('agent_new_session')}
               size="sm"
               type="button"
               onClick={() => {
@@ -537,15 +555,13 @@ export default function AgentPanel() {
                       activePatchConflictMessageId={
                         activePatchConflictMessageId
                       }
-                      onPatchConflictDecision={
-                        decision => {
-                          if (decision === 'continue') {
-                            void continuePatchConflict()
-                          } else {
-                            void cancelPatchConflict()
-                          }
+                      onPatchConflictDecision={decision => {
+                        if (decision === 'continue') {
+                          void continuePatchConflict()
+                        } else {
+                          void cancelPatchConflict()
                         }
-                      }
+                      }}
                       lastEditableUserMessageId={
                         busy ? undefined : lastEditableUserMessage?.id
                       }
@@ -567,10 +583,9 @@ export default function AgentPanel() {
                       }}
                       onFork={messageId => {
                         showGenericConfirmModal({
-                          title: 'Fork session',
-                          message:
-                            'Context may have changed since this response was generated, which may affect Agent performance.',
-                          confirmLabel: 'Fork',
+                          title: t('agent_fork_session'),
+                          message: t('agent_fork_session_warning'),
+                          confirmLabel: t('agent_fork'),
                           onConfirm: () => {
                             void forkSessionThroughMessage(messageId)
                           },
@@ -586,10 +601,9 @@ export default function AgentPanel() {
                       }
                       onRollback={() => {
                         showGenericConfirmModal({
-                          title: 'Rollback this turn',
-                          message:
-                            'This will roll back all changes from the latest Agent turn and delete that turn from this session.',
-                          confirmLabel: 'Rollback',
+                          title: t('agent_rollback_turn'),
+                          message: t('agent_rollback_turn_warning'),
+                          confirmLabel: t('agent_rollback'),
                           onConfirm: () => {
                             void rollbackLatestTurn()
                           },
@@ -615,9 +629,9 @@ export default function AgentPanel() {
         }
         statusHint={
           currentSessionLocked
-            ? 'Open in another tab'
+            ? t('agent_open_in_another_tab')
             : currentSessionId && runtimeSession?.isOwner === false
-              ? 'Active in another tab'
+              ? t('agent_active_in_another_tab')
               : undefined
         }
         isRunning={status === 'running' || status === 'cancelling'}

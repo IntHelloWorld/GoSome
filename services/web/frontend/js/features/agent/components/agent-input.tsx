@@ -35,30 +35,30 @@ import { AGENT_MODEL_OPTIONS } from '../settings/agent-settings'
 type AgentStatusMenu = 'mode' | 'access' | 'model'
 
 const MODE_OPTIONS: Array<{
-  label: string
+  labelKey: string
   value: AgentMode
   icon: string
 }> = [
-  { label: 'Reader', value: 'reader', icon: 'menu_book' },
-  { label: 'Writer', value: 'writer', icon: 'edit' },
-  { label: 'Composer', value: 'composer', icon: 'account_tree' },
-  { label: 'Compile', value: 'compile', icon: 'build' },
+  { labelKey: 'agent_mode_reader', value: 'reader', icon: 'menu_book' },
+  { labelKey: 'agent_mode_writer', value: 'writer', icon: 'edit' },
+  { labelKey: 'agent_mode_composer', value: 'composer', icon: 'account_tree' },
+  { labelKey: 'agent_mode_compile', value: 'compile', icon: 'build' },
 ]
 const ACCESS_OPTIONS: Array<{
-  label: string
-  shortLabel: string
+  labelKey: string
+  shortLabelKey: string
   value: AgentPermissionMode
   icon: string
 }> = [
   {
-    label: 'Interactive',
-    shortLabel: 'INT',
+    labelKey: 'agent_access_interactive',
+    shortLabelKey: 'agent_access_interactive_short',
     value: 'interactive',
     icon: 'rule',
   },
   {
-    label: 'Autonomous',
-    shortLabel: 'AUTO',
+    labelKey: 'agent_access_autonomous',
+    shortLabelKey: 'agent_access_autonomous_short',
     value: 'autonomous',
     icon: 'bolt',
   },
@@ -128,41 +128,59 @@ function ContextDetails({
 }: {
   contextBudget?: AgentContextBudget
 }) {
+  const { t } = useTranslation()
+
   if (!contextBudget) {
     return (
       <span className="agent-status-tooltip-detail">
         <span className="agent-status-tooltip-detail__title">
-          Context window
+          {t('agent_context_window')}
         </span>
-        <span>No usage yet</span>
+        <span>{t('agent_no_usage_yet')}</span>
       </span>
     )
   }
 
   return (
     <span className="agent-status-tooltip-detail">
-      <span className="agent-status-tooltip-detail__title">Context window</span>
-      <span>
-        Used: {formatTokenCount(contextBudget.inputTokens)} /{' '}
-        {formatTokenCount(contextBudget.contextWindowTokens)} tokens
+      <span className="agent-status-tooltip-detail__title">
+        {t('agent_context_window')}
       </span>
-      <span>Available: {formatTokenCount(contextBudget.remainingTokens)}</span>
-      <span>Model: {contextBudget.model ?? 'Unknown'}</span>
+      <span>
+        {t('agent_tokens_used', {
+          used: formatTokenCount(contextBudget.inputTokens),
+          total: formatTokenCount(contextBudget.contextWindowTokens),
+        })}
+      </span>
+      <span>
+        {t('agent_tokens_available', {
+          count: formatTokenCount(contextBudget.remainingTokens),
+        })}
+      </span>
+      <span>
+        {t('agent_model_name', {
+          model: contextBudget.model ?? t('unknown'),
+        })}
+      </span>
     </span>
   )
 }
 
 function QuotaDetails() {
+  const { t } = useTranslation()
+
   return (
     <span className="agent-status-tooltip-detail">
-      <span className="agent-status-tooltip-detail__title">Model quota</span>
+      <span className="agent-status-tooltip-detail__title">
+        {t('agent_model_quota')}
+      </span>
       <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--week">
-        Weekly: -% remaining
+        {t('agent_weekly_quota_remaining', { percent: '-%' })}
       </span>
       <span className="agent-status-tooltip-detail__row agent-status-tooltip-detail__row--month">
-        Monthly: -% remaining
+        {t('agent_monthly_quota_remaining', { percent: '-%' })}
       </span>
-      <span>Resets are workspace-level estimates.</span>
+      <span>{t('agent_quota_reset_estimate')}</span>
     </span>
   )
 }
@@ -182,13 +200,23 @@ function AgentStatusPanel({
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onAgentModeChange: (mode: AgentMode) => void
 }) {
+  const { t } = useTranslation()
   const { defaultModel, setSettings } = useAgentSettings()
   const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const selectedAccess = ACCESS_OPTIONS.find(
+  const modeOptions = MODE_OPTIONS.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+  }))
+  const accessOptions = ACCESS_OPTIONS.map(option => ({
+    ...option,
+    label: t(option.labelKey),
+    shortLabel: t(option.shortLabelKey),
+  }))
+  const selectedAccess = accessOptions.find(
     option => option.value === permissionMode
   )
-  const selectedMode = MODE_OPTIONS.find(option => option.value === agentMode)
+  const selectedMode = modeOptions.find(option => option.value === agentMode)
   const selectedModel =
     AGENT_MODEL_OPTIONS.find(option => option.value === defaultModel) ??
     AGENT_MODEL_OPTIONS[0]
@@ -226,12 +254,12 @@ function AgentStatusPanel({
     <div
       ref={panelRef}
       className="agent-status-panel"
-      aria-label="Agent status"
+      aria-label={t('agent_status')}
     >
       <span className="agent-status-panel__slot agent-status-panel__slot--mode">
         <OLTooltip
           id="agent-status-mode"
-          description="Switch mode"
+          description={t('agent_switch_mode')}
           overlayProps={{ placement: 'top' }}
           tooltipProps={{ className: 'agent-status-tooltip' }}
         >
@@ -251,7 +279,7 @@ function AgentStatusPanel({
         {openMenu === 'mode' && (
           <AgentStatusMenu
             activeValue={agentMode}
-            options={MODE_OPTIONS}
+            options={modeOptions}
             onSelect={value => {
               onAgentModeChange(value as AgentMode)
               setOpenMenu(null)
@@ -263,7 +291,7 @@ function AgentStatusPanel({
       <span className="agent-status-panel__slot">
         <OLTooltip
           id="agent-status-access"
-          description="Choose access"
+          description={t('agent_choose_access')}
           overlayProps={{ placement: 'top' }}
           tooltipProps={{ className: 'agent-status-tooltip' }}
         >
@@ -283,7 +311,7 @@ function AgentStatusPanel({
         {openMenu === 'access' && (
           <AgentStatusMenu
             activeValue={permissionMode}
-            options={ACCESS_OPTIONS}
+            options={accessOptions}
             onSelect={value => {
               onPermissionModeChange(value as AgentPermissionMode)
               setOpenMenu(null)
@@ -322,7 +350,7 @@ function AgentStatusPanel({
       <span className="agent-status-panel__slot">
         <OLTooltip
           id="agent-status-model"
-          description="Choose LLM"
+          description={t('agent_choose_model')}
           overlayProps={{ placement: 'top' }}
           tooltipProps={{ className: 'agent-status-tooltip' }}
         >
@@ -426,7 +454,6 @@ export function AgentInput({
   const { fileTreeData } = useFileTreeData()
   const [value, setValue] = useState('')
   const [runSeconds, setRunSeconds] = useState(0)
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false)
   const [attachmentPickerOpen, setAttachmentPickerOpen] = useState(false)
   const [attachmentQuery, setAttachmentQuery] = useState('')
   const [attachmentError, setAttachmentError] = useState('')
@@ -635,7 +662,7 @@ export function AgentInput({
             setAttachmentError(
               error instanceof Error
                 ? error.message
-                : 'Failed to attach visual file.'
+                : t('agent_attach_visual_failed')
             )
           }
         )
@@ -648,10 +675,10 @@ export function AgentInput({
         setAttachmentError(
           error instanceof Error
             ? error.message
-            : 'Failed to attach visual file.'
+            : t('agent_attach_visual_failed')
         )
       })
-  }, [attachments, disabled, onSubmit, projectId, value])
+  }, [attachments, disabled, onSubmit, projectId, t, value])
 
   const addAttachment = (attachment: AgentVisualAttachment) => {
     setAttachmentError('')
@@ -661,7 +688,9 @@ export function AgentInput({
       }
       if (current.length >= MAX_AGENT_VISUAL_ATTACHMENTS) {
         setAttachmentError(
-          `Attach no more than ${MAX_AGENT_VISUAL_ATTACHMENTS} visual files.`
+          t('agent_attach_visual_limit', {
+            count: MAX_AGENT_VISUAL_ATTACHMENTS,
+          })
         )
         return current
       }
@@ -726,7 +755,7 @@ export function AgentInput({
           onChange={event => setValue(event.currentTarget.value)}
           onKeyDown={handleKeyDown}
           onScroll={updateScrollbar}
-          placeholder="Ask Agent..."
+          placeholder={t('agent_ask_placeholder')}
           rows={TEXTAREA_MIN_ROWS}
           disabled={disabled}
         />
@@ -765,7 +794,7 @@ export function AgentInput({
                   event.preventDefault()
                 }
               }}
-              placeholder="Search project images..."
+              placeholder={t('agent_search_project_images')}
               autoFocus
             />
             <div className="agent-attachment-picker__list">
@@ -797,7 +826,7 @@ export function AgentInput({
                 })
               ) : (
                 <span className="agent-attachment-picker__empty">
-                  No supported project images or PDFs
+                  {t('agent_no_supported_project_images')}
                 </span>
               )}
             </div>
@@ -814,7 +843,7 @@ export function AgentInput({
           ref={attachmentButtonRef}
           type="button"
           className="agent-input__attach-button"
-          aria-label="Insert image file"
+          aria-label={t('agent_insert_image_file')}
           aria-controls="agent-attachment-picker"
           aria-expanded={attachmentPickerOpen}
           disabled={disabled}
@@ -825,27 +854,14 @@ export function AgentInput({
         >
           <MaterialIcon type="add" />
         </button>
-        <OLButton
-          variant="ghost"
-          size="sm"
-          type="button"
-          leadingIcon="language"
-          className="agent-input__search"
-          active={webSearchEnabled}
-          aria-label={t('agent_web_search')}
-          aria-pressed={webSearchEnabled}
-          onClick={() => setWebSearchEnabled(enabled => !enabled)}
-        >
-          {t('agent_web_search')}
-        </OLButton>
         {isRunning && (
           <span className="agent-input__run-timer" aria-live="polite">
-            {runSeconds}s
+            {t('agent_run_seconds', { seconds: runSeconds })}
           </span>
         )}
         {isWaitingForReview && (
           <span className="agent-input__review-hint" aria-live="polite">
-            Review diff
+            {t('agent_review_diff')}
           </span>
         )}
         {statusHint && !isRunning && !isWaitingForReview && (
@@ -877,10 +893,10 @@ export function AgentInput({
           })}
           aria-label={
             isWaitingForReview
-              ? 'Review required'
+              ? t('agent_review_required')
               : isRunning
-                ? 'Stop agent'
-                : 'Send message'
+                ? t('agent_stop')
+                : t('agent_send_message')
           }
           onClick={isRunning ? onStop : undefined}
         />

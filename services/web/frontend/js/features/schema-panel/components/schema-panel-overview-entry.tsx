@@ -101,7 +101,11 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
             </span>
 
             <span className="schema-panel-overview-entry-text">
-                {displayText || <span className="schema-panel-overview-entry-empty">(empty)</span>}
+                {displayText || (
+                    <span className="schema-panel-overview-entry-empty">
+                        {t('composer_block_empty')}
+                    </span>
+                )}
             </span>
 
             {paragraph.containsSectionCommand && (

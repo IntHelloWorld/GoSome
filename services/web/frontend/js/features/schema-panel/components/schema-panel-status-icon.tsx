@@ -2,6 +2,7 @@ import React, { memo, useState, useRef, useEffect, useCallback, useMemo } from '
 import classnames from 'classnames'
 import MaterialIcon from '@/shared/components/material-icon'
 import type { ComposerSummarySyncStatus as SyncStatus } from '@/features/composer/types/composer-summary'
+import { useTranslation } from 'react-i18next'
 
 type DisplayStatus = SyncStatus | 'generating' | 'error'
 
@@ -20,13 +21,13 @@ interface SchemaPanelStatusIconProps {
   allowedStatuses?: SyncStatusValue[]
 }
 
-const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; description: string }> = {
-  empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', description: 'No summary yet' },
-  synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', description: 'Summary is up to date' },
-  summary_stale: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale', description: 'Summary may be stale' },
-  source_stale: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--source-stale', description: 'Source may be stale' },
-  generating: { icon: 'progress_activity', colorClass: 'schema-panel-status-icon--generating', description: 'Generating summary...' },
-  error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', description: 'Error - click to retry' },
+const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; descriptionKey: string }> = {
+  empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', descriptionKey: 'schema_panel_status_empty_description' },
+  synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', descriptionKey: 'schema_panel_status_synced_description' },
+  summary_stale: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale', descriptionKey: 'schema_panel_status_summary_stale_description' },
+  source_stale: { icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--source-stale', descriptionKey: 'schema_panel_status_source_stale_description' },
+  generating: { icon: 'progress_activity', colorClass: 'schema-panel-status-icon--generating', descriptionKey: 'schema_panel_status_generating_description' },
+  error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', descriptionKey: 'schema_panel_status_error_description' },
 }
 
 const CHANGEABLE_STATUSES: { value: SyncStatusValue; icon: string; colorClass: string }[] = [
@@ -44,11 +45,13 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
   canChangeStatus = false,
   allowedStatuses,
 }) => {
+  const { t } = useTranslation()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const containerRef = useRef<HTMLSpanElement>(null)
 
   const config = STATUS_CONFIG[status]
   if (!config) return null
+  const description = t(config.descriptionKey)
 
   const handleIconClick = useCallback((e: React.MouseEvent) => {
     if (canChangeStatus && onStatusChange) {
@@ -98,9 +101,9 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
       className={classnames('schema-panel-status-icon', config.colorClass, className, {
         'schema-panel-status-icon--clickable': canChangeStatus && onStatusChange,
       })}
-      title={config.description}
+      title={description}
       role="img"
-      aria-label={config.description}
+      aria-label={description}
       onClick={handleIconClick}
       style={{
         fontSize: `${size}px`,
@@ -124,7 +127,7 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
                 e.stopPropagation()
                 handleOptionClick(opt.value)
               }}
-              title={opt.value}
+              title={t(`schema_panel_status_${opt.value.replace('_', '-')}`)}
             >
               <MaterialIcon type={opt.icon} />
             </button>

@@ -6,6 +6,7 @@ import { SchemaPanelAddButton } from './schema-panel-add-button'
 import type { ExtractedParagraph } from '@/features/block-structure'
 import type { SummaryView } from '../utils/project-block-views'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
+import { useTranslation } from 'react-i18next'
 
 interface SchemaPanelEntryProps {
   paragraph: ExtractedParagraph
@@ -30,6 +31,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   onInsertComposerParagraph,
   onDeleteEntry,
 }) => {
+  const { t } = useTranslation()
   const [isHovered, setIsHovered] = useState(false)
   const [isFocusWithin, setIsFocusWithin] = useState(false)
   const insertPosRef = useRef<number>(paragraph.from)
@@ -51,7 +53,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     const currentText = view.state.doc.sliceString(paragraph.from, paragraph.to)
     if (currentText !== paragraph.text) {
       throw new Error(
-        'The target paragraph changed before generated text could be inserted.'
+        t('schema_panel_target_changed_before_insert')
       )
     }
     view.dispatch({
@@ -72,7 +74,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
       )
       if (currentText !== paragraph.text) {
         throw new Error(
-          'The target paragraph changed before generated text could be inserted.'
+          t('schema_panel_target_changed_before_insert')
         )
       }
       view.dispatch({

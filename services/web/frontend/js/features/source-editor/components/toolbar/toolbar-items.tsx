@@ -146,7 +146,7 @@ export const ToolbarItems: FC<{
               {features.schemaPanelVisible && (
                 <ToolbarButton
                   id="toolbar-convert-to-composer"
-                  label="Convert to Composer"
+                  label={t('toolbar_convert_to_composer')}
                   disabled={state.selection.main.empty}
                   command={convertSelectionToComposerParagraph}
                   icon="article"
@@ -155,7 +155,7 @@ export const ToolbarItems: FC<{
               {features.schemaPanelVisible && (
                 <ToolbarButton
                   id="toolbar-new-composer-paragraph"
-                  label="New Composer Paragraph"
+                  label={t('toolbar_new_composer_paragraph')}
                   command={insertComposerParagraph}
                   icon="add_box"
                 />

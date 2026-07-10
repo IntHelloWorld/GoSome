@@ -2,6 +2,8 @@ import type { AgentMode, AgentPermissionMode } from '../types/agent'
 
 export type AgentLanguage = 'zh' | 'en'
 
+export const DEFAULT_AGENT_SESSION_TITLE = 'New session'
+
 export type AgentSettings = {
   defaultModel: string
   defaultMode: AgentMode
@@ -15,27 +17,30 @@ export const AGENT_MODEL_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'gpt-5.5', label: 'GPT-5.5' },
 ]
 
-export const AGENT_MODE_OPTIONS: Array<{ value: AgentMode; label: string }> = [
-  { value: 'reader', label: 'Reader' },
-  { value: 'writer', label: 'Writer' },
-  { value: 'composer', label: 'Composer' },
-  { value: 'compile', label: 'Compile' },
+export const AGENT_MODE_OPTIONS: Array<{
+  value: AgentMode
+  labelKey: string
+}> = [
+  { value: 'reader', labelKey: 'agent_mode_reader' },
+  { value: 'writer', labelKey: 'agent_mode_writer' },
+  { value: 'composer', labelKey: 'agent_mode_composer' },
+  { value: 'compile', labelKey: 'agent_mode_compile' },
 ]
 
 export const AGENT_PERMISSION_MODE_OPTIONS: Array<{
   value: AgentPermissionMode
-  label: string
+  labelKey: string
 }> = [
-  { value: 'interactive', label: 'Interactive' },
-  { value: 'autonomous', label: 'Autonomous' },
+  { value: 'interactive', labelKey: 'agent_access_interactive' },
+  { value: 'autonomous', labelKey: 'agent_access_autonomous' },
 ]
 
 export const AGENT_LANGUAGE_OPTIONS: Array<{
   value: AgentLanguage
-  label: string
+  labelKey: string
 }> = [
-  { value: 'zh', label: 'Chinese' },
-  { value: 'en', label: 'English' },
+  { value: 'zh', labelKey: 'zh-CN' },
+  { value: 'en', labelKey: 'en' },
 ]
 
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = {

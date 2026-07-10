@@ -1,4 +1,5 @@
 import { FetchError } from '@/infrastructure/fetch-json'
+import { t } from 'i18next'
 
 export type AgentErrorRecoverability =
   | 'retryable'
@@ -90,12 +91,14 @@ type ClassifierContext = {
   statusCode?: number
 }
 
-type AgentErrorClassifier = (context: ClassifierContext) => AgentErrorInfo | null
+type AgentErrorClassifier = (
+  context: ClassifierContext
+) => AgentErrorInfo | null
 
 function errorMessage(error: unknown) {
   return error instanceof Error && error.message
     ? error.message
-    : 'Agent operation failed.'
+    : t('agent_operation_failed')
 }
 
 function errorCode(error: unknown) {
@@ -104,7 +107,7 @@ function errorCode(error: unknown) {
   }
 
   return typeof (error as { code?: unknown })?.code === 'string'
-    ? ((error as { code: string }).code)
+    ? (error as { code: string }).code
     : undefined
 }
 
@@ -202,7 +205,9 @@ const STRUCTURED_ERROR_CLASSIFIERS: readonly AgentErrorClassifier[] = [
 
     return createErrorInfo(context, {
       errorType:
-        status === 429 ? ERROR_TYPE.RATE_LIMITED : ERROR_TYPE.SERVER_UNAVAILABLE,
+        status === 429
+          ? ERROR_TYPE.RATE_LIMITED
+          : ERROR_TYPE.SERVER_UNAVAILABLE,
       recoverability: ERROR_RECOVERABILITY.RETRYABLE,
     })
   },
@@ -304,7 +309,10 @@ export function fatalAgentError(errorType: AgentErrorType, message: string) {
   return createAgentError(errorType, ERROR_RECOVERABILITY.FATAL, message)
 }
 
-export function retryableAgentError(errorType: AgentErrorType, message: string) {
+export function retryableAgentError(
+  errorType: AgentErrorType,
+  message: string
+) {
   return createAgentError(errorType, ERROR_RECOVERABILITY.RETRYABLE, message)
 }
 
@@ -326,15 +334,15 @@ export function buildAgentRunErrorMessage(error: unknown) {
   const info = classifyAgentError(error)
 
   if (info.errorType === ERROR_TYPE.ABORTED) {
-    return 'Agent run cancelled.'
+    return t('agent_run_cancelled')
   }
 
   if (info.code === 'RUN_IN_PROGRESS') {
-    return 'Agent is already running in this session. Please wait for the current run to finish before retrying.'
+    return t('agent_run_already_running')
   }
 
   if (info.recoverability === 'retry_exhausted') {
-    return 'Agent run failed after retries.'
+    return t('agent_run_failed_after_retries')
   }
 
   return info.message

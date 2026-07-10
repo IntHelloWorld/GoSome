@@ -2050,31 +2050,21 @@
   flex: 0 0 auto;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--agent-panel-border);
-  border-radius: 50%;
+  border: 0;
   padding: 0;
   color: var(--agent-panel-color-secondary);
-  background: var(--agent-panel-surface-muted);
-  box-shadow: var(--agent-panel-shadow);
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+  background: transparent;
+  transition: color 0.15s ease;
 }
 
 .agent-input__attach-button .material-symbols {
   font-size: 17px;
   line-height: 1;
+  transition: transform 0.15s ease;
 }
 
 .agent-input__attach-button:hover:not(:disabled),
 .agent-input__attach-button:focus-visible:not(:disabled) {
-  border-color: color-mix(in srgb, var(--agent-panel-border) 70%, #000000);
-  background: color-mix(
-    in srgb,
-    var(--agent-panel-surface-muted) 86%,
-    var(--agent-panel-color) 14%
-  );
   color: var(--agent-panel-color);
 }
 
@@ -2087,63 +2077,6 @@
 .agent-input__attach-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.agent-input__search {
-  min-width: 0;
-  border: 1px solid var(--agent-panel-border);
-  border-radius: 999px;
-  padding: 3px var(--spacing-03);
-  color: var(--agent-panel-color-secondary);
-  background: var(--agent-panel-surface-muted);
-  box-shadow: var(--agent-panel-shadow);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.2;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    color 0.15s ease;
-}
-
-.agent-input__search .button-content {
-  gap: var(--spacing-01);
-  font-weight: 400;
-}
-
-.agent-input__search .material-symbols {
-  font-size: 14px;
-  line-height: 1;
-}
-
-.agent-input__search:hover,
-.agent-input__search:focus-visible {
-  border-color: color-mix(in srgb, var(--agent-panel-border) 70%, #000000);
-  background: color-mix(
-    in srgb,
-    var(--agent-panel-surface-muted) 86%,
-    var(--agent-panel-color) 14%
-  );
-  color: var(--agent-panel-color);
-}
-
-.agent-input__search.active,
-.agent-input__search[aria-pressed='true'] {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #ffffff;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.18),
-    0 6px 16px rgb(37 99 235 / 0.18);
-}
-
-.agent-input__search.active:hover,
-.agent-input__search[aria-pressed='true']:hover,
-.agent-input__search[aria-pressed='true']:focus-visible {
-  border-color: #1d4ed8;
-  background: #1d4ed8;
-  color: #ffffff;
 }
 
 .agent-input__run-timer,

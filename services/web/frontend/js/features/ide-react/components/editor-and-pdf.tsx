@@ -58,7 +58,7 @@ export const EditorAndPdf: FC = () => {
           hidden: !editorIsOpen,
         })}
         tagName="section"
-        aria-label={t('editor')}
+        aria-label={t('editor_interface')}
       >
         {!showVisual && selectedEntityCount === 0 && <NoSelectionPane />}
         {!showVisual && selectedEntityCount === 1 && openEntity?.type === 'fileRef' && (

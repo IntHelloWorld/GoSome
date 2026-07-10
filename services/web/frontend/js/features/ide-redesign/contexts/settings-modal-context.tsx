@@ -94,7 +94,7 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
     () => [
       {
         key: 'editor',
-        title: t('editor'),
+        title: t('editor_interface'),
         icon: 'code',
         sections: [
           {
@@ -239,7 +239,7 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
 
       {
         key: 'agent',
-        title: 'Agent',
+        title: t('agent'),
         icon: 'smart_toy' as const,
         sections: [
           {

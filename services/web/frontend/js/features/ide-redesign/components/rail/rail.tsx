@@ -119,7 +119,7 @@ export const RailLayout = () => {
       {
         key: 'agent',
         icon: 'smart_toy',
-        title: 'Agent',
+        title: t('agent'),
         component: <AgentPanelRoot />,
         disabled: view !== 'editor',
       },

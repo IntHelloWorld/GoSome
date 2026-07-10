@@ -12,6 +12,8 @@ import { AgentCopyButton } from './agent-copy-button'
 import { AgentDiffCard } from './agent-diff-card'
 import { AgentMarkdown } from './agent-markdown'
 import { AgentAttachmentPreview } from './agent-attachment-preview'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 function formatInputList(value: unknown) {
   if (!Array.isArray(value)) {
@@ -26,21 +28,25 @@ function formatInputList(value: unknown) {
   return items.length === 1 ? items[0] : `${items[0]} +${items.length - 1}`
 }
 
-function getToolActivityLabel(activity: AgentToolActivity) {
+function getToolActivityLabel(activity: AgentToolActivity, t: TFunction) {
   if (activity.name === 'loadSkill') {
     const name =
       typeof activity.input?.name === 'string' ? activity.input.name.trim() : ''
-    return name ? `Loading ${name} skill` : 'Loading skill'
+    return name
+      ? t('agent_tool_loading_named_skill', { name })
+      : t('agent_tool_loading_skill')
   }
 
   if (activity.name === 'readSource') {
     const path =
       typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
     if (path) {
-      return `Read ${path}`
+      return t('agent_tool_read_path', { path })
     }
     const target = formatInputList(activity.input?.blockIds)
-    return target ? `Read ${target} block` : 'Read source block'
+    return target
+      ? t('agent_tool_read_block', { target })
+      : t('agent_tool_read_source_block')
   }
 
   if (activity.name === 'searchSource') {
@@ -48,41 +54,49 @@ function getToolActivityLabel(activity: AgentToolActivity) {
       typeof activity.input?.query === 'string'
         ? activity.input.query.trim()
         : ''
-    return query ? `Searching "${query}"` : 'Searching source'
+    return query
+      ? t('agent_tool_searching_query', { query })
+      : t('agent_tool_searching_source')
   }
 
   if (activity.name === 'editSummary') {
     const blockId =
       typeof activity.input?.blockId === 'string' ? activity.input.blockId : ''
-    return blockId ? `Editing ${blockId} summary` : 'Editing summary'
+    return blockId
+      ? t('agent_tool_editing_block_summary', { id: blockId })
+      : t('agent_tool_editing_summary')
   }
 
   if (activity.name === 'createDoc') {
     const path =
       typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
-    return path ? `Creating ${path}` : 'Creating document'
+    return path
+      ? t('agent_tool_creating_path', { path })
+      : t('agent_tool_creating_document')
   }
 
   if (activity.name === 'deleteDoc') {
     const path =
       typeof activity.input?.path === 'string' ? activity.input.path.trim() : ''
-    return path ? `Deleting ${path}` : 'Deleting document'
+    return path
+      ? t('agent_tool_deleting_path', { path })
+      : t('agent_tool_deleting_document')
   }
 
   if (activity.name === 'compileLatex') {
-    return 'Compiling LaTeX'
+    return t('agent_tool_compiling_latex')
   }
 
   if (activity.name === 'renderPdfImages') {
-    return 'Rendering PDF pages'
+    return t('agent_tool_rendering_pdf_pages')
   }
 
   if (activity.name === 'analyzeImages') {
-    return 'Analyzing PDF images'
+    return t('agent_tool_analyzing_pdf_images')
   }
 
   if (activity.name === 'locatePdfPagesForSourceBlock') {
-    return 'Locating PDF pages'
+    return t('agent_tool_locating_pdf_pages')
   }
 
   if (activity.name === 'insertBlock') {
@@ -91,21 +105,23 @@ function getToolActivityLabel(activity: AgentToolActivity) {
         ? activity.input.targetBlockId
         : ''
     return targetBlockId
-      ? `Inserting block near ${targetBlockId}`
-      : 'Inserting block'
+      ? t('agent_tool_inserting_block_near', { id: targetBlockId })
+      : t('agent_tool_inserting_block')
   }
 
   if (activity.name === 'deleteBlock') {
     const blockId =
       typeof activity.input?.blockId === 'string' ? activity.input.blockId : ''
-    return blockId ? `Deleting ${blockId} block` : 'Deleting block'
+    return blockId
+      ? t('agent_tool_deleting_block_id', { id: blockId })
+      : t('agent_tool_deleting_block')
   }
 
   if (activity.name === 'apply_patch') {
-    return 'Editing source'
+    return t('agent_tool_editing_source')
   }
 
-  return `Using ${activity.name}`
+  return t('agent_tool_using', { name: activity.name })
 }
 
 function AgentToolActivities({
@@ -113,6 +129,7 @@ function AgentToolActivities({
 }: {
   activities: AgentToolActivity[]
 }) {
+  const { t } = useTranslation()
   const running = activities.some(activity => activity.status === 'running')
   const getActivityIcon = (activity: AgentToolActivity) => {
     if (activity.status === 'running') {
@@ -134,10 +151,12 @@ function AgentToolActivities({
                 : undefined
             }
           />
-          <span>{getToolActivityLabel(activity)}</span>
+          <span>{getToolActivityLabel(activity, t)}</span>
         </div>
       ))}
-      {running && <span className="visually-hidden">Tool running</span>}
+      {running && (
+        <span className="visually-hidden">{t('agent_tool_running')}</span>
+      )}
     </div>
   )
 }
@@ -158,7 +177,10 @@ function getCompileCardTone(result: AgentCompileResult) {
   return 'success'
 }
 
-function formatCompileEntry(entry: AgentCompileResult['entries'][number]) {
+function formatCompileEntry(
+  entry: AgentCompileResult['entries'][number],
+  t: TFunction
+) {
   const parts = [
     entry.file,
     typeof entry.line === 'number' ? String(entry.line) : undefined,
@@ -166,18 +188,32 @@ function formatCompileEntry(entry: AgentCompileResult['entries'][number]) {
   ].filter(Boolean)
 
   const location = parts.length ? parts.join(':') : entry.level
-  return `${location}: ${entry.message || '(empty log message)'}`
+  return `${location}: ${entry.message || t('agent_compile_empty_log_message')}`
 }
 
-function getCompileLogText(result: AgentCompileResult) {
+function getCompileLogText(result: AgentCompileResult, t: TFunction) {
   if (result.entries.length > 0) {
-    return result.entries.map(formatCompileEntry).join('\n')
+    return result.entries.map(entry => formatCompileEntry(entry, t)).join('\n')
   }
 
-  return 'No compile errors or warnings.'
+  return t('agent_compile_no_errors_or_warnings')
+}
+
+function getCompileStatusText(status: string, t: TFunction) {
+  if (status === 'success') {
+    return t('agent_compile_status_success')
+  }
+  if (status === 'stopped-on-first-error') {
+    return t('agent_compile_status_stopped')
+  }
+  if (status === 'error') {
+    return t('agent_compile_status_error')
+  }
+  return status
 }
 
 function AgentCompileCard({ result }: { result: AgentCompileResult }) {
+  const { t } = useTranslation()
   const tone = getCompileCardTone(result)
 
   return (
@@ -187,16 +223,30 @@ function AgentCompileCard({ result }: { result: AgentCompileResult }) {
       <div className="agent-diff-card__header agent-compile-card__header">
         <span className="agent-diff-card__header-main">
           <span className="agent-diff-card__title">
-            LaTeX compile: {result.status}
+            {t('agent_compile_title', {
+              status: getCompileStatusText(result.status, t),
+            })}
           </span>
         </span>
         <span
           className="agent-compile-card__summary"
-          aria-label="Compile summary"
+          aria-label={t('agent_compile_summary')}
         >
-          <span>{result.errorCount} errors</span>
-          <span>{result.warningCount} warnings</span>
-          <span>{result.typesettingCount} info</span>
+          <span>
+            {t('agent_compile_error_count', {
+              count: result.errorCount,
+            })}
+          </span>
+          <span>
+            {t('agent_compile_warning_count', {
+              count: result.warningCount,
+            })}
+          </span>
+          <span>
+            {t('agent_compile_info_count', {
+              count: result.typesettingCount,
+            })}
+          </span>
         </span>
       </div>
 
@@ -214,36 +264,48 @@ function AgentCompileCard({ result }: { result: AgentCompileResult }) {
                     : 'error'
               }
             />
-            {result.pdfGenerated ? 'PDF generated' : 'PDF not generated'}
+            {t(
+              result.pdfGenerated
+                ? 'agent_compile_pdf_generated'
+                : 'agent_compile_pdf_not_generated'
+            )}
           </span>
           {typeof result.pdfPageCount === 'number' && (
             <span>
-              {result.pdfPageCount} page
-              {result.pdfPageCount === 1 ? '' : 's'}
+              {t('agent_compile_page_count', {
+                count: result.pdfPageCount,
+              })}
             </span>
           )}
           {result.pdfPageCountError && (
             <span>{result.pdfPageCountError.message}</span>
           )}
-          {result.stoppedOnFirstError && <span>Stopped on first error</span>}
+          {result.stoppedOnFirstError && (
+            <span>{t('agent_compile_stopped_on_first_error')}</span>
+          )}
         </div>
 
-        <pre className="agent-compile-card__log">{getCompileLogText(result)}</pre>
+        <pre className="agent-compile-card__log">
+          {getCompileLogText(result, t)}
+        </pre>
       </div>
     </div>
   )
 }
 
-function getPatchConflictStatusText(conflict: AgentPatchConflictPrompt) {
+function getPatchConflictStatusText(
+  conflict: AgentPatchConflictPrompt,
+  t: TFunction
+) {
   if (conflict.status === 'retrying') {
-    return 'Continuing with the latest context'
+    return t('agent_context_continuing_with_latest')
   }
 
   if (conflict.status === 'cancelled') {
-    return 'Agent run cancelled'
+    return t('agent_run_cancelled')
   }
 
-  return 'The target source or Composer context changed before this edit could finish'
+  return t('agent_context_changed_before_edit')
 }
 
 function AgentPatchConflictCard({
@@ -253,6 +315,7 @@ function AgentPatchConflictCard({
   conflict: AgentPatchConflictPrompt
   onDecision?: (decision: 'continue' | 'cancel') => void
 }) {
+  const { t } = useTranslation()
   const pending = conflict.status === 'pending'
 
   return (
@@ -262,10 +325,10 @@ function AgentPatchConflictCard({
       </span>
       <div className="agent-patch-conflict-card__content">
         <div className="agent-patch-conflict-card__title">
-          Context changed
+          {t('agent_context_changed')}
         </div>
         <div className="agent-patch-conflict-card__message">
-          {getPatchConflictStatusText(conflict)}
+          {getPatchConflictStatusText(conflict, t)}
         </div>
         <div className="agent-patch-conflict-card__path">{conflict.path}</div>
       </div>
@@ -277,7 +340,7 @@ function AgentPatchConflictCard({
             onClick={() => onDecision('continue')}
           >
             <MaterialIcon type="refresh" />
-            <span>Retry</span>
+            <span>{t('agent_retry')}</span>
           </button>
           <button
             type="button"
@@ -285,7 +348,7 @@ function AgentPatchConflictCard({
             onClick={() => onDecision('cancel')}
           >
             <MaterialIcon type="close" />
-            <span>Cancel</span>
+            <span>{t('cancel')}</span>
           </button>
         </div>
       )}
@@ -356,8 +419,14 @@ function AgentStatusMessage({
 }
 
 function AgentThinkingMessage() {
+  const { t } = useTranslation()
+
   return (
-    <div className="agent-thinking" aria-label="Thinking" aria-live="polite">
+    <div
+      className="agent-thinking"
+      aria-label={t('agent_thinking')}
+      aria-live="polite"
+    >
       <span className="agent-thinking__dots" aria-hidden="true">
         <span />
         <span />
@@ -385,6 +454,8 @@ export function AgentMessage({
   onEdit?: () => void
   onOpenAttachmentPreview?: (attachment: AgentVisualAttachment) => void
 }) {
+  const { t } = useTranslation()
+
   if (
     message.kind === 'text' &&
     !message.content?.trim() &&
@@ -455,14 +526,14 @@ export function AgentMessage({
           {onEdit && (
             <OLTooltip
               id={`agent-edit-message-${message.id}`}
-              description="Edit"
+              description={t('edit')}
               overlayProps={{ delay: 250 }}
             >
               <OLIconButton
                 onClick={onEdit}
                 variant="link"
                 size="sm"
-                accessibilityLabel="Edit"
+                accessibilityLabel={t('edit')}
                 className="agent-message-action-button"
                 icon="edit"
               />
