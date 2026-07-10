@@ -15,10 +15,8 @@ import importOverleafModules from '../../../../macros/import-overleaf-module.mac
 import BackToEditorButton from './back-to-editor-button'
 import getMeta from '@/utils/meta'
 import { isSplitTestEnabled } from '@/utils/splitTestUtils'
-import TryNewEditorButton from '../try-new-editor-button'
 import { OnlineUser } from '@/features/ide-react/context/online-users-context'
 import { Cobranding } from '../../../../../types/cobranding'
-import { canUseNewEditor } from '@/features/ide-redesign/utils/new-editor-utils'
 import { Doc } from '@ol-types/doc'
 
 const [publishModalModules] = importOverleafModules('publishModal') as {
@@ -116,8 +114,6 @@ const ToolbarHeader = React.memo(function ToolbarHeader({
       />
 
       <div className="toolbar-right">
-        {canUseNewEditor() && <TryNewEditorButton />}
-
         <OnlineUsersWidget onlineUsers={onlineUsers} goToUser={goToUser} />
 
         {historyIsOpen ? (

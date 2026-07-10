@@ -1,6 +1,11 @@
 export function resetMeta() {
   window.metaAttributesCache = new Map()
-  window.metaAttributesCache.set('ol-i18n', { currentLangCode: 'en' })
+  window.metaAttributesCache.set('ol-i18n', {
+    currentLangCode: 'en',
+    languageCookieName: 'i18next',
+    supportedLngs: ['en', 'zh-CN'],
+    translatedLanguages: { en: 'English', 'zh-CN': '简体中文' },
+  })
   window.metaAttributesCache.set('ol-ExposedSettings', {
     appName: 'Overleaf',
     validRootDocExtensions: ['tex', 'Rtex', 'ltx', 'Rnw'],

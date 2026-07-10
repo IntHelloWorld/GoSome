@@ -116,42 +116,6 @@ footer.site-footer {
   @extend .container-fluid;
 }
 
-.sprite-icon-lang {
-  display: inline-block;
-  vertical-align: middle;
-}
-
-#language-picker-toggle {
-  text-decoration: none;
-  cursor: pointer;
-
-  &::after {
-    display: none;
-  }
-
-  &:hover {
-    .language-picker-text {
-      text-decoration: var(--link-hover-text-decoration);
-    }
-  }
-
-  .material-symbols {
-    vertical-align: -0.1875rem;
-  }
-}
-
-.language-picker .dropdown-menu {
-  .dropdown-item {
-    &.active {
-      color: var(--green-70);
-    }
-
-    &:hover {
-      text-decoration: none;
-    }
-  }
-}
-
 .fat-footer {
   --footer-text-color: var(--content-secondary-dark);
   --footer-background-color: var(--bg-dark-primary);
@@ -223,18 +187,8 @@ footer.site-footer {
 
     @include body-sm;
 
-    #language-picker-toggle {
-      color: var(--footer-text-color);
-    }
-
-    .fat-footer-base-meta a:not(.dropdown-toggle) {
+    .fat-footer-base-meta a {
       color: inherit;
-    }
-
-    .language-picker .dropdown-menu {
-      .dropdown-header {
-        display: none; /* hiding rather than removing as still needed in the thin footer */
-      }
     }
   }
 
@@ -450,10 +404,6 @@ footer.site-footer {
 
     .fat-footer-base {
       color: var(--content-primary);
-
-      #language-picker-toggle {
-        color: inherit;
-      }
     }
 
     // This is duplication of fill colours in the SVGs themselves. This could be fixed by using :has() but that's not

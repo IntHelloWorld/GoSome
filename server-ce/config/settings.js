@@ -44,6 +44,11 @@ const parseIntOrFail = function (value) {
   return parsedValue
 }
 
+const defaultLanguageCode = process.env.OVERLEAF_SITE_LANGUAGE || 'en'
+const supportedLanguageCodes = [
+  ...new Set(['en', 'zh-CN', defaultLanguageCode]),
+]
+
 const DATA_DIR = '/var/lib/overleaf/data'
 const TMP_DIR = '/var/lib/overleaf/tmp'
 
@@ -262,13 +267,9 @@ const settings = {
   ),
 
   i18n: {
-    subdomainLang: {
-      www: {
-        lngCode: process.env.OVERLEAF_SITE_LANGUAGE || 'en',
-        url: siteUrl,
-      },
-    },
-    defaultLng: process.env.OVERLEAF_SITE_LANGUAGE || 'en',
+    supportedLngs: supportedLanguageCodes,
+    defaultLng: defaultLanguageCode,
+    languageCookieName: 'i18next',
   },
 
   currentImageName: process.env.TEX_LIVE_DOCKER_IMAGE,
@@ -401,11 +402,6 @@ if (process.env.OVERLEAF_EMAIL_FROM_ADDRESS != null) {
       ),
     }
   }
-}
-
-// i18n
-if (process.env.OVERLEAF_LANG_DOMAIN_MAPPING != null) {
-  settings.i18n.subdomainLang = parse(process.env.OVERLEAF_LANG_DOMAIN_MAPPING)
 }
 
 // Password Settings

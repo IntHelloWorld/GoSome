@@ -5,18 +5,14 @@ import { prepareWaitForNextCompileSlot } from './compile'
 
 export const NEW_PROJECT_BUTTON_MATCHER = /new project/i
 
-const NEW_EDITOR_QUERY_PARAMS = ''
-const OLD_EDITOR_QUERY_PARAMS = '?old-editor-override=true'
+const EDITOR_QUERY_PARAMS = ''
 
-export function redirectEditorUrlWithQueryParams(newEditor: boolean) {
-  const queryString = newEditor
-    ? NEW_EDITOR_QUERY_PARAMS
-    : OLD_EDITOR_QUERY_PARAMS
+export function redirectEditorUrlWithQueryParams(_newEditor: boolean) {
   cy.intercept(
     { method: 'GET', url: /\/project\/[a-fA-F0-9]{24}$/, times: 1 },
     req => {
       // Intercept redirect and add the query param to use the new editor
-      req.redirect(`${req.url}${queryString}`)
+      req.redirect(`${req.url}${EDITOR_QUERY_PARAMS}`)
     }
   )
 }
@@ -113,9 +109,7 @@ export function openProjectByName(projectName: string, newEditor = false) {
 }
 
 export function openProjectById(projectId: string, newEditor = false) {
-  const url = newEditor
-    ? `/project/${projectId}${NEW_EDITOR_QUERY_PARAMS}`
-    : `/project/${projectId}${OLD_EDITOR_QUERY_PARAMS}`
+  const url = `/project/${projectId}${EDITOR_QUERY_PARAMS}`
   cy.visit(url)
   waitForMainDocToLoad()
 
@@ -180,11 +174,8 @@ export function openProjectViaInviteNotification(
     // This is temporary code so leaving it for now.
     { method: 'GET', url: /\/project\/[a-fA-F0-9]{24}$/, times: 2 },
     req => {
-      const queryString = newEditor
-        ? NEW_EDITOR_QUERY_PARAMS
-        : OLD_EDITOR_QUERY_PARAMS
       // Intercept redirect and add the query param to use the new editor
-      req.redirect(`${req.url}${queryString}`)
+      req.redirect(`${req.url}${EDITOR_QUERY_PARAMS}`)
     }
   )
 

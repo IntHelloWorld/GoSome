@@ -1,9 +1,7 @@
 import { useEffect } from 'react'
 import SystemMessage from './system-message'
-import TranslationMessage from './translation-message'
 import useAsync from '../hooks/use-async'
 import { getJSON } from '@/infrastructure/fetch-json'
-import getMeta from '../../utils/meta'
 import { SystemMessage as TSystemMessage } from '../../../../types/system-message'
 import { debugConsole } from '@/utils/debugging'
 
@@ -11,7 +9,6 @@ const MESSAGE_POLL_INTERVAL = 15 * 60 * 1000
 
 function SystemMessages() {
   const { data: messages, runAsync } = useAsync<TSystemMessage[]>()
-  const suggestedLanguage = getMeta('ol-suggestedLanguage')
 
   useEffect(() => {
     const pollMessages = () => {
@@ -31,18 +28,17 @@ function SystemMessages() {
     }
   }, [runAsync])
 
-  if (!messages?.length && !suggestedLanguage) {
+  if (!messages?.length) {
     return null
   }
 
   return (
     <ul className="system-messages">
-      {messages?.map((message, idx) => (
+      {messages.map((message, idx) => (
         <SystemMessage key={idx} id={message._id}>
           {message.content}
         </SystemMessage>
       ))}
-      {suggestedLanguage ? <TranslationMessage /> : null}
     </ul>
   )
 }

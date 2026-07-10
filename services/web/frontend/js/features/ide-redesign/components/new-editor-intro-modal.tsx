@@ -10,13 +10,13 @@ import useTutorial from '@/shared/hooks/promotions/use-tutorial'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useTranslation } from 'react-i18next'
 import { useEditorContext } from '@/shared/context/editor-context'
-import { useIsNewToNewEditor } from '../utils/new-editor-utils'
+import { useShouldShowNewEditorIntro } from '../utils/new-editor-utils'
 import { useNewEditorTourContext } from '../contexts/new-editor-tour-context'
 import promoVideo from './new-editor-promo-video.mp4'
 
 const TUTORIAL_KEY = 'new-editor-intro-2'
 
-export default function NewEditorOptOutIntroModal() {
+export default function NewEditorIntroModal() {
   const { inactiveTutorials } = useEditorContext()
   const {
     tryShowingPopup,
@@ -32,18 +32,23 @@ export default function NewEditorOptOutIntroModal() {
   const { t } = useTranslation()
 
   const [hasShown, setHasShown] = useState(false)
-  const isNewToNewEditor = useIsNewToNewEditor()
+  const shouldShowNewEditorIntro = useShouldShowNewEditorIntro()
 
   useEffect(() => {
     if (
-      isNewToNewEditor &&
+      shouldShowNewEditorIntro &&
       !hasShown &&
       !inactiveTutorials.includes(TUTORIAL_KEY)
     ) {
       tryShowingPopup('notification-prompt')
       setHasShown(true)
     }
-  }, [tryShowingPopup, inactiveTutorials, isNewToNewEditor, hasShown])
+  }, [
+    tryShowingPopup,
+    inactiveTutorials,
+    shouldShowNewEditorIntro,
+    hasShown,
+  ])
 
   const startProductTour = useCallback(() => {
     completeTutorial({ event: 'notification-click', action: 'complete' })

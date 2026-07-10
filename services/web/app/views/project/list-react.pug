@@ -40,16 +40,6 @@ block append meta
 		data-type='json'
 		content=prefetchedProjectsBlob
 	)
-	if suggestedLanguageSubdomainConfig
-		meta(
-			name='ol-suggestedLanguage'
-			data-type='json'
-			content=Object.assign(suggestedLanguageSubdomainConfig, {
-				lngName: translate(suggestedLanguageSubdomainConfig.lngCode),
-				imgUrl: buildImgPath('flags/24/' + suggestedLanguageSubdomainConfig.lngCode + '.png'),
-			})
-		)
-	meta(name='ol-currentUrl' data-type='string' content=currentUrl)
 	meta(
 		name='ol-showGroupsAndEnterpriseBanner'
 		data-type='boolean'

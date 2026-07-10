@@ -111,7 +111,7 @@
 
   .toolbar-right,
   .toolbar-left {
-    button:not(.back-to-editor-btn, .toolbar-experiment-button) {
+    button:not(.back-to-editor-btn) {
       background: transparent;
       box-shadow: none;
     }
@@ -137,7 +137,7 @@
   .toolbar-left > a:not(.btn),
   .toolbar-left > button,
   .toolbar-right > a:not(.btn),
-  .toolbar-right > button:not(.back-to-editor-btn, .toolbar-experiment-button) {
+  .toolbar-right > button:not(.back-to-editor-btn) {
     display: inline-block;
     color: var(--toolbar-btn-color);
     background-color: transparent;
@@ -584,20 +584,4 @@
 
 .formatting-btn-icon:last-of-type {
   border-right: 1px solid var(--formatting-btn-border);
-}
-
-// Override a secondary button to ensure that the border is visible because
-// overriding a borderless button will not add a border.
-.toolbar-experiment-button.btn-secondary {
-  @include editor-switcher-button;
-
-  max-height: 39px;
-  font-size: var(--font-size-01);
-  margin-right: var(--spacing-04);
-}
-
-.try-new-editor-button {
-  .button-content {
-    gap: var(--spacing-02);
-  }
 }

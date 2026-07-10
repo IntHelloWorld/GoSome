@@ -38,6 +38,7 @@ const TAB_SETTINGS = {
     'Autocompile',
   ],
   Appearance: [
+    'Language',
     'Overall theme',
     'Editor theme',
     'Editor font size',

@@ -25,8 +25,7 @@ const defaultSettings: UserSettings = {
   lineHeight: 'normal',
   mathPreview: true,
   referencesSearchMode: 'advanced',
-  enableNewEditor: true,
-  enableNewEditorLegacy: true,
+  showNewEditorIntro: false,
   breadcrumbs: true,
   darkModePdf: false,
 }

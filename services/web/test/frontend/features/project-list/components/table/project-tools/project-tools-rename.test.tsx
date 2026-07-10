@@ -54,8 +54,6 @@ describe('<ProjectTools />', function () {
     })
     window.metaAttributesCache.set('ol-footer', {
       showThinFooter: false,
-      translatedLanguages: { en: 'English' },
-      subdomainLang: { en: { lngCode: 'en', url: 'overleaf.com' } },
     })
     window.metaAttributesCache.set('ol-navbar', {
       items: [],

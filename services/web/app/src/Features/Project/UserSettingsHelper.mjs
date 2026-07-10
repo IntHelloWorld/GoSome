@@ -1,20 +1,20 @@
 import SplitTestHandler from '../SplitTests/SplitTestHandler.mjs'
 
-// Copied from services/web/frontend/js/features/ide-redesign/utils/new-editor-utils.ts
+// Preserve the original rollout cohorts for the one-time editor introduction.
 const SPLIT_TEST_USER_CUTOFF_DATE = new Date(Date.UTC(2025, 8, 23, 13, 0, 0)) // 2pm British Summer Time on September 23, 2025
 const NEW_USER_CUTOFF_DATE = new Date(Date.UTC(2025, 10, 12, 12, 0, 0)) // 12pm GMT on November 12, 2025
 
-async function getEnableNewEditorLegacyDefault(req, res, user) {
+async function getShowNewEditorIntroDefault(req, res, user) {
   if (req.query['existing-user-override'] === 'true') {
-    return false
+    return true
   }
 
   if (req.query['skip-new-user-check'] === 'true') {
-    return true
+    return false
   }
 
   if (user.signUpDate >= NEW_USER_CUTOFF_DATE) {
-    return true
+    return false
   }
 
   if (user.signUpDate >= SPLIT_TEST_USER_CUTOFF_DATE) {
@@ -24,22 +24,23 @@ async function getEnableNewEditorLegacyDefault(req, res, user) {
       'editor-redesign-new-users'
     )
 
-    return assignment.variant !== 'default'
+    return assignment.variant === 'default'
   }
 
-  return false
+  return true
 }
 
 async function buildUserSettings(req, res, user) {
-  const defaultLegacyEnableNewEditor = await getEnableNewEditorLegacyDefault(
+  const showNewEditorIntroDefault = await getShowNewEditorIntroDefault(
     req,
     res,
     user
   )
 
-  const enableNewEditorStageFour = user.ace.enableNewEditorStageFour ?? true
-  const enableNewEditorLegacy =
-    user.ace.enableNewEditor ?? defaultLegacyEnableNewEditor
+  const showNewEditorIntro =
+    user.ace.enableNewEditor == null
+      ? showNewEditorIntroDefault
+      : !user.ace.enableNewEditor
 
   return {
     mode: user.ace.mode,
@@ -57,8 +58,7 @@ async function buildUserSettings(req, res, user) {
     mathPreview: user.ace.mathPreview,
     breadcrumbs: user.ace.breadcrumbs,
     referencesSearchMode: user.ace.referencesSearchMode,
-    enableNewEditor: enableNewEditorStageFour,
-    enableNewEditorLegacy,
+    showNewEditorIntro,
     darkModePdf: user.ace.darkModePdf ?? false,
   }
 }

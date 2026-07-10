@@ -27,16 +27,6 @@ html(
 
 		block _headLinks
 
-		if typeof suppressRelAlternateLinks == 'undefined'
-			if settings.i18n.subdomainLang
-				each subdomainDetails in settings.i18n.subdomainLang
-					if !subdomainDetails.hide
-						link(
-							rel='alternate'
-							href=subdomainDetails.url + currentUrl
-							hreflang=subdomainDetails.lngCode
-						)
-
 		if entrypoint !== 'marketing'
 			link(
 				rel='preload'
@@ -66,6 +56,9 @@ html(
 				data-type='json'
 				content={
 					currentLangCode: currentLngCode,
+					languageCookieName: settings.i18n.languageCookieName,
+					supportedLngs: settings.i18n.supportedLngs,
+					translatedLanguages: settings.translatedLanguages,
 				}
 			)
 			//- Expose some settings globally to the frontend

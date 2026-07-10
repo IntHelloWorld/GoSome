@@ -1,6 +1,5 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import LanguagePicker from '../language-picker'
 import FacebookLogo from '@/shared/svgs/facebook-logo'
 import LinkedInLogo from '@/shared/svgs/linkedin-logo'
 import XLogo from '@/shared/svgs/x-logo'
@@ -35,9 +34,6 @@ function FatFooterBase() {
           <FooterBaseLink href="https://www.digital-science.com/security-certifications/">
             {t('compliance')}
           </FooterBaseLink>
-        </div>
-        <div className="fat-footer-base-item fat-footer-base-language">
-          <LanguagePicker showHeader={false} />
         </div>
       </div>
       <div className="fat-footer-base-section fat-footer-base-social">

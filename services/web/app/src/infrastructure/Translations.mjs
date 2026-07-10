@@ -3,29 +3,14 @@ import fsBackend from 'i18next-fs-backend'
 import middleware from 'i18next-http-middleware'
 import path from 'node:path'
 import Settings from '@overleaf/settings'
-import { URL } from 'node:url'
 import pug from 'pug-runtime'
 import logger from '@overleaf/logger'
 import SafeHTMLSubstitution from '../Features/Helpers/SafeHTMLSubstitution.mjs'
 
 const fallbackLanguageCode = Settings.i18n.defaultLng || 'en'
-const availableLanguageCodes = []
-const availableHosts = new Map()
-const subdomainConfigs = new Map()
+const availableLanguageCodes = [...Settings.i18n.supportedLngs]
 const I18N_HTML_INJECTIONS = new Set()
 
-Object.values(Settings.i18n.subdomainLang || {}).forEach(function (spec) {
-  availableLanguageCodes.push(spec.lngCode)
-  // prebuild a host->lngCode mapping for the usage at runtime in the
-  //  middleware
-  availableHosts.set(new URL(spec.url).host, spec.lngCode)
-
-  // prebuild a lngCode -> language config mapping; some subdomains should
-  //  not appear in the language picker
-  if (!spec.hide) {
-    subdomainConfigs.set(spec.lngCode, spec)
-  }
-})
 if (!availableLanguageCodes.includes(fallbackLanguageCode)) {
   // always load the fallback locale
   availableLanguageCodes.push(fallbackLanguageCode)
@@ -45,6 +30,10 @@ i18n
   .init({
     backend: {
       loadPath: path.join(import.meta.dirname, '../../../locales/__lng__.json'),
+    },
+    detection: {
+      order: ['cookie', 'header'],
+      lookupCookie: Settings.i18n.languageCookieName,
     },
 
     // still using the v3 plural suffixes
@@ -80,29 +69,9 @@ i18n
     logger.error({ err }, 'failed to initialize i18next library')
   })
 
-// Make custom language detector for Accept-Language header
-const headerLangDetector = new middleware.LanguageDetector(i18n.services, {
-  order: ['header'],
-})
-
-function setLangBasedOnDomainMiddleware(req, res, next) {
-  // Determine language from subdomain
-  const lang = availableHosts.get(req.headers.host)
-  if (lang) {
-    req.i18n.changeLanguage(lang)
-  }
-
+function decorateTranslationsMiddleware(req, res, next) {
   // expose the language code to pug
   res.locals.currentLngCode = req.language
-
-  // If the set language is different from the language detection (based on
-  // the Accept-Language header), then set flag which will show a banner
-  // offering to switch to the appropriate library
-  const detectedLanguageCode = headerLangDetector.detect(req, res)
-  if (req.language !== detectedLanguageCode) {
-    res.locals.suggestedLanguageSubdomainConfig =
-      subdomainConfigs.get(detectedLanguageCode)
-  }
 
   // Decorate req.i18n with translate function alias for backwards
   // compatibility usage in requests
@@ -142,6 +111,6 @@ i18n.translate = i18n.t
 
 export default {
   i18nMiddleware: middleware.handle(i18n),
-  setLangBasedOnDomainMiddleware,
+  decorateTranslationsMiddleware,
   i18n,
 }

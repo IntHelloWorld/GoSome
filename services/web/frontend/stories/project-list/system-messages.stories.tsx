@@ -22,20 +22,6 @@ export const SystemMessage = (args: any) => {
   return <SystemMessages {...args} />
 }
 
-export const TranslationMessage = (args: any) => {
-  useFetchMock((fetchMock: FetchMock) => {
-    fetchMock.get(/\/system\/messages/, [])
-  })
-
-  window.metaAttributesCache.set('ol-suggestedLanguage', {
-    url: '/dev/null',
-    lngName: 'German',
-    imgUrl: 'https://flagcdn.com/w40/de.png',
-  })
-
-  return <SystemMessages {...args} />
-}
-
 export default {
   title: 'Project List / System Messages',
   component: SystemMessages,

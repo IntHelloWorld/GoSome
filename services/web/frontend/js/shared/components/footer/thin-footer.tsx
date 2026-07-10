@@ -3,7 +3,6 @@ import type {
   FooterMetadata,
 } from '@/shared/components/types/footer-metadata'
 import OLRow from '@/shared/components/ol/ol-row'
-import LanguagePicker from '@/shared/components/language-picker'
 import React from 'react'
 
 function FooterItemLi({
@@ -42,14 +41,9 @@ function Separator() {
 
 function ThinFooter({
   showPoweredBy,
-  subdomainLang,
   leftItems,
   rightItems,
 }: FooterMetadata) {
-  const showLanguagePicker = Boolean(
-    subdomainLang && Object.keys(subdomainLang).length > 1
-  )
-
   const hasCustomLeftNav = Boolean(leftItems && leftItems.length > 0)
 
   return (
@@ -64,14 +58,6 @@ function ThinFooter({
                   <a href="https://www.overleaf.com/for/enterprises">
                     Powered by Overleaf
                   </a>
-                </li>
-                {showLanguagePicker || hasCustomLeftNav ? <Separator /> : null}
-              </>
-            ) : null}
-            {showLanguagePicker ? (
-              <>
-                <li>
-                  <LanguagePicker showHeader />
                 </li>
                 {hasCustomLeftNav ? <Separator /> : null}
               </>

@@ -1,5 +1,4 @@
 footer.site-footer
-	- var showLanguagePicker = Object.keys(settings.i18n.subdomainLang).length > 1
 	- var hasCustomLeftNav = nav.left_footer && nav.left_footer.length > 0
 	.site-footer-content.hidden-print
 		.row
@@ -11,16 +10,9 @@ footer.site-footer
 						|
 						a(href='https://www.overleaf.com/for/enterprises') Powered by Overleaf
 
-					if showLanguagePicker || hasCustomLeftNav
+					if hasCustomLeftNav
 						li
 							strong.text-muted |
-
-				if showLanguagePicker
-					include language-picker
-
-				if showLanguagePicker && hasCustomLeftNav
-					li
-						strong.text-muted |
 
 				each item in nav.left_footer
 					li

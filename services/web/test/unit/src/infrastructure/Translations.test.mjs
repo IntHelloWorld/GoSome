@@ -4,16 +4,20 @@ const MODULE_PATH = '../../../../app/src/infrastructure/Translations.mjs'
 
 describe('Translations', function () {
   let req, res, translations
-  async function runMiddlewares(cb) {
+  async function runMiddlewares() {
     return await new Promise((resolve, reject) =>
       translations.i18nMiddleware(req, res, () => {
-        translations.setLangBasedOnDomainMiddleware(req, res, (err, result) => {
-          if (err) {
-            reject(err)
-          } else {
-            resolve(result)
+        translations.decorateTranslationsMiddleware(
+          req,
+          res,
+          (err, result) => {
+            if (err) {
+              reject(err)
+            } else {
+              resolve(result)
+            }
           }
-        })
+        )
       })
     )
   }
@@ -23,11 +27,8 @@ describe('Translations', function () {
       default: {
         i18n: {
           escapeHTMLInVars: false,
-          subdomainLang: {
-            www: { lngCode: 'en', url: 'https://www.overleaf.com' },
-            fr: { lngCode: 'fr', url: 'https://fr.overleaf.com' },
-            da: { lngCode: 'da', url: 'https://da.overleaf.com' },
-          },
+          supportedLngs: ['en', 'zh-CN'],
+          languageCookieName: 'i18next',
         },
       },
     }))
@@ -100,30 +101,17 @@ describe('Translations', function () {
     })
   })
 
-  describe('setLangBasedOnDomainMiddleware', function () {
-    it('should set the lang to french if the domain is fr', async function () {
-      req.headers.host = 'fr.overleaf.com'
+  describe('language detection', function () {
+    it('should prefer the explicit language cookie', async function () {
+      req.headers.cookie = 'i18next=zh-CN'
       await runMiddlewares()
-      expect(req.lng).to.equal('fr')
+      expect(req.lng).to.equal('zh-CN')
     })
 
-    describe('suggestedLanguageSubdomainConfig', function () {
-      it('should set suggestedLanguageSubdomainConfig if the detected lang is different to subdomain lang', async function () {
-        req.headers['accept-language'] = 'da, en-gb;q=0.8, en;q=0.7'
-        req.headers.host = 'fr.overleaf.com'
-        await runMiddlewares()
-        expect(res.locals.suggestedLanguageSubdomainConfig).to.exist
-        expect(res.locals.suggestedLanguageSubdomainConfig.lngCode).to.equal(
-          'da'
-        )
-      })
-
-      it('should not set suggestedLanguageSubdomainConfig if the detected lang is the same as subdomain lang', async function () {
-        req.headers['accept-language'] = 'da, en-gb;q=0.8, en;q=0.7'
-        req.headers.host = 'da.overleaf.com'
-        await runMiddlewares()
-        expect(res.locals.suggestedLanguageSubdomainConfig).to.not.exist
-      })
+    it('should use the browser language without an explicit preference', async function () {
+      req.headers['accept-language'] = 'zh-CN, en;q=0.8'
+      await runMiddlewares()
+      expect(req.lng).to.equal('zh-CN')
     })
   })
 })

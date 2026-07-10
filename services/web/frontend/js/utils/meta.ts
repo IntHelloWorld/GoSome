@@ -42,7 +42,6 @@ import {
   InstitutionLink,
   SAMLError,
 } from '../../../types/settings-page'
-import { SuggestedLanguage } from '../../../types/system-message'
 import type { TeamInvite } from '../../../types/team-invite'
 import {
   GroupPlans,
@@ -111,7 +110,6 @@ export interface Meta {
   'ol-csrfToken': string
   'ol-currentInstitutionsWithLicence': Institution[]
   'ol-currentManagedUserAdminEmail': string
-  'ol-currentUrl': string
   'ol-customerIoEnabled': boolean
   'ol-debugPdfDetach': boolean
   'ol-detachRole': 'detached' | 'detacher' | ''
@@ -166,7 +164,12 @@ export interface Meta {
     nBinaryBlobs: number
     owned?: boolean
   }[]
-  'ol-i18n': { currentLangCode: string }
+  'ol-i18n': {
+    currentLangCode: string
+    languageCookieName: string
+    supportedLngs: string[]
+    translatedLanguages: Record<string, string>
+  }
   'ol-imageNames': ImageName[]
   'ol-inactiveTutorials': string[]
   'ol-institutionEmail': string | undefined
@@ -301,7 +304,6 @@ export interface Meta {
   }
   'ol-subscriptionId': string
   'ol-subscriptionPaymentErrorCode': string | null
-  'ol-suggestedLanguage': SuggestedLanguage | undefined
   'ol-survey': Survey | undefined
   'ol-symbolPaletteAvailable': boolean
   'ol-tags': Tag[]
