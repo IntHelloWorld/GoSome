@@ -246,7 +246,7 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
             }}
           >
             <MaterialIcon type="article" />
-            Convert to Composer
+            {t('toolbar_convert_to_composer')}
           </button>
         )}
         {showChangesButtons && (
