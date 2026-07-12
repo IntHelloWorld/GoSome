@@ -135,6 +135,7 @@
   "agent_tokens_available": "可用：__count__",
   "agent_tokens_used": "已使用：__used__ / __total__ tokens",
   "agent_tool_analyzing_pdf_images": "正在分析 PDF 图像",
+  "agent_tool_analyzing_project_images": "正在分析项目图片",
   "agent_tool_compiling_latex": "正在编译 LaTeX",
   "agent_tool_creating_document": "正在创建文档",
   "agent_tool_creating_path": "正在创建 __path__",

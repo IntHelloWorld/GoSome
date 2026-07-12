@@ -191,7 +191,7 @@ function toModelCompileResult(result: AgentCompileResult) {
   }
 }
 
-type AnalyzeImagesRuntimeResult = {
+type VisualAnalysisRuntimeResult = {
   status: string
   images: unknown
   visualMessage: {
@@ -199,13 +199,13 @@ type AnalyzeImagesRuntimeResult = {
   }
 }
 
-function isAnalyzeImagesRuntimeResult(
+function isVisualAnalysisRuntimeResult(
   result: unknown
-): result is AnalyzeImagesRuntimeResult {
+): result is VisualAnalysisRuntimeResult {
   if (typeof result !== 'object' || result === null) {
     return false
   }
-  const candidate = result as Partial<AnalyzeImagesRuntimeResult>
+  const candidate = result as Partial<VisualAnalysisRuntimeResult>
   return Boolean(
     candidate.visualMessage &&
     Array.isArray(candidate.visualMessage.content) &&
@@ -213,11 +213,15 @@ function isAnalyzeImagesRuntimeResult(
   )
 }
 
-function toModelAnalyzeImagesResult(result: AnalyzeImagesRuntimeResult) {
+function toModelVisualAnalysisResult(result: VisualAnalysisRuntimeResult) {
   return {
     status: result.status,
     images: result.images,
   }
+}
+
+function isVisualAnalysisTool(toolName: PaperAgentTool) {
+  return toolName === 'analyzeImages' || toolName === 'analyzeProjectImages'
 }
 
 function buildCompileLimitResult(
@@ -2005,6 +2009,7 @@ export function useAgentChat() {
                       preview:
                         permissionMode === 'interactive' &&
                         toolCall.name === 'editSummary',
+                      signal: abortController.signal,
                     })
                   result = isRetrySafeTool(toolCall.name)
                     ? await withRetry(runToolCall, {
@@ -2029,6 +2034,12 @@ export function useAgentChat() {
                   }
                 }
               } catch (error) {
+                if (
+                  error instanceof DOMException &&
+                  error.name === 'AbortError'
+                ) {
+                  throw error
+                }
                 const info = classifyAgentError(error)
                 agentError('tool call failed', error)
                 await updateSessionMessage(
@@ -2200,16 +2211,16 @@ export function useAgentChat() {
                 const toolResultForModel =
                   toolCall.name === 'compileLatex'
                     ? toModelCompileResult(result as AgentCompileResult)
-                    : toolCall.name === 'analyzeImages' &&
-                        isAnalyzeImagesRuntimeResult(result)
-                      ? toModelAnalyzeImagesResult(result)
+                    : isVisualAnalysisTool(toolCall.name) &&
+                        isVisualAnalysisRuntimeResult(result)
+                      ? toModelVisualAnalysisResult(result)
                       : result
                 nextMessages.push(
                   toToolMessage(toolCall.name, toolCall.id, toolResultForModel)
                 )
                 if (
-                  toolCall.name === 'analyzeImages' &&
-                  isAnalyzeImagesRuntimeResult(result)
+                  isVisualAnalysisTool(toolCall.name) &&
+                  isVisualAnalysisRuntimeResult(result)
                 ) {
                   nextMessages.push({
                     role: 'user',

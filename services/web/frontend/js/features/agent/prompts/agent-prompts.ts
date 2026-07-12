@@ -159,6 +159,11 @@ function buildComposerSkeletonXml(context: AgentContext) {
     if (text) {
       lines.push(escapeXml(text))
     }
+    if (block.type === COMPOSER_BLOCK_TYPE.FIGURE) {
+      block.imagePaths?.forEach(path => {
+        lines.push(`<image ${formatAttributes({ path })} />`)
+      })
+    }
     block.childIds?.forEach(childId => visit(childId))
     lines.push(`</${tagName}>`)
   }

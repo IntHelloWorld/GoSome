@@ -172,6 +172,26 @@ const paperAgentTools = [
   },
   {
     type: 'function',
+    name: 'analyzeProjectImages',
+    description:
+      'Attach project image files to the next model turn for visual analysis. Use project-relative image paths from the project skeleton. Paths may omit a supported extension. Supports PNG, JPEG, WebP, SVG, and the first page of PDF files. Reader, Writer, and Composer modes only. Accepts up to 5 paths.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        paths: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 5,
+          items: { type: 'string', minLength: 1 },
+        },
+      },
+      required: ['paths'],
+    },
+    modes: ['reader', 'writer', 'composer'],
+  },
+  {
+    type: 'function',
     name: 'locatePdfPagesForSourceBlock',
     description:
       'Locate PDF page numbers for a Composer/source block using SyncTeX. Input is a blockId only. The block may span multiple PDF pages, so the tool returns all matching 1-based page numbers. Requires the latest successful compileLatex result to have pdfGenerated=true. Compile mode only.',
@@ -245,7 +265,12 @@ const paperAgentTools = [
 ]
 
 const agentModeTools = {
-  reader: new Set(['loadSkill', 'readSource', 'searchSource']),
+  reader: new Set([
+    'loadSkill',
+    'readSource',
+    'searchSource',
+    'analyzeProjectImages',
+  ]),
   composer: new Set([
     'loadSkill',
     'readSource',
@@ -254,6 +279,7 @@ const agentModeTools = {
     'createDoc',
     'insertBlock',
     'deleteBlock',
+    'analyzeProjectImages',
   ]),
   writer: new Set([
     'loadSkill',
@@ -263,6 +289,7 @@ const agentModeTools = {
     'createDoc',
     'deleteDoc',
     'apply_patch',
+    'analyzeProjectImages',
   ]),
   compile: new Set([
     'loadSkill',

@@ -29,7 +29,7 @@ function getExtension(name: string) {
 
 export function getAgentVisualAttachmentKind(name: string) {
   const extension = getExtension(name)
-  if (RASTER_MIME_BY_EXTENSION.has(extension)) {
+  if (RASTER_MIME_BY_EXTENSION.has(extension) || extension === 'svg') {
     return 'image' as const
   }
   if (extension === 'pdf') {
@@ -40,9 +40,13 @@ export function getAgentVisualAttachmentKind(name: string) {
 
 function getAgentVisualAttachmentMimeType(name: string) {
   const extension = getExtension(name)
-  return extension === 'pdf'
-    ? 'application/pdf'
-    : (RASTER_MIME_BY_EXTENSION.get(extension) ?? null)
+  if (extension === 'pdf') {
+    return 'application/pdf'
+  }
+  if (extension === 'svg') {
+    return 'image/svg+xml'
+  }
+  return RASTER_MIME_BY_EXTENSION.get(extension) ?? null
 }
 
 export function collectAgentAttachableProjectFiles(
@@ -75,6 +79,80 @@ export function collectAgentAttachableProjectFiles(
 
   visit(rootFolder, [])
   return files.sort((left, right) => left.path.localeCompare(right.path))
+}
+
+function normalizeRequestedVisualPath(path: string) {
+  const parts: string[] = []
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') {
+      continue
+    }
+    if (part === '..') {
+      parts.pop()
+      continue
+    }
+    parts.push(part)
+  }
+  return parts.join('/')
+}
+
+function stripSupportedVisualExtension(path: string) {
+  const extension = getExtension(path)
+  if (
+    RASTER_MIME_BY_EXTENSION.has(extension) ||
+    extension === 'svg' ||
+    extension === 'pdf'
+  ) {
+    return path.slice(0, -(extension.length + 1))
+  }
+  return path
+}
+
+function matchesRequestedVisualPath(filePath: string, requestedPath: string) {
+  return (
+    filePath === requestedPath ||
+    stripSupportedVisualExtension(filePath) === requestedPath
+  )
+}
+
+export function resolveAgentProjectVisualAttachments(
+  rootFolder: Folder,
+  paths: string[]
+): AgentAttachableProjectFile[] {
+  const files = collectAgentAttachableProjectFiles(rootFolder)
+
+  return paths.map(rawPath => {
+    const requestedPath = normalizeRequestedVisualPath(rawPath)
+    if (!requestedPath) {
+      throw new Error(`Invalid project image path: ${rawPath}`)
+    }
+
+    const exactMatches = files.filter(file =>
+      matchesRequestedVisualPath(file.path, requestedPath)
+    )
+    const matches =
+      exactMatches.length > 0
+        ? exactMatches
+        : files.filter(file => {
+            const suffix = `/${requestedPath}`
+            return (
+              file.path.endsWith(suffix) ||
+              stripSupportedVisualExtension(file.path).endsWith(suffix)
+            )
+          })
+
+    if (matches.length === 0) {
+      throw new Error(`Project image file not found: ${rawPath}`)
+    }
+    if (matches.length > 1) {
+      throw new Error(
+        `Project image path is ambiguous: ${rawPath}. Matches: ${matches
+          .map(file => file.path)
+          .join(', ')}`
+      )
+    }
+    return matches[0]
+  })
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
@@ -121,12 +199,75 @@ function throwIfAborted(signal?: AbortSignal) {
   }
 }
 
+async function waitForVisualTask<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal,
+  cancel?: () => void
+) {
+  throwIfAborted(signal)
+  if (!signal) {
+    return await promise
+  }
+
+  let handleAbort: (() => void) | undefined
+  const aborted = new Promise<never>((_resolve, reject) => {
+    handleAbort = () => {
+      reject(
+        new DOMException('Agent visual attachment cancelled.', 'AbortError')
+      )
+      cancel?.()
+    }
+    signal.addEventListener('abort', handleAbort, { once: true })
+  })
+
+  try {
+    return await Promise.race([promise, aborted])
+  } finally {
+    signal.removeEventListener('abort', handleAbort!)
+  }
+}
+
 async function rasterAttachmentToDataUrl(
   projectId: string,
   attachment: AgentVisualAttachment,
   signal?: AbortSignal
 ) {
   const blob = await fetchProjectBlob(projectId, attachment.hash, signal)
+  if (attachment.mimeType === 'image/svg+xml') {
+    const blobUrl = URL.createObjectURL(blob)
+    try {
+      const image = new Image()
+      const loaded = new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve()
+        image.onerror = () =>
+          reject(new Error(`Failed to decode SVG image: ${attachment.path}`))
+      })
+      image.src = blobUrl
+      await waitForVisualTask(loaded, signal, () => {
+        image.src = ''
+      })
+
+      if (!image.naturalWidth || !image.naturalHeight) {
+        throw new Error(`SVG image has no renderable size: ${attachment.path}`)
+      }
+      const maxDimension = 2048
+      const scale = Math.min(
+        1,
+        maxDimension / Math.max(image.naturalWidth, image.naturalHeight)
+      )
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(image.naturalWidth * scale)
+      canvas.height = Math.ceil(image.naturalHeight * scale)
+      canvas
+        .getContext('2d')!
+        .drawImage(image, 0, 0, canvas.width, canvas.height)
+      const dataUrl = canvas.toDataURL('image/png')
+      assertDataUrlSize(dataUrl, attachment.path)
+      return dataUrl
+    } finally {
+      URL.revokeObjectURL(blobUrl)
+    }
+  }
   const dataUrl = `data:${attachment.mimeType};base64,${arrayBufferToBase64(
     await blob.arrayBuffer()
   )}`
@@ -143,12 +284,12 @@ export async function renderProjectPdfFirstPageDataUrl(
     '@/features/pdf-preview/util/pdf-js'
   )
   const pdfUrl = `/project/${projectId}/blob/${hash}`
-  const pdf = await loadPdfDocumentFromUrl(pdfUrl).promise
+  const loadingTask = loadPdfDocumentFromUrl(pdfUrl)
+  const pdf = await waitForVisualTask(loadingTask.promise, options.signal, () => {
+    void loadingTask.destroy()
+  })
   try {
-    throwIfAborted(options.signal)
-
-    const page = await pdf.getPage(1)
-    throwIfAborted(options.signal)
+    const page = await waitForVisualTask(pdf.getPage(1), options.signal)
 
     const baseViewport = page.getViewport({ scale: 1 })
     const maxDimension = options.maxDimension ?? 1400
@@ -161,11 +302,13 @@ export async function renderProjectPdfFirstPageDataUrl(
     canvas.width = Math.ceil(viewport.width)
     canvas.height = Math.ceil(viewport.height)
 
-    await page.render({
+    const renderTask = page.render({
       canvasContext: canvas.getContext('2d')!,
       viewport,
-    }).promise
-    throwIfAborted(options.signal)
+    })
+    await waitForVisualTask(renderTask.promise, options.signal, () => {
+      renderTask.cancel()
+    })
 
     const dataUrl = canvas.toDataURL('image/png')
     assertDataUrlSize(dataUrl, `blob:${hash}`)

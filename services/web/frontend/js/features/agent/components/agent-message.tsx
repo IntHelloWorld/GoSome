@@ -95,6 +95,10 @@ function getToolActivityLabel(activity: AgentToolActivity, t: TFunction) {
     return t('agent_tool_analyzing_pdf_images')
   }
 
+  if (activity.name === 'analyzeProjectImages') {
+    return t('agent_tool_analyzing_project_images')
+  }
+
   if (activity.name === 'locatePdfPagesForSourceBlock') {
     return t('agent_tool_locating_pdf_pages')
   }

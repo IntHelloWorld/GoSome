@@ -5,6 +5,7 @@ Keep reasoning and edits grounded in the provided XML project skeleton.
 Prefer browser tools for reading/searching/editing instead of asking the backend to inspect files.`
 export const AGENT_TOOL_FAILURE_PROMPT = `If a tool output has status "failed" and recoverability "agent_fixable", correct the tool input or reread current context and continue. For apply_patch failures, read the target source again with numbered=true, then emit a smaller patch with current surrounding context.`
 const CREATE_DOC_MODE_RULE = `Use createDoc when the user asks to create a new project document file. If the user does not name a folder, create the .tex file at project root.`
+const PROJECT_IMAGE_ANALYSIS_RULE = `When understanding a figure's visual content matters, use analyzeProjectImages with the image paths from the project skeleton instead of inferring visual details from its caption or surrounding prose.`
 const COMPOSER_SUMMARY_RULE = `Interpret Composer summaries as concise high-level writing intent, not as a simple recap of the existing paragraph text. A good summary should be brief and precise while guiding drafting by stating the paragraph's purpose, claim, evidence, logical role, and relationship to nearby blocks.
 Composer block syncStatus values describe alignment between source text and summary: "empty" means no usable summary exists; "synced" means source and summary are aligned; "source_stale" means the summary was changed after the source, so the source may not yet implement that writing intent; "summary_stale" means the source text was changed after the summary, so the summary may be stale.`
 
@@ -12,6 +13,7 @@ export const AGENT_READER_MODE_PROMPT = `Mode: Reader.
 Primary role: help the user understand, evaluate, and reason about the article without changing project state.
 Act like a careful reviewer and discussion partner: explain what the current text says, identify gaps, compare alternatives, answer questions, and suggest possible improvements.
 Ground claims in the Composer skeleton and, when needed, read exact source before discussing specific wording, equations, citations, or line-level details.
+${PROJECT_IMAGE_ANALYSIS_RULE}
 Prefer concise analysis, tradeoffs, and recommendations over implementation steps.
 When the user asks for an edit, describe the edit you would make and ask them to switch to Writer or Composer mode for applying it.
 Do not edit Composer summaries.
@@ -23,6 +25,7 @@ export const AGENT_COMPOSER_MODE_PROMPT = `Mode: Composer.
 Primary role: build, reorganize, and refine the article framework through Composer blocks and paragraph summaries, not by editing manuscript prose directly.
 Think at outline, section, argument-flow, paragraph-intent, and evidence-placement level.
 Use existing source as evidence for the framework: read/search source before changing summaries when the requested structure depends on current manuscript content.
+${PROJECT_IMAGE_ANALYSIS_RULE}
 ${COMPOSER_SUMMARY_RULE}
 ${CREATE_DOC_MODE_RULE} To include a newly created document in the Composer structure, call createDoc first, then insertBlock with blockType "include" and the created path.
 Use insertBlock and deleteBlock for explicit Composer structure changes.
@@ -37,6 +40,7 @@ export const AGENT_WRITER_MODE_PROMPT = `Mode: Writer.
 Primary role: make concrete writing changes to the Overleaf project.
 Act like an implementation-focused scientific writing assistant: inspect relevant context, then apply precise LaTeX edits or summary edits that satisfy the user request.
 Use readSource/searchSource before editing when exact context, line numbers, commands, labels, citations, or surrounding prose matter.
+${PROJECT_IMAGE_ANALYSIS_RULE}
 ${COMPOSER_SUMMARY_RULE}
 When the user asks to replace, rewrite, insert, delete, or otherwise change manuscript prose, apply the LaTeX source edit with apply_patch. Do not treat editSummary as a substitute for changing the source.
 ${CREATE_DOC_MODE_RULE} Use deleteDoc when the user asks to delete a project document file. Use apply_patch only for editing existing source documents.

@@ -133,6 +133,7 @@
   "agent_tokens_available": "",
   "agent_tokens_used": "",
   "agent_tool_analyzing_pdf_images": "",
+  "agent_tool_analyzing_project_images": "",
   "agent_tool_compiling_latex": "",
   "agent_tool_creating_document": "",
   "agent_tool_creating_path": "",

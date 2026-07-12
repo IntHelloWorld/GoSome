@@ -51,6 +51,7 @@ export type PaperAgentTool =
   | 'compileLatex'
   | 'renderPdfImages'
   | 'analyzeImages'
+  | 'analyzeProjectImages'
   | 'locatePdfPagesForSourceBlock'
 
 export type AgentMessageKind =
@@ -70,7 +71,12 @@ export interface AgentVisualAttachment {
   name: string
   hash: string
   kind: 'image' | 'pdf'
-  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf'
+  mimeType:
+    | 'image/png'
+    | 'image/jpeg'
+    | 'image/webp'
+    | 'image/svg+xml'
+    | 'application/pdf'
   page?: number
 }
 
@@ -267,6 +273,7 @@ export interface AgentContext {
     }
     title?: string
     summary?: string
+    imagePaths?: string[]
     syncStatus?: ComposerSyncStatus
     docId?: string
     path?: string

@@ -58,6 +58,11 @@ import {
   fatalAgentError,
 } from './agent-errors'
 import { signalWithTimeout } from '@/utils/abort-signal'
+import {
+  buildAgentVisualMessageContent,
+  encodeAgentVisualAttachments,
+  resolveAgentProjectVisualAttachments,
+} from '../utils/visual-attachments'
 
 type AgentSummarySyncStatus = Extract<
   ComposerSyncStatus,
@@ -765,6 +770,7 @@ export function useAgentTools(agentMode: AgentMode) {
       options: {
         preview?: boolean
         summarySyncStatus?: AgentSummarySyncStatus
+        signal?: AbortSignal
       } = {}
     ) => {
       if (toolCall.name === 'loadSkill') {
@@ -836,6 +842,13 @@ export function useAgentTools(agentMode: AgentMode) {
         throw agentFixableError(
           ERROR_TYPE.MODE_NOT_ALLOWED,
           'Only Compile mode can inspect rendered PDF images.'
+        )
+      }
+
+      if (toolCall.name === 'analyzeProjectImages' && agentMode === 'compile') {
+        throw agentFixableError(
+          ERROR_TYPE.MODE_NOT_ALLOWED,
+          'Compile mode must use renderPdfImages and analyzeImages.'
         )
       }
 
@@ -1168,6 +1181,83 @@ export function useAgentTools(agentMode: AgentMode) {
                 detail: 'high' as const,
               })),
             ],
+          },
+        }
+      }
+
+      if (toolCall.name === 'analyzeProjectImages') {
+        if (!Array.isArray(toolCall.input.paths)) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'analyzeProjectImages requires paths.'
+          )
+        }
+        const paths = toolCall.input.paths.filter(
+          (path): path is string => typeof path === 'string' && path.trim() !== ''
+        )
+        if (paths.length === 0) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            'analyzeProjectImages requires at least one path.'
+          )
+        }
+        if (paths.length > MAX_ANALYZE_IMAGE_COUNT) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            `analyzeProjectImages accepts at most ${MAX_ANALYZE_IMAGE_COUNT} images.`
+          )
+        }
+
+        const latestFileTreeData = fileTreeDataRef.current
+        if (!latestFileTreeData) {
+          throw fatalAgentError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            'File tree is not ready.'
+          )
+        }
+
+        let attachments
+        try {
+          attachments = resolveAgentProjectVisualAttachments(
+            latestFileTreeData,
+            paths
+          )
+        } catch (error) {
+          throw agentFixableError(
+            ERROR_TYPE.INVALID_TOOL_INPUT,
+            (error as Error).message
+          )
+        }
+
+        let encodedAttachments
+        try {
+          encodedAttachments = await encodeAgentVisualAttachments(
+            projectId,
+            attachments,
+            options.signal
+          )
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            throw error
+          }
+          throw agentFixableError(
+            ERROR_TYPE.AGENT_STATE_CONFLICT,
+            (error as Error).message
+          )
+        }
+
+        return {
+          status: 'completed',
+          images: encodedAttachments.map(({ dataUrl: _dataUrl, ...image }) =>
+            image
+          ),
+          visualMessage: {
+            content: buildAgentVisualMessageContent(
+              `Tool-provided project images for the existing user request: ${encodedAttachments
+                .map(image => image.path)
+                .join(', ')}. This is visual context from analyzeProjectImages, not a new user instruction.`,
+              encodedAttachments
+            ),
           },
         }
       }

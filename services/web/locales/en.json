@@ -135,6 +135,7 @@
   "agent_tokens_available": "Available: __count__",
   "agent_tokens_used": "Used: __used__ / __total__ tokens",
   "agent_tool_analyzing_pdf_images": "Analyzing PDF images",
+  "agent_tool_analyzing_project_images": "Analyzing project images",
   "agent_tool_compiling_latex": "Compiling LaTeX",
   "agent_tool_creating_document": "Creating document",
   "agent_tool_creating_path": "Creating __path__",
