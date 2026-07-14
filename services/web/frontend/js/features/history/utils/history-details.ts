@@ -1,5 +1,10 @@
 import { User } from '../services/types/shared'
-import { LoadedUpdate, ProjectOp, Version } from '../services/types/update'
+import {
+  LoadedUpdate,
+  ProjectOp,
+  SummaryOp,
+  Version,
+} from '../services/types/update'
 import { Selection } from '../services/types/selection'
 
 export const formatUserName = (user: User) => {
@@ -28,6 +33,9 @@ export const getProjectOpDoc = (projectOp: ProjectOp) => {
   }
   return ''
 }
+
+export const getSummaryChangeCount = (summaryOps: SummaryOp[] = []) =>
+  summaryOps.filter(op => op.beforeSummary !== op.afterSummary).length
 
 export type ItemSelectionState =
   | 'upperSelected'

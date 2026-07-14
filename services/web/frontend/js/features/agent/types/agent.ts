@@ -303,6 +303,7 @@ export type AgentRollbackOperation =
       blockId: string
       beforeSummary: string
       afterSummary: string
+      beforeSyncStatus: ComposerSyncStatus
     }
 
 export interface AgentToolCall {

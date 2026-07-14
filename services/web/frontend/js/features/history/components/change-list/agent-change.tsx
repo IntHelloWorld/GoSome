@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { LoadedUpdate } from '../../services/types/update'
-import { getProjectOpDoc } from '../../utils/history-details'
+import {
+  getProjectOpDoc,
+  getSummaryChangeCount,
+} from '../../utils/history-details'
 
 type AgentChangeProps = {
   update: LoadedUpdate
@@ -8,7 +11,7 @@ type AgentChangeProps = {
 
 function AgentChange({ update }: AgentChangeProps) {
   const { t } = useTranslation()
-  const summaryChangeCount = update.meta.agentSummaryChangeCount ?? 0
+  const summaryChangeCount = getSummaryChangeCount(update.summary_ops)
   const isRollback = update.meta.origin?.kind === 'agent-rollback'
 
   if (isRollback) {
@@ -78,7 +81,7 @@ function AgentChange({ update }: AgentChangeProps) {
             className="history-version-change-action"
             data-testid="history-version-change-action"
           >
-            {t('history_agent_summary_updates', {
+            {t('history_summary_updates', {
               count: summaryChangeCount,
             })}
           </div>

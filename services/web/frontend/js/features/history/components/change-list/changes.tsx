@@ -1,5 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { getProjectOpDoc } from '../../utils/history-details'
+import {
+  getProjectOpDoc,
+  getSummaryChangeCount,
+} from '../../utils/history-details'
 import { LoadedUpdate } from '../../services/types/update'
 
 type ChangesProps = {
@@ -10,6 +13,7 @@ type ChangesProps = {
 
 function Changes({ pathnames, projectOps, summaryOps = [] }: ChangesProps) {
   const { t } = useTranslation()
+  const summaryChangeCount = getSummaryChangeCount(summaryOps)
 
   return (
     <ol className="history-version-changes">
@@ -49,25 +53,18 @@ function Changes({ pathnames, projectOps, summaryOps = [] }: ChangesProps) {
           </div>
         </li>
       ))}
-      {summaryOps.map((op, index) => (
-        <li key={`summary-${index}`}>
+      {summaryChangeCount > 0 ? (
+        <li>
           <div
             className="history-version-change-action"
             data-testid="history-version-change-action"
           >
-            {op.action === 'delete'
-              ? t('history_summary_deleted')
-              : t('history_summary_updated')}
-          </div>
-          <div
-            className="history-version-change-doc"
-            data-testid="history-version-change-doc"
-            translate="no"
-          >
-            {op.paragraphId}
+            {t('history_summary_updates', {
+              count: summaryChangeCount,
+            })}
           </div>
         </li>
-      ))}
+      ) : null}
     </ol>
   )
 }

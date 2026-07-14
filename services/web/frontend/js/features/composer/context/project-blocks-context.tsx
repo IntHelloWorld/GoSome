@@ -110,7 +110,7 @@ interface ProjectBlocksContextValue {
     options?: {
       origin?: ComposerHistoryOrigin
       baseSummary?: string
-      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      syncStatus?: ComposerSummarySyncStatus
       expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
@@ -120,7 +120,7 @@ interface ProjectBlocksContextValue {
     options?: {
       origin?: ComposerHistoryOrigin
       baseSummary?: string
-      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      syncStatus?: ComposerSummarySyncStatus
       expectedVersion?: number
     }
   ) => Promise<ComposerSummaryDto>
@@ -443,7 +443,7 @@ export const ProjectBlocksProvider: React.FC<{
       options: {
         origin?: ComposerHistoryOrigin
         baseSummary?: string
-        syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+        syncStatus?: ComposerSummarySyncStatus
         expectedVersion?: number
       } = {}
     ) => {
@@ -505,7 +505,7 @@ export const ProjectBlocksProvider: React.FC<{
       options: {
         origin?: ComposerHistoryOrigin
         baseSummary?: string
-        syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+        syncStatus?: ComposerSummarySyncStatus
         expectedVersion?: number
       } = {}
     ) => {

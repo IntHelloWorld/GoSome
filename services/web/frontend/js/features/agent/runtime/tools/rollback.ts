@@ -22,7 +22,7 @@ export async function rollbackOperationTool(
     }
     await saveParagraphSummary(rollback.blockId, rollback.beforeSummary, {
       origin,
-      syncStatus: 'synced',
+      syncStatus: rollback.beforeSyncStatus,
     })
     return { appliedRange: undefined }
   }

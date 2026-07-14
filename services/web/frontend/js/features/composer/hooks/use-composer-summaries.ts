@@ -84,7 +84,7 @@ export interface ComposerSummariesActions {
   upsertLocalSummary: (
     summaryId: string,
     summary: ComposerSummaryDto,
-    syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+    syncStatus?: ComposerSummarySyncStatus
   ) => void
   refreshSummaries: () => Promise<void>
 }
@@ -287,7 +287,7 @@ export function useComposerSummaries(
     (
       summaryId: string,
       summary: ComposerSummaryDto,
-      syncStatus?: Exclude<ComposerSummarySyncStatus, 'empty'>
+      syncStatus?: ComposerSummarySyncStatus
     ) => {
       setState(prev => ({
         ...prev,

@@ -45,6 +45,38 @@ function isViewportEqual(a: LayoutViewport, b: LayoutViewport) {
   return a.top === b.top && a.bottom === b.bottom && a.center === b.center
 }
 
+function getWheelDeltaY(event: WheelEvent, viewportHeight: number) {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+    return event.deltaY * 16
+  }
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+    return event.deltaY * viewportHeight
+  }
+  return event.deltaY
+}
+
+function canNestedSummaryContentScroll(event: WheelEvent, deltaY: number) {
+  const target =
+    event.target instanceof Element
+      ? event.target
+      : event.target instanceof Node
+        ? event.target.parentElement
+        : null
+  const scrollable = target?.closest<HTMLElement>(
+    '.schema-panel-summary__content'
+  )
+
+  if (!scrollable) {
+    return false
+  }
+
+  if (deltaY < 0) {
+    return scrollable.scrollTop > 0
+  }
+
+  return scrollable.scrollTop + scrollable.clientHeight < scrollable.scrollHeight
+}
+
 function getEntryVerticalMargins(element: HTMLDivElement) {
   const cachedMargins = entryVerticalMargins.get(element)
   if (cachedMargins !== undefined) {
@@ -149,6 +181,8 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
   const [anchorTops, setAnchorTops] = useState<Map<string, number>>(new Map())
   const [entryHeights, setEntryHeights] = useState<Map<string, number>>(new Map())
   const [displayTops, setDisplayTops] = useState<Map<string, number>>(new Map())
+  const [topRevealOffset, setTopRevealOffset] = useState(0)
+  const topRevealOffsetRef = useRef(0)
   const [viewport, setViewport] = useState<LayoutViewport>({
     top: 0,
     bottom: 0,
@@ -369,6 +403,19 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     })
   }, [paragraphs, entryHeights, anchorTops, viewport, currentParagraphId, hoveredParagraphId])
 
+  const maximumTopReveal = useMemo(() => {
+    let minimumTop = 0
+    for (const top of positionedEntries.tops.values()) {
+      minimumTop = Math.min(minimumTop, top)
+    }
+    return -minimumTop
+  }, [positionedEntries.tops])
+
+  const updateTopRevealOffset = useCallback((offset: number) => {
+    topRevealOffsetRef.current = offset
+    setTopRevealOffset(offset)
+  }, [])
+
   useLayoutEffect(() => {
     previousTopsRef.current = positionedEntries.tops
   }, [positionedEntries.tops])
@@ -388,6 +435,56 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       commitDisplayTops.cancel()
     }
   }, [positionedEntries.tops, commitDisplayTops])
+
+  useEffect(() => {
+    if (topRevealOffsetRef.current > maximumTopReveal) {
+      updateTopRevealOffset(maximumTopReveal)
+    }
+  }, [maximumTopReveal, updateTopRevealOffset])
+
+  useEffect(() => {
+    updateTopRevealOffset(0)
+  }, [currentParagraphId, updateTopRevealOffset])
+
+  useEffect(() => {
+    const scrollDOM = view.scrollDOM
+
+    // Preserve source-to-summary alignment during normal scrolling. At the
+    // source editor's top boundary, continued upward scrolling temporarily
+    // reveals summary cards whose collision-free layout extends above zero.
+    const handleWheel = (event: WheelEvent) => {
+      const deltaY = getWheelDeltaY(event, scrollDOM.clientHeight)
+      if (deltaY === 0 || canNestedSummaryContentScroll(event, deltaY)) {
+        return
+      }
+
+      const currentOffset = topRevealOffsetRef.current
+
+      if (deltaY < 0 && scrollDOM.scrollTop <= 0 && maximumTopReveal > 0) {
+        event.preventDefault()
+        updateTopRevealOffset(
+          Math.min(maximumTopReveal, currentOffset - deltaY)
+        )
+        return
+      }
+
+      if (deltaY > 0 && currentOffset > 0) {
+        event.preventDefault()
+        const consumedDelta = Math.min(currentOffset, deltaY)
+        updateTopRevealOffset(currentOffset - consumedDelta)
+
+        const remainingDelta = deltaY - consumedDelta
+        if (remainingDelta > 0) {
+          scrollDOM.scrollTop += remainingDelta
+        }
+      }
+    }
+
+    scrollDOM.addEventListener('wheel', handleWheel, { passive: false })
+    return () => {
+      scrollDOM.removeEventListener('wheel', handleWheel)
+    }
+  }, [maximumTopReveal, updateTopRevealOffset, view])
 
   useEffect(() => {
     const container = containerRef.current
@@ -429,6 +526,9 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
     measureParagraphAnchors()
 
     const handleScroll = () => {
+      if (view.scrollDOM.scrollTop > 0 && topRevealOffsetRef.current > 0) {
+        updateTopRevealOffset(0)
+      }
       measureParagraphAnchors()
     }
     const handleGeometryChange = () => {
@@ -442,7 +542,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       view.scrollDOM.removeEventListener('scroll', handleScroll)
       window.removeEventListener('editor:geometry-change', handleGeometryChange)
     }
-  }, [measureParagraphAnchors, view])
+  }, [measureParagraphAnchors, updateTopRevealOffset, view])
 
   useEffect(() => {
     measureParagraphAnchors()
@@ -497,7 +597,8 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       ref={containerRef}
       className="schema-panel-current-file"
       style={{
-        minHeight: `${positionedEntries.totalHeight}px`,
+        minHeight: `${positionedEntries.totalHeight + topRevealOffset}px`,
+        transform: `translateY(${topRevealOffset}px)`,
       }}
     >
       {paragraphs.map(paragraph => {

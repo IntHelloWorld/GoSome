@@ -5,7 +5,7 @@ import DocumentUpdaterHandler from './DocumentUpdaterHandler.mjs'
 
 const PLACEHOLDER_ID_PATTERN = /^__composer_id_[1-9][0-9]*__$/
 const BLOCK_ID_PLACEHOLDER_REGEX =
-  /@blockid:(?<id>__composer_id_[1-9][0-9]*__)/g
+  /(?<id>__composer_id_[1-9][0-9]*__)/g
 const BLOCK_ID_MARKER_REGEX = /@blockid:(?<id>[A-Za-z][A-Za-z0-9]*)/g
 const ALLOCATED_BLOCK_ID_PATTERN = /^b[0-9A-Za-z]+$/
 const BLOCK_ID_ALPHABET =
@@ -90,12 +90,12 @@ function replacePlaceholdersInOps(ops, allocatedIds) {
         ...component,
         i: component.i.replace(
           BLOCK_ID_PLACEHOLDER_REGEX,
-          (marker, placeholder) => {
+          (placeholder) => {
             const allocatedId = allocatedIds[placeholder]
             if (!allocatedId) {
               throw new Error('Unknown composer block id placeholder')
             }
-            return marker.replace(placeholder, allocatedId)
+            return allocatedId
           }
         ),
       }

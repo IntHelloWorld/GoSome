@@ -118,6 +118,38 @@ function getInsertedSectionSource(params: {
   ].join('\n')
 }
 
+function getBlockBoundaryPrefix(docText: string, insertAt: number) {
+  if (insertAt === 0) {
+    return ''
+  }
+  if (docText[insertAt - 1] !== '\n') {
+    return '\n\n'
+  }
+  return insertAt > 1 && docText[insertAt - 2] === '\n' ? '' : '\n'
+}
+
+function getBlockBoundarySuffix(docText: string, insertAt: number) {
+  if (insertAt === docText.length) {
+    return '\n'
+  }
+  if (docText[insertAt] !== '\n') {
+    return '\n\n'
+  }
+  return insertAt + 1 < docText.length && docText[insertAt + 1] === '\n'
+    ? ''
+    : '\n'
+}
+
+function insertSourceAt(docText: string, insertAt: number, source: string) {
+  return (
+    docText.slice(0, insertAt) +
+    getBlockBoundaryPrefix(docText, insertAt) +
+    source +
+    getBlockBoundarySuffix(docText, insertAt) +
+    docText.slice(insertAt)
+  )
+}
+
 export function useComposerSourceMutations(params: {
   composerDocumentRef: MutableRefObject<ComposerDocument | null>
   deleteSummaryInDoc: (
@@ -269,24 +301,6 @@ export function useComposerSourceMutations(params: {
     []
   )
 
-  const insertSourceAt = useCallback(
-    (docText: string, insertAt: number, source: string) => {
-      const prefix = insertAt > 0 && docText[insertAt - 1] !== '\n' ? '\n' : ''
-      const suffix = insertAt < docText.length && docText[insertAt] !== '\n'
-        ? '\n'
-        : ''
-      return (
-        docText.slice(0, insertAt) +
-        prefix +
-        source +
-        '\n' +
-        suffix +
-        docText.slice(insertAt)
-      )
-    },
-    []
-  )
-
   return useCallback(
     async (
       block: ComposerBlock,
@@ -350,21 +364,27 @@ export function useComposerSourceMutations(params: {
         }
         let insertAt = mutation.position === 'before' ? range.from : range.to
 
-        if (mutation.position === 'after') {
-          if (latestBlock.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
-            const markerRange = expandParagraphMarkerDeletionRange(
-              docText,
-              range.from,
-              range.to
-            )
-            insertAt = markerRange?.to ?? range.to
-          } else if (isComposerSectionBlock(latestBlock)) {
-            const sectionRange = findSectionDeletionRange(docText, latestBlock)
-            insertAt = sectionRange?.to ?? range.to
-          }
+        if (latestBlock.type === COMPOSER_BLOCK_TYPE.PARAGRAPH) {
+          const markerRange = expandParagraphMarkerDeletionRange(
+            docText,
+            range.from,
+            range.to
+          )
+          insertAt =
+            mutation.position === 'before'
+              ? (markerRange?.from ?? range.from)
+              : (markerRange?.to ?? range.to)
+        } else if (
+          mutation.position === 'after' &&
+          isComposerSectionBlock(latestBlock)
+        ) {
+          const sectionRange = findSectionDeletionRange(docText, latestBlock)
+          insertAt = sectionRange?.to ?? range.to
         }
 
         const insertedSource = buildInsertedSource(resolvedMutation)
+        const insertedSourceFrom =
+          insertAt + getBlockBoundaryPrefix(docText, insertAt).length
         const nextDocText = insertSourceAt(docText, insertAt, insertedSource)
         const op = buildReplaceOp(docText, nextDocText)
         if (op.length === 0) {
@@ -390,13 +410,11 @@ export function useComposerSourceMutations(params: {
             ? {
                 docId: range.docId,
                 from:
-                  insertAt +
-                  (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
+                  insertedSourceFrom +
                   formatContentStartMarker(insertedSourceId).length +
                   1,
                 to:
-                  insertAt +
-                  (insertAt > 0 && docText[insertAt - 1] !== '\n' ? 1 : 0) +
+                  insertedSourceFrom +
                   formatContentStartMarker(insertedSourceId).length +
                   1,
               }
@@ -563,7 +581,6 @@ export function useComposerSourceMutations(params: {
       deleteSummaryInDoc,
       buildInsertedSource,
       ensureSourceDocumentAccess,
-      insertSourceAt,
       postSourceOp,
       refreshVisibleSourceDocument,
       resolveLatestBlockSourceAccess,

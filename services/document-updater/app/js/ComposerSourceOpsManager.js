@@ -6,7 +6,7 @@ const DocumentManager = require('./DocumentManager')
 const MAX_OPS = 2
 const MAX_OP_COMPONENTS = 1000
 const MAX_OP_JSON_BYTES = 1024 * 1024
-const BLOCK_ID_PLACEHOLDER_REGEX = /@blockid:__composer_id_[1-9][0-9]*__/
+const BLOCK_ID_PLACEHOLDER_REGEX = /__composer_id_[1-9][0-9]*__/
 
 class VersionConflictError extends Error {
   constructor(docId) {

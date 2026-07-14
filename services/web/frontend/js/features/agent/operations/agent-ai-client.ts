@@ -11,13 +11,25 @@ import type {
 import { AgentRuntimeError } from '../runtime/agent-errors'
 import { t } from 'i18next'
 
-export interface AgentTurnMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string | AgentMessageContentPart[]
-  phase?: 'commentary' | 'final_answer'
-  toolName?: string
-  toolCallId?: string
-}
+export type AgentTurnMessage =
+  | {
+      role: 'system' | 'user' | 'assistant' | 'tool'
+      content: string | AgentMessageContentPart[]
+      phase?: 'commentary' | 'final_answer'
+      toolName?: string
+      toolCallId?: string
+    }
+  | {
+      type: 'function_call'
+      call_id: string
+      name: 'loadSkill'
+      arguments: string
+    }
+  | {
+      type: 'function_call_output'
+      call_id: string
+      output: string
+    }
 
 interface AgentAiConfig {
   model?: string

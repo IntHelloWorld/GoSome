@@ -19,6 +19,7 @@ import { AgentMessage } from './agent-message'
 import { AgentAttachmentPreviewDialog } from './agent-attachment-preview'
 import type {
   AgentChatMessage,
+  AgentRunStatus,
   AgentSession,
   AgentVisualAttachment,
 } from '../types/agent'
@@ -36,6 +37,28 @@ function formatSessionMeta(session: AgentSession, t: TFunction) {
     .join(' · ')
 }
 
+function getSessionStatusLabel(
+  status: AgentRunStatus | undefined,
+  t: TFunction
+) {
+  switch (status) {
+    case 'running':
+    case 'cancelling':
+    case 'applying':
+      return t('agent_session_running')
+    case 'waiting_confirmation':
+      return t('agent_review_required')
+    case 'waiting_patch_conflict':
+      return t('agent_context_changed')
+    case 'error':
+      return t('agent_operation_failed')
+    case 'cancelled':
+      return t('agent_change_cancelled')
+    default:
+      return null
+  }
+}
+
 function getSessionDisplayTitle(title: string, t: TFunction) {
   return title === DEFAULT_AGENT_SESSION_TITLE ? t('agent_new_session') : title
 }
@@ -50,11 +73,15 @@ function AgentEmptyThread() {
 
 function AgentSessionList({
   sessions,
+  statusBySession,
+  activeRunSessionId,
   lockedSessionIds,
   onSelectSession,
   onDeleteSession,
 }: {
   sessions: AgentSession[]
+  statusBySession: Record<string, AgentRunStatus>
+  activeRunSessionId: string | null
   lockedSessionIds: Set<string>
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => void
@@ -69,6 +96,11 @@ function AgentSessionList({
     <div className="agent-history-list">
       {sessions.map(session => {
         const locked = lockedSessionIds.has(session.id)
+        const running = activeRunSessionId === session.id
+        const statusLabel = getSessionStatusLabel(
+          statusBySession[session.id],
+          t
+        )
         const itemClassName = locked
           ? 'agent-history-list__item agent-history-list__item--locked'
           : 'agent-history-list__item'
@@ -92,14 +124,16 @@ function AgentSessionList({
               <span className="agent-history-list__meta">
                 {locked
                   ? t('agent_open_in_another_tab')
-                  : formatSessionMeta(session, t)}
+                  : [statusLabel, formatSessionMeta(session, t)]
+                      .filter(Boolean)
+                      .join(' · ')}
               </span>
             </button>
             <button
               className="agent-history-list__delete"
               type="button"
               aria-label={t('agent_delete_session')}
-              disabled={locked}
+              disabled={locked || running}
               onClick={() => onDeleteSession(session.id)}
             >
               <MaterialIcon type="delete" />
@@ -427,6 +461,9 @@ export default function AgentPanel() {
   const { showGenericConfirmModal } = useModalsContext()
   const {
     sessions,
+    statusBySession,
+    activeRunSessionId,
+    backgroundRunSessionId,
     lockedSessionIds,
     currentSessionLocked,
     currentSession,
@@ -459,12 +496,13 @@ export default function AgentPanel() {
   const [previewAttachment, setPreviewAttachment] =
     useState<AgentVisualAttachment | null>(null)
 
-  const busy =
+  const currentSessionBusy =
     status === 'running' ||
     status === 'cancelling' ||
     status === 'applying' ||
     status === 'waiting_confirmation' ||
     status === 'waiting_patch_conflict'
+  const busy = currentSessionBusy || backgroundRunSessionId !== null
   const lastEditableUserMessage = useMemo(
     () =>
       [...messages]
@@ -515,6 +553,7 @@ export default function AgentPanel() {
               accessibilityLabel={t('agent_new_session')}
               size="sm"
               type="button"
+              disabled={activeRunSessionId !== null}
               onClick={() => {
                 void createNewSession()
               }}
@@ -527,6 +566,8 @@ export default function AgentPanel() {
           <div className="agent-panel__scroll">
             <AgentSessionList
               sessions={sessions}
+              statusBySession={statusBySession}
+              activeRunSessionId={activeRunSessionId}
               lockedSessionIds={lockedSessionIds}
               onDeleteSession={deleteSession}
               onSelectSession={sessionId => {
@@ -628,7 +669,9 @@ export default function AgentPanel() {
             : false)
         }
         statusHint={
-          currentSessionLocked
+          backgroundRunSessionId
+            ? t('agent_running_in_another_session')
+            : currentSessionLocked
             ? t('agent_open_in_another_tab')
             : currentSessionId && runtimeSession?.isOwner === false
               ? t('agent_active_in_another_tab')

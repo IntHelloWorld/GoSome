@@ -89,6 +89,7 @@ export async function editSummaryTool(
       blockId,
       beforeSummary,
       afterSummary: summary,
+      beforeSyncStatus: block.syncStatus,
     },
   }
 

@@ -51,5 +51,4 @@ export interface Meta {
         timestamp: number
         version?: number
       }
-  agentSummaryChangeCount?: number
 }

@@ -31,10 +31,6 @@ type ComposerCommandBase = {
   origin?: ComposerHistoryOrigin
 }
 
-function isAgentTurnOrigin(origin: ComposerHistoryOrigin | undefined) {
-  return origin?.kind === 'agent-turn'
-}
-
 export type ComposerCommand =
   | {
       type: 'rename-section'
@@ -420,9 +416,6 @@ export function useComposerCommands({
               docId: mutationResult.insertedRange.docId,
               paragraphId: mutationResult.insertedSourceId,
               summary: command.content,
-              syncStatus: isAgentTurnOrigin(command.origin)
-                ? 'synced'
-                : undefined,
               origin: command.origin,
             })
             await refetchSummaries()

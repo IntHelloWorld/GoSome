@@ -1505,7 +1505,7 @@ export function useAgentTools(agentMode: AgentMode) {
         options.preview ? 'preview' : 'apply'
       )
       const operationWithOrigin = addCurrentTurnOrigin(
-        operation.type === 'patch-doc'
+        operation.type === 'patch-doc' && agentMode === 'writer'
           ? {
               ...operation,
               paragraphSyncStatus: 'synced' as const,

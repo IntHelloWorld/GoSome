@@ -36,6 +36,7 @@ import {
   toAgentRuntimeError,
 } from '../runtime/agent-errors'
 import { buildAgentSystemPrompt } from '../prompts/agent-prompts'
+import { loadAgentSkill } from '../skills/skill-registry'
 import { useAgentSettings } from './use-agent-settings'
 import {
   DEFAULT_AGENT_SESSION_TITLE,
@@ -69,6 +70,18 @@ const AGENT_RETRY_BASE_DELAY_MS = 600
 const AGENT_CLIENT_INSTANCE_ID_KEY = 'agent-client-instance-id'
 const AGENT_ERROR_PREFIX = '[agent]'
 const MAX_COMPILE_MODE_COMPILE_ATTEMPTS = 10
+
+const ACTIVE_AGENT_RUN_STATUSES = new Set<AgentRunStatus>([
+  'running',
+  'cancelling',
+  'applying',
+  'waiting_confirmation',
+  'waiting_patch_conflict',
+])
+
+function isActiveAgentRunStatus(status: AgentRunStatus) {
+  return ACTIVE_AGENT_RUN_STATUSES.has(status)
+}
 
 function agentError(message: string, error: unknown) {
   console.error(AGENT_ERROR_PREFIX, message, error)
@@ -421,6 +434,32 @@ function buildAgentTurnMessages(
         )}`,
       })
     }
+
+    for (const activity of message.toolActivities ?? []) {
+      if (activity.name !== 'loadSkill' || activity.status !== 'completed') {
+        continue
+      }
+
+      const name = activity.input?.name
+      if (typeof name !== 'string' || !name.trim()) {
+        continue
+      }
+
+      const normalizedName = name.trim()
+      result.push(
+        {
+          type: 'function_call',
+          call_id: activity.id,
+          name: 'loadSkill',
+          arguments: JSON.stringify({ name: normalizedName }),
+        },
+        {
+          type: 'function_call_output',
+          call_id: activity.id,
+          output: JSON.stringify(loadAgentSkill(normalizedName)),
+        }
+      )
+    }
   }
 
   return result
@@ -674,7 +713,14 @@ export function useAgentChat() {
     Record<string, AgentChatMessage[]>
   >({})
   const messagesBySessionRef = useRef<Record<string, AgentChatMessage[]>>({})
-  const [status, setStatus] = useState<AgentRunStatus>('idle')
+  const [statusBySession, setStatusBySessionState] = useState<
+    Record<string, AgentRunStatus>
+  >({})
+  const statusBySessionRef = useRef<Record<string, AgentRunStatus>>({})
+  const [activeRunSessionId, setActiveRunSessionIdState] = useState<
+    string | null
+  >(null)
+  const activeRunSessionIdRef = useRef<string | null>(null)
   const [permissionMode, setPermissionMode] = useState<AgentPermissionMode>(
     () => readStoredAgentSettings().defaultPermissionMode
   )
@@ -698,6 +744,40 @@ export function useAgentChat() {
   }
   contextRef.current = context
   currentSessionIdRef.current = currentSessionId
+
+  const setActiveRunSessionId = useCallback((sessionId: string | null) => {
+    activeRunSessionIdRef.current = sessionId
+    setActiveRunSessionIdState(sessionId)
+  }, [])
+
+  const setSessionStatus = useCallback(
+    (sessionId: string, status: AgentRunStatus) => {
+      const nextStatusBySession = {
+        ...statusBySessionRef.current,
+        [sessionId]: status,
+      }
+      statusBySessionRef.current = nextStatusBySession
+      setStatusBySessionState(nextStatusBySession)
+
+      if (isActiveAgentRunStatus(status)) {
+        setActiveRunSessionId(sessionId)
+      } else if (activeRunSessionIdRef.current === sessionId) {
+        setActiveRunSessionId(null)
+      }
+    },
+    [setActiveRunSessionId]
+  )
+
+  const setStatus = useCallback(
+    (status: AgentRunStatus) => {
+      const sessionId =
+        activeRunSessionIdRef.current ?? currentSessionIdRef.current
+      if (sessionId) {
+        setSessionStatus(sessionId, status)
+      }
+    },
+    [setSessionStatus]
+  )
 
   const setRuntimeSessionState = useCallback(
     (state: AgentRuntimeSessionState | null) => {
@@ -729,6 +809,16 @@ export function useAgentChat() {
       return nextMessagesBySession
     },
     []
+  )
+
+  const buildRuntimeSystemPrompt = useCallback(
+    () =>
+      buildAgentSystemPrompt(
+        contextRef.current,
+        agentMode,
+        agentPromptSettings
+      ),
+    [agentMode, agentPromptSettings]
   )
 
   const setLockedSessionIds = useCallback(
@@ -793,19 +883,31 @@ export function useAgentChat() {
         return remaining
       })
 
-      if (currentSessionIdRef.current !== sessionId) {
-        return
+      const { [sessionId]: _removedStatus, ...remainingStatuses } =
+        statusBySessionRef.current
+      statusBySessionRef.current = remainingStatuses
+      setStatusBySessionState(remainingStatuses)
+
+      if (activeRunSessionIdRef.current === sessionId) {
+        abortControllerRef.current?.abort()
+        abortControllerRef.current = null
+        setActiveRunSessionId(null)
+        setPendingOperations([])
+        continuationRef.current = null
       }
 
-      abortControllerRef.current?.abort()
-      abortControllerRef.current = null
-      setCurrentSessionId(null)
-      setRuntimeSessionState(null)
-      setStatus('idle')
-      setPendingOperations([])
-      continuationRef.current = null
+      if (currentSessionIdRef.current === sessionId) {
+        setCurrentSessionId(null)
+      }
+      if (runtimeSessionRef.current?.sessionId === sessionId) {
+        setRuntimeSessionState(null)
+      }
     },
-    [setMessagesBySessionState, setRuntimeSessionState]
+    [
+      setActiveRunSessionId,
+      setMessagesBySessionState,
+      setRuntimeSessionState,
+    ]
   )
 
   const syncProjectSessions = useCallback(
@@ -855,6 +957,13 @@ export function useAgentChat() {
     () => (currentSessionId ? (messagesBySession[currentSessionId] ?? []) : []),
     [currentSessionId, messagesBySession]
   )
+  const status = currentSessionId
+    ? (statusBySession[currentSessionId] ?? 'idle')
+    : 'idle'
+  const backgroundRunSessionId =
+    activeRunSessionId && activeRunSessionId !== currentSessionId
+      ? activeRunSessionId
+      : null
   const currentSessionLocked = currentSessionId
     ? lockedSessionIds.has(currentSessionId)
     : false
@@ -886,8 +995,14 @@ export function useAgentChat() {
       }
 
       if (message.type === 'sync-request') {
-        const sessionId = currentSessionIdRef.current
-        if (sessionId) {
+        const sessionIds = new Set([
+          currentSessionIdRef.current,
+          activeRunSessionIdRef.current,
+        ])
+        for (const sessionId of sessionIds) {
+          if (!sessionId) {
+            continue
+          }
           publishSessionChannelMessage({
             type: 'session-opened',
             sessionId,
@@ -936,15 +1051,23 @@ export function useAgentChat() {
     )
 
     return () => {
-      const sessionId = currentSessionIdRef.current
       const clientInstanceId = clientInstanceIdRef.current
-      if (sessionId && clientInstanceId) {
-        channel.postMessage({
-          type: 'session-closed',
-          projectId: context.projectId,
-          sessionId,
-          clientInstanceId,
-        } satisfies AgentSessionChannelMessage)
+      const sessionIds = new Set([
+        currentSessionIdRef.current,
+        activeRunSessionIdRef.current,
+      ])
+      if (clientInstanceId) {
+        for (const sessionId of sessionIds) {
+          if (!sessionId) {
+            continue
+          }
+          channel.postMessage({
+            type: 'session-closed',
+            projectId: context.projectId,
+            sessionId,
+            clientInstanceId,
+          } satisfies AgentSessionChannelMessage)
+        }
       }
       window.clearInterval(cleanupInterval)
       channel.removeEventListener('message', handleMessage)
@@ -962,21 +1085,28 @@ export function useAgentChat() {
   ])
 
   useEffect(() => {
-    if (!currentSessionId) {
+    const sessionIds = Array.from(
+      new Set([currentSessionId, activeRunSessionId].filter(Boolean))
+    ) as string[]
+    if (sessionIds.length === 0) {
       return
     }
 
     const publishOpened = () => {
-      publishSessionChannelMessage({
-        type: 'session-opened',
-        sessionId: currentSessionId,
-      })
+      for (const sessionId of sessionIds) {
+        publishSessionChannelMessage({
+          type: 'session-opened',
+          sessionId,
+        })
+      }
     }
     const publishClosed = () => {
-      publishSessionChannelMessage({
-        type: 'session-closed',
-        sessionId: currentSessionId,
-      })
+      for (const sessionId of sessionIds) {
+        publishSessionChannelMessage({
+          type: 'session-closed',
+          sessionId,
+        })
+      }
     }
 
     publishOpened()
@@ -991,10 +1121,12 @@ export function useAgentChat() {
       window.removeEventListener('beforeunload', publishClosed)
       publishClosed()
     }
-  }, [currentSessionId, publishSessionChannelMessage])
+  }, [activeRunSessionId, currentSessionId, publishSessionChannelMessage])
+
+  const runtimeSessionId = activeRunSessionId ?? currentSessionId
 
   useEffect(() => {
-    if (!currentSessionId || !clientInstanceIdRef.current) {
+    if (!runtimeSessionId || !clientInstanceIdRef.current) {
       setRuntimeSessionState(null)
       return
     }
@@ -1002,44 +1134,58 @@ export function useAgentChat() {
     let cancelled = false
     const clientInstanceId = clientInstanceIdRef.current
     const projectId = context.projectId
-    const openRuntimeSession = async () => {
-      const latestContext = contextRef.current
-      const state = await openAgentRuntimeSession(projectId, {
-        sessionId: currentSessionId,
-        clientInstanceId,
-        system: buildAgentSystemPrompt(
-          latestContext,
-          agentMode,
-          agentPromptSettings
-        ),
-        messages: buildAgentTurnMessages(
-          messagesBySessionRef.current[currentSessionId] ?? []
-        ),
-        mode: agentMode,
-        contextBudget: sessionsRef.current.find(
-          session => session.id === currentSessionId
-        )?.contextBudget,
+    const messages = messagesBySessionRef.current[runtimeSessionId] ?? []
+
+    void openAgentRuntimeSession(projectId, {
+      sessionId: runtimeSessionId,
+      clientInstanceId,
+      system: buildRuntimeSystemPrompt(),
+      messages: buildAgentTurnMessages(messages),
+      mode: agentMode,
+      contextBudget: sessionsRef.current.find(
+        session => session.id === runtimeSessionId
+      )?.contextBudget,
+    })
+      .then(state => {
+        if (!cancelled) {
+          setRuntimeSessionState({
+            ...state,
+            contextBudget:
+              state.contextBudget ??
+              sessionsRef.current.find(
+                session => session.id === runtimeSessionId
+              )?.contextBudget,
+          })
+        }
       })
-      if (!cancelled) {
-        setRuntimeSessionState({
-          ...state,
-          contextBudget:
-            state.contextBudget ??
-            sessionsRef.current.find(session => session.id === currentSessionId)
-              ?.contextBudget,
-        })
-      }
+      .catch(() => {
+        if (!cancelled) {
+          setRuntimeSessionState(null)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    agentMode,
+    buildRuntimeSystemPrompt,
+    context.projectId,
+    runtimeSessionId,
+    setRuntimeSessionState,
+  ])
+
+  useEffect(() => {
+    if (!runtimeSessionId || !clientInstanceIdRef.current) {
+      return
     }
 
-    void openRuntimeSession().catch(() => {
-      if (!cancelled) {
-        setRuntimeSessionState(null)
-      }
-    })
-
+    let cancelled = false
+    const clientInstanceId = clientInstanceIdRef.current
+    const projectId = context.projectId
     const interval = window.setInterval(() => {
       void heartbeatAgentRuntimeSession(projectId, {
-        sessionId: currentSessionId,
+        sessionId: runtimeSessionId,
         clientInstanceId,
       })
         .then(state => {
@@ -1058,24 +1204,23 @@ export function useAgentChat() {
       cancelled = true
       window.clearInterval(interval)
       void closeAgentRuntimeSession(projectId, {
-        sessionId: currentSessionId,
+        sessionId: runtimeSessionId,
         clientInstanceId,
       })
     }
-  }, [
-    agentMode,
-    agentPromptSettings,
-    context.projectId,
-    currentSessionId,
-    setRuntimeSessionState,
-  ])
+  }, [context.projectId, runtimeSessionId, setRuntimeSessionState])
 
   useEffect(() => {
     let cancelled = false
 
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
     setCurrentSessionId(null)
     setMessagesBySessionState(() => ({}))
-    setStatus('idle')
+    statusBySessionRef.current = {}
+    setStatusBySessionState({})
+    setActiveRunSessionId(null)
+    setRuntimeSessionState(null)
     setPendingOperations([])
     continuationRef.current = null
 
@@ -1089,7 +1234,12 @@ export function useAgentChat() {
     return () => {
       cancelled = true
     }
-  }, [context.projectId, setMessagesBySessionState])
+  }, [
+    context.projectId,
+    setActiveRunSessionId,
+    setMessagesBySessionState,
+    setRuntimeSessionState,
+  ])
 
   const setSessions = useCallback((nextSessions: AgentSession[]) => {
     sessionsRef.current = nextSessions
@@ -1319,11 +1469,7 @@ export function useAgentChat() {
       const runtimeState = await openAgentRuntimeSession(context.projectId, {
         sessionId,
         clientInstanceId,
-        system: buildAgentSystemPrompt(
-          contextRef.current,
-          agentMode,
-          agentPromptSettings
-        ),
+        system: buildRuntimeSystemPrompt(),
         messages: buildAgentTurnMessages(nextMessages),
         mode: agentMode,
         contextBudget: sessionsRef.current.find(
@@ -1334,37 +1480,54 @@ export function useAgentChat() {
       setRuntimeSessionState(runtimeState)
       return runtimeState
     },
-    [agentMode, agentPromptSettings, context.projectId, setRuntimeSessionState]
+    [
+      agentMode,
+      buildRuntimeSystemPrompt,
+      context.projectId,
+      setRuntimeSessionState,
+    ]
   )
 
-  const createNewSession = useCallback(async () => {
-    const settings = readStoredAgentSettings()
-    const session = createSession(context.projectId)
-    setMessagesBySessionState(previous => ({
-      ...previous,
-      [session.id]: [],
-    }))
-    setCurrentSessionId(session.id)
-    setPermissionMode(settings.defaultPermissionMode)
-    setAgentMode(settings.defaultMode)
-    setStatus('idle')
-    setPendingOperations([])
-    continuationRef.current = null
-    publishSessionChannelMessage({
-      type: 'session-opened',
-      sessionId: session.id,
-    })
-    await upsertSession(session)
-    return session.id
-  }, [
-    context.projectId,
-    publishSessionChannelMessage,
-    setMessagesBySessionState,
-    upsertSession,
-  ])
+  const createNewSession = useCallback(
+    async ({ resetInputSettings = true } = {}) => {
+      const session = createSession(context.projectId)
+      setMessagesBySessionState(previous => ({
+        ...previous,
+        [session.id]: [],
+      }))
+      setCurrentSessionId(session.id)
+      if (resetInputSettings) {
+        const settings = readStoredAgentSettings()
+        setPermissionMode(settings.defaultPermissionMode)
+        setAgentMode(settings.defaultMode)
+      }
+      setSessionStatus(session.id, 'idle')
+      if (!activeRunSessionIdRef.current) {
+        setPendingOperations([])
+        continuationRef.current = null
+      }
+      publishSessionChannelMessage({
+        type: 'session-opened',
+        sessionId: session.id,
+      })
+      await upsertSession(session)
+      return session.id
+    },
+    [
+      context.projectId,
+      publishSessionChannelMessage,
+      setMessagesBySessionState,
+      setSessionStatus,
+      upsertSession,
+    ]
+  )
 
   const forkSessionThroughMessage = useCallback(
     async (messageId: string) => {
+      if (activeRunSessionIdRef.current) {
+        return null
+      }
+
       const sourceSessionId = currentSessionId
       if (!sourceSessionId) {
         return null
@@ -1402,9 +1565,11 @@ export function useAgentChat() {
       }))
       await saveAgentMessages(forkedSession.id, forkedMessages)
       setCurrentSessionId(forkedSession.id)
-      setStatus('idle')
-      setPendingOperations([])
-      continuationRef.current = null
+      setSessionStatus(forkedSession.id, 'idle')
+      if (!activeRunSessionIdRef.current) {
+        setPendingOperations([])
+        continuationRef.current = null
+      }
       publishSessionChannelMessage({
         type: 'session-opened',
         sessionId: forkedSession.id,
@@ -1420,6 +1585,7 @@ export function useAgentChat() {
       currentSessionId,
       publishSessionChannelMessage,
       setMessagesBySessionState,
+      setSessionStatus,
       upsertSession,
     ]
   )
@@ -1430,12 +1596,12 @@ export function useAgentChat() {
         return
       }
 
-      setStatus('idle')
-      setPendingOperations([])
-      continuationRef.current = null
-
       const existingMessages = messagesBySession[sessionId]
       if (existingMessages) {
+        if (activeRunSessionIdRef.current === sessionId) {
+          setCurrentSessionId(sessionId)
+          return
+        }
         const resolved = resolveExpiredPendingDiffs(existingMessages)
         if (resolved.changed) {
           setMessagesBySessionState(previous => ({
@@ -1464,7 +1630,11 @@ export function useAgentChat() {
   )
 
   const showSessionList = useCallback(() => {
-    if (currentSession?.messageCount === 0) {
+    const currentSessionIsRunning =
+      !!currentSessionId &&
+      activeRunSessionIdRef.current === currentSessionId
+
+    if (currentSession?.messageCount === 0 && !currentSessionIsRunning) {
       const sessionId = currentSession.id
       const nextSessions = sessionsRef.current.filter(
         session => session.id !== sessionId
@@ -1475,7 +1645,7 @@ export function useAgentChat() {
         return remaining
       })
       void deleteAgentSessionAndPublish(sessionId)
-    } else if (currentSessionId) {
+    } else if (currentSessionId && !currentSessionIsRunning) {
       const messages = messagesBySessionRef.current[currentSessionId] ?? []
       const resolved = resolveExpiredPendingDiffs(messages)
       if (resolved.changed) {
@@ -1488,9 +1658,6 @@ export function useAgentChat() {
     }
 
     setCurrentSessionId(null)
-    setStatus('idle')
-    setPendingOperations([])
-    continuationRef.current = null
   }, [
     currentSession,
     currentSessionId,
@@ -1501,7 +1668,10 @@ export function useAgentChat() {
 
   const deleteSession = useCallback(
     (sessionId: string) => {
-      if (lockedSessionIdsRef.current.has(sessionId)) {
+      if (
+        lockedSessionIdsRef.current.has(sessionId) ||
+        activeRunSessionIdRef.current === sessionId
+      ) {
         return
       }
 
@@ -1516,10 +1686,12 @@ export function useAgentChat() {
 
       if (currentSessionId === sessionId) {
         setCurrentSessionId(null)
-        setStatus('idle')
-        setPendingOperations([])
-        continuationRef.current = null
       }
+
+      const { [sessionId]: _removedStatus, ...remainingStatuses } =
+        statusBySessionRef.current
+      statusBySessionRef.current = remainingStatuses
+      setStatusBySessionState(remainingStatuses)
 
       void deleteAgentSessionAndPublish(sessionId)
     },
@@ -1545,12 +1717,15 @@ export function useAgentChat() {
         status === 'cancelling' ||
         status === 'applying' ||
         status === 'waiting_patch_conflict' ||
+        activeRunSessionIdRef.current !== null ||
         (currentSessionId && lockedSessionIdsRef.current.has(currentSessionId))
       ) {
         return
       }
 
-      const sessionId = currentSessionId ?? (await createNewSession())
+      const sessionId =
+        currentSessionId ??
+        (await createNewSession({ resetInputSettings: false }))
       const nextRunId = createId('run')
       const turnId = createId('turn')
       const turnOrigin: AgentTurnOrigin = {
@@ -1662,7 +1837,7 @@ export function useAgentChat() {
 
       tools.beginAgentTurn(turnOrigin)
       setRunId(nextRunId)
-      setStatus('running')
+      setSessionStatus(sessionId, 'running')
       abortControllerRef.current = abortController
       continuationRef.current = null
       setPendingOperations([])
@@ -1680,11 +1855,7 @@ export function useAgentChat() {
               {
                 sessionId,
                 clientInstanceId,
-                system: buildAgentSystemPrompt(
-                  contextRef.current,
-                  agentMode,
-                  agentPromptSettings
-                ),
+                system: buildRuntimeSystemPrompt(),
                 messages: buildAgentTurnMessages(options.historyMessages),
                 mode: agentMode,
                 contextBudget: sessionsRef.current.find(
@@ -2637,6 +2808,7 @@ export function useAgentChat() {
       agentPromptSettings,
       agentSettings.defaultModel,
       appendSessionMessages,
+      buildRuntimeSystemPrompt,
       context,
       createNewSession,
       currentSessionId,
@@ -2644,6 +2816,7 @@ export function useAgentChat() {
       permissionMode,
       removeSessionMessage,
       setRuntimeSessionState,
+      setSessionStatus,
       status,
       tools,
       replaceSessionMessages,
@@ -2658,6 +2831,7 @@ export function useAgentChat() {
     async (content: string) => {
       if (
         !currentSessionId ||
+        activeRunSessionIdRef.current !== null ||
         lockedSessionIdsRef.current.has(currentSessionId) ||
         status === 'running' ||
         status === 'cancelling' ||
@@ -3015,6 +3189,8 @@ export function useAgentChat() {
   const rollbackLatestTurn = useCallback(async () => {
     if (
       !currentSessionId ||
+      (activeRunSessionIdRef.current !== null &&
+        activeRunSessionIdRef.current !== currentSessionId) ||
       lockedSessionIdsRef.current.has(currentSessionId) ||
       !latestRollbackableTurnId ||
       status === 'running' ||
@@ -3100,6 +3276,9 @@ export function useAgentChat() {
 
   return {
     sessions,
+    statusBySession,
+    activeRunSessionId,
+    backgroundRunSessionId,
     lockedSessionIds,
     currentSessionLocked,
     currentSession,
@@ -3109,7 +3288,8 @@ export function useAgentChat() {
     pendingOperations,
     permissionMode,
     agentMode,
-    runtimeSession,
+    runtimeSession:
+      runtimeSession?.sessionId === currentSessionId ? runtimeSession : null,
     runId,
     latestRollbackableTurnId,
     createNewSession,

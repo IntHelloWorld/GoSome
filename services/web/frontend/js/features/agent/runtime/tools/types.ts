@@ -132,7 +132,7 @@ export interface RollbackContext {
     summary: string,
     options: {
       origin?: AgentOperationOrigin
-      syncStatus: Extract<ComposerSyncStatus, 'synced'>
+      syncStatus: ComposerSyncStatus
     }
   ) => Promise<ComposerSummaryDto>
   ensureSourceDocumentAccess: EnsureSourceDocumentAccess

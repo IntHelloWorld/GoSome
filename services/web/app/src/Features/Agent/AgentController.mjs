@@ -68,7 +68,7 @@ function countMessageImageInputs(message) {
   return message.content.filter(part => part?.type === 'input_image').length
 }
 
-const messageSchema = z
+const chatMessageSchema = z
   .object({
     role: z.enum(['system', 'user', 'assistant', 'tool']),
     content: messageContentSchema,
@@ -77,6 +77,29 @@ const messageSchema = z
     toolCallId: z.string().optional(),
   })
   .strict()
+
+const functionCallMessageSchema = z
+  .object({
+    type: z.literal('function_call'),
+    call_id: z.string().min(1),
+    name: z.literal('loadSkill'),
+    arguments: z.string().max(MAX_CONTENT_LENGTH),
+  })
+  .strict()
+
+const functionCallOutputMessageSchema = z
+  .object({
+    type: z.literal('function_call_output'),
+    call_id: z.string().min(1),
+    output: z.string().max(MAX_CONTENT_LENGTH),
+  })
+  .strict()
+
+const messageSchema = z.union([
+  chatMessageSchema,
+  functionCallMessageSchema,
+  functionCallOutputMessageSchema,
+])
 
 const agentRequestSchema = z
   .object({
