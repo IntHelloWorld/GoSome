@@ -29,6 +29,7 @@ interface SchemaPanelSummaryProps {
   summary?: SummaryView
   allParagraphs?: ExtractedParagraph[]
   isLoading?: boolean
+  onPrepareInsert: () => void
   onInsertText?: (text: string) => void
   onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
   onDeleteEntry?: () => void
@@ -39,6 +40,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
   summary,
   allParagraphs,
   isLoading = false,
+  onPrepareInsert,
   onInsertText,
   onInsertChunk,
   onDeleteEntry,
@@ -541,6 +543,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={undefined}
             disabled={true}
+            onPrepareInsert={onPrepareInsert}
             onInsertText={onInsertText}
             onInsertChunk={onInsertChunk}
           />
@@ -590,6 +593,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={currentText}
               disabled={!isEditable || !hasParagraphText}
+              onPrepareInsert={onPrepareInsert}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -651,6 +655,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={currentText}
               disabled={!isEditable}
+              onPrepareInsert={onPrepareInsert}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -688,6 +693,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               paragraphText={paragraph.text}
               summary={currentText}
               disabled={true}
+              onPrepareInsert={onPrepareInsert}
               onInsertText={onInsertText}
               onInsertChunk={onInsertChunk}
               sectionTitle={paragraph.sectionTitle}
@@ -748,6 +754,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             paragraphText={paragraph.text}
             summary={currentText}
             disabled={!isEditable}
+            onPrepareInsert={onPrepareInsert}
             onInsertText={onInsertText}
             onInsertChunk={onInsertChunk}
             sectionTitle={paragraph.sectionTitle}

@@ -7,6 +7,7 @@ import type { ExtractedParagraph } from '@/features/block-structure'
 import type { SummaryView } from '../utils/project-block-views'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useTranslation } from 'react-i18next'
+import { getComposerParagraphBlocks } from '@/features/source-editor/utils/composer-paragraphs'
 
 interface SchemaPanelEntryProps {
   paragraph: ExtractedParagraph
@@ -34,7 +35,8 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   const { t } = useTranslation()
   const [isHovered, setIsHovered] = useState(false)
   const [isFocusWithin, setIsFocusWithin] = useState(false)
-  const insertPosRef = useRef<number>(paragraph.from)
+  const insertPosRef = useRef(0)
+  const preparedSourceRef = useRef<string | null>(null)
 
   const handleMouseEnter = () => {
     setIsHovered(true)
@@ -49,18 +51,45 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
     onHover(null)
   }
 
-  const handleInsertText = (text: string) => {
-    const currentText = view.state.doc.sliceString(paragraph.from, paragraph.to)
-    if (currentText !== paragraph.text) {
-      throw new Error(
-        t('schema_panel_target_changed_before_insert')
-      )
+  const getCurrentInsertionTarget = () => {
+    const currentParagraph = getComposerParagraphBlocks(view.state).find(
+      block => block.id === paragraph.id
+    )
+    if (!currentParagraph) {
+      throw new Error(t('schema_panel_target_changed_before_insert'))
     }
+
+    return {
+      from: currentParagraph.contentFrom,
+      to: currentParagraph.contentTo,
+      text: view.state.doc.sliceString(
+        currentParagraph.contentFrom,
+        currentParagraph.contentTo
+      ),
+    }
+  }
+
+  const handlePrepareInsert = () => {
+    preparedSourceRef.current = getCurrentInsertionTarget().text
+  }
+
+  const getValidatedInsertionTarget = () => {
+    const preparedSource = preparedSourceRef.current
+    const currentTarget = getCurrentInsertionTarget()
+    if (preparedSource === null || currentTarget.text !== preparedSource) {
+      throw new Error(t('schema_panel_target_changed_before_insert'))
+    }
+    preparedSourceRef.current = null
+    return currentTarget
+  }
+
+  const handleInsertText = (text: string) => {
+    const target = getValidatedInsertionTarget()
     view.dispatch({
       annotations: composerGeneratedSourceAnnotation.of(true),
       changes: {
-        from: paragraph.from,
-        to: paragraph.to,
+        from: target.from,
+        to: target.to,
         insert: text
       }
     })
@@ -68,24 +97,16 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
 
   const handleInsertChunk = (chunk: string, isFirstChunk: boolean) => {
     if (isFirstChunk) {
-      const currentText = view.state.doc.sliceString(
-        paragraph.from,
-        paragraph.to
-      )
-      if (currentText !== paragraph.text) {
-        throw new Error(
-          t('schema_panel_target_changed_before_insert')
-        )
-      }
+      const target = getValidatedInsertionTarget()
       view.dispatch({
         annotations: composerGeneratedSourceAnnotation.of(true),
         changes: {
-          from: paragraph.from,
-          to: paragraph.to,
+          from: target.from,
+          to: target.to,
           insert: chunk
         }
       })
-      insertPosRef.current = paragraph.from + chunk.length
+      insertPosRef.current = target.from + chunk.length
     } else {
       view.dispatch({
         annotations: composerGeneratedSourceAnnotation.of(true),
@@ -147,6 +168,7 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           paragraph={paragraph}
           summary={summary}
           allParagraphs={allParagraphs}
+          onPrepareInsert={handlePrepareInsert}
           onInsertText={handleInsertText}
           onInsertChunk={handleInsertChunk}
           onDeleteEntry={onDeleteEntry ? () => onDeleteEntry(paragraph) : undefined}

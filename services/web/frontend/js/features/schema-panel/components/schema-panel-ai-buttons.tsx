@@ -12,6 +12,7 @@ interface SchemaPanelAiButtonsProps {
   paragraphText: string
   summary?: string
   disabled?: boolean
+  onPrepareInsert: () => void
   onInsertText?: (text: string) => void
   onInsertChunk?: (chunk: string, isFirstChunk: boolean) => void
   sectionTitle?: string
@@ -22,6 +23,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
   paragraphText,
   summary,
   disabled = false,
+  onPrepareInsert,
   onInsertText,
   onInsertChunk,
   sectionTitle,
@@ -115,6 +117,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
     if (isGenerating || isPending || !summary) return
     setPendingAction('document')
     try {
+      onPrepareInsert()
       const text = await generateDocument(
         paragraphId,
         summary,
@@ -136,6 +139,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
     try {
       if (errorTarget === 'document' && summary) {
         setPendingAction('retry-document')
+        onPrepareInsert()
         const text = await generateDocument(
           paragraphId,
           summary,
