@@ -1,9 +1,13 @@
-# docker image build
-.dockerignore
-
 # user defined files
 .env
 docker-compose.override.yml
+
+# production deployment state and secrets
+deploy/deploy.env
+deploy/production.env
+deploy/.release.env
+deploy/.current-release
+deploy/.previous-release
 
 # playwright
 .playwright-cli

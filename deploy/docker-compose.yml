@@ -1,0 +1,70 @@
+name: gosome
+
+services:
+  sharelatex:
+    image: ${GOSOME_IMAGE:?GOSOME_IMAGE is required}:${GOSOME_IMAGE_TAG:?GOSOME_IMAGE_TAG is required}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - ${GOSOME_BIND_ADDRESS:?GOSOME_BIND_ADDRESS is required}:${GOSOME_HTTP_PORT:?GOSOME_HTTP_PORT is required}:80
+    stop_grace_period: 60s
+    volumes:
+      - sharelatex-data:/var/lib/overleaf
+    env_file:
+      - ${GOSOME_PRODUCTION_ENV_FILE:-production.env}
+    environment:
+      OVERLEAF_MONGO_URL: mongodb://mongo/sharelatex
+      OVERLEAF_REDIS_HOST: redis
+      REDIS_HOST: redis
+    logging:
+      options:
+        max-size: 100m
+        max-file: "3"
+
+  mongo:
+    image: mongo:6.0
+    restart: unless-stopped
+    command: --replSet overleaf
+    volumes:
+      - mongo-data:/data/db
+      - ./mongodb-init-replica-set.js:/docker-entrypoint-initdb.d/mongodb-init-replica-set.js:ro
+    environment:
+      MONGO_INITDB_DATABASE: sharelatex
+    extra_hosts:
+      - mongo:127.0.0.1
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - echo 'db.stats().ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    logging:
+      options:
+        max-size: 100m
+        max-file: "3"
+
+  redis:
+    image: redis:6.2
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      options:
+        max-size: 100m
+        max-file: "3"
+
+volumes:
+  mongo-data:
+  redis-data:
+  sharelatex-data:

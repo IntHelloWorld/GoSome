@@ -1,0 +1,70 @@
+name: 部署生产环境
+
+on:
+  push:
+    branches:
+      - deploy
+
+concurrency:
+  group: gosome-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 在生产服务器构建并部署
+    runs-on: [self-hosted, linux, x64, gosome-production]
+    environment: production
+    permissions:
+      contents: read
+    env:
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: 校验部署配置
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/gosome}"
+
+          if [[ ! $DEPLOY_PATH =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+            echo "DEPLOY_PATH 必须是不含空格的绝对路径" >&2
+            exit 1
+          fi
+
+          echo "DEPLOY_PATH=$DEPLOY_PATH" >> "$GITHUB_ENV"
+
+      - name: 准备发布目录
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          readonly release_root="$DEPLOY_PATH/releases/$GITHUB_SHA"
+
+          install -d -m 0755 "$DEPLOY_PATH/deploy" "$DEPLOY_PATH/releases"
+          rm -rf "$release_root/source"
+          install -d -m 0755 "$release_root/source"
+          git archive "$GITHUB_SHA" | tar -x -C "$release_root/source"
+
+          install -m 0644 \
+            deploy/docker-compose.yml \
+            deploy/deploy.env.example \
+            deploy/production.env.example \
+            "$DEPLOY_PATH/deploy/"
+          install -m 0644 \
+            bin/shared/mongodb-init-replica-set.js \
+            "$DEPLOY_PATH/deploy/mongodb-init-replica-set.js"
+          install -m 0755 \
+            deploy/build.sh \
+            deploy/deploy.sh \
+            deploy/rollback.sh \
+            "$DEPLOY_PATH/deploy/"
+
+      - name: 构建并部署
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          "$DEPLOY_PATH/deploy/build.sh" "$GITHUB_SHA"
+          "$DEPLOY_PATH/deploy/deploy.sh" "$GITHUB_SHA"
