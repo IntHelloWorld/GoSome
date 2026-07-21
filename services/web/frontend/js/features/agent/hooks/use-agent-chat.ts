@@ -1847,27 +1847,38 @@ export function useAgentChat() {
             ...options.historyMessages,
             userMessage,
           ])
-
-          const clientInstanceId = clientInstanceIdRef.current
-          if (clientInstanceId) {
-            const runtimeState = await openAgentRuntimeSession(
-              context.projectId,
-              {
-                sessionId,
-                clientInstanceId,
-                system: buildRuntimeSystemPrompt(),
-                messages: buildAgentTurnMessages(options.historyMessages),
-                mode: agentMode,
-                contextBudget: sessionsRef.current.find(
-                  session => session.id === sessionId
-                )?.contextBudget,
-              }
-            )
-            setRuntimeSessionState(runtimeState)
-          }
         } else {
           await appendSessionMessages(sessionId, [userMessage])
         }
+
+        // Ensure the server-side runtime session is open before streaming.
+        // Session open also runs in a useEffect when runtimeSessionId changes,
+        // but that is async and races with the first sendMessage after
+        // createNewSession / setSessionStatus('running') — which produced
+        // "Agent session cache is not open" on the first turn only.
+        const clientInstanceId = clientInstanceIdRef.current
+        if (!clientInstanceId) {
+          throw fatalAgentError(
+            ERROR_TYPE.AGENT_SESSION_CONFLICT,
+            'Agent client instance is not ready.'
+          )
+        }
+        const priorMessages =
+          options.historyMessages ??
+          (messagesBySessionRef.current[sessionId] ?? []).filter(
+            message => message.id !== userMessage.id
+          )
+        const runtimeState = await openAgentRuntimeSession(context.projectId, {
+          sessionId,
+          clientInstanceId,
+          system: buildRuntimeSystemPrompt(),
+          messages: buildAgentTurnMessages(priorMessages),
+          mode: agentMode,
+          contextBudget: sessionsRef.current.find(
+            session => session.id === sessionId
+          )?.contextBudget,
+        })
+        setRuntimeSessionState(runtimeState)
 
         const runLoop = async (startStep: number): Promise<void> => {
           let step = startStep
