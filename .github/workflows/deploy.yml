@@ -12,7 +12,8 @@ concurrency:
 jobs:
   deploy:
     name: 在生产服务器构建并部署
-    runs-on: [self-hosted, linux, x64, gosome-production]
+    # 本机 self-hosted Runner 默认标签为 self-hosted / Linux / ARM64
+    runs-on: [self-hosted, linux, ARM64]
     environment: production
     permissions:
       contents: read
@@ -23,6 +24,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+          fetch-depth: 1
 
       - name: 校验部署配置
         shell: bash
@@ -32,6 +34,21 @@ jobs:
 
           if [[ ! $DEPLOY_PATH =~ ^/[A-Za-z0-9._/-]+$ ]]; then
             echo "DEPLOY_PATH 必须是不含空格的绝对路径" >&2
+            exit 1
+          fi
+
+          if [[ ! -f $DEPLOY_PATH/deploy/deploy.env ]]; then
+            echo "缺少 $DEPLOY_PATH/deploy/deploy.env，请先按 deploy/README.md 配置" >&2
+            exit 1
+          fi
+
+          if [[ ! -f $DEPLOY_PATH/deploy/production.env ]]; then
+            echo "缺少 $DEPLOY_PATH/deploy/production.env，请先按 deploy/README.md 配置" >&2
+            exit 1
+          fi
+
+          if grep -q '=replace-with-' "$DEPLOY_PATH/deploy/production.env"; then
+            echo "production.env 仍含占位密钥，请先替换为真实值" >&2
             exit 1
           fi
 
@@ -48,6 +65,7 @@ jobs:
           install -d -m 0755 "$release_root/source"
           git archive "$GITHUB_SHA" | tar -x -C "$release_root/source"
 
+          # 只更新脚本与 compose/模板；不覆盖服务器上的 deploy.env / production.env
           install -m 0644 \
             deploy/docker-compose.yml \
             deploy/deploy.env.example \

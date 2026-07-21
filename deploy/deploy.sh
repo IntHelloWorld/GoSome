@@ -78,14 +78,19 @@ compose=(
 
 "${compose[@]}" up --detach --remove-orphans
 
-readonly health_url="http://${GOSOME_BIND_ADDRESS}:${GOSOME_HTTP_PORT}/"
-for attempt in {1..30}; do
+# curl cannot reliably use 0.0.0.0 as a destination; probe loopback instead.
+health_host="$GOSOME_BIND_ADDRESS"
+if [[ $health_host == "0.0.0.0" || $health_host == "::" || $health_host == "[::]" ]]; then
+  health_host="127.0.0.1"
+fi
+readonly health_url="http://${health_host}:${GOSOME_HTTP_PORT}/login"
+for attempt in {1..36}; do
   if curl --fail --silent --show-error --output /dev/null "$health_url"; then
     printf '%s\n' "$image_tag" > "$current_release"
     echo "Deployment is healthy: $image_tag"
     exit 0
   fi
-  if ((attempt < 30)); then
+  if ((attempt < 36)); then
     sleep 5
   fi
 done
