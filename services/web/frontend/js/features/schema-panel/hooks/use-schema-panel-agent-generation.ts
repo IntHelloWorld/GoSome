@@ -55,10 +55,20 @@ function toToolMessage(
 ): AgentTurnMessage {
   return {
     role: 'tool',
-    toolName,
-    toolCallId,
-    content:
-      typeof result === 'string' ? result : JSON.stringify(result, null, 2),
+    content: [
+      {
+        type: 'tool-result',
+        toolName,
+        toolCallId,
+        output: {
+          type: 'text',
+          value:
+            typeof result === 'string'
+              ? result
+              : JSON.stringify(result, null, 2),
+        },
+      },
+    ],
   }
 }
 
@@ -143,7 +153,7 @@ async function runAgentTask(params: {
   initialMessage: AgentTurnMessage
   allowedTools: Set<PaperAgentTool>
   tools: ReturnType<typeof useAgentTools>
-  model?: string
+  modelId?: string
   signal: AbortSignal
   validateToolCall?: (toolCall: AgentToolCall) => void
   onToolResult?: (toolCall: AgentToolCall, result: unknown) => void
@@ -205,7 +215,7 @@ async function runAgentTask(params: {
           stateVersion,
           messages: nextMessages,
           mode: params.mode,
-          aiConfig: params.model ? { model: params.model } : undefined,
+          aiConfig: params.modelId ? { modelId: params.modelId } : undefined,
         },
         event => {
           throwIfAborted(params.signal)
@@ -379,7 +389,7 @@ ${currentSummaryText || '(empty)'}`,
             },
             allowedTools: SUMMARY_TOOLS,
             tools: composerTools,
-            model: settings.defaultModel,
+            modelId: settings.defaultModelId,
             signal,
             onActivity,
             onFinalText: text => {
@@ -461,7 +471,7 @@ ${targetBlock.content || '(empty)'}`,
             },
             allowedTools: DOCUMENT_TOOLS,
             tools: readerTools,
-            model: settings.defaultModel,
+            modelId: settings.defaultModelId,
             signal,
             onActivity,
             onFinalText: text => {
@@ -493,7 +503,7 @@ ${targetBlock.content || '(empty)'}`,
       promptSettings,
       readerTools,
       saveParagraphSummaryForBlock,
-      settings.defaultModel,
+      settings.defaultModelId,
     ]
   )
 }

@@ -1,6 +1,8 @@
 import logger from '@overleaf/logger'
+import { jsonSchema, tool } from 'ai'
 import AiService from '../AI/AiService.mjs'
 import { buildContextBudget } from './AgentContextBudget.mjs'
+import { normalizeAgentMessages } from './AgentModelMessages.mjs'
 
 const COMPILE_LATEX_BASE_DESCRIPTION =
   'Compile the current LaTeX project and return a concise structured summary. Entries include at most 5 errors and 5 warnings; raw logs and info entries are omitted. Compile mode only. When compilation succeeds with a PDF, the tool returns pdfPageCount.'
@@ -251,7 +253,7 @@ const paperAgentTools = [
     type: 'function',
     name: 'apply_patch',
     description:
-      'Edit an existing project LaTeX document with an OpenAI apply_patch V4A diff. Writer and Compile modes only. In Writer mode, use this for manuscript prose and LaTeX structure edits; the runtime formats changed source and normalizes Composer markers after applying the patch. Provide the project .tex path and a headerless diff with @@ hunks, context lines, - removals, and + additions.',
+      'Edit an existing project LaTeX document with a V4A diff. Writer and Compile modes only. In Writer mode, use this for manuscript prose and LaTeX structure edits; the runtime formats changed source and normalizes Composer markers after applying the patch. Provide the project .tex path and a headerless diff with @@ hunks, context lines, - removals, and + additions.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -316,85 +318,24 @@ function normalizeAgentMode(mode) {
 function buildPaperAgentTools(mode) {
   const normalizedMode = normalizeAgentMode(mode)
   const allowedTools = agentModeTools[normalizedMode]
-  return paperAgentTools
-    .filter((tool) => {
+  const entries = paperAgentTools
+    .filter(tool => {
       if (tool.modes && !tool.modes.includes(normalizedMode)) {
         return false
       }
       return allowedTools.has(tool.name)
     })
-    .map((tool) => {
-      const { modes, ...modelTool } = tool
-      return modelTool
-    })
-}
-
-function normalizeToolOutputText(value) {
-  if (typeof value === 'string') {
-    return value
-  }
-
-  return JSON.stringify(value)
-}
-
-function normalizeToolMessage(message) {
-  return {
-    type: 'function_call_output',
-    call_id: message.toolCallId,
-    output: message.content,
-  }
-}
-
-function normalizeMessages(messages) {
-  return messages.map((message) => {
-    if (message?.type === 'apply_patch_call') {
-      return {
-        type: 'function_call',
-        id: message.id,
-        call_id: message.call_id || message.id,
-        name: 'apply_patch',
-        arguments: JSON.stringify({
-          path: message.operation?.path,
-          diff: message.operation?.diff,
+    .map(toolDefinition => {
+      const { name, description, parameters } = toolDefinition
+      return [
+        name,
+        tool({
+          description,
+          inputSchema: jsonSchema(parameters),
         }),
-      }
-    }
-
-    if (message?.type === 'apply_patch_call_output') {
-      return {
-        type: 'function_call_output',
-        call_id: message.call_id || message.id,
-        output: normalizeToolOutputText(message.output ?? message),
-      }
-    }
-
-    if (message.type) {
-      return message
-    }
-
-    if (message.role === 'tool') {
-      return normalizeToolMessage(message)
-    }
-
-    if (message.role === 'assistant') {
-      return {
-        type: 'message',
-        role: 'assistant',
-        phase: message.phase ?? 'final_answer',
-        content: [
-          {
-            type: 'output_text',
-            text: message.content,
-          },
-        ],
-      }
-    }
-
-    return {
-      role: message.role,
-      content: message.content,
-    }
-  })
+      ]
+    })
+  return Object.fromEntries(entries)
 }
 
 function summarizePromptContentForLog(content) {
@@ -423,16 +364,16 @@ function summarizePromptContentForLog(content) {
   return content.reduce(
     (summary, part) => {
       summary.partCount += 1
-      if (part?.type === 'input_text') {
+      if (part?.type === 'text') {
         summary.textLength += part.text?.length ?? 0
-      } else if (part?.type === 'input_image') {
+      } else if (part?.type === 'image') {
         summary.imageCount += 1
-        if (typeof part.image_url === 'string') {
+        if (typeof part.image === 'string') {
           summary.maxImageUrlLength = Math.max(
             summary.maxImageUrlLength,
-            part.image_url.length
+            part.image.length
           )
-          if (part.image_url.startsWith('data:')) {
+          if (part.image.startsWith('data:')) {
             summary.dataUrlImageCount += 1
           }
         }
@@ -463,91 +404,12 @@ function summarizePromptMessageForLog(message) {
   }
 }
 
-function parseJsonText(value) {
-  if (typeof value !== 'string' || !value.trim()) {
-    return {}
-  }
-
-  return JSON.parse(value)
-}
-
-function getResponseOutputItems(response) {
-  return Array.isArray(response?.output) ? response.output : []
-}
-
-function getResponseOutputItemKey(item) {
-  if (!item || typeof item !== 'object') {
-    return null
-  }
-
-  return item.call_id || item.id || null
-}
-
-function mergeStreamedOutputItems(outputItems, streamedOutputItems) {
-  if (streamedOutputItems.length === 0) {
-    return outputItems
-  }
-
-  const seenKeys = new Set(outputItems.map(getResponseOutputItemKey))
-  const missingItems = streamedOutputItems.filter((item) => {
-    const key = getResponseOutputItemKey(item)
-    return key && !seenKeys.has(key)
-  })
-
-  return missingItems.length ? [...outputItems, ...missingItems] : outputItems
-}
-
-function normalizeResponseStreamToolCall(event) {
-  if (event.type !== 'response.output_item.done') {
-    return null
-  }
-
-  const item = event.item
-  if (item?.type !== 'function_call') {
-    return null
-  }
-
-  if (item.name === 'apply_patch') {
-    return null
-  }
-
+function normalizeApplyPatchCall({ id, input }) {
   return {
-    id: item.call_id || item.id,
-    name: item.name,
-    input: parseJsonText(item.arguments),
-  }
-}
-
-function normalizeResponseStreamApplyPatchCall(event) {
-  if (event.type !== 'response.output_item.done') {
-    return null
-  }
-
-  const item = event.item
-  if (item?.type === 'apply_patch_call') {
-    if (item.operation?.type !== 'update_file') {
-      return null
-    }
-
-    return {
-      id: item.call_id || item.id,
-      type: 'apply_patch_call',
-      status: item.status || 'completed',
-      call_id: item.call_id || item.id,
-      operation: item.operation,
-    }
-  }
-
-  if (item?.type !== 'function_call' || item.name !== 'apply_patch') {
-    return null
-  }
-
-  const input = parseJsonText(item.arguments)
-  return {
-    id: item.call_id || item.id,
+    id,
     type: 'apply_patch_call',
-    status: item.status || 'completed',
-    call_id: item.call_id || item.id,
+    status: 'completed',
+    call_id: id,
     operation: {
       type: 'update_file',
       path: typeof input.path === 'string' ? input.path : '',
@@ -565,13 +427,13 @@ function logLlmPromptSummary({
 }) {
   logger.info(
     {
-      model: AiService.getAiModelName(aiConfig),
+      modelId: AiService.getAiModelId(aiConfig),
       stream,
       systemLength: finalSystem.length,
       messageCount: finalMessages.length,
       messages: finalMessages.map(summarizePromptMessageForLog),
-      toolCount: tools.length,
-      toolNames: tools.map(tool => tool.name || tool.type).filter(Boolean),
+      toolCount: Object.keys(tools).length,
+      toolNames: Object.keys(tools),
     },
     'Agent AI LLM prompt summary'
   )
@@ -586,7 +448,7 @@ export async function runTurnStream({
   emit,
 }) {
   const finalSystem = system
-  const finalMessages = normalizeMessages(messages)
+  const finalMessages = normalizeAgentMessages(messages)
   const tools = buildPaperAgentTools(mode)
 
   logLlmPromptSummary({
@@ -597,7 +459,7 @@ export async function runTurnStream({
     stream: true,
   })
 
-  const result = await AiService.streamAiText({
+  const result = AiService.streamAiText({
     aiConfig,
     instructions: finalSystem,
     messages: finalMessages,
@@ -606,121 +468,74 @@ export async function runTurnStream({
   })
   const toolCalls = []
   const applyPatchCalls = []
-  const seenToolCallIds = new Set()
-  const seenApplyPatchCallIds = new Set()
-  const phaseByOutputIndex = new Map()
   let text = ''
-  let currentPhase = 'commentary'
-  let sawExplicitPhase = false
-  const textByPhase = {
-    commentary: '',
-    final_answer: '',
-  }
+  let reasoningSummary = ''
   let usage
-  let outputItems = []
-  const streamedOutputItems = []
 
-  for await (const part of result) {
-    if (part.type === 'response.completed') {
-      outputItems = getResponseOutputItems(part.response)
-      if (part.response?.usage) {
-        usage = part.response.usage
-      }
-      logger.info(
-        {
-          outputItemCount: outputItems.length,
-          inputTokens: usage?.input_tokens,
-          outputTokens: usage?.output_tokens,
-          totalTokens: usage?.total_tokens,
-        },
-        'Agent AI stream response completed'
-      )
+  for await (const part of result.fullStream) {
+    if (part.type === 'reasoning-delta') {
+      reasoningSummary += part.text
+      emit({ type: 'reasoning_delta', delta: part.text })
       continue
     }
 
-    if (part.type === 'response.output_item.added') {
-      if (part.item?.type === 'message') {
-        const phase =
-          part.item.phase === 'commentary' ? 'commentary' : 'final_answer'
-        sawExplicitPhase = true
-        currentPhase = phase
-        phaseByOutputIndex.set(part.output_index, phase)
-      }
+    if (part.type === 'text-delta') {
+      text += part.text
+      emit({ type: 'text_delta', delta: part.text, phase: 'commentary' })
       continue
     }
 
-    if (part.type === 'response.output_text.delta') {
-      const phase = phaseByOutputIndex.get(part.output_index) ?? currentPhase
-      text += part.delta
-      textByPhase[phase] += part.delta
-      emit({ type: 'text_delta', delta: part.delta, phase })
-      continue
-    }
-
-    const responseApplyPatchCall = normalizeResponseStreamApplyPatchCall(part)
-    if (
-      responseApplyPatchCall &&
-      !seenApplyPatchCallIds.has(responseApplyPatchCall.id)
-    ) {
-      seenApplyPatchCallIds.add(responseApplyPatchCall.id)
-      applyPatchCalls.push(responseApplyPatchCall)
-      streamedOutputItems.push(part.item)
-      logger.info(
-        {
-          id: responseApplyPatchCall.id,
-          path: responseApplyPatchCall.operation.path,
-          diffLength: responseApplyPatchCall.operation.diff?.length ?? 0,
-        },
-        'Agent AI stream apply_patch call'
-      )
-      emit({
-        type: 'apply_patch_call',
-        id: responseApplyPatchCall.id,
-        operation: responseApplyPatchCall.operation,
+    if (part.type === 'tool-call' && part.toolName === 'apply_patch') {
+      const call = normalizeApplyPatchCall({
+        id: part.toolCallId,
+        input: part.input,
       })
+      applyPatchCalls.push(call)
+      emit({ type: 'apply_patch_call', id: call.id, operation: call.operation })
       continue
     }
 
-    const responseToolCall = normalizeResponseStreamToolCall(part)
-    if (responseToolCall && !seenToolCallIds.has(responseToolCall.id)) {
-      seenToolCallIds.add(responseToolCall.id)
-      toolCalls.push(responseToolCall)
-      streamedOutputItems.push(part.item)
-      logger.info(
-        {
-          id: responseToolCall.id,
-          name: responseToolCall.name,
-          input: responseToolCall.input,
-        },
-        'Agent AI stream tool call'
-      )
-      emit({
-        type: 'tool_call',
-        id: responseToolCall.id,
-        name: responseToolCall.name,
-        input: responseToolCall.input,
-      })
+    if (part.type === 'tool-call') {
+      const call = {
+        id: part.toolCallId,
+        name: part.toolName,
+        input: part.input,
+      }
+      toolCalls.push(call)
+      emit({ type: 'tool_call', ...call })
       continue
+    }
+
+    if (part.type === 'finish') {
+      usage = part.totalUsage
+      continue
+    }
+
+    if (part.type === 'error') {
+      throw part.error
+    }
+
+    if (part.type === 'abort') {
+      throw (
+        abortSignal?.reason ??
+        new DOMException('AI request aborted.', 'AbortError')
+      )
     }
   }
 
   const hasToolCalls = toolCalls.length > 0 || applyPatchCalls.length > 0
-  const responseText =
-    !sawExplicitPhase && !hasToolCalls
-      ? text
-      : textByPhase.final_answer || textByPhase.commentary || text
   const final = toolCalls.length === 0 && applyPatchCalls.length === 0
   const phase = hasToolCalls || !final ? 'commentary' : 'final_answer'
-  const model = AiService.getAiModelName(aiConfig)
-  const contextBudget = buildContextBudget({ model, usage })
-  outputItems = mergeStreamedOutputItems(outputItems, streamedOutputItems)
+  const modelId = AiService.getAiModelId(aiConfig)
+  const contextBudget = buildContextBudget({ modelId, usage })
+  const modelMessages = await result.responseMessages
 
   logger.info(
     {
-      messageLength: responseText.length,
+      messageLength: text.length,
+      reasoningSummaryLength: reasoningSummary.length,
       toolCallCount: toolCalls.length,
       applyPatchCallCount: applyPatchCalls.length,
-      outputItemCount: outputItems.length,
       final,
       phase,
     },
@@ -728,17 +543,19 @@ export async function runTurnStream({
   )
 
   return {
-    message: responseText.trim(),
+    message: text.trim(),
+    reasoningSummary: reasoningSummary.trim() || undefined,
     phase,
     toolCalls,
     applyPatchCalls,
     final,
-    rawText: responseText,
+    rawText: text,
     contextBudget,
-    outputItems,
+    modelMessages,
   }
 }
 
 export default {
+  normalizeAgentMessages,
   runTurnStream,
 }

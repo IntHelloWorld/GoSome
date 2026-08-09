@@ -422,21 +422,50 @@ function AgentStatusMessage({
   )
 }
 
-function AgentThinkingMessage() {
+function AgentReasoningMessage({
+  content,
+  pending,
+}: {
+  content?: string
+  pending: boolean
+}) {
   const { t } = useTranslation()
+  const hasSummary = Boolean(content?.trim())
+
+  if (pending) {
+    return (
+      <div
+        className="agent-reasoning agent-reasoning--pending"
+        aria-label={t('agent_thinking')}
+        aria-live="polite"
+      >
+        {hasSummary && (
+          <div className="agent-reasoning__content">
+            <AgentMarkdown content={content ?? ''} />
+          </div>
+        )}
+        <span className="agent-thinking__dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+      </div>
+    )
+  }
+
+  if (!hasSummary) {
+    return null
+  }
 
   return (
-    <div
-      className="agent-thinking"
-      aria-label={t('agent_thinking')}
-      aria-live="polite"
-    >
-      <span className="agent-thinking__dots" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </span>
-    </div>
+    <details className="agent-reasoning agent-reasoning--complete">
+      <summary className="agent-reasoning__toggle">
+        {t('agent_thinking_complete')}
+      </summary>
+      <div className="agent-reasoning__content">
+        <AgentMarkdown content={content ?? ''} />
+      </div>
+    </details>
   )
 }
 
@@ -509,7 +538,13 @@ export function AgentMessage({
 
       {message.kind === 'thinking' && (
         <div className="agent-message__content">
-          <AgentThinkingMessage />
+          <AgentReasoningMessage content={message.content} pending />
+        </div>
+      )}
+
+      {message.kind === 'reasoning' && (
+        <div className="agent-message__content">
+          <AgentReasoningMessage content={message.content} pending={false} />
         </div>
       )}
 

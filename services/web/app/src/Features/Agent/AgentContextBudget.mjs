@@ -1,42 +1,21 @@
-const MODEL_CONTEXT_WINDOWS = [
-  [/^gpt-5/i, 400000],
-  [/^gpt-4\.1/i, 1000000],
-  [/^gpt-4o/i, 128000],
-  [/^o3/i, 200000],
-  [/^o4-mini/i, 200000],
-]
+const MODEL_CONTEXT_WINDOWS_BY_ID = new Map([
+  ['claude_primary', 200_000],
+  ['gemini_primary', 1_048_576],
+])
 
-export function getContextWindowTokens(model) {
-  if (!model) {
-    return undefined
-  }
-
-  const entry = MODEL_CONTEXT_WINDOWS.find(([pattern]) => pattern.test(model))
-  return entry?.[1]
+export function getContextWindowTokens(modelId) {
+  return MODEL_CONTEXT_WINDOWS_BY_ID.get(modelId)
 }
 
-function readUsageNumber(usage, keys) {
-  for (const key of keys) {
-    if (typeof usage?.[key] === 'number') {
-      return usage[key]
-    }
-  }
-  return undefined
-}
-
-export function buildContextBudget({ model, usage }) {
+export function buildContextBudget({ modelId, usage }) {
   if (!usage) {
     return undefined
   }
 
-  const inputTokens = readUsageNumber(usage, ['input_tokens', 'inputTokens'])
-  const outputTokens = readUsageNumber(usage, ['output_tokens', 'outputTokens'])
-  const totalTokens =
-    readUsageNumber(usage, ['total_tokens', 'totalTokens']) ??
-    (typeof inputTokens === 'number' && typeof outputTokens === 'number'
-      ? inputTokens + outputTokens
-      : undefined)
-  const contextWindowTokens = getContextWindowTokens(model)
+  const inputTokens = usage.inputTokens
+  const outputTokens = usage.outputTokens
+  const totalTokens = usage.totalTokens
+  const contextWindowTokens = getContextWindowTokens(modelId)
   const remainingTokens =
     typeof contextWindowTokens === 'number' && typeof inputTokens === 'number'
       ? Math.max(contextWindowTokens - inputTokens, 0)
@@ -53,7 +32,7 @@ export function buildContextBudget({ model, usage }) {
     contextWindowTokens,
     remainingTokens,
     usedRatio,
-    model,
+    model: modelId,
     updatedAt: new Date().toISOString(),
   }
 }

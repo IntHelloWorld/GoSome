@@ -56,6 +56,7 @@ export type PaperAgentTool =
 
 export type AgentMessageKind =
   | 'text'
+  | 'reasoning'
   | 'operations'
   | 'status'
   | 'error'
@@ -324,7 +325,8 @@ export interface AgentApplyPatchCall {
 
 export interface AgentRunTurnResponse {
   message: string
-  phase?: 'commentary' | 'final_answer'
+  reasoningSummary?: string
+  phase: 'commentary' | 'final_answer'
   toolCalls: AgentToolCall[]
   applyPatchCalls: AgentApplyPatchCall[]
   final: boolean
@@ -336,9 +338,13 @@ export interface AgentRunTurnResponse {
 export type AgentStreamEvent =
   | { type: 'start'; runId?: string }
   | {
+      type: 'reasoning_delta'
+      delta: string
+    }
+  | {
       type: 'text_delta'
       delta: string
-      phase?: 'commentary' | 'final_answer'
+      phase: 'commentary'
     }
   | {
       type: 'tool_call'

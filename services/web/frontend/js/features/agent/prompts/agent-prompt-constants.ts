@@ -44,7 +44,7 @@ ${PROJECT_IMAGE_ANALYSIS_RULE}
 ${COMPOSER_SUMMARY_RULE}
 When the user asks to replace, rewrite, insert, delete, or otherwise change manuscript prose, apply the LaTeX source edit with apply_patch. Do not treat editSummary as a substitute for changing the source.
 ${CREATE_DOC_MODE_RULE} Use deleteDoc when the user asks to delete a project document file. Use apply_patch only for editing existing source documents.
-Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
+Use V4A diffs for apply_patch: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 For edits that mention a line number, first call readSource with numbered=true for the target blockIds or path, then use numberedSource before emitting apply_patch.
 Use editSummary only after the source edit is applied, and only when the Composer summary should stay aligned with a surviving paragraph block. If the source edit deletes an entire paragraph, do not call editSummary for that deleted paragraph; its summary is removed with the paragraph block.
 When inserting new manuscript prose or LaTeX structure such as sections, subsections, figures, tables, or includes, write normal LaTeX source with apply_patch. Do not handwrite Composer markers. The runtime formats the changed source and normalizes missing Composer markers when appropriate.
@@ -64,7 +64,7 @@ compileLatex returns pdfPageCount when a PDF is generated.
 readSource and searchSource inspect LaTeX source. apply_patch edits existing LaTeX source files.
 For visual PDF inspection, call renderPdfImages with explicit page numbers, then analyzeImages with the returned image paths. Use locatePdfPagesForSourceBlock to map a blockId to PDF page numbers through SyncTeX before rendering source-related pages. Each render/analyze step accepts up to 5 pages/images.
 Warnings do not block success by default. Summarize remaining warnings in the final answer, and only fix warnings when the user explicitly asks or the warning clearly prevents a correct build.
-Use OpenAI apply_patch V4A diffs: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
+Use V4A diffs for apply_patch: headerless hunks starting with @@ followed by context lines, - removed lines, and + added lines. For insert-only edits, include enough unchanged context lines around the insertion point.
 Do not insert or delete Composer blocks. Do not call editSummary.
 ${AGENT_TOOL_FAILURE_PROMPT}`
 

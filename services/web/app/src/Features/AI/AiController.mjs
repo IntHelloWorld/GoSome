@@ -1,43 +1,44 @@
 import { z } from 'zod'
 import logger from '@overleaf/logger'
 import { expressify } from '@overleaf/promise-utils'
-import AiService, { ALLOWED_AI_MODELS } from './AiService.mjs'
+import AiService, { AI_MODEL_IDS } from './AiService.mjs'
 
 const TEST_MODEL_TIMEOUT_MS = 5000
 
-const testModelSchema = z.object({
-  aiConfig: z
-    .object({
-      model: z.enum(ALLOWED_AI_MODELS).optional(),
-    })
-    .strict()
-    .optional(),
-})
+const testModelSchema = z
+  .object({
+    modelId: z.enum(AI_MODEL_IDS).optional(),
+  })
+  .strict()
 
 function isAiConfigurationError(error) {
   return (
     error instanceof Error &&
-    error.message === 'AI API key is not configured'
+    /^AI .+ (?:is not configured|is not supported|is invalid)/.test(
+      error.message
+    )
   )
 }
 
-function getProviderErrorMessage(error) {
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-
+function getProviderErrorMessage() {
   return 'AI model test failed.'
 }
 
 async function testModel(req, res) {
   const parsed = testModelSchema.safeParse(req.body ?? {})
   if (!parsed.success) {
-    logger.warn({ issues: parsed.error.issues }, 'Invalid AI model test request')
+    logger.warn(
+      { issues: parsed.error.issues },
+      'Invalid AI model test request'
+    )
     return res.status(400).json({ error: 'Invalid AI model test request.' })
   }
 
   const abortController = new AbortController()
-  const timeout = setTimeout(() => abortController.abort(), TEST_MODEL_TIMEOUT_MS)
+  const timeout = setTimeout(
+    () => abortController.abort(),
+    TEST_MODEL_TIMEOUT_MS
+  )
   res.on('close', () => {
     if (!res.writableEnded) {
       abortController.abort()
@@ -47,13 +48,14 @@ async function testModel(req, res) {
   try {
     const startedAt = Date.now()
     const result = await AiService.testAiModel({
-      aiConfig: parsed.data.aiConfig,
+      aiConfig: { modelId: parsed.data.modelId },
       abortSignal: abortController.signal,
     })
 
     res.json({
       ok: true,
-      model: result.model,
+      modelId: result.modelId,
+      provider: result.provider,
       elapsedMs: Date.now() - startedAt,
     })
   } catch (error) {

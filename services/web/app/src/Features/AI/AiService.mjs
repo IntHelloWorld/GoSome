@@ -1,82 +1,165 @@
-import OpenAI from 'openai'
-import Settings from '@overleaf/settings'
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
 import logger from '@overleaf/logger'
+import Settings from '@overleaf/settings'
+import { streamText } from 'ai'
 
-const AI_REQUEST_MODEL_NAMES = {
-  'gpt-5.4': 'gpt-5.4',
-  'gpt-5.5': 'gpt-5.5',
-}
-export const DEFAULT_AI_MODEL = 'gpt-5.4'
-export const ALLOWED_AI_MODELS = Object.keys(AI_REQUEST_MODEL_NAMES)
-const RESPONSES_STREAM_CONNECT_TIMEOUT_MS = 20_000
+import {
+  getModelConfig,
+  getModelIds,
+  getModels,
+  hasModelId,
+} from './AiModelRegistry.mjs'
 
-export function getAiApiKey() {
-  return Settings.ai?.apiKey
-}
+const STREAM_FIRST_CHUNK_TIMEOUT_MS = 20_000
 
-export function getAiModelName(customConfig) {
-  return customConfig?.model || DEFAULT_AI_MODEL
-}
+export const AI_MODEL_IDS = getModelIds()
 
-export function getAiRequestModelName(customConfig) {
-  const model = getAiModelName(customConfig)
-  return AI_REQUEST_MODEL_NAMES[model]
+function getDefaultModelId() {
+  return Settings.ai?.defaultModelId
 }
 
-export function createAiClient() {
-  return new OpenAI({
-    apiKey: getAiApiKey(),
-    baseURL: Settings.ai?.baseUrl || undefined,
-  })
+function getProviderConfig(provider) {
+  return Settings.ai?.providers?.[provider]
 }
 
-export function assertAiConfigured(customConfig) {
-  if (!getAiApiKey()) {
-    throw new Error('AI API key is not configured')
+function validateProviderConfig(provider) {
+  const config = getProviderConfig(provider)
+  if (typeof config?.apiKey !== 'string' || !config.apiKey.trim()) {
+    throw new Error(`AI ${provider} API key is not configured`)
+  }
+  if (config.baseUrl) {
+    let url
+    try {
+      url = new URL(config.baseUrl)
+    } catch {
+      throw new Error(`AI ${provider} base URL is invalid`)
+    }
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      throw new Error(`AI ${provider} base URL is invalid`)
+    }
+  }
+  return config
+}
+
+function validateAiSettings() {
+  if (JSON.stringify(Settings.ai?.models) !== JSON.stringify(getModels())) {
+    throw new Error('AI model settings do not match the model registry')
+  }
+  const defaultModelId = getDefaultModelId()
+  if (!defaultModelId) {
+    throw new Error('AI_DEFAULT_MODEL_ID is not configured')
+  }
+  if (!hasModelId(defaultModelId)) {
+    throw new Error(`AI default model is not supported: ${defaultModelId}`)
   }
 
-  const model = getAiModelName(customConfig)
-  if (!ALLOWED_AI_MODELS.includes(model)) {
-    throw new Error(`AI model is not supported: ${model}`)
+  const configuredProviders = new Set(
+    AI_MODEL_IDS.map(modelId => getModelConfig(modelId).provider)
+  )
+  for (const provider of configuredProviders) {
+    validateProviderConfig(provider)
   }
 }
 
-function summarizeInputContent(content) {
+validateAiSettings()
+
+const openaiConfig = validateProviderConfig('openai')
+const anthropicConfig = validateProviderConfig('anthropic')
+const googleConfig = validateProviderConfig('google')
+const providers = {
+  openai: createOpenAI({
+    apiKey: openaiConfig.apiKey,
+    baseURL: openaiConfig.baseUrl || undefined,
+  }),
+  anthropic: createAnthropic({
+    apiKey: anthropicConfig.apiKey,
+    baseURL: anthropicConfig.baseUrl || undefined,
+  }),
+  google: createGoogleGenerativeAI({
+    apiKey: googleConfig.apiKey,
+    baseURL: googleConfig.baseUrl || undefined,
+  }),
+}
+
+export function getAiModelId(aiConfig) {
+  return aiConfig?.modelId || getDefaultModelId()
+}
+
+export function assertAiConfigured(aiConfig) {
+  const modelId = getAiModelId(aiConfig)
+  const modelConfig = getModelConfig(modelId)
+  validateProviderConfig(modelConfig.provider)
+  return modelConfig
+}
+
+export function getLanguageModel(modelId) {
+  const { provider, modelName } = getModelConfig(modelId)
+  if (provider === 'openai') {
+    return providers.openai.responses(modelName)
+  }
+  return providers[provider](modelName)
+}
+
+function getReasoningSummaryProviderOptions(modelConfig) {
+  if (!modelConfig.supportsReasoningSummary) {
+    return undefined
+  }
+
+  if (modelConfig.provider === 'openai') {
+    return {
+      openai: {
+        reasoningSummary: 'auto',
+      },
+    }
+  }
+
+  if (modelConfig.provider === 'anthropic') {
+    return {
+      anthropic: {
+        thinking: {
+          type: 'adaptive',
+          display: 'summarized',
+        },
+      },
+    }
+  }
+
+  if (modelConfig.provider === 'google') {
+    return {
+      google: {
+        thinkingConfig: {
+          includeThoughts: true,
+        },
+      },
+    }
+  }
+
+  throw new Error(
+    `AI reasoning summary provider is not supported: ${modelConfig.provider}`
+  )
+}
+
+function summarizeContent(content) {
   if (typeof content === 'string') {
-    return {
-      kind: 'text',
-      textLength: content.length,
-      partCount: 1,
-      imageCount: 0,
-    }
+    return { kind: 'text', textLength: content.length, partCount: 1 }
   }
-
   if (!Array.isArray(content)) {
-    return {
-      kind: typeof content,
-      textLength: 0,
-      partCount: 0,
-      imageCount: 0,
-    }
+    return { kind: typeof content, textLength: 0, partCount: 0 }
   }
 
   return content.reduce(
     (summary, part) => {
       summary.partCount += 1
-      if (part?.type === 'input_text') {
+      if (part?.type === 'text') {
         summary.textLength += part.text?.length ?? 0
-      } else if (part?.type === 'input_image') {
-        summary.imageCount += 1
-        if (typeof part.image_url === 'string') {
-          const imageLength = part.image_url.length
-          summary.maxImageUrlLength = Math.max(
-            summary.maxImageUrlLength,
-            imageLength
-          )
-          if (part.image_url.startsWith('data:')) {
-            summary.dataUrlImageCount += 1
-          }
-        }
+      } else if (part?.type === 'image' || part?.type === 'file') {
+        summary.visualCount += 1
+      } else if (part?.type === 'tool-call') {
+        summary.toolCallCount += 1
+      } else if (part?.type === 'tool-result') {
+        summary.toolResultCount += 1
       }
       return summary
     },
@@ -84,125 +167,29 @@ function summarizeInputContent(content) {
       kind: 'parts',
       textLength: 0,
       partCount: 0,
-      imageCount: 0,
-      dataUrlImageCount: 0,
-      maxImageUrlLength: 0,
+      visualCount: 0,
+      toolCallCount: 0,
+      toolResultCount: 0,
     }
   )
 }
 
-function summarizeAiInput(input) {
-  if (typeof input === 'string') {
-    return {
-      kind: 'prompt',
-      messageCount: 1,
-      textLength: input.length,
-      partCount: 1,
-      imageCount: 0,
-      dataUrlImageCount: 0,
-      maxImageUrlLength: 0,
-    }
-  }
-
-  if (!Array.isArray(input)) {
-    return {
-      kind: typeof input,
-      messageCount: 0,
-      textLength: 0,
-      partCount: 0,
-      imageCount: 0,
-      dataUrlImageCount: 0,
-      maxImageUrlLength: 0,
-    }
-  }
-
-  return input.reduce(
-    (summary, message) => {
-      const contentSummary = summarizeInputContent(message?.content)
-      summary.messageCount += 1
-      summary.textLength += contentSummary.textLength
-      summary.partCount += contentSummary.partCount
-      summary.imageCount += contentSummary.imageCount
-      summary.dataUrlImageCount += contentSummary.dataUrlImageCount ?? 0
-      summary.maxImageUrlLength = Math.max(
-        summary.maxImageUrlLength,
-        contentSummary.maxImageUrlLength ?? 0
-      )
-      return summary
-    },
-    {
-      kind: 'messages',
-      messageCount: 0,
-      textLength: 0,
-      partCount: 0,
-      imageCount: 0,
-      dataUrlImageCount: 0,
-      maxImageUrlLength: 0,
-    }
-  )
-}
-
-function summarizeAiRequestForLog(request) {
+function summarizeRequest({ modelId, provider, messages, system, tools }) {
   return {
-    model: request.model,
-    stream: request.stream,
-    instructionsLength: request.instructions?.length ?? 0,
-    input: summarizeAiInput(request.input),
-    toolCount: request.tools?.length ?? 0,
-    toolNames: request.tools
-      ?.map(tool => tool.name || tool.type)
-      .filter(Boolean),
-    toolChoice: request.tool_choice,
+    modelId,
+    provider,
+    systemLength: system?.length ?? 0,
+    messageCount: messages?.length ?? 0,
+    messages: messages?.map(message => ({
+      role: message.role,
+      content: summarizeContent(message.content),
+    })),
+    toolCount: tools ? Object.keys(tools).length : 0,
+    toolNames: tools ? Object.keys(tools) : [],
   }
 }
 
-function createResponsesConnectSignal(parentSignal) {
-  const controller = new AbortController()
-  let timeoutError
-  const timeout = setTimeout(() => {
-    timeoutError = new Error(
-      `AI responses.create stream request timed out after ${RESPONSES_STREAM_CONNECT_TIMEOUT_MS}ms`
-    )
-    timeoutError.code = 'AI_STREAM_CONNECT_TIMEOUT'
-    controller.abort(timeoutError)
-  }, RESPONSES_STREAM_CONNECT_TIMEOUT_MS)
-
-  const abortFromParent = () => {
-    controller.abort(parentSignal.reason)
-  }
-
-  if (parentSignal) {
-    if (parentSignal.aborted) {
-      abortFromParent()
-    } else {
-      parentSignal.addEventListener('abort', abortFromParent, { once: true })
-    }
-  }
-
-  return {
-    signal: controller.signal,
-    getTimeoutError: () => timeoutError,
-    clearConnectTimeout: () => {
-      clearTimeout(timeout)
-    },
-    dispose: () => {
-      clearTimeout(timeout)
-      parentSignal?.removeEventListener('abort', abortFromParent)
-    },
-  }
-}
-
-async function* disposeAfterStream(stream, dispose) {
-  try {
-    for await (const event of stream) {
-      yield event
-    }
-  } finally {
-    dispose()
-  }
-}
-
-export async function streamAiText({
+export function streamAiText({
   prompt,
   messages,
   instructions,
@@ -210,125 +197,86 @@ export async function streamAiText({
   toolChoice,
   aiConfig,
   abortSignal,
+  maxOutputTokens,
 }) {
-  assertAiConfigured(aiConfig)
-  const client = createAiClient()
-  const request = {
-    model: getAiRequestModelName(aiConfig),
-    input: messages ?? prompt,
-    instructions,
-    stream: true,
+  const modelId = getAiModelId(aiConfig)
+  const modelConfig = assertAiConfigured(aiConfig)
+  const { provider } = modelConfig
+  const requestSummary = summarizeRequest({
+    modelId,
+    provider,
+    messages,
+    system: instructions,
     tools,
-    tool_choice: toolChoice,
-  }
+  })
 
-  logger.info(
-    {
-      model: request.model,
-      stream: true,
-      request: summarizeAiRequestForLog(request),
+  logger.info({ request: requestSummary }, 'AI SDK streamText request started')
+
+  return streamText({
+    model: getLanguageModel(modelId),
+    prompt,
+    messages,
+    system: instructions,
+    tools,
+    toolChoice,
+    maxOutputTokens,
+    providerOptions: getReasoningSummaryProviderOptions(modelConfig),
+    abortSignal,
+    timeout: { firstChunkMs: STREAM_FIRST_CHUNK_TIMEOUT_MS },
+    onEnd({ finishReason, usage }) {
+      logger.info(
+        {
+          modelId,
+          provider,
+          finishReason,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          totalTokens: usage.totalTokens,
+        },
+        'AI SDK streamText request completed'
+      )
     },
-    'AI responses.create stream request started'
-  )
-
-  const connectSignal = createResponsesConnectSignal(abortSignal)
-  try {
-    const stream = await client.responses.create(request, {
-      signal: connectSignal.signal,
-    })
-    connectSignal.clearConnectTimeout()
-    logger.info(
-      {
-        model: request.model,
-        stream: true,
-        request: summarizeAiRequestForLog(request),
-      },
-      'AI responses.create stream request returned'
-    )
-    return disposeAfterStream(stream, connectSignal.dispose)
-  } catch (error) {
-    const timeoutError = connectSignal.getTimeoutError()
-    const loggedError = timeoutError ?? error
-    logger.error(
-      {
-        err: loggedError,
-        model: request.model,
-        stream: true,
-        request: summarizeAiRequestForLog(request),
-      },
-      'AI responses.create stream request failed'
-    )
-    connectSignal.dispose()
-    throw loggedError
-  }
+    onError({ error }) {
+      logger.error(
+        { err: error, modelId, provider, request: requestSummary },
+        'AI SDK streamText request failed'
+      )
+    },
+  })
 }
 
 export async function testAiModel({ aiConfig, abortSignal }) {
-  assertAiConfigured(aiConfig)
-  const client = createAiClient()
-  const model = getAiRequestModelName(aiConfig)
-  const request = {
-    model,
-    input: 'Hi',
-    stream: true,
-    max_output_tokens: 1,
+  const modelId = getAiModelId(aiConfig)
+  const { provider } = assertAiConfigured(aiConfig)
+  const result = streamAiText({
+    prompt: 'Reply with OK.',
+    aiConfig,
+    abortSignal,
+    maxOutputTokens: 64,
+  })
+  let text = ''
+
+  for await (const part of result.fullStream) {
+    if (part.type === 'text-delta') {
+      text += part.text
+    }
+    if (part.type === 'error') {
+      throw part.error
+    }
   }
 
-  logger.info(
-    {
-      model,
-      stream: true,
-      request,
-    },
-    'AI model test request started'
-  )
-
-  try {
-    const stream = await client.responses.create(request, {
-      signal: abortSignal,
-    })
-    let responseId
-
-    for await (const event of stream) {
-      if (event.type === 'response.completed') {
-        responseId = event.response?.id
-        break
-      }
-    }
-
-    if (!responseId) {
-      throw new Error('AI model test stream ended before completion.')
-    }
-
-    logger.info(
-      {
-        model,
-        stream: true,
-        responseId,
-      },
-      'AI model test request completed'
-    )
-
-    return { model }
-  } catch (error) {
-    logger.error(
-      {
-        err: error,
-        model,
-        stream: true,
-      },
-      'AI model test request failed'
-    )
-    throw error
+  if (!text.trim()) {
+    throw new Error('AI model test stream ended without text output.')
   }
+
+  return { modelId, provider }
 }
 
 export default {
-  ALLOWED_AI_MODELS,
+  AI_MODEL_IDS,
   assertAiConfigured,
-  createAiClient,
-  getAiModelName,
-  getAiRequestModelName,
+  getAiModelId,
+  getLanguageModel,
   streamAiText,
   testAiModel,
 }

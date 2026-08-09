@@ -52,6 +52,7 @@ import { isStandaloneAiAddOnPlanCode } from '../Subscription/AiHelper.mjs'
 import SubscriptionController from '../Subscription/SubscriptionController.mjs'
 import { formatCurrency } from '../../util/currency.js'
 import UserSettingsHelper from './UserSettingsHelper.mjs'
+import { getModelIds } from '../AI/AiModelRegistry.mjs'
 
 const { isPaidSubscription } = SubscriptionHelper
 const { hasAdminAccess } = AdminAuthorizationHelper
@@ -961,6 +962,8 @@ const _ProjectController = {
         showAiErrorAssistant: aiFeaturesAllowed && canUseErrorAssistant,
         aiConfig: {
           enabled: true,
+          defaultModelId: Settings.ai.defaultModelId,
+          modelIds: getModelIds(),
         },
         detachRole,
         metadata: { viewport: false },

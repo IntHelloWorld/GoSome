@@ -183,10 +183,20 @@ function toToolMessage(
 ): AgentTurnMessage {
   return {
     role: 'tool',
-    toolName,
-    toolCallId,
-    content:
-      typeof result === 'string' ? result : JSON.stringify(result, null, 2),
+    content: [
+      {
+        type: 'tool-result',
+        toolName,
+        toolCallId,
+        output: {
+          type: 'text',
+          value:
+            typeof result === 'string'
+              ? result
+              : JSON.stringify(result, null, 2),
+        },
+      },
+    ],
   }
 }
 
@@ -285,7 +295,11 @@ function getSessionPreview(messages: AgentChatMessage[]) {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index] as AgentChatMessage
     const preview = getMessagePreview(message)
-    if (preview && message.kind !== 'status') {
+    if (
+      preview &&
+      message.kind !== 'status' &&
+      message.kind !== 'reasoning'
+    ) {
       return preview
     }
   }
@@ -448,15 +462,29 @@ function buildAgentTurnMessages(
       const normalizedName = name.trim()
       result.push(
         {
-          type: 'function_call',
-          call_id: activity.id,
-          name: 'loadSkill',
-          arguments: JSON.stringify({ name: normalizedName }),
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call',
+              toolCallId: activity.id,
+              toolName: 'loadSkill',
+              input: { name: normalizedName },
+            },
+          ],
         },
         {
-          type: 'function_call_output',
-          call_id: activity.id,
-          output: JSON.stringify(loadAgentSkill(normalizedName)),
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result',
+              toolCallId: activity.id,
+              toolName: 'loadSkill',
+              output: {
+                type: 'text',
+                value: JSON.stringify(loadAgentSkill(normalizedName)),
+              },
+            },
+          ],
         }
       )
     }
@@ -643,6 +671,7 @@ function settleRunningToolActivities(
 
 type StreamedTurnResponse = {
   message: string
+  reasoningSummary?: string
   phase?: 'commentary' | 'final_answer'
   messages: AgentTurnMessage[]
   toolStatusMessageIds: Map<string, string>
@@ -1762,6 +1791,7 @@ export function useAgentChat() {
         agentTurnId: turnId,
       })
       let pendingThinkingMessageId: string | null = null
+      let pendingReasoningSummary = ''
       const appendPendingThinkingMessage = async () => {
         if (pendingThinkingMessageId) {
           return
@@ -1769,6 +1799,7 @@ export function useAgentChat() {
 
         const messageId = createId('msg')
         pendingThinkingMessageId = messageId
+        pendingReasoningSummary = ''
         await appendSessionMessages(
           sessionId,
           [
@@ -1783,33 +1814,40 @@ export function useAgentChat() {
           { persist: false, updateSession: false }
         )
       }
-      const removePendingThinkingMessage = async () => {
+      const appendReasoningSummaryDelta = async (delta: string) => {
+        await appendPendingThinkingMessage()
+        pendingReasoningSummary += delta
+        await updateSessionMessage(
+          sessionId,
+          pendingThinkingMessageId as string,
+          message => ({
+            ...message,
+            content: pendingReasoningSummary,
+          }),
+          { persist: false }
+        )
+      }
+      const settlePendingThinkingMessage = async () => {
         if (!pendingThinkingMessageId) {
           return
         }
 
         const messageId = pendingThinkingMessageId
+        const reasoningSummary = pendingReasoningSummary.trim()
         pendingThinkingMessageId = null
-        await removeSessionMessage(sessionId, messageId, { persist: false })
-      }
-      const consumePendingThinkingMessage = async (
-        phase: NonNullable<StreamedTurnResponse['phase']>
-      ) => {
-        if (!pendingThinkingMessageId) {
+        pendingReasoningSummary = ''
+        if (!reasoningSummary) {
+          await removeSessionMessage(sessionId, messageId, { persist: false })
           return null
         }
 
-        const messageId = pendingThinkingMessageId
-        pendingThinkingMessageId = null
         await updateSessionMessage(
           sessionId,
           messageId,
           message => ({
             ...message,
-            kind: 'text',
-            content: '',
-            phase,
-            createdAt: now(),
+            kind: 'reasoning',
+            content: reasoningSummary,
           }),
           { persist: false }
         )
@@ -1910,12 +1948,7 @@ export function useAgentChat() {
                   }
                   streamedMessage = ''
                   streamedPhase = phase
-                  const pendingMessageId =
-                    await consumePendingThinkingMessage(phase)
-                  if (pendingMessageId) {
-                    streamedMessageId = pendingMessageId
-                    return
-                  }
+                  await settlePendingThinkingMessage()
 
                   streamedMessageId = createId('msg')
                   await appendSessionMessages(sessionId, [
@@ -1983,9 +2016,15 @@ export function useAgentChat() {
                     return
                   }
 
+                  if (event.type === 'reasoning_delta') {
+                    hasStreamedOutput = true
+                    await appendReasoningSummaryDelta(event.delta)
+                    return
+                  }
+
                   if (event.type === 'tool_call') {
                     hasStreamedOutput = true
-                    await removePendingThinkingMessage()
+                    await settlePendingThinkingMessage()
                     streamedToolCalls.push({
                       id: event.id,
                       name: event.name,
@@ -2002,7 +2041,7 @@ export function useAgentChat() {
 
                   if (event.type === 'apply_patch_call') {
                     hasStreamedOutput = true
-                    await removePendingThinkingMessage()
+                    await settlePendingThinkingMessage()
                     if (permissionMode === 'interactive') {
                       suppressStreamedText = true
                     }
@@ -2024,8 +2063,20 @@ export function useAgentChat() {
 
                   if (event.type === 'done') {
                     hasStreamedOutput = true
-                    await removePendingThinkingMessage()
+                    await settlePendingThinkingMessage()
                     doneResponse = event
+                    if (streamedMessageId && event.phase === 'final_answer') {
+                      streamedPhase = 'final_answer'
+                      await updateSessionMessage(
+                        sessionId,
+                        streamedMessageId,
+                        message => ({
+                          ...message,
+                          phase: 'final_answer',
+                        }),
+                        { persist: false }
+                      )
+                    }
                     if (event.stateVersion) {
                       if (event.contextBudget) {
                         await updateSessionContextBudget(
@@ -2072,7 +2123,7 @@ export function useAgentChat() {
                         messages: nextMessages,
                         mode: agentMode,
                         aiConfig: {
-                          model: agentSettings.defaultModel,
+                          modelId: agentSettings.defaultModelId,
                         },
                         stripImageInputsAfterRun:
                           stripImageInputsAfterNextRun || undefined,
@@ -2116,7 +2167,7 @@ export function useAgentChat() {
               }
 
             response = await runStreamingTurn()
-            await removePendingThinkingMessage()
+            await settlePendingThinkingMessage()
             nextMessages.length = 0
 
             const ensureToolStatusMessage = async (
@@ -2759,7 +2810,7 @@ export function useAgentChat() {
         await runLoop(0)
       } catch (error) {
         agentError('sendMessage failed', error)
-        await removePendingThinkingMessage()
+        await settlePendingThinkingMessage()
         if (error instanceof DOMException && error.name === 'AbortError') {
           await settleSessionRunningToolActivities(sessionId, 'completed')
           await appendSessionMessages(sessionId, [
@@ -2806,7 +2857,7 @@ export function useAgentChat() {
     [
       agentMode,
       agentPromptSettings,
-      agentSettings.defaultModel,
+      agentSettings.defaultModelId,
       appendSessionMessages,
       buildRuntimeSystemPrompt,
       context,

@@ -3,8 +3,8 @@ import { useAgentSettings } from '@/features/agent/hooks/use-agent-settings'
 import {
   AGENT_LANGUAGE_OPTIONS,
   AGENT_MODE_OPTIONS,
-  AGENT_MODEL_OPTIONS,
   AGENT_PERMISSION_MODE_OPTIONS,
+  getAgentModelOptions,
   type AgentLanguage,
 } from '@/features/agent/settings/agent-settings'
 import type {
@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next'
 export default function AgentSettings() {
   const { t } = useTranslation()
   const {
-    defaultModel,
+    defaultModelId,
     defaultMode,
     defaultPermissionMode,
     summaryLanguage,
@@ -26,7 +26,7 @@ export default function AgentSettings() {
   } = useAgentSettings()
 
   const setDefaultModel = useCallback(
-    (value: string) => setSettings({ defaultModel: value }),
+    (value: string) => setSettings({ defaultModelId: value }),
     [setSettings]
   )
   const setDefaultMode = useCallback(
@@ -58,6 +58,7 @@ export default function AgentSettings() {
     ...option,
     label: t(option.labelKey),
   }))
+  const modelOptions = getAgentModelOptions(t)
 
   return (
     <>
@@ -65,9 +66,9 @@ export default function AgentSettings() {
         id="agentDefaultModel"
         label={t('agent_settings_default_model')}
         description={t('agent_settings_default_model_description')}
-        options={AGENT_MODEL_OPTIONS}
+        options={modelOptions}
         onChange={setDefaultModel}
-        value={defaultModel}
+        value={defaultModelId}
       />
       <DropdownSetting
         id="agentDefaultMode"

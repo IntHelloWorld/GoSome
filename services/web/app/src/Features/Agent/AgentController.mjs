@@ -3,7 +3,7 @@ import logger from '@overleaf/logger'
 import { expressify } from '@overleaf/promise-utils'
 import AgentService from './AgentService.mjs'
 import AgentRuntimeCache from './AgentRuntimeCache.mjs'
-import { ALLOWED_AI_MODELS } from '../AI/AiService.mjs'
+import { AI_MODEL_IDS } from '../AI/AiService.mjs'
 
 const MAX_MESSAGES = 200
 const MAX_CONTENT_LENGTH = 120000
@@ -12,7 +12,7 @@ const MAX_VISUAL_DATA_URL_LENGTH = 4 * 1024 * 1024
 const MAX_VISUAL_ATTACHMENTS = 5
 const aiConfigSchema = z
   .object({
-    model: z.enum(ALLOWED_AI_MODELS).optional(),
+    modelId: z.enum(AI_MODEL_IDS).optional(),
   })
   .strict()
   .optional()
@@ -60,6 +60,9 @@ const messageContentSchema = z.union([
   z.string().max(MAX_CONTENT_LENGTH),
   messageContentPartsSchema,
 ])
+const toolInputSchema = z
+  .record(z.string(), z.unknown())
+  .refine(value => JSON.stringify(value).length <= MAX_CONTENT_LENGTH)
 
 function countMessageImageInputs(message) {
   if (!Array.isArray(message?.content)) {
@@ -70,35 +73,57 @@ function countMessageImageInputs(message) {
 
 const chatMessageSchema = z
   .object({
-    role: z.enum(['system', 'user', 'assistant', 'tool']),
+    role: z.enum(['system', 'user', 'assistant']),
     content: messageContentSchema,
     phase: z.enum(['commentary', 'final_answer']).optional(),
-    toolName: z.string().optional(),
-    toolCallId: z.string().optional(),
   })
   .strict()
 
-const functionCallMessageSchema = z
+const toolCallMessageSchema = z
   .object({
-    type: z.literal('function_call'),
-    call_id: z.string().min(1),
-    name: z.literal('loadSkill'),
-    arguments: z.string().max(MAX_CONTENT_LENGTH),
+    role: z.literal('assistant'),
+    content: z
+      .array(
+        z
+          .object({
+            type: z.literal('tool-call'),
+            toolCallId: z.string().min(1),
+            toolName: z.string().min(1),
+            input: toolInputSchema,
+          })
+          .strict()
+      )
+      .min(1),
   })
   .strict()
 
-const functionCallOutputMessageSchema = z
+const toolResultMessageSchema = z
   .object({
-    type: z.literal('function_call_output'),
-    call_id: z.string().min(1),
-    output: z.string().max(MAX_CONTENT_LENGTH),
+    role: z.literal('tool'),
+    content: z
+      .array(
+        z
+          .object({
+            type: z.literal('tool-result'),
+            toolCallId: z.string().min(1),
+            toolName: z.string().min(1),
+            output: z
+              .object({
+                type: z.literal('text'),
+                value: z.string().max(MAX_CONTENT_LENGTH),
+              })
+              .strict(),
+          })
+          .strict()
+      )
+      .min(1),
   })
   .strict()
 
 const messageSchema = z.union([
   chatMessageSchema,
-  functionCallMessageSchema,
-  functionCallOutputMessageSchema,
+  toolCallMessageSchema,
+  toolResultMessageSchema,
 ])
 
 const agentRequestSchema = z
@@ -159,16 +184,17 @@ const runtimeAgentRequestSchema = agentSessionSchema.extend({
 function isAiConfigurationError(error) {
   return (
     error instanceof Error &&
-    error.message === 'AI API key is not configured'
+    /^AI .+ (?:is not configured|is not supported|is invalid)/.test(
+      error.message
+    )
   )
 }
 
 function getUserVisibleAiErrorMessage(error) {
-  if (error instanceof Error && error.message) {
+  if (isAiConfigurationError(error)) {
     return error.message
   }
-
-  return 'Failed to run agent turn.'
+  return 'AI provider request failed.'
 }
 
 function getErrorStatusCode(error) {
@@ -198,21 +224,24 @@ function getAiStreamErrorEvent(error) {
   if (status === 429 || status >= 500) {
     return {
       type: 'error',
-      message: getUserVisibleAiErrorMessage(error),
+      message:
+        status === 429
+          ? 'AI provider rate limit exceeded.'
+          : 'AI provider is temporarily unavailable.',
       code: status === 429 ? 'AI_RATE_LIMITED' : 'AI_UPSTREAM_UNAVAILABLE',
       recoverability: 'retryable',
     }
   }
 
-  const message = getUserVisibleAiErrorMessage(error)
+  const internalMessage = error instanceof Error ? error.message : ''
   if (
     /network|timeout|timed out|fetch|socket|connection|econnreset|etimedout/i.test(
-      message
+      internalMessage
     )
   ) {
     return {
       type: 'error',
-      message,
+      message: 'AI provider connection failed.',
       code: 'AI_TEMPORARY_IO_FAILURE',
       recoverability: 'retryable',
     }
@@ -220,7 +249,7 @@ function getAiStreamErrorEvent(error) {
 
   return {
     type: 'error',
-    message,
+    message: getUserVisibleAiErrorMessage(error),
     code: 'AI_TURN_FAILED',
     recoverability: 'fatal',
   }
@@ -256,6 +285,9 @@ async function openAgentSession(req, res) {
     projectId: req.params.project_id,
     user: req.user,
     ...parsed.data,
+    messages: parsed.data.messages
+      ? AgentService.normalizeAgentMessages(parsed.data.messages)
+      : undefined,
   })
   res.json(state)
 }
@@ -321,8 +353,10 @@ async function runAgentTurnStream(req, res) {
   }
 
   const abortController = new AbortController()
-  req.on('close', () => {
-    abortController.abort()
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort()
+    }
   })
 
   res.status(200)
@@ -336,9 +370,10 @@ async function runAgentTurnStream(req, res) {
     const response = await AgentService.runTurnStream({
       ...parsed.data,
       abortSignal: abortController.signal,
-      emit: (event) => writeStreamEvent(res, event),
+      emit: event => writeStreamEvent(res, event),
     })
-    writeStreamEvent(res, { type: 'done', ...response })
+    const { modelMessages: _modelMessages, ...publicResponse } = response
+    writeStreamEvent(res, { type: 'done', ...publicResponse })
   } catch (error) {
     if (abortController.signal.aborted) {
       writeStreamEvent(res, { type: 'cancelled' })
@@ -403,7 +438,10 @@ async function runAgentRuntimeTurnStream(req, res, data) {
     },
     'Agent runtime stream started'
   )
-  req.on('close', () => {
+  res.on('close', () => {
+    if (res.writableEnded) {
+      return
+    }
     logger.info(
       {
         projectId: req.params.project_id,
@@ -422,7 +460,12 @@ async function runAgentRuntimeTurnStream(req, res, data) {
   res.setHeader('Connection', 'keep-alive')
   res.flushHeaders?.()
 
-  const inputMessages = [...runtimeState.recentMessages, ...data.messages]
+  const inputMessages = AgentRuntimeCache.pruneUnansweredToolCalls(
+    AgentService.normalizeAgentMessages([
+      ...runtimeState.recentMessages,
+      ...data.messages,
+    ])
+  )
 
   try {
     writeStreamEvent(res, { type: 'start', runId })
@@ -432,7 +475,7 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       aiConfig: data.aiConfig,
       mode: data.mode,
       abortSignal: abortController.signal,
-      emit: (event) => writeStreamEvent(res, event),
+      emit: event => writeStreamEvent(res, event),
     })
     if (abortController.signal.aborted) {
       AgentRuntimeCache.failRun(runtimeState, runId)
@@ -451,24 +494,13 @@ async function runAgentRuntimeTurnStream(req, res, data) {
       },
       'Agent runtime stream AI turn completed'
     )
-    const assistantMessages = response.message
-      ? [
-          {
-            role: 'assistant',
-            content: response.message,
-            phase: response.phase,
-          },
-        ]
-      : []
-    const responseOutputItems = response.outputItems?.length
-      ? response.outputItems
-      : assistantMessages
-    const { outputItems: _outputItems, ...publicResponse } = response
+    const { modelMessages, ...publicResponse } = response
     const finished = AgentRuntimeCache.finishRun(
       runtimeState,
       {
-        messages: [...data.messages, ...responseOutputItems],
-        usage: response.contextBudget,
+        messages: [...inputMessages, ...modelMessages],
+        replaceMessages: true,
+        contextBudget: response.contextBudget,
         mode: data.mode,
         stripImageInputs: response.final || data.stripImageInputsAfterRun,
       },

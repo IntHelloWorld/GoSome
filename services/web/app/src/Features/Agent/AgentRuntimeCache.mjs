@@ -88,53 +88,39 @@ function publicState(state, clientInstanceId) {
   }
 }
 
-function getToolCallId(message) {
-  return message?.call_id || message?.id
-}
-
-function isToolCallMessage(message) {
-  return (
-    message?.type === 'function_call' ||
-    message?.type === 'apply_patch_call'
-  )
-}
-
-function isToolCallOutputMessage(message) {
-  return (
-    message?.type === 'function_call_output' ||
-    message?.type === 'apply_patch_call_output'
-  )
-}
-
-function pruneUnansweredToolCalls(messages) {
+export function pruneUnansweredToolCalls(messages) {
   const answeredCallIds = new Set()
   const toolCallIds = new Set()
 
   for (const message of messages) {
-    if (isToolCallMessage(message)) {
-      const callId = getToolCallId(message)
-      if (callId) {
-        toolCallIds.add(callId)
-      }
+    if (!Array.isArray(message?.content)) {
+      continue
     }
-    if (isToolCallOutputMessage(message)) {
-      const callId = getToolCallId(message)
-      if (callId) {
-        answeredCallIds.add(callId)
+    for (const part of message.content) {
+      if (part?.type === 'tool-call' && part.toolCallId) {
+        toolCallIds.add(part.toolCallId)
+      }
+      if (part?.type === 'tool-result' && part.toolCallId) {
+        answeredCallIds.add(part.toolCallId)
       }
     }
   }
 
-  return messages.filter((message) => {
-    if (isToolCallMessage(message)) {
-      const callId = getToolCallId(message)
-      return !!callId && answeredCallIds.has(callId)
+  return messages.flatMap(message => {
+    if (!Array.isArray(message?.content)) {
+      return [message]
     }
-    if (isToolCallOutputMessage(message)) {
-      const callId = getToolCallId(message)
-      return !!callId && toolCallIds.has(callId)
-    }
-    return true
+
+    const content = message.content.filter(part => {
+      if (part?.type === 'tool-call') {
+        return answeredCallIds.has(part.toolCallId)
+      }
+      if (part?.type === 'tool-result') {
+        return toolCallIds.has(part.toolCallId)
+      }
+      return true
+    })
+    return content.length ? [{ ...message, content }] : []
   })
 }
 
@@ -145,8 +131,8 @@ function stripImageInputsFromRuntimeMessages(messages) {
       return message
     }
 
-    const hasImageInput = message.content.some(
-      part => part?.type === 'input_image'
+    const hasImageInput = message.content.some(part =>
+      ['input_image', 'image'].includes(part?.type)
     )
     if (!hasImageInput) {
       return message
@@ -154,7 +140,11 @@ function stripImageInputsFromRuntimeMessages(messages) {
 
     changed = true
     const text = message.content
-      .filter(part => part?.type === 'input_text' && typeof part.text === 'string')
+      .filter(
+        part =>
+          ['input_text', 'text'].includes(part?.type) &&
+          typeof part.text === 'string'
+      )
       .map(part => part.text)
       .join('\n\n')
 
@@ -232,12 +222,7 @@ export function heartbeatSession({
   return publicState(state, clientInstanceId)
 }
 
-export function closeSession({
-  projectId,
-  user,
-  sessionId,
-  clientInstanceId,
-}) {
+export function closeSession({ projectId, user, sessionId, clientInstanceId }) {
   cleanupExpiredSessions()
   const userId = getUserId(user)
   const key = buildKey({ projectId, userId, sessionId })
@@ -309,7 +294,7 @@ export function startRun(state, runId) {
 
 export function finishRun(
   state,
-  { messages, usage, mode, stripImageInputs },
+  { messages, contextBudget, mode, stripImageInputs, replaceMessages },
   runId
 ) {
   if (runId && state.currentRunId !== runId) {
@@ -321,14 +306,17 @@ export function finishRun(
     state.mode = mode
   }
   if (messages?.length) {
-    state.recentMessages = [...state.recentMessages, ...messages]
+    state.recentMessages = replaceMessages
+      ? messages
+      : [...state.recentMessages, ...messages]
     if (stripImageInputs) {
-      state.recentMessages =
-        stripImageInputsFromRuntimeMessages(state.recentMessages).messages
+      state.recentMessages = stripImageInputsFromRuntimeMessages(
+        state.recentMessages
+      ).messages
     }
   }
-  if (usage) {
-    state.lastUsage = usage
+  if (contextBudget) {
+    state.lastUsage = contextBudget
   }
   state.stateVersion += 1
   touch(state)
@@ -360,5 +348,6 @@ export default {
   getSessionForRun,
   heartbeatSession,
   openSession,
+  pruneUnansweredToolCalls,
   startRun,
 }

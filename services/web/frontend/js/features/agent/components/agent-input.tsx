@@ -30,7 +30,7 @@ import {
 } from '../utils/visual-attachments'
 import { AgentAttachmentPreview } from './agent-attachment-preview'
 import { useAgentSettings } from '../hooks/use-agent-settings'
-import { AGENT_MODEL_OPTIONS } from '../settings/agent-settings'
+import { getAgentModelOptions } from '../settings/agent-settings'
 
 type AgentStatusMenu = 'mode' | 'access' | 'model'
 
@@ -159,7 +159,9 @@ function ContextDetails({
       </span>
       <span>
         {t('agent_model_name', {
-          model: contextBudget.model ?? t('unknown'),
+          model: contextBudget.model
+            ? t(`agent_model_${contextBudget.model}`)
+            : t('unknown'),
         })}
       </span>
     </span>
@@ -201,7 +203,7 @@ function AgentStatusPanel({
   onAgentModeChange: (mode: AgentMode) => void
 }) {
   const { t } = useTranslation()
-  const { defaultModel, setSettings } = useAgentSettings()
+  const { defaultModelId, setSettings } = useAgentSettings()
   const [openMenu, setOpenMenu] = useState<AgentStatusMenu | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const modeOptions = MODE_OPTIONS.map(option => ({
@@ -217,9 +219,10 @@ function AgentStatusPanel({
     option => option.value === permissionMode
   )
   const selectedMode = modeOptions.find(option => option.value === agentMode)
+  const modelOptions = getAgentModelOptions(t)
   const selectedModel =
-    AGENT_MODEL_OPTIONS.find(option => option.value === defaultModel) ??
-    AGENT_MODEL_OPTIONS[0]
+    modelOptions.find(option => option.value === defaultModelId) ??
+    modelOptions[0]
   const contextPercent = formatPercent(contextBudget?.usedRatio)
   const contextRingValue =
     typeof contextBudget?.usedRatio === 'number'
@@ -369,10 +372,10 @@ function AgentStatusPanel({
         </OLTooltip>
         {openMenu === 'model' && (
           <AgentStatusMenu
-            activeValue={defaultModel}
-            options={AGENT_MODEL_OPTIONS}
+            activeValue={defaultModelId}
+            options={modelOptions}
             onSelect={value => {
-              setSettings({ defaultModel: value })
+              setSettings({ defaultModelId: value })
               setOpenMenu(null)
             }}
           />

@@ -64,7 +64,7 @@ export function useAgentSettings(): AgentSettingsContextValue {
       setSettings,
     }),
     [
-      settings.defaultModel,
+      settings.defaultModelId,
       settings.defaultMode,
       settings.defaultPermissionMode,
       settings.summaryLanguage,

@@ -13,26 +13,31 @@ import { t } from 'i18next'
 
 export type AgentTurnMessage =
   | {
-      role: 'system' | 'user' | 'assistant' | 'tool'
+      role: 'system' | 'user' | 'assistant'
       content: string | AgentMessageContentPart[]
       phase?: 'commentary' | 'final_answer'
-      toolName?: string
-      toolCallId?: string
     }
   | {
-      type: 'function_call'
-      call_id: string
-      name: 'loadSkill'
-      arguments: string
+      role: 'assistant'
+      content: Array<{
+        type: 'tool-call'
+        toolCallId: string
+        toolName: string
+        input: unknown
+      }>
     }
   | {
-      type: 'function_call_output'
-      call_id: string
-      output: string
+      role: 'tool'
+      content: Array<{
+        type: 'tool-result'
+        toolCallId: string
+        toolName: string
+        output: { type: 'text'; value: string }
+      }>
     }
 
-interface AgentAiConfig {
-  model?: string
+export interface AgentAiConfig {
+  modelId?: string
 }
 
 export function openAgentRuntimeSession(

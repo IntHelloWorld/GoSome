@@ -77,6 +77,11 @@ export interface Meta {
   'ol-adminSubscription': AdminSubscription
   'ol-adminUserExists': boolean
   'ol-aiAssistViaWritefullSource': string
+  'ol-aiConfig': {
+    enabled: boolean
+    defaultModelId: string
+    modelIds: string[]
+  }
   'ol-algolia': AlgoliaConfig | undefined
   'ol-allInReconfirmNotificationPeriods': UserEmailData[]
   'ol-allowedExperiments': string[]

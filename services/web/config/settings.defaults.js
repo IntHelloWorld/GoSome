@@ -1,5 +1,6 @@
 const Path = require('node:path')
 const { merge } = require('@overleaf/settings/merge')
+const { getModels } = require('../app/src/Features/AI/AiModelRegistry.mjs')
 
 let defaultFeatures, siteUrl
 
@@ -738,8 +739,22 @@ module.exports = {
   // AI Configuration
   // ----------------
   ai: {
-    baseUrl: process.env.AI_BASE_URL || 'https://api.openai.com/v1',
-    apiKey: process.env.AI_API_KEY,
+    defaultModelId: process.env.AI_DEFAULT_MODEL_ID,
+    providers: {
+      openai: {
+        baseUrl: process.env.AI_OPENAI_BASE_URL,
+        apiKey: process.env.AI_OPENAI_API_KEY,
+      },
+      anthropic: {
+        baseUrl: process.env.AI_ANTHROPIC_BASE_URL,
+        apiKey: process.env.AI_ANTHROPIC_API_KEY,
+      },
+      google: {
+        baseUrl: process.env.AI_GOOGLE_BASE_URL,
+        apiKey: process.env.AI_GOOGLE_API_KEY,
+      },
+    },
+    models: getModels(),
   },
 
   // Internal configs
