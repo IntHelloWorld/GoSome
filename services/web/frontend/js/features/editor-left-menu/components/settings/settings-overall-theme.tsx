@@ -6,7 +6,7 @@ import SettingsMenuSelect, { Option } from './settings-menu-select'
 import { useProjectSettingsContext } from '../../context/project-settings-context'
 import type { OverallThemeMeta } from '../../../../../../types/project-settings'
 import { isIEEEBranded } from '@/utils/is-ieee-branded'
-import { OverallTheme } from '@/shared/utils/styles'
+import { ThemePreference } from '@/shared/utils/styles'
 
 export default function SettingsOverallTheme() {
   const { t } = useTranslation()
@@ -16,7 +16,7 @@ export default function SettingsOverallTheme() {
   const { loadingStyleSheet } = useLayoutContext()
   const { overallTheme, setOverallTheme } = useProjectSettingsContext()
 
-  const options: Array<Option<OverallTheme>> = useMemo(
+  const options: Array<Option<ThemePreference>> = useMemo(
     () =>
       overallThemes?.map(({ name, val }) => ({
         value: val,
@@ -30,7 +30,7 @@ export default function SettingsOverallTheme() {
   }
 
   return (
-    <SettingsMenuSelect<OverallTheme>
+    <SettingsMenuSelect<ThemePreference>
       onChange={setOverallTheme}
       value={overallTheme}
       options={options}

@@ -1,9 +1,9 @@
 import {
-  OLModal,
-  OLModalBody,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 import { useTranslation } from 'react-i18next'
 import { SettingsModalBody } from './settings-modal-body'
 import {
@@ -28,27 +28,25 @@ const SettingsModal = () => {
   useFocusOnSetting()
 
   return (
-    <OLModal
+    <ShadcnModal
       show={show}
       onHide={() => setShow(false)}
       size="lg"
       backdropClassName={
-        activeTab === 'appearance'
-          ? 'ide-settings-modal-transparent-backdrop'
-          : undefined
+        activeTab === 'appearance' ? 'tw-bg-transparent' : undefined
       }
     >
-      <OLModalHeader>
-        <OLModalTitle>{t('settings')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody className="ide-settings-modal-body">
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('settings')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody className="ide-settings-modal-body tw-p-0">
         <SettingsModalBody
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           settingsTabs={settingsTabs}
         />
-      </OLModalBody>
-    </OLModal>
+      </ShadcnModalBody>
+    </ShadcnModal>
   )
 }
 

@@ -25,8 +25,7 @@ function PdfPreviewDetachedRootContent() {
   useEffect(() => {
     // NOTE: We cannot use useThemedPage here because we need to read the
     // activeOverallTheme value from the compile context
-    document.body.dataset.theme =
-      activeOverallTheme === 'dark' ? 'default' : 'light'
+    document.body.dataset.theme = activeOverallTheme
   }, [activeOverallTheme])
 
   return (

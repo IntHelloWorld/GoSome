@@ -234,7 +234,7 @@
   }
 }
 
-@include theme('default') {
+@include theme('dark') {
   .file-tree {
     .toolbar {
       .toolbar-right,

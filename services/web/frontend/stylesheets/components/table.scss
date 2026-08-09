@@ -27,7 +27,7 @@
 :root {
   @include light-table;
 
-  @include theme('default') {
+  @include theme('dark') {
     .project-ds-nav-page {
       .table,
       .table-container {

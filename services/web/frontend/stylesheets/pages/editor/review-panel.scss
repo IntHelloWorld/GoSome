@@ -20,7 +20,7 @@ $rp-type-blue: #6b7797;
   --review-panel-width-mini: 24px;
   --review-panel-color-scheme: light;
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main {
       --review-panel-bg-color: var(--bg-dark-secondary);
       --review-panel-color: var(--content-primary-dark);

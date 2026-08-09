@@ -69,7 +69,7 @@ const mockScope = () => {
       fontSize: 12,
       fontFamily: 'monaco',
       lineHeight: 'normal',
-      overallTheme: '',
+      overallTheme: 'dark',
     },
   }
 }

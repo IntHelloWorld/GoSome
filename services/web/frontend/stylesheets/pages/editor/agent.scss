@@ -25,7 +25,7 @@
   --agent-panel-reject: #ea4335;
   --agent-panel-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main {
       --agent-panel-bg: var(--bg-dark-secondary);
       --agent-panel-surface: var(--bg-dark-primary);

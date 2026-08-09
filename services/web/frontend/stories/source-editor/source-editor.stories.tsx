@@ -147,8 +147,7 @@ const settings = {
   fontSize: 12,
   fontFamily: 'monaco',
   lineHeight: 'normal',
-  editorTheme: 'textmate',
-  overallTheme: '',
+  overallTheme: 'dark',
   mode: 'default',
   autoComplete: true,
   autoPairDelimiters: true,
@@ -199,7 +198,7 @@ export const Latex: Story = {
         },
         settings: {
           ...settings,
-          overallTheme: globals.theme === 'default-' ? '' : globals.theme,
+          overallTheme: globals.theme === 'main-light-' ? 'light' : 'dark',
         },
         permissions,
       })
@@ -229,7 +228,7 @@ export const Markdown: Story = {
       useScope({
         settings: {
           ...settings,
-          overallTheme: globals.theme === 'default-' ? '' : globals.theme,
+          overallTheme: globals.theme === 'main-light-' ? 'light' : 'dark',
         },
         permissions,
       })
@@ -256,7 +255,7 @@ export const Visual: Story = {
       useScope({
         settings: {
           ...settings,
-          overallTheme: globals.theme === 'default-' ? '' : globals.theme,
+          overallTheme: globals.theme === 'main-light-' ? 'light' : 'dark',
         },
         permissions,
       })
@@ -287,7 +286,7 @@ export const Bibtex: Story = {
       useScope({
         settings: {
           ...settings,
-          overallTheme: globals.theme === 'default-' ? '' : globals.theme,
+          overallTheme: globals.theme === 'main-light-' ? 'light' : 'dark',
         },
         permissions,
       })

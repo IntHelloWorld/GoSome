@@ -20,7 +20,7 @@ $footer-width-delta: 320px;
     @include cookie-banner-light;
   }
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main,
     .project-ds-nav-page {
       .cookie-banner {

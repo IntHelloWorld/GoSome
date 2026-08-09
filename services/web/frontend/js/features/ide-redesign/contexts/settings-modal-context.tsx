@@ -18,7 +18,6 @@ import DraftSetting from '../components/settings/compiler-settings/draft-setting
 import StopOnFirstErrorSetting from '../components/settings/compiler-settings/stop-on-first-error-setting'
 import AutoCompileSetting from '../components/settings/compiler-settings/auto-compile-setting'
 import OverallThemeSetting from '../components/settings/appearance-settings/overall-theme-setting'
-import EditorThemeSetting from '../components/settings/appearance-settings/editor-theme-setting'
 import FontSizeSetting from '../components/settings/appearance-settings/font-size-setting'
 import LineHeightSetting from '../components/settings/appearance-settings/line-height-setting'
 import FontFamilySetting from '../components/settings/appearance-settings/font-family-setting'
@@ -212,13 +211,9 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
                 component: <OverallThemeSetting />,
               },
               {
-                key: 'editorTheme',
-                component: <EditorThemeSetting />,
-              },
-              {
                 key: 'pdfDarkMode',
                 component: <DarkModePdfSetting />,
-                hidden: overallTheme === 'light-',
+                hidden: overallTheme === 'light',
               },
               {
                 key: 'fontSize',

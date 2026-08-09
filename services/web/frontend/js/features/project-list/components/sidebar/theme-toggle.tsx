@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 
 const getIcon = (theme: OverallThemeMeta) => {
   switch (theme.val) {
-    case 'light-':
+    case 'light':
       return 'light_mode'
     case 'system':
       return 'computer'

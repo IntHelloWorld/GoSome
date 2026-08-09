@@ -905,7 +905,6 @@ describe('ProjectController', function () {
       await new Promise(resolve => {
         ctx.res.render = (pageName, opts) => {
           opts.userSettings.fontSize.should.equal(ctx.user.ace.fontSize)
-          opts.userSettings.editorTheme.should.equal(ctx.user.ace.theme)
           resolve()
         }
         ctx.ProjectController.loadEditor(ctx.req, ctx.res)

@@ -40,7 +40,6 @@ const TAB_SETTINGS = {
   Appearance: [
     'Language',
     'Overall theme',
-    'Editor theme',
     'Editor font size',
     'Editor font family',
     'Editor line height',
@@ -51,25 +50,14 @@ describe('<SettingsModal />', function () {
   const overallThemes: OverallThemeMeta[] = [
     {
       name: 'Overall Theme 1',
-      val: '',
+      val: 'dark',
       path: 'https://overleaf.com/overalltheme-1.css',
     },
     {
       name: 'Overall Theme 2',
-      val: 'light-',
+      val: 'light',
       path: 'https://overleaf.com/overalltheme-2.css',
     },
-  ]
-
-  const editorThemes = [
-    { name: 'editortheme-1', dark: false },
-    { name: 'editortheme-2', dark: false },
-    { name: 'editortheme-3', dark: false },
-  ]
-  const legacyEditorThemes = [
-    { name: 'legacytheme-1', dark: false },
-    { name: 'legacytheme-2', dark: false },
-    { name: 'legacytheme-3', dark: false },
   ]
 
   const imageNames: ImageName[] = [
@@ -108,8 +96,6 @@ describe('<SettingsModal />', function () {
     })
     window.metaAttributesCache.set('ol-imageNames', imageNames)
     window.metaAttributesCache.set('ol-overallThemes', overallThemes)
-    window.metaAttributesCache.set('ol-editorThemes', editorThemes)
-    window.metaAttributesCache.set('ol-legacyEditorThemes', legacyEditorThemes)
   })
 
   afterEach(function () {

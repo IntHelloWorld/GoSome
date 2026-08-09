@@ -2,7 +2,7 @@
   --panel-heading-color: var(--content-primary);
   --panel-heading-button-hover-color: var(--bg-light-tertiary);
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main {
       --panel-heading-color: var(--content-primary-dark);
       --panel-heading-button-hover-color: var(--bg-dark-tertiary);

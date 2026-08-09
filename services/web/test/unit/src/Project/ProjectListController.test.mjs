@@ -33,7 +33,6 @@ describe('ProjectListController', function () {
         autoPairDelimiters: true,
         autoComplete: true,
         fontSize: 12,
-        theme: 'textmate',
         mode: 'none',
       },
     }

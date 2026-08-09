@@ -170,7 +170,7 @@ const preview: Preview = {
       return (
         <div
           data-theme={
-            context.globals.theme === 'main-light-' ? 'light' : 'default'
+            context.globals.theme === 'main-light-' ? 'light' : 'dark'
           }
         >
           {mainStyle && <style>{mainStyle.default}</style>}

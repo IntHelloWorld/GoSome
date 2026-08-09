@@ -1,4 +1,4 @@
-import { FontFamily, LineHeight, OverallTheme } from '@/shared/utils/styles'
+import { FontFamily, LineHeight, ThemePreference } from '@/shared/utils/styles'
 
 export type Keybindings = 'none' | 'default' | 'vim' | 'emacs'
 export type PdfViewer = 'pdfjs' | 'native'
@@ -8,10 +8,7 @@ export type UserSettings = {
   autoComplete: boolean
   autoPairDelimiters: boolean
   syntaxValidation: boolean
-  editorTheme: string
-  editorLightTheme: string
-  editorDarkTheme: string
-  overallTheme: OverallTheme
+  overallTheme: ThemePreference
   mode: Keybindings
   fontSize: number
   fontFamily: FontFamily

@@ -510,22 +510,11 @@ describe('UserController', function () {
       })
     })
 
-    it('should set some props on ace', function (ctx) {
-      return new Promise(resolve => {
-        ctx.req.body = { editorTheme: 'something' }
-        ctx.res.sendStatus = code => {
-          ctx.user.ace.theme.should.equal('something')
-          resolve()
-        }
-        ctx.UserController.updateUserSettings(ctx.req, ctx.res)
-      })
-    })
-
     it('should set the overall theme', function (ctx) {
       return new Promise(resolve => {
-        ctx.req.body = { overallTheme: 'green-ish' }
+        ctx.req.body = { overallTheme: 'dark' }
         ctx.res.sendStatus = code => {
-          ctx.user.ace.overallTheme.should.equal('green-ish')
+          ctx.user.ace.overallTheme.should.equal('dark')
           resolve()
         }
         ctx.UserController.updateUserSettings(ctx.req, ctx.res)

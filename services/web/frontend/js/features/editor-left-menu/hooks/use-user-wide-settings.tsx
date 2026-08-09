@@ -13,9 +13,6 @@ export default function useUserWideSettings() {
     autoComplete,
     autoPairDelimiters,
     syntaxValidation,
-    editorTheme,
-    editorLightTheme,
-    editorDarkTheme,
     mode,
     fontSize,
     fontFamily,
@@ -44,27 +41,6 @@ export default function useUserWideSettings() {
   const setSyntaxValidation = useCallback(
     (syntaxValidation: UserSettings['syntaxValidation']) => {
       saveUserSettings('syntaxValidation', syntaxValidation)
-    },
-    [saveUserSettings]
-  )
-
-  const setEditorTheme = useCallback(
-    (editorTheme: UserSettings['editorTheme']) => {
-      saveUserSettings('editorTheme', editorTheme)
-    },
-    [saveUserSettings]
-  )
-
-  const setEditorLightTheme = useCallback(
-    (editorLightTheme: UserSettings['editorLightTheme']) => {
-      saveUserSettings('editorLightTheme', editorLightTheme)
-    },
-    [saveUserSettings]
-  )
-
-  const setEditorDarkTheme = useCallback(
-    (editorDarkTheme: UserSettings['editorDarkTheme']) => {
-      saveUserSettings('editorDarkTheme', editorDarkTheme)
     },
     [saveUserSettings]
   )
@@ -132,12 +108,6 @@ export default function useUserWideSettings() {
     setAutoPairDelimiters,
     syntaxValidation,
     setSyntaxValidation,
-    editorTheme,
-    setEditorTheme,
-    editorLightTheme,
-    setEditorLightTheme,
-    editorDarkTheme,
-    setEditorDarkTheme,
     overallTheme,
     setOverallTheme,
     mode,

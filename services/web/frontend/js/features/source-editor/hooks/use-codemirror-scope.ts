@@ -61,7 +61,6 @@ import { SearchQuery } from '@codemirror/search'
 import { beforeChangeDocEffect } from '@/features/source-editor/extensions/before-change-doc'
 import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
 import { useEditorSelectionContext } from '@/shared/context/editor-selection-context'
-import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 
 function useCodeMirrorScope(view: EditorView) {
@@ -93,7 +92,6 @@ function useCodeMirrorScope(view: EditorView) {
     referencesSearchMode,
   } = userSettings
   const activeOverallTheme = useActiveOverallTheme()
-  const editorTheme = useActiveEditorTheme()
 
   const { onlineUserCursorHighlights } = useOnlineUsersContext()
 
@@ -128,7 +126,6 @@ function useCodeMirrorScope(view: EditorView) {
     fontSize,
     lineHeight,
     activeOverallTheme,
-    editorTheme,
   })
 
   useEffect(() => {
@@ -137,7 +134,6 @@ function useCodeMirrorScope(view: EditorView) {
       fontSize,
       lineHeight,
       activeOverallTheme,
-      editorTheme,
     }
 
     view.dispatch(
@@ -146,13 +142,10 @@ function useCodeMirrorScope(view: EditorView) {
         fontSize,
         lineHeight,
         activeOverallTheme,
-      })
+      }),
+      setEditorTheme(activeOverallTheme)
     )
-
-    setEditorTheme(editorTheme).then(spec => {
-      view.dispatch(spec)
-    })
-  }, [view, fontFamily, fontSize, lineHeight, activeOverallTheme, editorTheme])
+  }, [view, fontFamily, fontSize, lineHeight, activeOverallTheme])
 
   const settingsRef = useRef({
     autoComplete,
@@ -354,14 +347,11 @@ function useCodeMirrorScope(view: EditorView) {
       view.dispatch(
         restoreCursorPosition(state.doc, currentDocument.doc_id),
         setEditable(editableRef.current),
-        setOptionsTheme(themeRef.current)
+        setOptionsTheme(themeRef.current),
+        setEditorTheme(themeRef.current.activeOverallTheme)
       )
 
       // asynchronous config
-      setEditorTheme(themeRef.current.editorTheme).then(spec => {
-        view.dispatch(spec)
-      })
-
       setKeybindings(settingsRef.current.mode).then(spec => {
         view.dispatch(spec)
       })

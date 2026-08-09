@@ -5,7 +5,6 @@ import SettingsAutoComplete from './settings/settings-auto-complete'
 import SettingsCompiler from './settings/settings-compiler'
 import SettingsDictionary from './settings/settings-dictionary'
 import SettingsDocument from './settings/settings-document'
-import SettingsEditorTheme from './settings/settings-editor-theme'
 import SettingsFontFamily from './settings/settings-font-family'
 import SettingsFontSize from './settings/settings-font-size'
 import SettingsImageName from './settings/settings-image-name'
@@ -50,7 +49,6 @@ export default function SettingsMenu() {
         <SettingsSyntaxValidation />
         <SettingsMathPreview />
         <SettingsOverallTheme />
-        <SettingsEditorTheme />
         <SettingsKeybindings />
         <SettingsFontSize />
         <SettingsFontFamily />

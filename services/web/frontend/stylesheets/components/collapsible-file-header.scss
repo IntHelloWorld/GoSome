@@ -1,7 +1,7 @@
 :root {
   --collapsible-file-header-bg-color: var(--bg-light-tertiary);
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main {
       --collapsible-file-header-bg-color: var(--bg-dark-tertiary);
     }

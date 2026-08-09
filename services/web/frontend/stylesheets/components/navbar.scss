@@ -311,7 +311,7 @@
   @include navbar-light;
 }
 
-@include theme('default') {
+@include theme('dark') {
   #project-list-root {
     .website-redesign-navbar,
     .website-redesign .navbar-default {

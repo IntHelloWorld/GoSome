@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
-import getMeta from '@/utils/meta'
+import type { ActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
+import lightTheme from '../../source-editor/themes/cm6/light.json'
+import darkTheme from '../../source-editor/themes/cm6/dark.json'
 
 type ThemeStyleRule = Record<string, string | number>
 
@@ -16,15 +18,6 @@ export type ComposerTheme = {
   borderColor: string
 }
 
-const defaultComposerTheme: ComposerTheme = {
-  backgroundColor: '#FFFFFF',
-  color: '#000000',
-  secondaryColor: '#000000',
-  surfaceBackgroundColor: '#FFFFFF',
-  hoverBackgroundColor: '#FFFFFF',
-  borderColor: '#FFFFFF',
-}
-
 function getThemeValue(
   rule: ThemeStyleRule | undefined,
   ...keys: string[]
@@ -39,63 +32,72 @@ function getThemeValue(
   return undefined
 }
 
-export function resolveComposerEditorTheme(editorTheme: string) {
-  const themes = getMeta('ol-editorThemes') || []
-  const legacyThemes = getMeta('ol-legacyEditorThemes') || []
-  const themeExists =
-    themes.some(theme => theme.name === editorTheme) ||
-    legacyThemes.some(theme => theme.name === editorTheme)
-
-  return themeExists && editorTheme ? editorTheme : 'textmate'
+function getRequiredThemeValue(
+  rule: ThemeStyleRule | undefined,
+  selector: string,
+  ...keys: string[]
+): string {
+  const value = getThemeValue(rule, ...keys)
+  if (!value) {
+    throw new Error(
+      `Editor theme selector ${selector} must define one of: ${keys.join(', ')}`
+    )
+  }
+  return value
 }
 
-export async function loadComposerTheme(
-  editorTheme: string
-): Promise<ComposerTheme> {
-  const resolvedTheme = resolveComposerEditorTheme(editorTheme)
+export function getComposerTheme(
+  activeTheme: ActiveOverallTheme
+): ComposerTheme {
+  const themeModule: CmThemeJson =
+    activeTheme === 'dark' ? darkTheme : lightTheme
+  const rootRule = themeModule.theme?.['&']
+  const guttersRule = themeModule.theme?.['.cm-gutters']
+  const activeLineRule = themeModule.theme?.['.cm-activeLine']
+  const activeLineGutterRule = themeModule.theme?.['.cm-activeLineGutter']
 
-  try {
-    const themeModule = (await import(
-      /* webpackChunkName: "cm6-theme" */ `../../source-editor/themes/cm6/${resolvedTheme}.json`
-    )) as CmThemeJson
-    const rootRule = themeModule.theme?.['&']
-    const guttersRule = themeModule.theme?.['.cm-gutters']
-    const activeLineRule = themeModule.theme?.['.cm-activeLine']
-    const activeLineGutterRule = themeModule.theme?.['.cm-activeLineGutter']
+  const backgroundColor = getRequiredThemeValue(
+    rootRule,
+    '&',
+    'backgroundColor',
+    'background'
+  )
+  const color = getRequiredThemeValue(rootRule, '&', 'color')
+  const secondaryColor = getRequiredThemeValue(
+    guttersRule,
+    '.cm-gutters',
+    'color'
+  )
+  const surfaceBackgroundColor = getRequiredThemeValue(
+    guttersRule,
+    '.cm-gutters',
+    'background',
+    'backgroundColor'
+  )
+  const hoverBackgroundColor = getRequiredThemeValue(
+    activeLineRule,
+    '.cm-activeLine',
+    'background',
+    'backgroundColor'
+  )
+  const borderColor = getRequiredThemeValue(
+    activeLineGutterRule,
+    '.cm-activeLineGutter',
+    'backgroundColor',
+    'background'
+  )
 
-    const backgroundColor =
-      getThemeValue(rootRule, 'backgroundColor', 'background') ??
-      defaultComposerTheme.backgroundColor
-    const color =
-      getThemeValue(rootRule, 'color') ?? defaultComposerTheme.color
-    const secondaryColor =
-      getThemeValue(guttersRule, 'color') ?? color
-    const surfaceBackgroundColor =
-      getThemeValue(guttersRule, 'background', 'backgroundColor') ??
-      backgroundColor
-    const hoverBackgroundColor =
-      getThemeValue(activeLineRule, 'background', 'backgroundColor') ??
-      surfaceBackgroundColor
-    const borderColor =
-      getThemeValue(activeLineGutterRule, 'backgroundColor', 'background') ??
-      hoverBackgroundColor
-
-    return {
-      backgroundColor,
-      color,
-      secondaryColor,
-      surfaceBackgroundColor,
-      hoverBackgroundColor,
-      borderColor,
-    }
-  } catch {
-    return defaultComposerTheme
+  return {
+    backgroundColor,
+    color,
+    secondaryColor,
+    surfaceBackgroundColor,
+    hoverBackgroundColor,
+    borderColor,
   }
 }
 
-export function composerThemeToCssVars(
-  theme: ComposerTheme
-): CSSProperties {
+export function composerThemeToCssVars(theme: ComposerTheme): CSSProperties {
   return {
     '--composer-editor-bg-color': theme.backgroundColor,
     '--composer-editor-color': theme.color,

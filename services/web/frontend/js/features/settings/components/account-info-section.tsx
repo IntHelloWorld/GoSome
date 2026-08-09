@@ -7,12 +7,12 @@ import {
 import getMeta from '../../../utils/meta'
 import useAsync from '../../../shared/hooks/use-async'
 import { useUserContext } from '../../../shared/context/user-context'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLNotification from '@/shared/components/ol/ol-notification'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
-import OLFormText from '@/shared/components/ol/ol-form-text'
+import Button from '@/shared/components/shadcn/button'
+import Notification from '@/shared/components/shadcn/notification'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import FormControl from '@/shared/components/shadcn/form-control'
+import FormText from '@/shared/components/shadcn/form-text'
 
 function AccountInfoSection() {
   const { t } = useTranslation()
@@ -104,24 +104,24 @@ function AccountInfoSection() {
           required={false}
         />
         {isSuccess ? (
-          <OLFormGroup>
-            <OLNotification
+          <FormGroup>
+            <Notification
               type="success"
               content={t('thanks_settings_updated')}
             />
-          </OLFormGroup>
+          </FormGroup>
         ) : null}
         {isError ? (
-          <OLFormGroup>
-            <OLNotification
+          <FormGroup>
+            <Notification
               type="error"
               content={getUserFacingMessage(error) ?? ''}
             />
-          </OLFormGroup>
+          </FormGroup>
         ) : null}
         {canUpdateEmail || canUpdateNames ? (
-          <OLFormGroup>
-            <OLButton
+          <FormGroup>
+            <Button
               type="submit"
               variant="primary"
               form="account-info-form"
@@ -131,8 +131,8 @@ function AccountInfoSection() {
               aria-labelledby={isLoading ? undefined : 'update-account-info'}
             >
               {t('update')}
-            </OLButton>
-          </OLFormGroup>
+            </Button>
+          </FormGroup>
         ) : null}
       </form>
     </>
@@ -141,10 +141,10 @@ function AccountInfoSection() {
 
 type ReadOrWriteFormGroupProps = {
   id: string
-  type: string
+  type: React.HTMLInputTypeAttribute
   label: string
   value?: string
-  handleChange: (event: any) => void
+  handleChange: (event: React.ChangeEvent<HTMLInputElement>) => void
   canEdit: boolean
   maxLength?: number
   required: boolean
@@ -164,6 +164,7 @@ function ReadOrWriteFormGroup({
 
   const handleInvalid = (event: React.InvalidEvent<HTMLInputElement>) => {
     event.preventDefault()
+    setValidationMessage(event.currentTarget.validationMessage)
   }
 
   const handleChangeAndValidity = (
@@ -175,29 +176,32 @@ function ReadOrWriteFormGroup({
 
   if (!canEdit) {
     return (
-      <OLFormGroup controlId={id}>
-        <OLFormLabel>{label}</OLFormLabel>
-        <OLFormControl type="text" readOnly value={value} />
-      </OLFormGroup>
+      <FormGroup controlId={id}>
+        <FormLabel>{label}</FormLabel>
+        <FormControl type="text" readOnly value={value} />
+      </FormGroup>
     )
   }
 
   return (
-    <OLFormGroup controlId={id}>
-      <OLFormLabel>{label}</OLFormLabel>
-      <OLFormControl
+    <FormGroup controlId={id}>
+      <FormLabel>{label}</FormLabel>
+      <FormControl
         type={type}
         required={required}
         value={value}
         maxLength={maxLength}
         data-ol-dirty={!!validationMessage}
+        aria-describedby={validationMessage ? `${id}-error` : undefined}
         onChange={handleChangeAndValidity}
         onInvalid={handleInvalid}
       />
       {validationMessage && (
-        <OLFormText type="error">{validationMessage}</OLFormText>
+        <FormText id={`${id}-error`} type="error">
+          {validationMessage}
+        </FormText>
       )}
-    </OLFormGroup>
+    </FormGroup>
   )
 }
 

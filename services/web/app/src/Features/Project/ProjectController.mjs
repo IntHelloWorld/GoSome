@@ -943,8 +943,6 @@ const _ProjectController = {
           Settings.adminOnlyLogin || project.name.startsWith('Debug: '),
         languages: Settings.languages,
         learnedWords,
-        editorThemes: THEME_LIST,
-        legacyEditorThemes: LEGACY_THEME_LIST,
         maxDocLength: Settings.max_doc_length,
         maxReconnectGracefullyIntervalMs:
           Settings.maxReconnectGracefullyIntervalMs,
@@ -1296,7 +1294,6 @@ const defaultSettingsForAnonymousUser = userId => ({
   id: userId,
   ace: {
     mode: 'none',
-    theme: 'textmate',
     fontSize: '12',
     autoComplete: true,
     spellCheckLanguage: '',
@@ -1328,52 +1325,6 @@ const defaultUserValues = () => ({
   isTokenMember: false,
   isInvitedMember: false,
 })
-
-const THEME_LIST = [
-  { name: 'cobalt', dark: true },
-  { name: 'dracula', dark: true },
-  { name: 'eclipse', dark: false },
-  { name: 'monokai', dark: true },
-  { name: 'overleaf', dark: false },
-  { name: 'overleaf_dark', dark: true },
-  { name: 'textmate', dark: false },
-]
-
-const LEGACY_THEME_LIST = [
-  { name: 'ambiance', dark: true },
-  { name: 'chaos', dark: true },
-  { name: 'chrome', dark: false },
-  { name: 'clouds', dark: false },
-  { name: 'clouds_midnight', dark: true },
-  { name: 'crimson_editor', dark: false },
-  { name: 'dawn', dark: false },
-  { name: 'dreamweaver', dark: false },
-  { name: 'github', dark: false },
-  { name: 'gob', dark: true },
-  { name: 'gruvbox', dark: true },
-  { name: 'idle_fingers', dark: true },
-  { name: 'iplastic', dark: false },
-  { name: 'katzenmilch', dark: false },
-  { name: 'kr_theme', dark: true },
-  { name: 'kuroir', dark: false },
-  { name: 'merbivore', dark: true },
-  { name: 'merbivore_soft', dark: true },
-  { name: 'mono_industrial', dark: true },
-  { name: 'nord_dark', dark: true },
-  { name: 'pastel_on_dark', dark: true },
-  { name: 'solarized_dark', dark: true },
-  { name: 'solarized_light', dark: false },
-  { name: 'sqlserver', dark: false },
-  { name: 'terminal', dark: true },
-  { name: 'tomorrow', dark: false },
-  { name: 'tomorrow_night', dark: true },
-  { name: 'tomorrow_night_blue', dark: true },
-  { name: 'tomorrow_night_bright', dark: true },
-  { name: 'tomorrow_night_eighties', dark: true },
-  { name: 'twilight', dark: true },
-  { name: 'vibrant_ink', dark: true },
-  { name: 'xcode', dark: false },
-]
 
 const ProjectController = {
   archiveProject: expressify(_ProjectController.archiveProject),

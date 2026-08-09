@@ -36,7 +36,7 @@
   @include light-dropdown-menu;
 }
 
-@include theme('default') {
+@include theme('dark') {
   .ide-redesign-main,
   .project-ds-nav-page {
     @include dark-dropdown-menu;

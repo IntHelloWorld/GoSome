@@ -25,12 +25,12 @@ describe('<EditorLeftMenu />', function () {
     const overallThemes: OverallThemeMeta[] = [
       {
         name: 'Overall Theme 1',
-        val: '',
+        val: 'dark',
         path: 'https://overleaf.com/overalltheme-1.css',
       },
       {
         name: 'Overall Theme 2',
-        val: 'light-',
+        val: 'light',
         path: 'https://overleaf.com/overalltheme-2.css',
       },
     ]
@@ -570,61 +570,6 @@ describe('<EditorLeftMenu />', function () {
         })
       })
 
-      it('shows editor theme menu correctly', function () {
-        const editorThemes = [
-          { name: 'editortheme-1', dark: false },
-          { name: 'editortheme-2', dark: false },
-          { name: 'editortheme-3', dark: false },
-        ]
-
-        const legacyEditorThemes = [
-          { name: 'legacytheme-1', dark: false },
-          { name: 'legacytheme-2', dark: false },
-          { name: 'legacytheme-3', dark: false },
-        ]
-
-        window.metaAttributesCache.set('ol-editorThemes', editorThemes)
-        window.metaAttributesCache.set(
-          'ol-legacyEditorThemes',
-          legacyEditorThemes
-        )
-
-        const scope = mockScope()
-
-        cy.mount(
-          <EditorProviders
-            scope={scope}
-            layoutContext={{ leftMenuShown: true }}
-          >
-            <EditorLeftMenu />
-          </EditorProviders>
-        )
-
-        cy.get<HTMLOptionElement>('#settings-menu-editorTheme option').then(
-          options => {
-            const values = [...options].map(o => o.value)
-            expect(values).to.deep.eq([
-              'editortheme-1',
-              'editortheme-2',
-              'editortheme-3',
-              'legacytheme-1',
-              'legacytheme-2',
-              'legacytheme-3',
-            ])
-
-            const texts = [...options].map(o => o.text)
-            expect(texts).to.deep.eq([
-              'editortheme-1',
-              'editortheme-2',
-              'editortheme-3',
-              'legacytheme-1 (Legacy)',
-              'legacytheme-2 (Legacy)',
-              'legacytheme-3 (Legacy)',
-            ])
-          }
-        )
-      })
-
       it('shows overall theme menu correctly', function () {
         const scope = mockScope()
 
@@ -640,7 +585,7 @@ describe('<EditorLeftMenu />', function () {
         cy.get<HTMLOptionElement>('#settings-menu-overallTheme option').then(
           options => {
             const values = [...options].map(o => o.value)
-            expect(values).to.deep.eq(['', 'light-'])
+            expect(values).to.deep.eq(['dark', 'light'])
 
             const texts = [...options].map(o => o.text)
             expect(texts).to.deep.eq(['Overall Theme 1', 'Overall Theme 2'])

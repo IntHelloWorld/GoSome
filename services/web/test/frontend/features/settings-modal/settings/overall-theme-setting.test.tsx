@@ -16,12 +16,12 @@ describe('<OverallThemeSetting />', function () {
   const overallThemes: OverallThemeMeta[] = [
     {
       name: 'Overall Theme 1',
-      val: '',
+      val: 'dark',
       path: 'https://overleaf.com/overalltheme-1.css',
     },
     {
       name: 'Overall Theme 2',
-      val: 'light-',
+      val: 'light',
       path: 'https://overleaf.com/overalltheme-2.css',
     },
   ]

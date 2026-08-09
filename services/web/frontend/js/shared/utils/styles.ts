@@ -1,4 +1,4 @@
-export type OverallTheme = '' | 'light-' | 'system'
+export type ThemePreference = 'light' | 'dark' | 'system'
 
 export const fontFamilies = {
   monaco: ['Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'monospace'],

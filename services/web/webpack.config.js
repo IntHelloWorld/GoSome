@@ -20,7 +20,10 @@ const entryPoints = {
   devToolbar: './frontend/js/dev-toolbar.ts',
   'ide-detached': './frontend/js/ide-detached.ts',
   marketing: './frontend/js/marketing.ts',
-  'main-style': './frontend/stylesheets/main-style.scss',
+  'main-style': [
+    './frontend/stylesheets/main-style.scss',
+    './frontend/stylesheets/shadcn.css',
+  ],
   tracking: './frontend/js/infrastructure/tracking.ts',
   'linkedin-insight': './frontend/js/infrastructure/linkedin-insight.ts',
 }
@@ -271,7 +274,18 @@ module.exports = {
           },
           {
             // Standard CSS processing (extracted into separate file)
-            use: [MiniCssExtractPlugin.loader, 'css-loader'],
+            use: [
+              MiniCssExtractPlugin.loader,
+              'css-loader',
+              {
+                loader: 'postcss-loader',
+                options: {
+                  postcssOptions: {
+                    config: path.resolve(__dirname, 'postcss.config.js'),
+                  },
+                },
+              },
+            ],
           },
         ],
       },

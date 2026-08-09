@@ -1,5 +1,5 @@
 import { Brand } from './helpers/brand'
-import { OverallTheme } from '@/shared/utils/styles'
+import { ThemePreference } from '@/shared/utils/styles'
 
 export type ImageName = {
   imageDesc: string
@@ -22,7 +22,7 @@ export type ProjectCompiler = 'pdflatex' | 'latex' | 'xelatex' | 'lualatex'
 export type OverallThemeMeta = {
   name: string
   path: string
-  val: OverallTheme
+  val: ThemePreference
 }
 
 export type SpellCheckLanguage = {

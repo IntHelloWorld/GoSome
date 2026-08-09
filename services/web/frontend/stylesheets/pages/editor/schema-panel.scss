@@ -24,7 +24,7 @@ $highlight-color: #098842;
   --schema-panel-height: 0;
   --schema-panel-color-scheme: light;
 
-  @include theme('default') {
+  @include theme('dark') {
     .ide-redesign-main {
       --schema-panel-bg-color: var(--bg-dark-secondary);
       --schema-panel-color: var(--content-primary-dark);

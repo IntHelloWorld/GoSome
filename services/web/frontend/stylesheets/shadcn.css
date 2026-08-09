@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  [data-theme='light'] {
+    --ui-background: var(--bg-light-primary);
+    --ui-foreground: var(--content-primary);
+    --ui-card: var(--bg-light-primary);
+    --ui-card-foreground: var(--content-primary);
+    --ui-primary: var(--bg-accent-01);
+    --ui-primary-foreground: var(--white);
+    --ui-primary-hover: var(--bg-accent-02);
+    --ui-secondary: var(--bg-light-primary);
+    --ui-secondary-foreground: var(--content-primary);
+    --ui-secondary-hover: var(--bg-light-tertiary);
+    --ui-muted: var(--bg-light-secondary);
+    --ui-muted-foreground: var(--content-secondary);
+    --ui-accent: var(--bg-info-03);
+    --ui-accent-foreground: var(--content-info);
+    --ui-destructive: var(--bg-danger-01);
+    --ui-destructive-foreground: var(--white);
+    --ui-destructive-hover: var(--bg-danger-02);
+    --ui-destructive-muted: var(--bg-danger-03);
+    --ui-success: var(--content-positive);
+    --ui-success-foreground: var(--content-primary);
+    --ui-success-muted: var(--bg-accent-03);
+    --ui-border: var(--border-divider);
+    --ui-input: var(--border-primary);
+    --ui-ring: var(--border-active);
+    --ui-radius: var(--border-radius-base);
+  }
+
+  [data-theme='dark'] {
+    --ui-background: var(--bg-dark-primary);
+    --ui-foreground: var(--content-primary-dark);
+    --ui-card: var(--bg-dark-secondary);
+    --ui-card-foreground: var(--content-primary-dark);
+    --ui-secondary: var(--bg-dark-secondary);
+    --ui-secondary-foreground: var(--content-primary-dark);
+    --ui-secondary-hover: var(--bg-dark-tertiary);
+    --ui-muted: var(--bg-dark-secondary);
+    --ui-muted-foreground: var(--content-secondary-dark);
+    --ui-accent: var(--bg-dark-tertiary);
+    --ui-accent-foreground: var(--content-info-dark);
+    --ui-destructive: var(--content-danger-dark);
+    --ui-destructive-muted: var(--bg-dark-secondary);
+    --ui-success: var(--content-positive-dark);
+    --ui-success-foreground: var(--content-primary-dark);
+    --ui-success-muted: var(--bg-dark-secondary);
+    --ui-border: var(--border-divider-dark);
+    --ui-input: var(--border-primary-dark);
+    --ui-ring: var(--border-active-dark);
+  }
+}

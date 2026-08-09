@@ -1,10 +1,11 @@
 import { EditorProviders } from '../../helpers/editor-providers'
 import { SplitTestProvider } from '@/shared/context/split-test-context'
 import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
+import type { ThemePreference } from '@/shared/utils/styles'
 
 const MOCK_IEEE_BRAND_ID = 123
 
-const TestComponent = ({ overallTheme }: { overallTheme: string }) => {
+const TestComponent = ({ overallTheme }: { overallTheme: ThemePreference }) => {
   return (
     <SplitTestProvider>
       <EditorProviders
@@ -32,13 +33,13 @@ describe('useActiveOverallTheme', function () {
     })
   })
 
-  it('Is dark in default mode', function () {
-    cy.mount(<TestComponent overallTheme="" />)
+  it('Is dark in dark mode', function () {
+    cy.mount(<TestComponent overallTheme="dark" />)
     cy.findByTestId('overall-theme').should('have.text', 'dark')
   })
 
   it('Is light when in light mode', function () {
-    cy.mount(<TestComponent overallTheme="light-" />)
+    cy.mount(<TestComponent overallTheme="light" />)
     cy.findByTestId('overall-theme').should('have.text', 'light')
   })
 

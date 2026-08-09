@@ -6,7 +6,6 @@ export default function useThemedPage(featureFlag?: string) {
 
   useEffect(() => {
     // Sets the body's data-theme attribute for theming
-    document.body.dataset.theme =
-      activeOverallTheme === 'dark' ? 'default' : 'light'
+    document.body.dataset.theme = activeOverallTheme
   }, [activeOverallTheme])
 }

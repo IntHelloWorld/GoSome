@@ -1,5 +1,5 @@
 import { useUserSettingsContext } from '@/shared/context/user-settings-context'
-import { OverallTheme } from '@/shared/utils/styles'
+import { ThemePreference } from '@/shared/utils/styles'
 import { isIEEEBranded } from '@/utils/is-ieee-branded'
 import { useEffect, useMemo, useState } from 'react'
 import { useSplitTestContext } from '../context/split-test-context'
@@ -7,19 +7,16 @@ import { useSplitTestContext } from '../context/split-test-context'
 export type ActiveOverallTheme = 'dark' | 'light'
 
 function getTheme(
-  overallTheme: OverallTheme,
+  overallTheme: ThemePreference,
   prefersDark: boolean
 ): ActiveOverallTheme {
   if (isIEEEBranded()) {
     return 'dark'
   }
-  if (overallTheme === 'light-') {
-    return 'light'
-  }
   if (overallTheme === 'system') {
     return prefersDark ? 'dark' : 'light'
   }
-  return 'dark'
+  return overallTheme
 }
 
 export const useActiveOverallTheme = (

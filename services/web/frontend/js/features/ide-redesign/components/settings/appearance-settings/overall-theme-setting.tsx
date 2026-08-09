@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { OverallThemeMeta } from '../../../../../../../types/project-settings'
 import { isIEEEBranded } from '@/utils/is-ieee-branded'
 import { useLayoutContext } from '@/shared/context/layout-context'
-import { OverallTheme } from '@/shared/utils/styles'
+import { ThemePreference } from '@/shared/utils/styles'
 
 export default function OverallThemeSetting() {
   const { t } = useTranslation()
@@ -18,7 +18,7 @@ export default function OverallThemeSetting() {
   const { loadingStyleSheet } = useLayoutContext()
   const { overallTheme, setOverallTheme } = useProjectSettingsContext()
 
-  const options: Array<Option<OverallTheme>> = useMemo(
+  const options: Array<Option<ThemePreference>> = useMemo(
     () =>
       overallThemes?.map(({ name, val }) => ({
         value: val,

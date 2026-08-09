@@ -1,11 +1,4 @@
-import {
-  memo,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import classnames from 'classnames'
 import { StateEffect } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -24,7 +17,7 @@ import { useComposerOverviewSync } from '@/features/schema-panel/context/compose
 import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
-import { useActiveEditorTheme } from '@/shared/hooks/use-active-editor-theme'
+import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
 import { useRuntimeComposerDocument } from '../hooks/use-runtime-composer-document'
 import { useComposerCommandsContext } from '../context/composer-commands-context'
 import {
@@ -44,7 +37,10 @@ import {
   composerHistoryOriginAnnotation,
 } from '../utils/composer-editor-annotations'
 import type { ComposerHistoryOrigin } from '../types/history-origin'
-import { composerThemeToCssVars, loadComposerTheme } from '../utils/composer-theme'
+import {
+  composerThemeToCssVars,
+  getComposerTheme,
+} from '../utils/composer-theme'
 import { ComposerBlockStats, ComposerBlockTree } from './composer-block-tree'
 import type { ComposerInsertBlockType } from './composer-block-node'
 import { ComposerCreateFileModal } from './composer-create-file-modal'
@@ -97,7 +93,7 @@ function ComposerEditor() {
   const { t } = useTranslation()
   const view = useCodeMirrorViewContext()
   const { features } = useProjectContext()
-  const activeEditorTheme = useActiveEditorTheme()
+  const activeOverallTheme = useActiveOverallTheme()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { showGenericConfirmModal } = useModalsContext()
   const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
@@ -118,7 +114,10 @@ function ComposerEditor() {
     showMoveBlockedError,
     dispatchComposerCommand,
   } = useComposerCommandsContext()
-  const [themeStyles, setThemeStyles] = useState<CSSProperties>({})
+  const themeStyles = useMemo(
+    () => composerThemeToCssVars(getComposerTheme(activeOverallTheme)),
+    [activeOverallTheme]
+  )
   const [isCommandErrorVisible, setIsCommandErrorVisible] = useState(false)
   const [draftBlock, setDraftBlock] = useState<DraftComposerBlock | null>(null)
   const [includeInsertTarget, setIncludeInsertTarget] =
@@ -199,24 +198,6 @@ function ComposerEditor() {
       setComposerSyncAvailable(false)
     }
   }, [setComposerSyncAvailable])
-
-  useEffect(() => {
-    let disposed = false
-
-    const loadThemeStyles = async () => {
-      const theme = await loadComposerTheme(activeEditorTheme)
-
-      if (!disposed) {
-        setThemeStyles(composerThemeToCssVars(theme) as CSSProperties)
-      }
-    }
-
-    void loadThemeStyles()
-
-    return () => {
-      disposed = true
-    }
-  }, [activeEditorTheme])
 
   useEffect(() => {
     if (!view) {
@@ -391,9 +372,7 @@ function ComposerEditor() {
 
     const insertsInsideFile =
       isComposerFileBlock(targetBlock) && targetBlock.sourceLinks.length === 0
-    const parentId = insertsInsideFile
-      ? targetBlock.id
-      : targetBlock.parentId
+    const parentId = insertsInsideFile ? targetBlock.id : targetBlock.parentId
 
     if (!composerDocument || !parentId) {
       return
@@ -415,16 +394,17 @@ function ComposerEditor() {
       insertPosition: position,
       parentId,
       childIds: [],
-      order:
-        insertsInsideFile
-          ? position === 'before'
-            ? -0.5
-            : targetBlock.childIds.length + 0.5
-          : position === 'before'
-            ? targetBlock.order - 0.5
-            : targetBlock.order + 0.5,
+      order: insertsInsideFile
+        ? position === 'before'
+          ? -0.5
+          : targetBlock.childIds.length + 0.5
+        : position === 'before'
+          ? targetBlock.order - 0.5
+          : targetBlock.order + 0.5,
       docId: targetBlock.docId,
-      sectionLevel: isParagraph ? targetBlock.sectionLevel : getSectionLevel(blockType),
+      sectionLevel: isParagraph
+        ? targetBlock.sectionLevel
+        : getSectionLevel(blockType),
       title: '',
       summary: {
         text: '',
@@ -458,9 +438,7 @@ function ComposerEditor() {
 
     const sourceId = createComposerBlockIdPlaceholder()
     const caption =
-      blockType === COMPOSER_BLOCK_TYPE.FIGURE
-        ? 'Enter Caption'
-        : 'Caption'
+      blockType === COMPOSER_BLOCK_TYPE.FIGURE ? 'Enter Caption' : 'Caption'
 
     await dispatchComposerCommand({
       type: 'insert-block',
@@ -561,13 +539,13 @@ function ComposerEditor() {
           ? t('composer_delete_include_command')
           : isComposerFileBlock(block)
             ? t('composer_delete_file')
-          : t('composer_delete_block'),
+            : t('composer_delete_block'),
       message:
         isComposerFileBlock(block) && block.identity.kind === 'include'
           ? t('composer_confirm_delete_include_command')
           : isComposerFileBlock(block)
             ? t('composer_confirm_delete_file')
-          : t('composer_confirm_delete_block'),
+            : t('composer_confirm_delete_block'),
       confirmLabel: t('delete'),
       primaryVariant: 'danger',
       onConfirm: () => {
@@ -682,9 +660,7 @@ function ComposerEditor() {
         />
       )}
       <div className="composer-editor__content d-flex h-100">
-        {schemaPanelEnabled && showSchemaPanel && (
-          <SchemaPanel view={view} />
-        )}
+        {schemaPanelEnabled && showSchemaPanel && <SchemaPanel view={view} />}
 
         <div className="flex-grow-1 d-flex flex-column overflow-hidden">
           {loading ? (

@@ -6,7 +6,8 @@ import classNames from 'classnames'
 import { FontFamily, LineHeight, userStyles } from '@/shared/utils/styles'
 import { ActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
 import { ThemeCache } from '../utils/theme-cache'
-import getMeta from '@/utils/meta'
+import lightTheme from '../themes/cm6/light.json'
+import darkTheme from '../themes/cm6/dark.json'
 
 const optionsThemeConf = new Compartment()
 const selectedThemeConf = new Compartment()
@@ -27,7 +28,7 @@ export const theme = (options: Options) => [
    */
   syntaxHighlighting(classHighlighter),
   optionsThemeConf.of(createThemeFromOptions(options)),
-  selectedThemeConf.of([]),
+  selectedThemeConf.of(editorThemes[options.activeOverallTheme]),
 ]
 
 export const setOptionsTheme = (options: Options): TransactionSpec => {
@@ -37,13 +38,11 @@ export const setOptionsTheme = (options: Options): TransactionSpec => {
   }
 }
 
-export const setEditorTheme = async (
-  editorTheme: string
-): Promise<TransactionSpec> => {
-  const theme = await loadSelectedTheme(editorTheme)
-
+export const setEditorTheme = (
+  activeTheme: ActiveOverallTheme
+): TransactionSpec => {
   return {
-    effects: selectedThemeConf.reconfigure(theme),
+    effects: selectedThemeConf.reconfigure(editorThemes[activeTheme]),
   }
 }
 
@@ -276,37 +275,27 @@ const staticTheme = EditorView.theme({
   },
 })
 
-const themeCache = new Map<string, any>()
+type EditorThemeData = {
+  theme: Record<string, Record<string, string | number>>
+  highlightStyle: Record<string, Record<string, string | number>>
+  dark: boolean
+}
 
-const loadSelectedTheme = async (editorTheme: string) => {
-  if (!editorTheme) {
-    editorTheme = 'textmate' // use the default theme if unset
-  }
+const createEditorTheme = ({
+  theme,
+  highlightStyle,
+  dark,
+}: EditorThemeData) => [
+  // eslint-disable-next-line @overleaf/no-generated-editor-themes
+  EditorView.theme(theme, { dark }),
+  // eslint-disable-next-line @overleaf/no-generated-editor-themes
+  EditorView.theme(highlightStyle, { dark }),
+]
 
-  if (!themeCache.has(editorTheme)) {
-    const themes = getMeta('ol-editorThemes') || []
-    const legacyThemes = getMeta('ol-legacyEditorThemes') || []
-    const themeExists =
-      themes.some(theme => theme.name === editorTheme) ||
-      legacyThemes.some(theme => theme.name === editorTheme)
-    if (!themeExists) {
-      editorTheme = 'textmate' // fallback to default if the theme is not found
-    }
-
-    const { theme, highlightStyle, dark } = await import(
-      /* webpackChunkName: "cm6-theme" */ `../themes/cm6/${editorTheme}.json`
-    )
-
-    // We store these in a cache, so we'll reuse after the first load
-    const extension = [
-      // eslint-disable-next-line @overleaf/no-generated-editor-themes
-      EditorView.theme(theme, { dark }),
-      // eslint-disable-next-line @overleaf/no-generated-editor-themes
-      EditorView.theme(highlightStyle, { dark }),
-    ]
-
-    themeCache.set(editorTheme, extension)
-  }
-
-  return themeCache.get(editorTheme)
+const editorThemes: Record<
+  ActiveOverallTheme,
+  ReturnType<typeof createEditorTheme>
+> = {
+  light: createEditorTheme(lightTheme),
+  dark: createEditorTheme(darkTheme),
 }
