@@ -1,5 +1,5 @@
-.btn-group {
-  > .btn {
+.ol-button-group {
+  > :is(button, a, label) {
     &:first-of-type {
       padding-left: var(--spacing-05);
     }
@@ -10,7 +10,7 @@
   }
 }
 
-.btn-toolbar {
+.ol-button-toolbar {
   gap: var(--spacing-03);
   flex-wrap: nowrap;
 }

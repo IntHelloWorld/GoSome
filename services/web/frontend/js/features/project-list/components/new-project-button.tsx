@@ -1,4 +1,9 @@
-import { type JSXElementConstructor, useCallback, useState } from 'react'
+import {
+  forwardRef,
+  type JSXElementConstructor,
+  useCallback,
+  useState,
+} from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import getMeta from '../../../utils/meta'
@@ -19,6 +24,21 @@ import {
 } from '@/shared/components/dropdown/dropdown-menu'
 import { useSendProjectListMB } from '@/features/project-list/components/project-list-events'
 import type { PortalTemplate } from '../../../../../types/portal-template'
+import Button from '@/shared/components/shadcn/button'
+
+const NewProjectDropdownToggle = forwardRef<
+  HTMLButtonElement,
+  React.ComponentProps<'button'>
+>(({ children, className, ...props }, ref) => (
+  <Button
+    ref={ref}
+    className={classnames('new-project-button tw:w-full', className)}
+    {...props}
+  >
+    {children}
+  </Button>
+))
+NewProjectDropdownToggle.displayName = 'NewProjectDropdownToggle'
 
 type SendTrackingEvent = {
   dropdownMenu: string
@@ -165,9 +185,8 @@ function NewProjectButton({
         }}
       >
         <DropdownToggle
+          as={NewProjectDropdownToggle}
           id={id}
-          className="new-project-button"
-          variant="primary"
         >
           {buttonText || t('new_project')}
         </DropdownToggle>
@@ -272,7 +291,11 @@ function NewProjectButton({
           ) : null}
         </DropdownMenu>
       </Dropdown>
-      <NewProjectButtonModal modal={modal} onHide={() => setModal(null)} />
+      <NewProjectButtonModal
+        modal={modal}
+        onHide={() => setModal(null)}
+        returnFocusElementId={id}
+      />
     </>
   )
 }

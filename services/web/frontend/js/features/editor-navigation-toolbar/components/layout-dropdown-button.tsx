@@ -141,7 +141,7 @@ export const LayoutDropdownButtonUi = ({
   const { t } = useTranslation()
   return (
     <>
-      <div aria-live="assertive" className="visually-hidden" id="layout-status">
+      <div aria-live="assertive" className="tw:sr-only" id="layout-status">
         {processing ? t('layout_processing') : ''}
       </div>
       <Dropdown className="toolbar-item layout-dropdown" align="end">
@@ -154,7 +154,7 @@ export const LayoutDropdownButtonUi = ({
           {processing ? (
             <OLSpinner size="sm" />
           ) : (
-            <MaterialIcon type="dock_to_right" className="align-middle" />
+            <MaterialIcon type="dock_to_right" className="tw:align-middle" />
           )}
           <span className="toolbar-label">{t('layout')}</span>
         </DropdownToggle>
@@ -182,7 +182,7 @@ export const LayoutDropdownButtonUi = ({
             })}
             leadingIcon="code"
           >
-            <div className="d-flex flex-column">
+            <div className="tw:flex tw:flex-col">
               <Trans
                 i18nKey="editor_only_hide_pdf"
                 components={[
@@ -202,7 +202,7 @@ export const LayoutDropdownButtonUi = ({
             })}
             leadingIcon="picture_as_pdf"
           >
-            <div className="d-flex flex-column">
+            <div className="tw:flex tw:flex-col">
               <Trans
                 i18nKey="pdf_only_hide_editor"
                 components={[

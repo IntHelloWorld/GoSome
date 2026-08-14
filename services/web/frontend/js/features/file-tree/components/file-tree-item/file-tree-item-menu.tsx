@@ -24,9 +24,9 @@ function FileTreeItemMenu({ id, name }: { id: string; name: string }) {
   }
 
   return (
-    <div className="menu-button btn-group">
+    <div className="menu-button tw:inline-flex">
       <button
-        className="entity-menu-toggle btn btn-sm"
+        className="entity-menu-toggle tw:border-0 tw:bg-transparent"
         id={`menu-button-${id}`}
         onClick={handleClick}
         ref={menuButtonRef}

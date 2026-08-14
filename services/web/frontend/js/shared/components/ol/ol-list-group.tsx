@@ -1,9 +1,23 @@
-import { ListGroup, ListGroupProps } from 'react-bootstrap'
+import { ItemGroup } from '@/shared/components/ui/item'
+import { cn } from '@/lib/utils'
 
-function OLListGroup(props: ListGroupProps) {
-  const as = props.as ?? 'div'
+type OLListGroupProps = React.HTMLAttributes<HTMLElement> & {
+  as?: React.ElementType
+  horizontal?: boolean
+}
 
-  return <ListGroup {...props} as={as} />
+function OLListGroup({
+  as: _as,
+  className,
+  horizontal = false,
+  ...props
+}: OLListGroupProps) {
+  return (
+    <ItemGroup
+      className={cn(horizontal && 'tw:flex-row', className)}
+      {...props}
+    />
+  )
 }
 
 export default OLListGroup

@@ -51,7 +51,7 @@ function Actions({ userEmailData, primary }: ActionsProps) {
         deleteEmailAsync={deleteEmailAsync}
       />
       {(makePrimaryAsync.isError || deleteEmailAsync.isError) && (
-        <div className="text-danger small">
+        <div className="tw:text-sm tw:text-destructive">
           {t('generic_something_went_wrong')}
         </div>
       )}

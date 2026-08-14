@@ -36,20 +36,20 @@ function TagsList({ onTagClick }: TagsListProps) {
     <>
       <>
         {sortBy(tags, ['name']).map((tag, index) => (
-          <li role="none" className="position-relative" key={index}>
+          <li role="none" className="tw:relative" key={index}>
             <DropdownItem
               as="button"
               tabIndex={-1}
               onClick={e => handleClick(e as unknown as React.MouseEvent, tag)}
               leadingIcon={
                 <span style={{ color: getTagColor(tag) }}>
-                  <MaterialIcon type="label" className="align-text-top" />
+                  <MaterialIcon type="label" className="tw:align-text-top" />
                 </span>
               }
               trailingIcon={selectedTagId === tag._id ? 'check' : undefined}
               active={selectedTagId === tag._id}
             >
-              <span className="project-menu-item-tag-name text-truncate">
+              <span className="project-menu-item-tag-name tw:truncate">
                 {tag.name}&nbsp;({tag.project_ids?.length})
               </span>
             </DropdownItem>
@@ -63,7 +63,7 @@ function TagsList({ onTagClick }: TagsListProps) {
               }}
               aria-label={t('edit_tag')}
             >
-              <MaterialIcon type="edit" className="align-text-top" />
+              <MaterialIcon type="edit" className="tw:align-text-top" />
             </DropdownItem>
           </li>
         ))}

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useRailContext } from '../../contexts/rail-context'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import IconButton from '@/shared/components/shadcn/icon-button'
 import React, { useCallback } from 'react'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 
 export default function RailPanelHeader({
   title,
@@ -29,19 +29,19 @@ export default function RailPanelHeader({
 
       <div className="rail-panel-header-actions">
         {actions}
-        <OLTooltip
+        <Tooltip
           id="close-rail-panel"
           description={t('close')}
           overlayProps={{ placement: 'bottom' }}
         >
-          <OLIconButton
+          <IconButton
             onClick={handleClose}
             className="rail-panel-header-button-subdued"
             icon="close"
             accessibilityLabel={t('close')}
             size="sm"
           />
-        </OLTooltip>
+        </Tooltip>
       </div>
     </div>
   )

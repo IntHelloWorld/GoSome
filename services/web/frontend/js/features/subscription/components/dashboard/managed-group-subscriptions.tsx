@@ -108,11 +108,13 @@ export default function ManagedGroupSubscriptions() {
 
         return (
           <div key={`managed-group-${subscription._id}`}>
-            <h2 className="h3 fw-bold">{t('group_management')}</h2>
+            <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+              {t('group_management')}
+            </h2>
             <p>
               <ManagedGroupAdministrator subscription={subscription} />
             </p>
-            <ul className="list-group p-0">
+            <ul className="ol-list-group tw:p-0">
               <RowLink
                 href={`/manage/groups/${subscription._id}/members`}
                 heading={t('group_members')}

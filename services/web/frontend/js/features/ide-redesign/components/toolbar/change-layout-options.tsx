@@ -1,7 +1,7 @@
 import {
   DropdownItem,
   DropdownHeader,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 import {
   IdeLayout,
   IdeView,
@@ -10,7 +10,7 @@ import {
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { DetachRole } from '@/shared/context/detach-context'
-import OLSpinner from '@/shared/components/ol/ol-spinner'
+import Spinner from '@/shared/components/shadcn/spinner'
 import { isMac } from '@/shared/utils/os'
 import { Shortcut } from '@/shared/components/shortcut'
 import classNames from 'classnames'
@@ -67,7 +67,7 @@ const LayoutDropdownItem = ({
   disabled?: boolean
 }) => {
   if (processing) {
-    leadingIcon = <OLSpinner size="sm" />
+    leadingIcon = <Spinner size="sm" />
   } else if (active) {
     leadingIcon = 'check'
   }

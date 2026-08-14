@@ -1,6 +1,6 @@
 import useSetOverallTheme from '@/features/editor-left-menu/hooks/use-set-overall-theme'
 import MaterialIcon from '@/shared/components/material-icon'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import { useUserSettingsContext } from '@/shared/context/user-settings-context'
 import getMeta from '@/utils/meta'
 import { OverallThemeMeta } from '@ol-types/project-settings'
@@ -30,7 +30,7 @@ export default function ThemeToggle() {
       <legend>{t('theme')}</legend>
       <div className="theme-toggle-radios">
         {overallThemes.map(theme => (
-          <OLTooltip
+          <ShadcnTooltip
             key={theme.val}
             description={theme.name}
             id={`theme-switch-${theme.name}-tooltip`}
@@ -47,7 +47,7 @@ export default function ThemeToggle() {
                 <MaterialIcon type={getIcon(theme)} />
               </label>
             </div>
-          </OLTooltip>
+          </ShadcnTooltip>
         ))}
       </div>
     </fieldset>

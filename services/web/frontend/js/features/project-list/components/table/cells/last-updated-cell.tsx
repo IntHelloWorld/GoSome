@@ -1,18 +1,20 @@
 import { formatDate, fromNowDate } from '../../../../../utils/dates'
 import { Project } from '../../../../../../../types/project/dashboard/api'
 import { LastUpdatedBy } from '@/features/project-list/components/table/cells/last-updated-by'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import { useTranslation } from 'react-i18next'
 
 type LastUpdatedCellProps = {
   project: Project
 }
 
 export default function LastUpdatedCell({ project }: LastUpdatedCellProps) {
-  const lastUpdatedDate = fromNowDate(project.lastUpdated)
+  const { i18n } = useTranslation()
+  const lastUpdatedDate = fromNowDate(project.lastUpdated, i18n.language)
 
-  const tooltipText = formatDate(project.lastUpdated)
+  const tooltipText = formatDate(project.lastUpdated, undefined, i18n.language)
   return (
-    <OLTooltip
+    <ShadcnTooltip
       key={`tooltip-last-updated-${project.id}`}
       id={`tooltip-last-updated-${project.id}`}
       description={tooltipText}
@@ -28,6 +30,6 @@ export default function LastUpdatedCell({ project }: LastUpdatedCellProps) {
       ) : (
         <span>{lastUpdatedDate}</span>
       )}
-    </OLTooltip>
+    </ShadcnTooltip>
   )
 }

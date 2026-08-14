@@ -1,20 +1,46 @@
 import { forwardRef } from 'react'
-import { Popover, PopoverProps } from 'react-bootstrap'
+import {
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+} from '@/shared/components/ui/popover'
+import { useOLOverlay } from '@/shared/components/ol/ol-overlay'
 
-type OLPopoverProps = Omit<PopoverProps, 'title'> & {
+type OLPopoverProps = React.HTMLAttributes<HTMLDivElement> & {
   title?: React.ReactNode
 }
 
-const OLPopover = forwardRef<HTMLDivElement, OLPopoverProps>((props, ref) => {
-  const { title, children, ...bs5Props } = props
+const OLPopover = forwardRef<HTMLDivElement, OLPopoverProps>(
+  ({ children, title, ...props }, ref) => {
+    const { align, collisionPadding, container, rootClose, side, sideOffset } =
+      useOLOverlay()
 
-  return (
-    <Popover {...bs5Props} ref={ref}>
-      {title && <Popover.Header>{title}</Popover.Header>}
-      <Popover.Body>{children}</Popover.Body>
-    </Popover>
-  )
-})
+    return (
+      <PopoverContent
+        ref={ref}
+        align={align}
+        collisionPadding={collisionPadding}
+        container={container}
+        onEscapeKeyDown={event => {
+          if (!rootClose) event.preventDefault()
+        }}
+        onInteractOutside={event => {
+          if (!rootClose) event.preventDefault()
+        }}
+        side={side}
+        sideOffset={sideOffset}
+        {...props}
+      >
+        {title ? (
+          <PopoverHeader>
+            <PopoverTitle>{title}</PopoverTitle>
+          </PopoverHeader>
+        ) : null}
+        {children}
+      </PopoverContent>
+    )
+  }
+)
 OLPopover.displayName = 'OLPopover'
 
 export default OLPopover

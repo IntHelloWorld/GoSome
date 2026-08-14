@@ -26,7 +26,7 @@ function MessageInput({ resetUnreadMessages, sendMessage }: MessageInputProps) {
 
   return (
     <form className="new-message">
-      <label htmlFor="chat-input" className="visually-hidden">
+      <label htmlFor="chat-input" className="tw:sr-only">
         {`${t('your_message_to_collaborators')}…`}
       </label>
       <textarea

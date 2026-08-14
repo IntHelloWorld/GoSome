@@ -1,0 +1,83 @@
+/* Temporary class API for server-rendered Pug views. */
+.shadcn-card {
+  @apply tw:rounded-xl tw:bg-card tw:text-card-foreground tw:shadow-xs tw:ring-1 tw:ring-foreground/10;
+}
+
+.shadcn-card-content {
+  @apply tw:p-6;
+}
+
+.shadcn-form-group {
+  @apply tw:mb-4;
+}
+
+.shadcn-label {
+  @apply tw:flex tw:items-center tw:gap-2 tw:text-sm tw:leading-none tw:font-medium tw:text-foreground;
+}
+
+.shadcn-input {
+  @apply tw:h-9 tw:w-full tw:min-w-0 tw:rounded-md tw:border tw:border-input tw:bg-transparent tw:px-2.5 tw:py-1 tw:text-base tw:shadow-xs tw:outline-none tw:transition-[color,box-shadow] tw:placeholder:text-muted-foreground tw:focus-visible:border-ring tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:cursor-not-allowed tw:disabled:opacity-50 tw:md:text-sm tw:dark:bg-input/30;
+}
+
+.shadcn-button {
+  @apply tw:inline-flex tw:h-9 tw:shrink-0 tw:items-center tw:justify-center tw:gap-1.5 tw:rounded-md tw:border tw:border-transparent tw:px-2.5 tw:text-sm tw:font-medium tw:whitespace-nowrap tw:no-underline tw:transition-all tw:outline-none tw:select-none tw:focus-visible:border-ring tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:opacity-50;
+}
+
+.shadcn-button-primary {
+  @apply tw:bg-primary tw:text-primary-foreground tw:hover:bg-primary/80;
+}
+
+.shadcn-button-secondary {
+  @apply tw:border-border tw:bg-background tw:text-foreground tw:shadow-xs tw:hover:bg-muted;
+}
+
+.shadcn-button-destructive {
+  @apply tw:bg-destructive/10 tw:text-destructive tw:hover:bg-destructive/20;
+}
+
+.shadcn-button-ghost {
+  @apply tw:bg-transparent tw:text-foreground tw:hover:bg-muted;
+}
+
+.shadcn-alert-destructive,
+.shadcn-alert-success,
+.shadcn-alert-warning {
+  @apply tw:mb-4 tw:rounded-lg tw:border tw:bg-card tw:px-4 tw:py-3 tw:text-sm;
+}
+
+.shadcn-alert-destructive {
+  @apply tw:text-destructive;
+}
+
+.shadcn-alert-success {
+  @apply tw:text-success;
+}
+
+.shadcn-alert-warning {
+  @apply tw:text-warning;
+}
+
+.shadcn-badge {
+  @apply tw:inline-flex tw:h-5 tw:w-fit tw:items-center tw:justify-center tw:rounded-4xl tw:border tw:border-transparent tw:bg-primary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-primary-foreground;
+}
+
+.shadcn-table {
+  @apply tw:w-full tw:caption-bottom tw:text-sm;
+}
+
+.shadcn-table th,
+.shadcn-table td {
+  @apply tw:border-b tw:border-border tw:px-2 tw:py-2 tw:text-left;
+}
+
+.shadcn-table th {
+  @apply tw:h-10 tw:font-medium tw:text-foreground;
+}
+
+.shadcn-table tbody tr:nth-child(odd) {
+  @apply tw:bg-muted;
+}
+
+.shadcn-dropdown-menu {
+  isolation: isolate;
+}

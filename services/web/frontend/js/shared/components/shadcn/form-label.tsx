@@ -1,19 +1,18 @@
-import { Label } from '@/shared/components/ui/label'
-import { cn } from '@/lib/utils'
+import { FieldLabel } from '@/shared/components/ui/field'
 import { useFormControlId } from './form-context'
 
 function ShadcnFormLabel({
   className,
   htmlFor,
   ...props
-}: React.ComponentProps<typeof Label>) {
+}: React.ComponentProps<typeof FieldLabel>) {
   const controlId = useFormControlId()
 
   return (
-    <Label
+    <FieldLabel
       htmlFor={htmlFor ?? controlId}
       {...props}
-      className={cn('tw-mb-2 tw-block', className)}
+      className={className}
     />
   )
 }

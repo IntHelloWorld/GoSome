@@ -151,7 +151,7 @@ export default function FileTreeImportFromProject() {
 
       {canSwitchOutputFilesMode && (
         <div className="toggle-file-type-button">
-          or&nbsp;
+          {t('or')}&nbsp;
           <OLButton
             variant="link"
             type="button"
@@ -169,7 +169,7 @@ export default function FileTreeImportFromProject() {
       <FileTreeCreateNameInput
         label={t('file_name_in_this_project')}
         classes={{
-          formGroup: 'form-controls row-spaced-small',
+          formGroup: 'form-controls tw:mt-3',
         }}
         placeholder="example.tex"
         error={error}
@@ -209,7 +209,7 @@ function SelectProject({
 
   return (
     <OLFormGroup controlId="project-select">
-      <OLFormLabel className="me-1">{t('select_a_project')}</OLFormLabel>
+      <OLFormLabel className="tw:me-1">{t('select_a_project')}</OLFormLabel>
       {loading && <OLSpinner size="sm" />}
       <OLFormSelect
         disabled={!data}
@@ -259,11 +259,10 @@ function SelectProjectOutputFile({
   }
 
   return (
-    <OLFormGroup
-      className="row-spaced-small"
-      controlId="project-output-file-select"
-    >
-      <OLFormLabel className="me-1">{t('select_an_output_file')}</OLFormLabel>
+    <OLFormGroup className="tw:mt-3" controlId="project-output-file-select">
+      <OLFormLabel className="tw:me-1">
+        {t('select_an_output_file')}
+      </OLFormLabel>
       {loading && <OLSpinner size="sm" />}
       <OLFormSelect
         disabled={!data}
@@ -309,8 +308,8 @@ function SelectProjectEntity({
   }
 
   return (
-    <OLFormGroup className="row-spaced-small" controlId="project-entity-select">
-      <OLFormLabel className="me-1">{t('select_a_file')}</OLFormLabel>
+    <OLFormGroup className="tw:mt-3" controlId="project-entity-select">
+      <OLFormLabel className="tw:me-1">{t('select_a_file')}</OLFormLabel>
       {loading && <OLSpinner size="sm" />}
       <OLFormSelect
         disabled={!data}

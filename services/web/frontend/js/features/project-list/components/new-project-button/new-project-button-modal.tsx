@@ -17,9 +17,14 @@ export type NewProjectButtonModalVariant =
 type NewProjectButtonModalProps = {
   modal: Nullable<NewProjectButtonModalVariant>
   onHide: () => void
+  returnFocusElementId: string
 }
 
-function NewProjectButtonModal({ modal, onHide }: NewProjectButtonModalProps) {
+function NewProjectButtonModal({
+  modal,
+  onHide,
+  returnFocusElementId,
+}: NewProjectButtonModalProps) {
   const [importProjectFromGithubModalWrapper] = importOverleafModules(
     'importProjectFromGithubModalWrapper'
   )
@@ -38,13 +43,27 @@ function NewProjectButtonModal({ modal, onHide }: NewProjectButtonModalProps) {
 
   switch (modal) {
     case 'blank_project':
-      return <BlankProjectModal onHide={onHide} />
+      return (
+        <BlankProjectModal
+          onHide={onHide}
+          returnFocusElementId={returnFocusElementId}
+        />
+      )
     case 'example_project':
-      return <ExampleProjectModal onHide={onHide} />
+      return (
+        <ExampleProjectModal
+          onHide={onHide}
+          returnFocusElementId={returnFocusElementId}
+        />
+      )
     case 'upload_project':
       return (
         <Suspense fallback={<FullSizeLoadingSpinner delay={500} />}>
-          <UploadProjectModal onHide={onHide} openProject={openProject} />
+          <UploadProjectModal
+            onHide={onHide}
+            openProject={openProject}
+            returnFocusElementId={returnFocusElementId}
+          />
         </Suspense>
       )
     case 'import_from_github':

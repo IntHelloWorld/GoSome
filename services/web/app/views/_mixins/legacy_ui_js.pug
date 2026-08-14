@@ -1,0 +1,3 @@
+mixin legacy-ui-js
+	each file in entrypointScripts('legacy-ui')
+		script(type='text/javascript' nonce=scriptNonce src=file)

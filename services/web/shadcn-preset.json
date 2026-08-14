@@ -1,0 +1,19 @@
+{
+  "preset": "bd1gAM1w",
+  "base": "radix",
+  "style": "vega",
+  "baseColor": "zinc",
+  "theme": "zinc",
+  "chartColor": "zinc",
+  "iconLibrary": "lucide",
+  "font": "geist",
+  "fontHeading": "inherit",
+  "radius": "medium",
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "source": "https://ui.shadcn.com/create?base=radix&preset=bd1gAM1w",
+  "referenceScreenshots": {
+    "light": "../../output/playwright/shadcn-vega-radix-zinc-geist-lucide-light.png",
+    "dark": "../../output/playwright/shadcn-vega-radix-zinc-geist-lucide-dark.png"
+  }
+}

@@ -8,7 +8,7 @@ import {
 import EmailsHeader from './emails/header'
 import EmailsRow from './emails/row'
 import AddEmail from './emails/add-email'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 import LoadingSpinner from '@/shared/components/loading-spinner'
 
 function EmailsSectionContent() {
@@ -42,8 +42,8 @@ function EmailsSectionContent() {
   return (
     <>
       <h2 className="h3">{t('emails_and_affiliations_title')}</h2>
-      <p className="small">{t('emails_and_affiliations_explanation')}</p>
-      <p className="small">
+      <p className="tw:text-sm">{t('emails_and_affiliations_explanation')}</p>
+      <p className="tw:text-sm">
         <Trans
           i18nKey="change_primary_email_address_instructions"
           components={[
@@ -61,7 +61,7 @@ function EmailsSectionContent() {
         <EmailsHeader />
         {isInitializing ? (
           <div className="affiliations-table-row-highlighted">
-            <div className="affiliations-table-cell text-center">
+            <div className="affiliations-table-cell tw:text-center">
               <LoadingSpinner size="sm" />
             </div>
           </div>
@@ -77,7 +77,7 @@ function EmailsSectionContent() {
         )}
         {isInitializingSuccess && !hideAddSecondaryEmail && <AddEmail />}
         {isInitializingError && (
-          <OLNotification
+          <Notification
             type="error"
             content={t('error_performing_request')}
           />

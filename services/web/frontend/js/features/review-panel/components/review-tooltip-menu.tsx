@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useTranslation } from 'react-i18next'
 import {
@@ -95,7 +95,7 @@ const ReviewTooltipMenu: FC = () => {
     return null
   }
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <ReviewTooltipMenuContent onAddComment={addComment} />,
     tooltipView.dom
   )

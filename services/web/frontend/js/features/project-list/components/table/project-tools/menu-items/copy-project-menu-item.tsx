@@ -1,6 +1,6 @@
 import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
+import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
 import CloneProjectModal from '../../../../../clone-project-modal/components/clone-project-modal'
 import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { useProjectListContext } from '../../../../context/project-list-context'
@@ -64,9 +64,11 @@ function CopyProjectMenuItem() {
 
   return (
     <>
-      <OLDropdownMenuItem onClick={handleOpenModal} as="button" tabIndex={-1}>
-        {t('make_a_copy')}
-      </OLDropdownMenuItem>
+      <li role="none">
+        <DropdownItem onClick={handleOpenModal} as="button" tabIndex={-1}>
+          {t('make_a_copy')}
+        </DropdownItem>
+      </li>
       <CloneProjectModal
         show={showModal}
         handleHide={handleCloseModal}

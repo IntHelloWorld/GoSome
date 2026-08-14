@@ -19,7 +19,7 @@ function ModalError({ error }: ModalErrorProps) {
       <OLNotification
         type="error"
         content={error.data.message}
-        className="row-spaced-small"
+        className="tw:mt-3"
       />
     )
   }
@@ -28,7 +28,7 @@ function ModalError({ error }: ModalErrorProps) {
     <OLNotification
       type="error"
       content={t('generic_something_went_wrong')}
-      className="row-spaced-small"
+      className="tw:mt-3"
     />
   )
 }

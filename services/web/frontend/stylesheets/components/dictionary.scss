@@ -1,5 +1,5 @@
 #dictionary-modal {
-  .modal-body {
+  :is(.modal-body, .ol-modal-body) {
     padding: 0;
   }
 }

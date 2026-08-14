@@ -1,7 +1,7 @@
 extends ./layout-base
 
 include ./_mixins/formMessages
-include ./_mixins/bootstrap_js
+include ./_mixins/legacy_ui_js
 
 block entrypointVar
 	- entrypoint = 'marketing'
@@ -24,4 +24,4 @@ block body
 	!= moduleIncludes('contactModal-marketing', locals)
 
 block prepend foot-scripts
-	+bootstrap-js
+	+legacy-ui-js

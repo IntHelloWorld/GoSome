@@ -46,7 +46,7 @@
         gap: 0;
       }
 
-      .form-group {
+      :is(.form-group, .ol-form-group) {
         flex-grow: 1;
       }
     }
@@ -83,7 +83,7 @@
     height: 240px;
   }
 
-  .form-check {
+  :is(.form-check, .ol-form-check) {
     margin: 0;
 
     p {

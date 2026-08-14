@@ -6,21 +6,21 @@ include ../../_mixins/material_symbol
 - var overleafIndividualPlans = 'overleafIndividualPlans'
 - var overleafGroupPlans = 'overleafGroupPlans'
 .plans-faq
-	.row.row-spaced-extra-large
-		.col-md-12.faq-heading-container
+	div(class='tw:mt-16 tw:flex')
+		.faq-heading-container(class='tw:w-full')
 			h2
 				+eyebrow(translate('frequently_asked_questions'))
 				| #{translate("your_questions_answered")}
 
-	.row
-		.col-xs-12
+	div(class='tw:flex')
+		div(class='tw:w-full')
 			.ol-tabs.plans-faq-tabs
 				.nav-tabs-container
-					ul.nav.nav-tabs(role='tablist')
+					ul.nav-tabs(role='tablist')
 						li(role='presentation')
 							a.active(
 								role='tab'
-								data-bs-toggle='tab'
+								data-ol-toggle='tab'
 								href='#' + managingYourSubscription
 								aria-controls=managingYourSubscription
 							)
@@ -28,8 +28,7 @@ include ../../_mixins/material_symbol
 						li(role='presentation')
 							a(
 								role='tab'
-								data-toggle='tab'
-								data-bs-toggle='tab'
+								data-ol-toggle='tab'
 								href='#' + overleafIndividualPlans
 								aria-controls=overleafIndividualPlans
 							)
@@ -37,8 +36,7 @@ include ../../_mixins/material_symbol
 						li(role='presentation')
 							a(
 								role='tab'
-								data-toggle='tab'
-								data-bs-toggle='tab'
+								data-ol-toggle='tab'
 								href='#' + overleafGroupPlans
 								aria-controls=overleafGroupPlans
 							)
@@ -52,13 +50,14 @@ include ../../_mixins/material_symbol
 					.tab-pane(role='tabpanel' id=overleafGroupPlans)
 						+overleafGroupPlans
 
-	.row
-		.col-xs-12.plans-faq-support
+	div(class='tw:flex')
+		.plans-faq-support(class='tw:w-full')
 			span #{translate('still_have_questions')}
-			button(
+			button.shadcn-button.shadcn-button-ghost(
+				class='tw:h-auto tw:gap-1 tw:p-0'
 				data-ol-open-contact-form-modal='general'
-				data-bs-toggle='modal'
-				data-bs-target='#contactUsModal'
+				data-ol-toggle='modal'
+				data-ol-target='#contactUsModal'
 			)
-				span(style='margin-right: 4px') #{translate('contact_support')}
+				span #{translate('contact_support')}
 				+material-symbol-rounded('arrow_right_alt', 'icon-md')

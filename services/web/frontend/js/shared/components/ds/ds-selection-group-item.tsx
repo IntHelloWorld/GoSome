@@ -1,4 +1,5 @@
-import React from 'react'
+import { useId } from 'react'
+import { Field, FieldLabel } from '@/shared/components/ui/field'
 
 type DSSelectionGroupItemProps<ValueType> = {
   checked?: boolean
@@ -22,25 +23,21 @@ type DSSelectionGroupItemProps<ValueType> = {
 export default function DSSelectionGroupItem(
   props: DSSelectionGroupItemProps<any>
 ) {
-  const handleChange = () => {
-    props.onChange?.(props.value)
-  }
+  const id = useId()
 
   return (
-    <li className="selection-group-ds-item">
-      <label>
-        <input
-          type={props.type}
-          className="check-input-ds"
-          name={props.name}
-          value={props.value}
-          checked={props.checked}
-          disabled={props.disabled}
-          required={props.required}
-          onChange={handleChange}
-        />
-        {props.children}
-      </label>
-    </li>
+    <Field orientation="horizontal">
+      <input
+        id={id}
+        type={props.type}
+        name={props.name}
+        value={props.value}
+        checked={props.checked}
+        disabled={props.disabled}
+        required={props.required}
+        onChange={() => props.onChange?.(props.value)}
+      />
+      <FieldLabel htmlFor={id}>{props.children}</FieldLabel>
+    </Field>
   )
 }

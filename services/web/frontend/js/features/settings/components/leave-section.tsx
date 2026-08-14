@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import LeaveModal from './leave/modal'
 import getMeta from '../../../utils/meta'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 function LeaveSection() {
   const { t } = useTranslation()
@@ -29,13 +29,13 @@ function LeaveSection() {
   return (
     <>
       {t('need_to_leave')}{' '}
-      <OLButton
-        className="btn-inline-link"
-        variant="danger"
+      <Button
+        className="tw:h-auto tw:p-0"
+        variant="danger-ghost"
         onClick={handleOpen}
       >
         {t('delete_your_account')}
-      </OLButton>
+      </Button>
       <LeaveModal isOpen={isModalOpen} handleClose={handleClose} />
     </>
   )

@@ -1,74 +1,54 @@
 import { forwardRef } from 'react'
-import { Button as BS5Button } from 'react-bootstrap'
 import type { ButtonProps } from '@/shared/components/types/button-props'
-import classNames from 'classnames'
-import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
-import OLSpinner from '../ol/ol-spinner'
+import ShadcnButton, {
+  sizeMap,
+  variantMap,
+} from '@/shared/components/shadcn/button'
+import ShadcnLinkButton from '@/shared/components/shadcn/link-button'
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
       children,
-      className,
-      leadingIcon,
-      isLoading = false,
-      loadingLabel,
-      trailingIcon,
+      download,
+      href,
+      rel,
+      size,
+      target,
       variant = 'primary',
       ...props
     },
     ref
   ) => {
-    const { t } = useTranslation()
-
-    const buttonClassName = classNames('d-inline-grid', className, {
-      'button-loading': isLoading,
-    })
-
-    const loadingSpinnerClassName =
-      props.size === 'lg' ? 'loading-spinner-large' : 'loading-spinner-small'
-    const materialIconClassName =
-      props.size === 'lg' ? 'icon-large' : 'icon-small'
-
-    const leadingIconComponent =
-      leadingIcon && typeof leadingIcon === 'string' ? (
-        <MaterialIcon type={leadingIcon} className={materialIconClassName} />
-      ) : (
-        leadingIcon
+    if (href) {
+      return (
+        <ShadcnLinkButton
+          className={props.className}
+          download={download}
+          href={href}
+          id={props.id}
+          onClick={
+            props.onClick as unknown as React.MouseEventHandler<HTMLAnchorElement>
+          }
+          rel={rel}
+          size={size ? sizeMap[size] : undefined}
+          target={target}
+          variant={variantMap[variant]}
+        >
+          {children}
+        </ShadcnLinkButton>
       )
-
-    const trailingIconComponent =
-      trailingIcon && typeof trailingIcon === 'string' ? (
-        <MaterialIcon type={trailingIcon} className={materialIconClassName} />
-      ) : (
-        trailingIcon
-      )
+    }
 
     return (
-      <BS5Button
-        className={buttonClassName}
-        variant={variant}
+      <ShadcnButton
         {...props}
         ref={ref}
-        disabled={isLoading || props.disabled}
-        data-ol-loading={isLoading}
-        role={undefined}
+        size={size}
+        variant={variant}
       >
-        {isLoading && (
-          <span className="spinner-container">
-            <OLSpinner size="sm" className={loadingSpinnerClassName} />
-            <span className="visually-hidden">
-              {loadingLabel ?? t('loading')}
-            </span>
-          </span>
-        )}
-        <span className="button-content" aria-hidden={isLoading}>
-          {leadingIconComponent}
-          {children}
-          {trailingIconComponent}
-        </span>
-      </BS5Button>
+        {children}
+      </ShadcnButton>
     )
   }
 )

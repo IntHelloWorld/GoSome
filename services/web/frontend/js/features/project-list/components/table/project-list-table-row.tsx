@@ -8,6 +8,7 @@ import { getOwnerName } from '../../util/project'
 import { Project } from '../../../../../../types/project/dashboard/api'
 import { ProjectCheckbox } from './project-checkbox'
 import { ProjectListOwnerName } from '@/features/project-list/components/table/project-list-owner-name'
+import { TableCell, TableRow } from '@/shared/components/ui/table'
 
 type ProjectListTableRowProps = {
   project: Project
@@ -17,38 +18,42 @@ function ProjectListTableRow({ project, selected }: ProjectListTableRowProps) {
   const ownerName = getOwnerName(project)
 
   return (
-    <tr className={selected ? 'table-active' : undefined}>
-      <td className="dash-cell-checkbox d-none d-md-table-cell">
+    <TableRow data-state={selected ? 'selected' : undefined}>
+      <TableCell className="dash-cell-checkbox tw:hidden! tw:md:table-cell!">
         <ProjectCheckbox projectId={project.id} projectName={project.name} />
-      </td>
-      <td className="dash-cell-name">
-        <a href={`/project/${project.id}`} translate="no">
+      </TableCell>
+      <TableCell className="dash-cell-name">
+        <a
+          href={`/project/${project.id}`}
+          translate="no"
+          className="tw:font-medium tw:text-foreground tw:no-underline tw:hover:underline"
+        >
           {project.name}
         </a>{' '}
-        <InlineTags className="d-none d-md-inline" projectId={project.id} />
-      </td>
-      <td className="dash-cell-date-owner pb-0 d-md-none">
+        <InlineTags className="tw:hidden! tw:md:inline!" projectId={project.id} />
+      </TableCell>
+      <TableCell className="dash-cell-date-owner tw:pb-0 tw:md:hidden!">
         <LastUpdatedCell project={project} />
         {ownerName ? <ProjectListOwnerName ownerName={ownerName} /> : null}
-      </td>
-      <td className="dash-cell-owner d-none d-md-table-cell">
+      </TableCell>
+      <TableCell className="dash-cell-owner tw:hidden! tw:md:table-cell!">
         <OwnerCell project={project} />
-      </td>
-      <td className="dash-cell-date d-none d-md-table-cell">
+      </TableCell>
+      <TableCell className="dash-cell-date tw:hidden! tw:md:table-cell!">
         <LastUpdatedCell project={project} />
-      </td>
-      <td className="dash-cell-tag pt-0 d-md-none">
+      </TableCell>
+      <TableCell className="dash-cell-tag tw:pt-0 tw:md:hidden!">
         <InlineTags projectId={project.id} />
-      </td>
-      <td className="dash-cell-actions">
-        <div className="d-none d-lg-block">
+      </TableCell>
+      <TableCell className="dash-cell-actions">
+        <div className="tw:hidden! tw:lg:block!">
           <ActionsCell project={project} />
         </div>
-        <div className="d-lg-none">
+        <div className="tw:lg:hidden!">
           <ActionsDropdown project={project} />
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 export default memo(ProjectListTableRow)

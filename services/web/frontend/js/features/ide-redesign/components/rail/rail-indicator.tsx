@@ -1,4 +1,4 @@
-import OLBadge from '@/shared/components/ol/ol-badge'
+import { Badge } from '@/shared/components/ui/badge'
 
 type RailIndicatorProps = {
   type: 'danger' | 'warning' | 'info'
@@ -13,5 +13,6 @@ function formatNumber(num: number) {
 }
 
 export const RailIndicator = ({ count, type }: RailIndicatorProps) => {
-  return <OLBadge bg={type}>{formatNumber(count)}</OLBadge>
+  const variant = type === 'danger' ? 'destructive' : 'secondary'
+  return <Badge variant={variant}>{formatNumber(count)}</Badge>
 }

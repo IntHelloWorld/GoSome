@@ -3,6 +3,7 @@ import {
   packageSuggestionsForEnvironments,
 } from './HumanReadableLogsPackageSuggestions'
 import getMeta from '@/utils/meta'
+import i18n from 'i18next'
 
 function WikiLink({
   url,
@@ -515,6 +516,22 @@ const hints: { [ruleId: string]: LogHint } = {
 }
 
 export const ruleIds = Object.keys(hints)
+
+// Human-readable compiler hints predate the React translation layer and keep
+// their rich English markup as the default. A locale can provide a concise
+// plain-text explanation keyed by the rule id; resolve it at render time so it
+// also works after the asynchronous locale bundle has loaded.
+Object.entries(hints).forEach(([ruleId, hint]) => {
+  const formattedContent = hint.formattedContent
+  hint.formattedContent = details => {
+    const localizedHint = i18n.getResource(
+      i18n.language,
+      'translation',
+      ruleId
+    ) as string | undefined
+    return localizedHint || formattedContent(details)
+  }
+})
 
 if (!getMeta('ol-wikiEnabled')) {
   Object.keys(hints).forEach(ruleId => {

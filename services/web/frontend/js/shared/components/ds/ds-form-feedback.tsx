@@ -1,19 +1,17 @@
-import { Form } from 'react-bootstrap'
-import FormText from '@/shared/components/form/form-text'
-import { ComponentProps } from 'react'
+import type { PropsWithChildren } from 'react'
+import ShadcnFormText from '@/shared/components/shadcn/form-text'
 
-export type FormFeedbackProps = Pick<
-  ComponentProps<typeof Form.Control.Feedback>,
-  'type' | 'className' | 'children'
->
+export type FormFeedbackProps = PropsWithChildren<{
+  className?: string
+  type?: 'valid' | 'invalid'
+}>
 
-function DSFormFeedback(props: FormFeedbackProps) {
+function DSFormFeedback({ type = 'valid', ...props }: FormFeedbackProps) {
   return (
-    <Form.Control.Feedback {...props}>
-      <FormText type={props.type === 'invalid' ? 'error' : 'success'}>
-        {props.children}
-      </FormText>
-    </Form.Control.Feedback>
+    <ShadcnFormText
+      type={type === 'invalid' ? 'error' : 'success'}
+      {...props}
+    />
   )
 }
 

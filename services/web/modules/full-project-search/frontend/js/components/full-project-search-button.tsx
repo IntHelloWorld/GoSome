@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { TooltipProps } from '@/shared/components/tooltip'
 import { isMac } from '@/shared/utils/os'
 import { sendSearchEvent } from '@/features/event-tracking/search-events'
+import { Button } from '@/shared/components/ui/button'
 
 const FullProjectSearchButton: FC = () => {
   const { projectSearchIsOpen, setProjectSearchIsOpen } = useLayoutContext()
@@ -31,9 +32,10 @@ const FullProjectSearchButton: FC = () => {
 
   return (
     <OLTooltip {...tooltipProps}>
-      <button
-        className={classnames('btn', {
-          active: projectSearchIsOpen,
+      <Button
+        aria-label={t('search')}
+        className={classnames({
+          'tw:bg-secondary-hover': projectSearchIsOpen,
         })}
         onClick={() => {
           if (!projectSearchIsOpen) {
@@ -47,9 +49,11 @@ const FullProjectSearchButton: FC = () => {
         }}
         tabIndex={-1}
         data-active={projectSearchIsOpen}
+        size="icon"
+        variant="ghost"
       >
         <MaterialIcon type="search" accessibilityLabel={t('search')} />
-      </button>
+      </Button>
     </OLTooltip>
   )
 }

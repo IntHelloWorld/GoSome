@@ -1,6 +1,6 @@
-import { OverlayTrigger, Tooltip } from 'react-bootstrap'
 import type { MergeAndOverride } from '../../../../../types/utils'
 import BadgeLink, { type BadgeLinkProps } from './badge-link'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import { useEffect, useRef, useState } from 'react'
 import classNames from 'classnames'
 
@@ -26,67 +26,44 @@ function getElementWidth(el: Element) {
 function BadgeLinkWithTooltip({
   children,
   tooltipTitle,
-  placement,
+  placement = 'bottom',
   ...rest
 }: BadgeLinkWithTooltipProps) {
   const badgeContentRef = useRef<HTMLElement>(null)
   const [showTooltip, setShowTooltip] = useState(true)
   const [noMaxWidth, setNoMaxWidth] = useState(false)
-
-  const badgeLinkClasses = classNames({ 'badge-link-no-max-width': noMaxWidth })
-
-  const renderTooltip = (props: any) => {
-    if (showTooltip) {
-      return (
-        <Tooltip
-          id={`badge-tooltip-${rest.href.replace(/\//g, '-')}`}
-          {...props}
-        >
-          {tooltipTitle}
-        </Tooltip>
-      )
-    } else {
-      return <></>
-    }
-  }
+  const tooltipId = `badge-tooltip-${rest.href.replace(/\//g, '-')}`
 
   useEffect(() => {
-    if (badgeContentRef.current) {
-      // Check if tooltip needed.
-      // If .badge-content does not extend beyond max-width limit on
-      // .badge then tooltip is not needed. max-width is always
-      // removed when withTooltip exists and tooltip is not needed
-      // to avoid any differences in width calculation after font
-      // loaded (for example, Noto sans). Othwerise, badge might get
-      // clipped due to font loaded causing .badge-content to be
-      // greater than .badge max-width and no tooltip was determined
-      // to be needed with default font (for example, sans-serif)
-      const badgeContentWidth = badgeContentRef.current.scrollWidth
-      if (badgeContentRef.current?.parentElement) {
-        const badgeWidth = getElementWidth(
-          badgeContentRef.current?.parentElement
-        )
-        if (badgeContentWidth <= badgeWidth) {
-          // no tooltip and remove max-width
-          setNoMaxWidth(true)
-          setShowTooltip(false)
-        }
-      }
+    if (!badgeContentRef.current) return
+
+    const badgeContentWidth = badgeContentRef.current.scrollWidth
+    const badgeElement = badgeContentRef.current.parentElement
+    if (badgeElement && badgeContentWidth <= getElementWidth(badgeElement)) {
+      setNoMaxWidth(true)
+      setShowTooltip(false)
     }
   }, [])
 
   return (
-    <OverlayTrigger placement={placement || 'bottom'} overlay={renderTooltip}>
+    <Tooltip
+      id={tooltipId}
+      description={tooltipTitle}
+      hidden={!showTooltip}
+      overlayProps={{ placement }}
+    >
       <span>
         <BadgeLink
           {...rest}
           badgeContentRef={badgeContentRef}
-          badgeLinkClasses={badgeLinkClasses}
+          badgeLinkClasses={classNames({
+            'badge-link-no-max-width': noMaxWidth,
+          })}
         >
           {children}
         </BadgeLink>
       </span>
-    </OverlayTrigger>
+    </Tooltip>
   )
 }
 

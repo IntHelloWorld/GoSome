@@ -2,17 +2,15 @@ extends ../../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-md-8.col-md-offset-2.offset-md-2
-					.card.project-invite-invalid
-						.card-body
-							.page-header.text-center
-								h1 #{translate("invite_not_valid")}
-							.row.text-center
-								.col-12.col-md-12
-									p
-										| #{translate("invite_not_valid_description")}.
-							.row.text-center.actions
-								.col-12.col-md-12
-									a.btn.btn-secondary-info.btn-secondary(href='/project') #{translate("back_to_your_projects")}
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:md:w-2/3')
+					.shadcn-card.project-invite-invalid
+						.shadcn-card-content
+							div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4 tw:text-center')
+								h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("invite_not_valid")}
+							div(class='tw:text-center')
+								p
+									| #{translate("invite_not_valid_description")}#{translate('sentence_ending_punctuation')}
+							.actions(class='tw:text-center')
+								a.shadcn-button.shadcn-button-secondary(href='/project') #{translate("back_to_your_projects")}

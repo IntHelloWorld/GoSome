@@ -7,12 +7,12 @@ import {
 } from '../../../infrastructure/fetch-json'
 import getMeta from '../../../utils/meta'
 import useAsync from '../../../shared/hooks/use-async'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLNotification from '@/shared/components/ol/ol-notification'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
-import OLFormText from '@/shared/components/ol/ol-form-text'
+import Button from '@/shared/components/shadcn/button'
+import Notification from '@/shared/components/shadcn/notification'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import FormControl from '@/shared/components/shadcn/form-control'
+import FormText from '@/shared/components/shadcn/form-text'
 
 type PasswordUpdateResult = {
   message?: {
@@ -155,13 +155,13 @@ function PasswordForm() {
         autoComplete="new-password"
       />
       {isSuccess && data?.message?.text ? (
-        <OLFormGroup>
-          <OLNotification type="success" content={data.message.text} />
-        </OLFormGroup>
+        <FormGroup>
+          <Notification type="success" content={data.message.text} />
+        </FormGroup>
       ) : null}
       {isError ? (
-        <OLFormGroup>
-          <OLNotification
+        <FormGroup>
+          <Notification
             type="error"
             content={
               getErrorMessageKey(error) === 'password-must-be-strong' ? (
@@ -194,20 +194,22 @@ function PasswordForm() {
               )
             }
           />
-        </OLFormGroup>
+        </FormGroup>
       ) : null}
-      <OLFormGroup>
-        <OLButton
-          form="password-change-form"
-          type="submit"
-          variant="primary"
-          disabled={!isFormValid}
-          isLoading={isLoading}
-          loadingLabel={`${t('saving')}…`}
-        >
-          {t('change')}
-        </OLButton>
-      </OLFormGroup>
+      <FormGroup>
+        <div className="tw:flex tw:justify-end">
+          <Button
+            form="password-change-form"
+            type="submit"
+            variant="primary"
+            disabled={!isFormValid}
+            isLoading={isLoading}
+            loadingLabel={`${t('saving')}…`}
+          >
+            {t('change')}
+          </Button>
+        </div>
+      </FormGroup>
     </form>
   )
 }
@@ -251,26 +253,26 @@ function PasswordFormGroup({
   )
 
   return (
-    <OLFormGroup controlId={id}>
-      <OLFormLabel>{label}</OLFormLabel>
-      <OLFormControl
+    <FormGroup controlId={id}>
+      <FormLabel>{label}</FormLabel>
+      <FormControl
         type="password"
         placeholder="*********"
         autoComplete={autoComplete}
         value={value}
-        data-ol-dirty={!!validationMessage}
+        data-ol-dirty={isInvalid}
+        aria-describedby={isInvalid ? `${id}-error` : undefined}
         onChange={handleChangeAndValidity}
         onInvalid={handleInvalid}
         required={hadInteraction}
         minLength={minLength}
-        isInvalid={isInvalid}
       />
       {isInvalid && (
-        <OLFormText type="error">
+        <FormText id={`${id}-error`} type="error">
           {parentValidationMessage || validationMessage}
-        </OLFormText>
+        </FormText>
       )}
-    </OLFormGroup>
+    </FormGroup>
   )
 }
 

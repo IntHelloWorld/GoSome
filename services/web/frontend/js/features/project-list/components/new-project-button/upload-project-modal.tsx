@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLButton from '@/shared/components/ol/ol-button'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import Uppy from '@uppy/core'
 import { Dashboard } from '@uppy/react'
 import XHRUpload from '@uppy/xhr-upload'
 import getMeta from '../../../../utils/meta'
 
-import '@uppy/core/dist/style.css'
-import '@uppy/dashboard/dist/style.css'
+import './upload-project-modal.css'
 
 type UploadResponse = {
   project_id: string
@@ -23,9 +22,14 @@ type UploadResponse = {
 type UploadProjectModalProps = {
   onHide: () => void
   openProject: (projectId: string) => void
+  returnFocusElementId: string
 }
 
-function UploadProjectModal({ onHide, openProject }: UploadProjectModalProps) {
+function UploadProjectModal({
+  onHide,
+  openProject,
+  returnFocusElementId,
+}: UploadProjectModalProps) {
   const { t } = useTranslation()
   const { maxUploadSize, projectUploadTimeout } = getMeta('ol-ExposedSettings')
   const [ableToUpload, setAbleToUpload] = useState(false)
@@ -88,17 +92,18 @@ function UploadProjectModal({ onHide, openProject }: UploadProjectModalProps) {
   }, [ableToUpload, uppy])
 
   return (
-    <OLModal
+    <ShadcnModal
       show
-      animation
       onHide={onHide}
       id="upload-project-modal"
-      backdrop="static"
+      closeOnInteractOutside={false}
+      returnFocusElementId={returnFocusElementId}
+      size="lg"
     >
-      <OLModalHeader>
-        <OLModalTitle as="h3">{t('upload_zipped_project')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('upload_zipped_project')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody className="tw:min-w-0">
         <Dashboard
           uppy={uppy}
           proudlyDisplayPoweredByUppy={false}
@@ -106,21 +111,24 @@ function UploadProjectModal({ onHide, openProject }: UploadProjectModalProps) {
           hideUploadButton
           showSelectedFiles={false}
           height={300}
+          width="100%"
           locale={{
             strings: {
-              browseFiles: 'Select a .zip file',
-              dropPasteFiles: '%{browseFiles} or \n\n drag a .zip file',
+              browseFiles: t('select_a_zip_file'),
+              dropPasteFiles: `%{browseFiles} ${t('or')}\n\n${t(
+                'drag_a_zip_file'
+              )}`,
             },
           }}
           className="project-list-upload-project-modal-uppy-dashboard"
         />
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={onHide}>
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={onHide}>
           {t('cancel')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }
 

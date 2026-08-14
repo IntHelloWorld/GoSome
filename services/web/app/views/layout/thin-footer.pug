@@ -1,18 +1,18 @@
 footer.site-footer
 	- var hasCustomLeftNav = nav.left_footer && nav.left_footer.length > 0
 	.site-footer-content.hidden-print
-		.row
-			ul.site-footer-items.col-lg-9
+		div(class='tw:flex tw:flex-wrap')
+			ul(class='site-footer-items tw:w-full tw:lg:w-9/12!')
 				if !settings.nav.hide_powered_by
 					li
 						//- year of Server Pro release, static
 						| © 2025
 						|
-						a(href='https://www.overleaf.com/for/enterprises') Powered by Overleaf
+					a(href='https://www.overleaf.com/for/enterprises') Powered by Overleaf
 
 					if hasCustomLeftNav
 						li
-							strong.text-muted |
+							strong(class='tw:text-muted-foreground') |
 
 				each item in nav.left_footer
 					li
@@ -21,7 +21,7 @@ footer.site-footer
 						else
 							| !{item.text}
 
-			ul.site-footer-items.col-lg-3.text-end
+			ul(class='site-footer-items tw:w-full tw:text-right tw:lg:w-3/12!')
 				each item in nav.right_footer
 					li
 						if item.url

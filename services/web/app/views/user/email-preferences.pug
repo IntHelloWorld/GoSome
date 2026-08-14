@@ -3,26 +3,33 @@ include ../_mixins/back_to_btns
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-10.offset-lg-1.col-xl-8.offset-xl-2
-					.card
-						.card-body
-							.page-header
-								h1 #{translate("newsletter_info_title")}
+		div(class='tw:mx-auto tw:w-full tw:max-w-4xl tw:px-4')
+			.shadcn-card
+				.shadcn-card-content(class='tw:p-8')
+					div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+						h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("newsletter_info_title")}
 
-							p #{translate("newsletter_info_summary")}
+					div(class='tw:space-y-5')
+						p(class='tw:text-sm tw:leading-6 tw:text-muted-foreground') #{translate("newsletter_info_summary")}
 
-							- var submitAction
-							if subscribed
-								- submitAction = '/user/newsletter/unsubscribe'
-								p !{translate("newsletter_info_subscribed", {}, ['strong'])}
-							else
-								- submitAction = '/user/newsletter/subscribe'
-								p !{translate("newsletter_info_unsubscribed", {}, ['strong'])}
+						- var submitAction
+						if subscribed
+							- submitAction = '/user/newsletter/unsubscribe'
+						else
+							- submitAction = '/user/newsletter/subscribe'
+
+						div(
+							class='tw:flex tw:items-center tw:justify-between tw:gap-6 tw:rounded-md tw:border tw:border-border tw:p-4'
+						)
+							p(class='tw:text-sm tw:leading-6')
+								if subscribed
+									| !{translate("newsletter_info_subscribed", {}, ['strong'])}
+								else
+									| !{translate("newsletter_info_unsubscribed", {}, ['strong'])}
 
 							form(
 								name='newsletterForm'
+								class='tw:shrink-0'
 								data-ol-async-form
 								data-ol-reload-on-success
 								action=submitAction
@@ -30,18 +37,25 @@ block content
 							)
 								input(name='_csrf' type='hidden' value=csrfToken)
 								+formMessages
-								p.actions.text-center
-									if subscribed
-										button.btn-danger.btn(type='submit' data-ol-disabled-inflight)
-											span(data-ol-inflight='idle') #{translate("unsubscribe")}
-											span(hidden data-ol-inflight='pending') #{translate("saving")}…
-									else
-										button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
-											span(data-ol-inflight='idle') #{translate("subscribe")}
-											span(hidden data-ol-inflight='pending') #{translate("saving")}…
+								if subscribed
+									button.shadcn-button.shadcn-button-destructive(
+										type='submit'
+										data-ol-disabled-inflight
+									)
+										span(data-ol-inflight='idle') #{translate("unsubscribe")}
+										span(hidden data-ol-inflight='pending') #{translate("saving")}…
+								else
+									button.shadcn-button.shadcn-button-primary(
+										type='submit'
+										data-ol-disabled-inflight
+									)
+										span(data-ol-inflight='idle') #{translate("subscribe")}
+										span(hidden data-ol-inflight='pending') #{translate("saving")}…
 
-							if subscribed
-								p #{translate("newsletter_info_note")}
+						if subscribed
+							p(
+								class='tw:rounded-md tw:bg-muted/40 tw:p-4 tw:text-sm tw:leading-6 tw:text-muted-foreground'
+							) #{translate("newsletter_info_note")}
 
-							.page-separator
-							+back-to-btns
+					.page-separator(class='tw:my-6')
+					+back-to-btns

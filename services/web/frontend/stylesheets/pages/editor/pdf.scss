@@ -111,8 +111,8 @@
 
     &[disabled],
     &[disabled]:active {
-      background-color: var(--bs-btn-bg);
-      color: var(--bs-btn-color);
+      background-color: var(--ol-btn-bg);
+      color: var(--ol-btn-color);
       opacity: 1;
       pointer-events: auto;
       cursor: not-allowed;
@@ -359,7 +359,7 @@
 
 .pdfjs-zoom-controls {
   display: inline-flex;
-  border-left: 1px solid rgb(125 125 125 / 30%);
+  border-left: 1px solid var(--border);
 }
 
 .pdfjs-toolbar-buttons {
@@ -397,7 +397,7 @@
 }
 
 .pdfjs-page-number-input {
-  color: var(--toolbar-btn-color);
+  color: var(--popover-foreground);
   font-size: var(--font-size-02);
   padding-right: var(--spacing-04);
   display: flex;
@@ -405,7 +405,9 @@
   gap: var(--spacing-02);
 
   input {
-    border: 1px solid var(--neutral-60);
+    border: 1px solid var(--input);
+    background-color: var(--background);
+    color: var(--foreground);
     width: 32px;
     height: 24px;
     border-radius: var(--border-radius-base);
@@ -424,8 +426,14 @@
 }
 
 .pdfjs-toolbar-popover {
-  background-color: var(--editor-toolbar-bg);
-  border-radius: var(--border-radius-base);
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  padding: var(--spacing-02) 0;
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border-radius: var(--radius-md);
 
   .popover-arrow {
     display: none;
@@ -433,13 +441,7 @@
 
   button {
     background-color: transparent;
-    color: var(--toolbar-btn-color);
-  }
-
-  .popover-body {
-    display: flex;
-    align-items: center;
-    padding: var(--spacing-04) 0;
+    color: var(--popover-foreground);
   }
 }
 

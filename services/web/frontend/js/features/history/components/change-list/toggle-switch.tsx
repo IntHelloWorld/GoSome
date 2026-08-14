@@ -61,7 +61,7 @@ function ToggleSwitch({ labelsOnly, setLabelsOnly }: ToggleSwitchProps) {
 
   return (
     <fieldset className="toggle-switch">
-      <legend className="visually-hidden">
+      <legend className="tw:sr-only">
         {t('history_view_a11y_description')}
       </legend>
       <input

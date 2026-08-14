@@ -1,9 +1,21 @@
-// to be kept in sync with app/views/_mixins/notification.pug
-
-import classNames from 'classnames'
-import React, { ReactElement, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from './material-icon'
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  InfoIcon,
+  MegaphoneIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react'
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@/shared/components/ui/alert'
+import { Button } from '@/shared/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export type NotificationType =
   | 'info'
@@ -28,115 +40,114 @@ export type NotificationProps = {
   id?: string
 }
 
-export function NotificationIcon({
-  notificationType,
-  customIcon,
-  iconPlacement,
-}: {
-  notificationType: NotificationType
-  customIcon?: ReactElement
-  iconPlacement?: 'top' | 'center'
-}) {
-  let icon = <MaterialIcon type="info" />
-
-  if (customIcon) {
-    icon = customIcon
-  } else if (notificationType === 'success') {
-    icon = <MaterialIcon type="check_circle" />
-  } else if (notificationType === 'warning') {
-    icon = <MaterialIcon type="warning" />
-  } else if (notificationType === 'error') {
-    icon = <MaterialIcon type="error" />
-  } else if (notificationType === 'offer') {
-    icon = <MaterialIcon type="campaign" />
-  }
-  return (
-    <div
-      className={classNames(
-        'notification-icon',
-        iconPlacement ? `notification-icon-${iconPlacement}` : ''
-      )}
-    >
-      {icon}
-    </div>
-  )
+const notificationPresentation = {
+  error: {
+    icon: CircleAlertIcon,
+    variant: 'destructive' as const,
+    className: undefined,
+  },
+  info: {
+    icon: InfoIcon,
+    variant: 'default' as const,
+    className:
+      'tw:border-(--blue-20) tw:bg-(--bg-info-03) tw:[&>svg]:text-(--content-info)',
+  },
+  success: {
+    icon: CircleCheckIcon,
+    variant: 'default' as const,
+    className:
+      'tw:border-(--green-20) tw:bg-(--green-10) tw:[&>svg]:text-(--content-positive)',
+  },
+  warning: {
+    icon: TriangleAlertIcon,
+    variant: 'default' as const,
+    className:
+      'tw:border-(--yellow-20) tw:bg-(--bg-warning-03) tw:[&>svg]:text-(--content-warning)',
+  },
+  offer: {
+    icon: MegaphoneIcon,
+    variant: 'default' as const,
+    className: 'tw:border-primary/20 tw:bg-primary/5 tw:[&>svg]:text-primary',
+  },
 }
 
 function Notification({
   action,
-  ariaLive,
-  className = '',
+  ariaLive = 'off',
+  className,
   content,
   customIcon,
   iconPlacement = 'top',
   disclaimer,
-  isActionBelowContent,
-  isDismissible,
+  id,
+  isActionBelowContent = false,
+  isDismissible = false,
   onDismiss,
   title,
-  type,
-  id,
+  type = 'info',
 }: NotificationProps) {
-  type = type || 'info'
   const { t } = useTranslation()
   const [show, setShow] = useState(true)
+  const presentation = notificationPresentation[type]
+  const Icon = presentation.icon
 
-  const notificationClassName = classNames(
-    'notification',
-    `notification-type-${type}`,
-    isActionBelowContent ? 'notification-cta-below-content' : '',
-    className
-  )
+  if (!show) return null
 
-  const handleDismiss = () => {
+  const dismiss = () => {
     setShow(false)
-    if (onDismiss) onDismiss()
-  }
-
-  // return null
-
-  if (!show) {
-    return null
+    onDismiss?.()
   }
 
   return (
-    <div
-      className={notificationClassName}
-      aria-live={ariaLive || 'off'}
-      role="alert"
+    <Alert
+      aria-live={ariaLive}
+      className={cn(
+        presentation.className,
+        iconPlacement === 'center' && 'tw:*:[svg]:self-center',
+        className
+      )}
       id={id}
+      variant={presentation.variant}
     >
-      {customIcon !== null && (
-        <NotificationIcon
-          notificationType={type}
-          customIcon={customIcon}
-          iconPlacement={iconPlacement}
-        />
-      )}
-
-      <div className="notification-content-and-cta">
-        <div className="notification-content">
-          {title && (
-            <p>
-              <b>{title}</b>
-            </p>
-          )}
-          {content}
-        </div>
-        {action && <div className="notification-cta">{action}</div>}
-        {disclaimer && (
-          <div className="notification-disclaimer">{disclaimer}</div>
-        )}
-      </div>
-
-      {isDismissible && (
-        <div className="notification-close-btn">
-          <button aria-label={t('close')} onClick={handleDismiss}>
-            <MaterialIcon type="close" />
-          </button>
-        </div>
-      )}
-    </div>
+      {customIcon === null ? null : customIcon ? customIcon : <Icon />}
+      {title ? <AlertTitle>{title}</AlertTitle> : null}
+      <AlertDescription>
+        {content}
+        {disclaimer ? (
+          <small className="tw:mt-2 tw:block">{disclaimer}</small>
+        ) : null}
+        {isActionBelowContent && action ? (
+          <div className="tw:mt-3">{action}</div>
+        ) : null}
+      </AlertDescription>
+      {!isActionBelowContent && (action || isDismissible) ? (
+        <AlertAction className="tw:flex tw:items-center tw:gap-2">
+          {action}
+          {isDismissible ? (
+            <Button
+              aria-label={t('close')}
+              onClick={dismiss}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <XIcon />
+            </Button>
+          ) : null}
+        </AlertAction>
+      ) : null}
+      {isActionBelowContent && isDismissible ? (
+        <AlertAction>
+          <Button
+            aria-label={t('close')}
+            onClick={dismiss}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <XIcon />
+          </Button>
+        </AlertAction>
+      ) : null}
+    </Alert>
   )
 }
 

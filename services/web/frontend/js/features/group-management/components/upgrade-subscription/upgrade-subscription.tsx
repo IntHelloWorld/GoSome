@@ -1,9 +1,10 @@
 import getMeta from '@/utils/meta'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { useTranslation, Trans } from 'react-i18next'
-import { Card, Row, Col } from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
 import IconButton from '@/shared/components/button/icon-button'
-import Button from '@/shared/components/button/button'
+import LegacyButton from '@/shared/components/button/button'
+import ShadcnButton from '@/shared/components/shadcn/button'
 import UpgradeSubscriptionPlanDetails from './upgrade-subscription-plan-details'
 import RequestStatus from '../request-status'
 import UpgradeSummary, {
@@ -86,79 +87,84 @@ function UpgradeSubscription() {
   }
 
   return (
-    <div className="container">
-      <Row>
-        <Col xl={{ span: 8, offset: 2 }}>
-          <div className="group-heading" data-testid="group-heading">
-            <IconButton
-              variant="ghost"
-              href="/user/subscription"
-              size="lg"
-              icon="arrow_back"
-              accessibilityLabel={t('back_to_subscription')}
-            />
-            <h2>{groupName || t('group_subscription')}</h2>
-          </div>
-          <Card className="card-description-secondary group-subscription-upgrade-card">
-            <Card.Body className="d-grid gap-2">
-              <b className="title">{t('upgrade_your_subscription')}</b>
-              <p>
-                <Trans
-                  i18nKey="group_plan_upgrade_description"
-                  values={{
-                    currentPlan: preview.change.prevPlan.name,
-                    nextPlan: preview.nextInvoice.plan.name,
-                  }}
-                  shouldUnescape
-                  tOptions={{ interpolation: { escapeValue: true } }}
-                  components={[
-                    // eslint-disable-next-line react/jsx-key
-                    <strong />,
-                    /* eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key */
-                    <a href="/contact" />,
-                  ]}
-                />
-              </p>
-              <Row className="mb-2">
-                <Col md={{ span: 6 }} className="mb-2">
-                  <UpgradeSubscriptionPlanDetails />
-                </Col>
-                <Col md={{ span: 6 }}>
-                  <UpgradeSummary subscriptionChange={preview} />
-                </Col>
-              </Row>
-              <div className="d-flex align-items-center justify-content-end gap-2">
-                <a
-                  href="/user/subscription/group/add-users"
-                  className="me-auto"
-                  onClick={() => sendMB('flex-add-users')}
-                >
-                  {t('add_more_licenses_to_my_plan')}
-                </a>
-                <Button
-                  href="/user/subscription"
-                  variant="secondary"
-                  disabled={isLoading}
-                  onClick={() => {
-                    sendMB('flex-upgrade-form', {
-                      action: 'click-cancel-button',
-                    })
-                  }}
-                >
-                  {t('cancel')}
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={onSubmit}
-                  isLoading={isLoading}
-                >
-                  {t('upgrade')}
-                </Button>
+    <div className="tw:mx-auto tw:w-full tw:px-3">
+      <div className="tw:mx-auto tw:w-full tw:xl:w-2/3">
+        <div
+          className="tw:mb-6 tw:flex tw:items-center tw:gap-4"
+          data-testid="group-heading"
+        >
+          <IconButton
+            variant="ghost"
+            href="/user/subscription"
+            size="lg"
+            icon="arrow_back"
+            accessibilityLabel={t('back_to_subscription')}
+          />
+          <h1 className="tw:m-0 tw:break-all tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {groupName || t('group_subscription')}
+          </h1>
+        </div>
+        <Card>
+          <CardContent className="tw:grid tw:gap-2">
+            <h2 className="tw:m-0 tw:text-lg tw:font-semibold tw:tracking-tight">
+              {t('upgrade_your_subscription')}
+            </h2>
+            <p>
+              <Trans
+                i18nKey="group_plan_upgrade_description"
+                values={{
+                  currentPlan: preview.change.prevPlan.name,
+                  nextPlan: preview.nextInvoice.plan.name,
+                }}
+                shouldUnescape
+                tOptions={{ interpolation: { escapeValue: true } }}
+                components={[
+                  // eslint-disable-next-line react/jsx-key
+                  <strong />,
+                  /* eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key */
+                  <a href="/contact" />,
+                ]}
+              />
+            </p>
+            <div className="tw:mb-2 tw:grid tw:gap-2 tw:md:grid-cols-2">
+              <div className="tw:mb-2">
+                <UpgradeSubscriptionPlanDetails />
               </div>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+              <div>
+                <UpgradeSummary subscriptionChange={preview} />
+              </div>
+            </div>
+            <div className="tw:flex tw:items-center tw:justify-end tw:gap-2">
+              <a
+                href="/user/subscription/group/add-users"
+                className="tw:me-auto"
+                onClick={() => sendMB('flex-add-users')}
+              >
+                {t('add_more_licenses_to_my_plan')}
+              </a>
+              <LegacyButton
+                href="/user/subscription"
+                variant="secondary"
+                disabled={isLoading}
+                onClick={() => {
+                  sendMB('flex-upgrade-form', {
+                    action: 'click-cancel-button',
+                  })
+                }}
+              >
+                {t('cancel')}
+              </LegacyButton>
+              <ShadcnButton
+                variant="primary"
+                onClick={onSubmit}
+                isLoading={isLoading}
+              >
+                {t('upgrade')}
+              </ShadcnButton>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

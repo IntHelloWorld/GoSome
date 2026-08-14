@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef } from 'react'
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import {
   Dropdown,
   DropdownMenu,
+  DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { useFileTreeMainContext } from '../contexts/file-tree-main'
@@ -85,7 +86,7 @@ function FileTreeContextMenu() {
       ? 'up'
       : 'down'
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <div
       style={contextMenuCoords}
       // TODO ide-redesign-cleanup: remove 'ide-redesign-main' class when old editor is removed
@@ -98,13 +99,15 @@ function FileTreeContextMenu() {
         onKeyDown={handleClose}
         onToggle={handleToggle}
       >
+        <DropdownToggle
+          as="button"
+          aria-hidden="true"
+          className="context-menu-anchor"
+          tabIndex={-1}
+          type="button"
+        />
         <DropdownMenu
-          className={classNames('dropdown-menu-sm-width', {
-            // We have to manually add a class to handle upwards context menu styling
-            // due to the way that this dropdown is positioned with absolute coordinates and
-            // not relative to a toggle
-            'context-menu-upwards': dropDirection === 'up',
-          })}
+          className="dropdown-menu-sm-width"
           id="dropdown-file-tree-context-menu"
         >
           <FileTreeItemMenuItems />

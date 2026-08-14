@@ -86,7 +86,7 @@ export const ReviewPanelMessage: FC<{
                   <button
                     type="button"
                     tabIndex={0}
-                    className="btn"
+                    className="review-panel-action-button"
                     onClick={onResolve}
                     disabled={hasActiveContent}
                   >

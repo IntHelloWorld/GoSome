@@ -8,7 +8,7 @@ function PdfCodeCheckFailedNotice() {
     <OLNotification
       type="error"
       content={t('code_check_failed_explanation')}
-      className="m-0"
+      className="tw:m-0"
     />
   )
 }

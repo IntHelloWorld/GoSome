@@ -11,36 +11,53 @@ import UntrashProjectsButton from './buttons/untrash-projects-button'
 import DeleteLeaveProjectsButton from './buttons/delete-leave-projects-button'
 import LeaveProjectsButton from './buttons/leave-projects-button'
 import DeleteProjectsButton from './buttons/delete-projects-button'
-import OLButtonToolbar from '@/shared/components/ol/ol-button-toolbar'
-import OLButtonGroup from '@/shared/components/ol/ol-button-group'
+
+function ProjectToolsGroup({
+  children,
+  label,
+}: React.PropsWithChildren<{ label: string }>) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="tw:flex tw:items-center tw:gap-1"
+    >
+      {children}
+    </div>
+  )
+}
 
 function ProjectTools() {
   const { t } = useTranslation()
   const { filter, selectedProjects } = useProjectListContext()
 
   return (
-    <OLButtonToolbar aria-label={t('toolbar_selected_projects')}>
-      <OLButtonGroup
-        aria-label={t('toolbar_selected_projects_management_actions')}
+    <div
+      role="toolbar"
+      aria-label={t('toolbar_selected_projects')}
+      className="tw:flex tw:flex-wrap tw:items-center tw:gap-2"
+    >
+      <ProjectToolsGroup
+        label={t('toolbar_selected_projects_management_actions')}
       >
         <DownloadProjectsButton />
         {filter !== 'archived' && <ArchiveProjectsButton />}
         {filter !== 'trashed' && <TrashProjectsButton />}
-      </OLButtonGroup>
+      </ProjectToolsGroup>
 
       {(filter === 'trashed' || filter === 'archived') && (
-        <OLButtonGroup aria-label={t('toolbar_selected_projects_restore')}>
+        <ProjectToolsGroup label={t('toolbar_selected_projects_restore')}>
           {filter === 'trashed' && <UntrashProjectsButton />}
           {filter === 'archived' && <UnarchiveProjectsButton />}
-        </OLButtonGroup>
+        </ProjectToolsGroup>
       )}
 
       {filter === 'trashed' && (
-        <OLButtonGroup aria-label={t('toolbar_selected_projects_remove')}>
+        <ProjectToolsGroup label={t('toolbar_selected_projects_remove')}>
           <LeaveProjectsButton />
           <DeleteProjectsButton />
           <DeleteLeaveProjectsButton />
-        </OLButtonGroup>
+        </ProjectToolsGroup>
       )}
 
       {!['archived', 'trashed'].includes(filter) && <TagsDropdown />}
@@ -48,7 +65,7 @@ function ProjectTools() {
       {selectedProjects.length === 1 &&
         filter !== 'archived' &&
         filter !== 'trashed' && <ProjectToolsMoreDropdownButton />}
-    </OLButtonToolbar>
+    </div>
   )
 }
 

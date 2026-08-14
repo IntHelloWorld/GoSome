@@ -18,7 +18,7 @@ export const CloneProjectTag: FC<{
       closeBtnProps={{
         onClick: () => removeTag(tag),
       }}
-      className="ms-2 mb-2"
+      className="tw:mb-2 tw:ms-2"
     >
       {tag.name}
     </Tag>

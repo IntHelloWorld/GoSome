@@ -1,9 +1,6 @@
-import classNames from 'classnames'
-import { Toast as BS5Toast } from 'react-bootstrap'
-import { NotificationIcon, NotificationType } from '../notification'
-import { useTranslation } from 'react-i18next'
-import MaterialIcon from '../material-icon'
-import { ReactNode, useCallback, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
+import type { NotificationType } from '../notification'
+import ShadcnNotification from '@/shared/components/shadcn/notification'
 
 export type OLToastProps = {
   type: NotificationType
@@ -18,69 +15,36 @@ export type OLToastProps = {
 
 export const OLToast = ({
   type = 'info',
-  className = '',
+  className,
   content,
   title,
   isDismissible,
   onDismiss,
-  autoHide,
-  delay,
+  autoHide = false,
+  delay = 5000,
 }: OLToastProps) => {
-  const { t } = useTranslation()
   const [show, setShow] = useState(true)
-
-  const toastClassName = classNames(
-    'notification',
-    `notification-type-${type}`,
-    className,
-    'toast-content'
-  )
-
-  const handleClose = useCallback(() => {
+  const handleDismiss = useCallback(() => {
     setShow(false)
-  }, [])
-
-  const handleOnHidden = useCallback(() => {
-    if (onDismiss) onDismiss()
+    onDismiss?.()
   }, [onDismiss])
 
-  const toastElement = (
-    <div className={toastClassName}>
-      <NotificationIcon notificationType={type} />
+  useEffect(() => {
+    if (!autoHide || !show) return
+    const timeout = window.setTimeout(handleDismiss, delay)
+    return () => window.clearTimeout(timeout)
+  }, [autoHide, delay, handleDismiss, show])
 
-      <div className="notification-content-and-cta">
-        <div className="notification-content">
-          {title && (
-            <p>
-              <b>{title}</b>
-            </p>
-          )}
-          {content}
-        </div>
-      </div>
+  if (!show) return null
 
-      {isDismissible && (
-        <div className="notification-close-btn">
-          <button
-            aria-label={t('close')}
-            data-bs-dismiss="toast"
-            onClick={handleClose}
-          >
-            <MaterialIcon type="close" />
-          </button>
-        </div>
-      )}
-    </div>
-  )
   return (
-    <BS5Toast
-      onClose={handleClose}
-      autohide={autoHide}
-      onExited={handleOnHidden}
-      delay={delay}
-      show={show}
-    >
-      {toastElement}
-    </BS5Toast>
+    <ShadcnNotification
+      className={className}
+      content={content}
+      isDismissible={isDismissible}
+      onDismiss={handleDismiss}
+      title={title}
+      type={type}
+    />
   )
 }

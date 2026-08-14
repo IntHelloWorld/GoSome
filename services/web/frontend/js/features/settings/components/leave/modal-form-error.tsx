@@ -1,7 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import getMeta from '../../../../utils/meta'
 import { FetchError } from '../../../../infrastructure/fetch-json'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 
 type LeaveModalFormErrorProps = {
   error: FetchError
@@ -31,7 +31,7 @@ function LeaveModalFormError({ error }: LeaveModalFormErrorProps) {
   }
 
   return (
-    <OLNotification
+    <Notification
       type="error"
       content={
         <>

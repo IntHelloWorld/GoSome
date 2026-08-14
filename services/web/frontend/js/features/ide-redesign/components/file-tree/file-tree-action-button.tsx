@@ -1,4 +1,4 @@
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon, {
   AvailableUnfilledIcon,
 } from '@/shared/components/material-icon'
@@ -16,18 +16,21 @@ export default function FileTreeActionButton({
   iconType: AvailableUnfilledIcon
 }) {
   return (
-    <OLTooltip
+    <Tooltip
       id={id}
       description={description}
       overlayProps={{ placement: 'bottom' }}
     >
-      <button className="btn file-tree-toolbar-action-button" onClick={onClick}>
+      <button
+        className="file-tree-toolbar-action-button tw:border-0 tw:bg-transparent"
+        onClick={onClick}
+      >
         <MaterialIcon
           unfilled
           type={iconType}
           accessibilityLabel={description}
         />
       </button>
-    </OLTooltip>
+    </Tooltip>
   )
 }

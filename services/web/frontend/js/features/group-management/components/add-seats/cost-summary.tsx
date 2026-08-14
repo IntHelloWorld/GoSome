@@ -1,5 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next'
-import { Card, ListGroup } from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
+import OLListGroup from '@/shared/components/ol/ol-list-group'
+import OLListGroupItem from '@/shared/components/ol/ol-list-group-item'
 import { formatCurrency } from '@/shared/utils/currency'
 import { formatTime } from '@/features/utils/format-date'
 import {
@@ -23,13 +25,10 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
   const factor = 100
 
   return (
-    <Card
-      className="card-gray card-description-secondary"
-      data-testid="cost-summary"
-    >
-      <Card.Body className="d-grid gap-2 p-3">
+    <Card className="tw:bg-muted/50" data-testid="cost-summary">
+      <CardContent className="tw:grid tw:gap-2 tw:p-3">
         <div data-testid="adding-licenses-summary">
-          <div className="fw-bold">{t('cost_summary')}</div>
+          <div className="tw:font-bold">{t('cost_summary')}</div>
           {subscriptionChange ? (
             <Trans
               i18nKey="youre_adding_x_licenses_to_your_plan_giving_you_a_total_of_y_licenses"
@@ -58,12 +57,13 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
         {subscriptionChange && (
           <>
             <div>
-              <ListGroup>
-                <ListGroup.Item
-                  className="bg-transparent border-0 px-0 gap-3 card-description-secondary"
+              <OLListGroup>
+                <OLListGroupItem
+                  as="div"
+                  className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
                   data-testid="plan"
                 >
-                  <span className="me-auto">
+                  <span className="tw:me-auto">
                     {subscriptionChange.nextInvoice.plan.name} x{' '}
                     {subscriptionChange.change.addOn.quantity -
                       subscriptionChange.change.addOn.prevQuantity}{' '}
@@ -75,10 +75,13 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
                       subscriptionChange.currency
                     )}
                   </span>
-                </ListGroup.Item>
+                </OLListGroupItem>
                 {subscriptionChange.immediateCharge.discount !== 0 && (
-                  <ListGroup.Item className="bg-transparent border-0 px-0 gap-3 card-description-secondary">
-                    <span className="me-auto">{t('discount')}</span>
+                  <OLListGroupItem
+                    as="div"
+                    className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
+                  >
+                    <span className="tw:me-auto">{t('discount')}</span>
                     <span data-testid="discount">
                       (
                       {formatCurrency(
@@ -87,13 +90,14 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
                       )}
                       )
                     </span>
-                  </ListGroup.Item>
+                  </OLListGroupItem>
                 )}
-                <ListGroup.Item
-                  className="bg-transparent border-0 px-0 gap-3 card-description-secondary"
+                <OLListGroupItem
+                  as="div"
+                  className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
                   data-testid="tax"
                 >
-                  <span className="me-auto">
+                  <span className="tw:me-auto">
                     {t('vat')} &middot;{' '}
                     {Math.round(
                       subscriptionChange.nextInvoice.tax.rate * 100 * factor
@@ -106,12 +110,13 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
                       subscriptionChange.currency
                     )}
                   </span>
-                </ListGroup.Item>
-                <ListGroup.Item
-                  className="bg-transparent border-0 px-0 gap-3 card-description-secondary"
+                </OLListGroupItem>
+                <OLListGroupItem
+                  as="div"
+                  className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
                   data-testid="total"
                 >
-                  <strong className="me-auto">
+                  <strong className="tw:me-auto">
                     {isCollectionMethodManual
                       ? t('total_due_in_x_days', {
                           days: subscriptionChange.netTerms,
@@ -124,9 +129,9 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
                       subscriptionChange.currency
                     )}
                   </strong>
-                </ListGroup.Item>
-              </ListGroup>
-              <hr className="m-0" />
+                </OLListGroupItem>
+              </OLListGroup>
+              <hr className="tw:m-0" />
             </div>
             <div>
               {isCollectionMethodManual
@@ -166,7 +171,7 @@ function CostSummary({ subscriptionChange, totalLicenses }: CostSummaryProps) {
             </div>
           </>
         )}
-      </Card.Body>
+      </CardContent>
     </Card>
   )
 }

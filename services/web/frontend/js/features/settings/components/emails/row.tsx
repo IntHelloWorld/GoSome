@@ -11,9 +11,7 @@ import getMeta from '../../../../utils/meta'
 import { ssoAvailableForInstitution } from '../../utils/sso'
 import ReconfirmationInfo from './reconfirmation-info'
 import { useLocation } from '../../../../shared/hooks/use-location'
-import OLRow from '@/shared/components/ol/ol-row'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 type EmailsRowProps = {
   userEmailData: UserEmailData
@@ -28,25 +26,28 @@ function EmailsRow({ userEmailData, primary }: EmailsRowProps) {
 
   return (
     <>
-      <OLRow data-testid="email-row">
-        <OLCol lg={4}>
+      <div
+        className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12"
+        data-testid="email-row"
+      >
+        <div className="tw:lg:col-span-4">
           <EmailCell>
             <Email userEmailData={userEmailData} />
           </EmailCell>
-        </OLCol>
-        <OLCol lg={5}>
+        </div>
+        <div className="tw:lg:col-span-5">
           {userEmailData.affiliation?.institution && (
             <EmailCell>
               <InstitutionAndRole userEmailData={userEmailData} />
             </EmailCell>
           )}
-        </OLCol>
-        <OLCol lg={3}>
+        </div>
+        <div className="tw:lg:col-span-3">
           <EmailCell className="text-lg-end">
             <Actions userEmailData={userEmailData} primary={primary} />
           </EmailCell>
-        </OLCol>
-      </OLRow>
+        </div>
+      </div>
 
       {hasSSOAffiliation && (
         <SSOAffiliationInfo userEmailData={userEmailData} />
@@ -87,8 +88,8 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
 
   if (userEmailData.samlProviderId) {
     return (
-      <OLRow>
-        <OLCol lg={{ span: 8, offset: 4 }}>
+      <div className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12">
+        <div className="tw:lg:col-span-8 tw:lg:col-start-5">
           <EmailCell>
             <p>
               <Trans
@@ -105,8 +106,8 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
               />
             </p>
           </EmailCell>
-        </OLCol>
-      </OLRow>
+        </div>
+      </div>
     )
   }
 
@@ -120,13 +121,13 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
   }
 
   return (
-    <OLRow>
-      <OLCol lg={{ span: 8, offset: 4 }}>
+    <div className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12">
+      <div className="tw:lg:col-span-8 tw:lg:col-start-5">
         <div className="horizontal-divider" />
-        <OLRow>
-          <OLCol lg={9}>
+        <div className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12">
+          <div className="tw:lg:col-span-9">
             <EmailCell>
-              <p className="small">
+              <p className="tw:text-sm">
                 <Trans
                   i18nKey="can_link_your_institution_acct_2"
                   values={{
@@ -141,7 +142,7 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
                   }
                 />
               </p>
-              <p className="small">
+              <p className="tw:text-sm">
                 <Trans
                   i18nKey="doing_this_allow_log_in_through_institution_2"
                   components={
@@ -154,10 +155,10 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
                 </a>
               </p>
             </EmailCell>
-          </OLCol>
-          <OLCol lg={3} className="text-lg-end">
+          </div>
+          <div className="tw:lg:col-span-3 tw:lg:text-right">
             <EmailCell>
-              <OLButton
+              <Button
                 variant="primary"
                 className="btn-link-accounts"
                 disabled={linkAccountsButtonDisabled}
@@ -165,12 +166,12 @@ function SSOAffiliationInfo({ userEmailData }: SSOAffiliationInfoProps) {
                 size="sm"
               >
                 {t('link_accounts')}
-              </OLButton>
+              </Button>
             </EmailCell>
-          </OLCol>
-        </OLRow>
-      </OLCol>
-    </OLRow>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 

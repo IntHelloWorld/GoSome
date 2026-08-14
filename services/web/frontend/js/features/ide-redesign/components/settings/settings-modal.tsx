@@ -31,15 +31,16 @@ const SettingsModal = () => {
     <ShadcnModal
       show={show}
       onHide={() => setShow(false)}
+      returnFocusElementId="rail-action-btn-settings"
       size="lg"
       backdropClassName={
-        activeTab === 'appearance' ? 'tw-bg-transparent' : undefined
+        activeTab === 'appearance' ? 'tw:bg-transparent' : undefined
       }
     >
       <ShadcnModalHeader>
         <ShadcnModalTitle>{t('settings')}</ShadcnModalTitle>
       </ShadcnModalHeader>
-      <ShadcnModalBody className="ide-settings-modal-body tw-p-0">
+      <ShadcnModalBody className="ide-settings-modal-body tw:min-w-0 tw:p-0">
         <SettingsModalBody
           activeTab={activeTab}
           setActiveTab={setActiveTab}

@@ -4,9 +4,9 @@ import classNames from 'classnames'
 import { useCallback, useMemo } from 'react'
 import usePreviousValue from '@/shared/hooks/use-previous-value'
 import { HistorySidebar } from '@/features/ide-react/components/history-sidebar'
-import { Tab } from 'react-bootstrap'
 import { RailElement } from '../../utils/rail-types'
 import { shouldIncludeElement } from '../../utils/rail-utils'
+import { TabsContent } from '@/shared/components/shadcn/tabs'
 
 export default function RailPanel({
   isPanelOpen,
@@ -21,6 +21,26 @@ export default function RailPanel({
     useRailContext()
 
   const prevTab = usePreviousValue(selectedTab)
+
+  const minimumPanelSize = useMemo(() => {
+    if (
+      selectedTab === 'agent' ||
+      selectedTab === 'chat' ||
+      selectedTab === 'schema-panel' ||
+      selectedTab === 'integrations'
+    ) {
+      return 24
+    }
+
+    if (
+      selectedTab === 'review-panel' ||
+      selectedTab === 'full-project-search'
+    ) {
+      return 20
+    }
+
+    return 5
+  }, [selectedTab])
 
   const tabHasChanged = useMemo(() => {
     return prevTab !== selectedTab
@@ -37,8 +57,8 @@ export default function RailPanel({
       id={`ide-redesign-sidebar-panel-${isHistoryView ? 'file-tree' : selectedTab}`}
       className={classNames({ hidden: isPanelOpen })}
       order={1}
-      defaultSize={selectedTab === 'workbench' ? 20 : 15}
-      minSize={5}
+      defaultSize={selectedTab === 'workbench' ? 20 : Math.max(15, minimumPanelSize)}
+      minSize={minimumPanelSize}
       maxSize={80}
       ref={panelRef}
       collapsible
@@ -51,19 +71,20 @@ export default function RailPanel({
           hidden: isHistoryView,
         })}
       >
-        <Tab.Content className="ide-rail-tab-content">
+        <div className="ide-rail-tab-content">
           {railTabs
             .filter(shouldIncludeElement)
             .map(({ key, component, mountOnFirstLoad }) => (
-              <Tab.Pane
-                eventKey={key}
+              <TabsContent
+                value={key}
                 key={key}
                 mountOnEnter={!mountOnFirstLoad}
+                className="tw:h-full tw:min-h-0"
               >
                 {component}
-              </Tab.Pane>
+              </TabsContent>
             ))}
-        </Tab.Content>
+        </div>
       </div>
     </Panel>
   )

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Card, CardBody, Row, Col } from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
 import Button from '@/shared/components/button/button'
 import MaterialIcon from '@/shared/components/material-icon'
 import getMeta from '@/utils/meta'
@@ -18,45 +18,56 @@ function RequestStatus({ icon, title, content, variant }: RequestStatusProps) {
   const groupName = getMeta('ol-groupName')
 
   return (
-    <div className="container">
-      <Row>
-        <Col xxl={5} xl={6} lg={7} md={9} className="mx-auto">
-          <div className="group-heading" data-testid="group-heading">
-            <IconButton
-              variant="ghost"
-              href="/user/subscription"
-              size="lg"
-              icon="arrow_back"
-              accessibilityLabel={t('back_to_subscription')}
-            />
-            <h2>{groupName || t('group_subscription')}</h2>
-          </div>
-          <Card>
-            <CardBody className="d-grid gap-3">
-              <div
-                className={classnames('card-icon', {
-                  [`text-${variant}`]: variant,
-                })}
+    <div className="tw:mx-auto tw:w-full tw:px-3">
+      <div className="tw:mx-auto tw:w-full tw:md:w-3/4 tw:lg:w-7/12 tw:xl:w-1/2 tw:2xl:w-5/12">
+        <div
+          className="tw:mb-6 tw:flex tw:items-center tw:gap-4"
+          data-testid="group-heading"
+        >
+          <IconButton
+            variant="ghost"
+            href="/user/subscription"
+            size="lg"
+            icon="arrow_back"
+            accessibilityLabel={t('back_to_subscription')}
+          />
+          <h1 className="tw:m-0 tw:break-all tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {groupName || t('group_subscription')}
+          </h1>
+        </div>
+        <Card>
+          <CardContent className="tw:grid tw:gap-3">
+            <div
+              className={classnames(
+                'tw:mx-auto tw:flex tw:size-16 tw:items-center tw:justify-center tw:rounded-full tw:bg-muted tw:[&_.material-symbols]:text-3xl',
+                {
+                  'tw:bg-primary/10 tw:text-primary': variant === 'primary',
+                  'tw:bg-destructive/10 tw:text-destructive':
+                    variant === 'danger',
+                }
+              )}
+            >
+              <MaterialIcon type={icon} />
+            </div>
+            <div className="tw:grid tw:gap-2 tw:text-center">
+              <h2
+                className="tw:mb-0 tw:text-lg tw:font-semibold tw:tracking-tight"
+                data-testid="title"
               >
-                <MaterialIcon type={icon} />
-              </div>
-              <div className="d-grid gap-2 text-center">
-                <h3 className="mb-0 fw-bold" data-testid="title">
-                  {title}
-                </h3>
-                {content && (
-                  <div className="card-description-secondary">{content}</div>
-                )}
-              </div>
-              <div className="text-center">
-                <Button variant="secondary" href="/user/subscription">
-                  {t('go_to_subscriptions')}
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+                {title}
+              </h2>
+              {content && (
+                <div className="tw:text-muted-foreground">{content}</div>
+              )}
+            </div>
+            <div className="tw:text-center">
+              <Button variant="secondary" href="/user/subscription">
+                {t('go_to_subscriptions')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

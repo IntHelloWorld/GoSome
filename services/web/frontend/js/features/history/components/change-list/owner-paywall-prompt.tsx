@@ -37,7 +37,7 @@ export function OwnerPaywallPrompt() {
         </StartFreeTrialButton>
       </p>
       {clickedFreeTrialButton ? (
-        <p className="small">{t('refresh_page_after_starting_free_trial')}</p>
+        <p className="tw:text-sm">{t('refresh_page_after_starting_free_trial')}</p>
       ) : null}
     </div>
   )

@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Card, ListGroup } from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
+import OLListGroup from '@/shared/components/ol/ol-list-group'
+import OLListGroupItem from '@/shared/components/ol/ol-list-group-item'
 import { formatCurrency } from '@/shared/utils/currency'
 import { formatTime } from '@/features/utils/format-date'
 import {
@@ -23,18 +25,21 @@ function UpgradeSummary({ subscriptionChange }: UpgradeSummaryProps) {
   const totalLicenses = getMeta('ol-totalLicenses')
 
   return (
-    <Card className="card-gray card-description-secondary">
-      <Card.Body className="d-grid gap-2 p-3">
+    <Card className="tw:bg-muted/50">
+      <CardContent className="tw:grid tw:gap-2 tw:p-3">
         <div>
-          <div className="fw-bold">{t('upgrade_summary')}</div>
+          <div className="tw:font-bold">{t('upgrade_summary')}</div>
           {t('you_have_x_licenses_on_your_subscription', {
             groupSize: totalLicenses,
           })}
         </div>
         <div>
-          <ListGroup>
-            <ListGroup.Item className="bg-transparent border-0 px-0 gap-3 card-description-secondary">
-              <span className="me-auto">
+          <OLListGroup>
+            <OLListGroupItem
+              as="div"
+              className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
+            >
+              <span className="tw:me-auto">
                 {subscriptionChange.nextInvoice.plan.name} x {totalLicenses}{' '}
                 {t('licenses')}
               </span>
@@ -44,10 +49,13 @@ function UpgradeSummary({ subscriptionChange }: UpgradeSummaryProps) {
                   subscriptionChange.currency
                 )}
               </span>
-            </ListGroup.Item>
+            </OLListGroupItem>
             {subscriptionChange.immediateCharge.discount !== 0 && (
-              <ListGroup.Item className="bg-transparent border-0 px-0 gap-3 card-description-secondary">
-                <span className="me-auto">{t('discount')}</span>
+              <OLListGroupItem
+                as="div"
+                className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
+              >
+                <span className="tw:me-auto">{t('discount')}</span>
                 <span data-testid="discount">
                   (
                   {formatCurrency(
@@ -56,28 +64,34 @@ function UpgradeSummary({ subscriptionChange }: UpgradeSummaryProps) {
                   )}
                   )
                 </span>
-              </ListGroup.Item>
+              </OLListGroupItem>
             )}
-            <ListGroup.Item className="bg-transparent border-0 px-0 gap-3 card-description-secondary">
-              <span className="me-auto">{t('vat')}</span>
+            <OLListGroupItem
+              as="div"
+              className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
+            >
+              <span className="tw:me-auto">{t('vat')}</span>
               <span data-testid="tax">
                 {formatCurrency(
                   subscriptionChange.immediateCharge.tax,
                   subscriptionChange.currency
                 )}
               </span>
-            </ListGroup.Item>
-            <ListGroup.Item className="bg-transparent border-0 px-0 gap-3 card-description-secondary">
-              <strong className="me-auto">{t('total_due_today')}</strong>
+            </OLListGroupItem>
+            <OLListGroupItem
+              as="div"
+              className="tw:gap-3 tw:border-0 tw:bg-transparent tw:px-0 tw:text-muted-foreground"
+            >
+              <strong className="tw:me-auto">{t('total_due_today')}</strong>
               <strong data-testid="total">
                 {formatCurrency(
                   subscriptionChange.immediateCharge.total,
                   subscriptionChange.currency
                 )}
               </strong>
-            </ListGroup.Item>
-          </ListGroup>
-          <hr className="m-0" />
+            </OLListGroupItem>
+          </OLListGroup>
+          <hr className="tw:m-0" />
         </div>
         <div>
           {t(
@@ -110,7 +124,7 @@ function UpgradeSummary({ subscriptionChange }: UpgradeSummaryProps) {
           {subscriptionChange.immediateCharge.discount !== 0 &&
             ` ${t('coupons_not_included')}.`}
         </div>
-      </Card.Body>
+      </CardContent>
     </Card>
   )
 }

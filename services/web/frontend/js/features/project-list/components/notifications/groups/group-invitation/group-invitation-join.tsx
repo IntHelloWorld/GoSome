@@ -1,7 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import Notification from '../../notification'
 import type { NotificationGroupInvitation } from '../../../../../../../../types/project/dashboard/notification'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 type GroupInvitationNotificationProps = {
   acceptGroupInvite: () => void
@@ -38,13 +38,13 @@ export default function GroupInvitationNotificationJoin({
         />
       }
       action={
-        <OLButton
+        <Button
           variant="secondary"
           onClick={acceptGroupInvite}
           disabled={isAcceptingInvitation}
         >
           {t('join_now')}
-        </OLButton>
+        </Button>
       }
     />
   )

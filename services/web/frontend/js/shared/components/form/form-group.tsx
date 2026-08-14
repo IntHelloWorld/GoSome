@@ -1,13 +1,27 @@
-import { forwardRef } from 'react'
-import { FormGroup as BS5FormGroup, FormGroupProps } from 'react-bootstrap'
-import classnames from 'classnames'
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  type HTMLAttributes,
+} from 'react'
+import { Field } from '@/shared/components/ui/field'
 
-const FormGroup = forwardRef<typeof BS5FormGroup, FormGroupProps>(
-  ({ className, ...props }, ref) => {
-    const classNames = classnames('form-group', className)
+const FormGroupControlIdContext = createContext<string | undefined>(undefined)
 
-    return <BS5FormGroup className={classNames} {...props} ref={ref} />
-  }
+export function useFormGroupControlId() {
+  return useContext(FormGroupControlIdContext)
+}
+
+export type FormGroupProps = HTMLAttributes<HTMLDivElement> & {
+  controlId?: string
+}
+
+const FormGroup = forwardRef<HTMLDivElement, FormGroupProps>(
+  ({ controlId, ...props }, ref) => (
+    <FormGroupControlIdContext.Provider value={controlId}>
+      <Field {...props} ref={ref} />
+    </FormGroupControlIdContext.Provider>
+  )
 )
 FormGroup.displayName = 'FormGroup'
 

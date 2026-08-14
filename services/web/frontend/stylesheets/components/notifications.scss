@@ -52,7 +52,7 @@
 
 .notification {
   border-radius: $border-radius-base;
-  color: var(--content-primary);
+  color: var(--foreground);
   display: flex;
   padding: 0 $spacing-06; // vertical padding added by elements within notification
   width: 100%;
@@ -117,68 +117,51 @@
     align-items: center;
     display: flex;
     padding: 0 0 0 $spacing-06;
-
-    button {
-      aspect-ratio: 1;
-      border-radius: 50%;
-      display: flex;
-      float: right;
-      padding: 5.5px;
-      cursor: pointer;
-      background: transparent;
-      border: 0;
-      color: var(--content-primary);
-
-      &:hover,
-      &:focus {
-        background-color: rgba($neutral-90, 0.08);
-        color: var(--content-secondary);
-      }
-    }
   }
 
   &.notification-type-info {
-    background-color: var(--bg-info-03);
-    border: 1px solid var(--blue-20);
+    background-color: var(--secondary);
+    border: 1px solid var(--border);
 
     .notification-icon {
-      color: var(--blue-50);
+      color: var(--muted-foreground);
     }
   }
 
   &.notification-type-success {
-    background-color: var(--bg-accent-03);
-    border: 1px solid var(--green-20);
+    background-color: var(--success-muted);
+    border: 1px solid color-mix(in oklab, var(--success) 28%, transparent);
 
     .notification-icon {
-      color: var(--green-50);
+      color: var(--success);
     }
   }
 
   &.notification-type-warning {
-    background-color: var(--bg-warning-03);
-    border: 1px solid var(--yellow-20);
+    background-color: var(--warning-muted);
+    border: 1px solid color-mix(in oklab, var(--warning) 28%, transparent);
 
     .notification-icon {
-      color: var(--yellow-40);
+      color: var(--warning);
     }
   }
 
   &.notification-type-error {
-    background-color: var(--bg-danger-03);
-    border: 1px solid var(--red-20);
+    background-color: var(--destructive-muted);
+    border: 1px solid
+      color-mix(in oklab, var(--destructive) 28%, transparent);
 
     .notification-icon {
-      color: var(--red-50);
+      color: var(--destructive);
     }
   }
 
   &.notification-type-offer {
-    background-color: var(--bg-light-primary);
-    border: 1px solid var(--neutral-20);
+    background-color: var(--card);
+    border: 1px solid var(--border);
 
     .notification-icon {
-      color: var(--neutral-50);
+      color: var(--muted-foreground);
     }
   }
 

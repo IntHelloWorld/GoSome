@@ -2,15 +2,16 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-md-10.offset-md-1
-					h3 #{entityName} "#{entityId}" does not exist in v2
+		div(class='tw:mx-auto tw:w-full tw:max-w-lg tw:px-4')
+			.shadcn-card
+				.shadcn-card-content
+					h1(class='tw:mb-4 tw:mt-0 tw:text-2xl tw:font-semibold') #{translate('entity_does_not_exist_in_v2', { entityName, entityId })}
 					form(data-ol-regular-form method='post' action='')
 						input(name='_csrf' type='hidden' value=csrfToken)
-						button.btn.btn-primary.text-capitalize(
+						button.shadcn-button.shadcn-button-primary(
+							class='tw:capitalize'
 							type='submit'
 							data-ol-disabled-inflight
 						)
-							span(data-ol-inflight='idle') Create #{entityName} in v2
+							span(data-ol-inflight='idle') #{translate('create_entity_in_v2', { entityName })}
 							span(hidden data-ol-inflight='pending') #{translate("creating")}…

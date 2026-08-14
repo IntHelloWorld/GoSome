@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import DeleteLeaveProjectModal from '../../../modals/delete-leave-project-modal'
 import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
@@ -41,9 +41,9 @@ function DeleteLeaveProjectsButton() {
   return (
     <>
       {hasDeletableProjectsSelected && hasLeavableProjectsSelected && (
-        <OLButton variant="danger" onClick={handleOpenModal}>
+        <Button variant="danger" onClick={handleOpenModal}>
           {t('delete_and_leave')}
-        </OLButton>
+        </Button>
       )}
       <DeleteLeaveProjectModal
         projects={selectedProjects}

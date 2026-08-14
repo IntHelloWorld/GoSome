@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useAsync from '../../../../shared/hooks/use-async'
 import { useRefWithAutoFocus } from '../../../../shared/hooks/use-ref-with-auto-focus'
@@ -9,18 +9,17 @@ import { getTagColor } from '../../util/tag'
 import { ColorPicker } from '../color-picker/color-picker'
 import { debugConsole } from '@/utils/debugging'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLForm from '@/shared/components/ol/ol-form'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLButton from '@/shared/components/ol/ol-button'
-import Notification from '@/shared/components/notification'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import Button from '@/shared/components/shadcn/button'
+import Notification from '@/shared/components/shadcn/notification'
+import FormControl from '@/shared/components/shadcn/form-control'
 
 type ManageTagModalProps = {
   id: string
@@ -42,15 +41,25 @@ export function ManageTagModal({
   const {
     isLoading: isDeleteLoading,
     isError: isDeleteError,
+    reset: resetDelete,
     runAsync: runDeleteAsync,
   } = useAsync()
   const {
     isLoading: isUpdateLoading,
     isError: isRenameError,
+    reset: resetEdit,
     runAsync: runEditAsync,
   } = useAsync()
   const [newTagName, setNewTagName] = useState<string | undefined>(tag?.name)
   const { selectedColor } = useSelectColor(tag?.color)
+
+  useEffect(() => {
+    setNewTagName(tag?.name)
+    if (!tag) {
+      resetDelete()
+      resetEdit()
+    }
+  }, [resetDelete, resetEdit, tag])
 
   const runDeleteTag = useCallback(
     (tagId: string) => {
@@ -89,57 +98,60 @@ export function ManageTagModal({
   }
 
   return (
-    <OLModal show animation onHide={onClose} id={id} backdrop="static">
-      <OLModalHeader>
-        <OLModalTitle>{t('edit_tag')}</OLModalTitle>
-      </OLModalHeader>
+    <ShadcnModal show onHide={onClose} id={id} closeOnInteractOutside={false}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('edit_tag')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
-        <OLForm onSubmit={handleSubmit}>
-          <OLFormGroup controlId="manage-tag-modal">
-            <OLFormLabel>{t('manage_tag')}</OLFormLabel>
-            <OLFormControl
+      <ShadcnModalBody>
+        <form onSubmit={handleSubmit}>
+          <FormGroup controlId="manage-tag-modal">
+            <FormLabel>{t('edit_tag_name')}</FormLabel>
+            <FormControl
               ref={autoFocusedRef}
-              className="form-control"
               type="text"
               name="new-tag-name"
               value={newTagName === undefined ? (tag.name ?? '') : newTagName}
               required
               onChange={e => setNewTagName(e.target.value)}
             />
-          </OLFormGroup>
-          <OLFormGroup aria-hidden="true">
-            <OLFormLabel>{t('tag_color')}</OLFormLabel>:<br />
-            <ColorPicker disableCustomColor />
-          </OLFormGroup>
-        </OLForm>
+          </FormGroup>
+          <FormGroup aria-hidden="true" className="tw:mb-0">
+            <FormLabel>{t('tag_color')}</FormLabel>
+            <ColorPicker
+              disableCustomColor
+              selectRandomColorWhenEmpty={false}
+            />
+          </FormGroup>
+        </form>
         {(isDeleteError || isRenameError) && (
           <Notification
+            className="tw:mt-4"
             type="error"
             content={t('generic_something_went_wrong')}
           />
         )}
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton
+      <ShadcnModalFooter>
+        <Button
           variant="danger"
           onClick={() => runDeleteTag(tag._id)}
-          className="me-auto"
+          className="tw:mr-auto"
           disabled={isDeleteLoading || isUpdateLoading}
           isLoading={isDeleteLoading}
           loadingLabel={t('deleting')}
         >
           {t('delete_tag')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="secondary"
           onClick={onClose}
           disabled={isDeleteLoading || isUpdateLoading}
         >
           {t('save_or_cancel-cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="primary"
           onClick={() => runUpdateTag(tag._id)}
           disabled={Boolean(
@@ -152,8 +164,8 @@ export function ManageTagModal({
           loadingLabel={t('saving')}
         >
           {t('save_or_cancel-save')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

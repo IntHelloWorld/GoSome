@@ -1,4 +1,4 @@
-.form-check-input {
+:is(.form-check-input, .ol-form-check-input) {
   @function form-check-box-svg($color) {
     @return url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='none' stroke='#{$color}' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/></svg>");
   }
@@ -37,7 +37,7 @@
   // See: https://github.com/twbs/bootstrap/issues/28247
   &[disabled],
   &:disabled {
-    ~ .form-check-label {
+    ~ :is(.form-check-label, .ol-form-check-label) {
       color: $input-disabled-color;
     }
 
@@ -69,7 +69,7 @@
 }
 
 // Fake disabled checkbox style
-.readonly-disabled-checkbox input.form-check-input {
+.readonly-disabled-checkbox input:is(.form-check-input, .ol-form-check-input) {
   @include input-disabled-styles;
 
   &:hover:not(:disabled):checked {
@@ -78,8 +78,8 @@
 }
 
 .form-switch {
-  .form-check-input {
-    --bs-form-check-bg: var(--bg-dark-tertiary);
+  :is(.form-check-input, .ol-form-check-input) {
+    --ol-form-check-bg: var(--bg-dark-tertiary);
 
     height: 20px;
     margin: 0;
@@ -103,18 +103,18 @@
   }
 }
 
-.form-check-label-description {
-  .form-text-inner {
+:is(.form-check-label-description, .ol-form-check-label-description) {
+  :is(.form-text-inner, .ol-form-text-inner) {
     margin-top: var(--spacing-01) !important;
   }
 }
 
-.form-text {
+:is(.form-text, .ol-form-text) {
   .form-control[disabled] ~ & {
     color: var(--content-disabled);
   }
 
-  .form-text-inner {
+  :is(.form-text-inner, .ol-form-text-inner) {
     display: flex;
     gap: var(--spacing-02);
     line-height: var(--line-height-02);
@@ -123,19 +123,19 @@
 
   &.marginless {
     &,
-    .form-text-inner {
+    :is(.form-text-inner, .ol-form-text-inner) {
       margin: 0;
     }
   }
 }
 
-.form-label {
+:is(.form-label, .ol-form-label) {
   &:has(+ .form-control[disabled], + .form-control-wrapper-disabled) {
     color: var(--content-disabled);
   }
 }
 
-.form-group {
+:is(.form-group, .ol-form-group) {
   margin-bottom: $form-group-margin-bottom;
 }
 
@@ -167,19 +167,12 @@
 
   .form-control-start-icon {
     left: 0;
-    padding-left: calc(var(--form-control-padding-x) + var(--bs-border-width));
+    padding-left: calc(var(--form-control-padding-x) + 1px);
   }
 
   .form-control-end-icon {
     right: 0;
-    padding-right: calc(var(--form-control-padding-x) + var(--bs-border-width));
-
-    .form-control-search-clear-btn {
-      @include reset-button;
-
-      display: flex;
-      justify-content: center;
-    }
+    padding-right: calc(var(--form-control-padding-x) + 1px);
   }
 
   --icon-width: 20px;
@@ -212,7 +205,7 @@
 }
 
 .form-control,
-.form-select {
+:is(.form-select, .ol-form-select) {
   &:focus,
   &:invalid:focus,
   &.is-invalid:focus,

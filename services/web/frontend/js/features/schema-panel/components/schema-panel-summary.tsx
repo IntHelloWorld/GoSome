@@ -414,7 +414,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       <div className="schema-panel-summary__expand-toggle">
         <OLButton
           variant="link"
-          className="btn-inline-link"
+          className="tw:h-auto tw:p-0 tw:text-[inherit]"
           onClick={handleExpandToggle}
         >
           {isContentExpanded ? t('show_less') : t('show_more')}

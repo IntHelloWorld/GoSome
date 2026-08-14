@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useProjectListContext } from '../context/project-list-context'
 import getMeta from '../../../utils/meta'
 import classNames from 'classnames'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 export function useAddAffiliation() {
   const { totalProjectsCount } = useProjectListContext()
@@ -26,14 +26,14 @@ function AddAffiliation({ className }: AddAffiliationProps) {
     return null
   }
 
-  const classes = classNames('text-center', 'add-affiliation', className)
+  const classes = classNames('tw:text-center', 'add-affiliation', className)
 
   return (
     <div className={classes}>
       <p>{t('are_you_affiliated_with_an_institution')}</p>
-      <OLButton variant="secondary" href="/user/settings">
+      <LinkButton variant="secondary" href="/user/settings">
         {t('add_affiliation')}
-      </OLButton>
+      </LinkButton>
     </div>
   )
 }

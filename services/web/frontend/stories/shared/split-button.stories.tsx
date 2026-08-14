@@ -9,7 +9,7 @@ import {
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import Button from '@/shared/components/button/button'
-import { ButtonGroup } from 'react-bootstrap'
+import OLButtonGroup from '@/shared/components/ol/ol-button-group'
 import { figmaDesignUrl } from '../../../.storybook/utils/figma-design-url'
 
 export const Sizes = () => {
@@ -26,7 +26,7 @@ export const Sizes = () => {
       <h4>{label}</h4>
       <div style={{ display: 'inline-flex', gap: '10px' }}>
         {variants.map(variant => (
-          <Dropdown key={variant} as={ButtonGroup}>
+          <Dropdown key={variant} as={OLButtonGroup}>
             <Button variant={variant} size={size}>
               Split Button
             </Button>

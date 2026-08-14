@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import { untrashProject } from '../../../../util/api'
@@ -18,9 +18,9 @@ function UntrashProjectsButton() {
   }
 
   return (
-    <OLButton variant="secondary" onClick={handleUntrashProjects}>
+    <Button variant="secondary" onClick={handleUntrashProjects}>
       {t('untrash')}
-    </OLButton>
+    </Button>
   )
 }
 

@@ -1,0 +1,20 @@
+extends ../layout-marketing
+
+block content
+	main#main-content.content.content-alt
+		div(class='tw:mx-auto tw:w-full tw:max-w-lg tw:px-4')
+			.shadcn-card
+				.shadcn-card-content(class='tw:text-center')
+					h1(class='tw:mt-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate('planned_maintenance')}
+					p(class='tw:text-muted-foreground')
+						if settings.maintenanceMessageHTML
+							| !{settings.maintenanceMessageHTML}
+						else if settings.maintenanceMessage
+							| #{settings.maintenanceMessage}
+						else
+							| #{translate('no_planned_maintenance')}
+					div(class='tw:mt-6 tw:flex tw:flex-wrap tw:justify-center tw:gap-3')
+						a.shadcn-button.shadcn-button-primary(href='/') #{translate('home')}
+						a.shadcn-button.shadcn-button-secondary(
+							href='mailto:' + settings.adminEmail
+						) #{translate('contact_support')}

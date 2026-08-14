@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import getMeta from '@/utils/meta'
-import { Dropdown, DropdownMenu, DropdownToggle } from 'react-bootstrap'
+import {
+  Dropdown,
+  DropdownMenu,
+  DropdownToggle,
+} from '@/shared/components/dropdown/dropdown-menu'
 import { postJSON } from '@/infrastructure/fetch-json'
 import { debugConsole } from '@/utils/debugging'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
@@ -18,6 +22,7 @@ import sparkle from '@/shared/svgs/sparkle.svg'
 import { PaidSubscription } from '../../../../../../../../types/subscription/dashboard/subscription'
 import { LICENSE_ADD_ON } from '@/features/group-management/components/upgrade-subscription/upgrade-subscription-plan-details'
 import WritefullManagedBundleAddOn from './change-plan/modals/writefull-bundle-management-modal'
+import { Card, CardDescription, CardTitle } from '@/shared/components/ui/card'
 
 type AddOnsProps = {
   subscription: PaidSubscription
@@ -71,22 +76,18 @@ function AddOn({
   }
 
   return (
-    <div className="add-on-card">
-      <div>
-        <img
-          alt="sparkle"
-          className="add-on-card-icon"
-          src={sparkle}
-          aria-hidden="true"
-        />
-      </div>
-      <div className="add-on-card-content">
-        <div className="heading">{resolveAddOnName(addOnCode)}</div>
-        <div className="description small mt-1">
+    <Card
+      size="sm"
+      className="tw:flex-row tw:items-center tw:gap-4 tw:px-4 tw:py-4"
+    >
+      <img alt="" className="tw:size-10" src={sparkle} aria-hidden="true" />
+      <div className="tw:min-w-0 tw:flex-1">
+        <CardTitle>{resolveAddOnName(addOnCode)}</CardTitle>
+        <CardDescription className="tw:mt-1">
           {reactivateState === 'reactivating' ? (
-            <>
+            <span className="tw:inline-flex tw:items-center tw:gap-1.5">
               {t('reactivating')} <OLSpinner size="sm" />
-            </>
+            </span>
           ) : pendingCancellation ? (
             t(
               'your_add_on_has_been_cancelled_and_will_remain_active_until_your_billing_cycle_ends_on',
@@ -97,19 +98,19 @@ function AddOn({
           ) : (
             t('x_price_per_month', { price: displayPrice })
           )}
-        </div>
+        </CardDescription>
         {reactivateState === 'error' && (
-          <div className="small mt-1 text-danger">
+          <div className="tw:mt-1 tw:text-sm tw:text-destructive">
             {t('reactivate_add_on_failed')}
           </div>
         )}
       </div>
       {reactivateState !== 'reactivating' && (
-        <div className="ms-auto">
+        <div className="tw:shrink-0">
           <Dropdown align="end">
             <DropdownToggle
               id="add-on-dropdown-toggle"
-              className="add-on-options-toggle"
+              className="tw:size-8 tw:rounded-full tw:p-0"
               variant="secondary"
             >
               <MaterialIcon
@@ -140,7 +141,7 @@ function AddOn({
           </Dropdown>
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -165,7 +166,9 @@ function AddOns({
     (addOnsToDisplay && addOnsToDisplay.length > 0) || hasAiAssistViaWritefull
   return (
     <>
-      <h2 className="h3 fw-bold">{t('add_ons')}</h2>
+      <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+        {t('add_ons')}
+      </h2>
       {hasAddons ? (
         <>
           {addOnsToDisplay?.map(addOn => (

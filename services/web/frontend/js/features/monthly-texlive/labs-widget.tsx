@@ -40,7 +40,7 @@ const MonthlyTexliveLabsWidget = ({
     <MaterialIcon
       type="construction"
       size="2x"
-      className="rounded bg-primary-subtle"
+      className="tw:rounded tw:bg-accent tw:text-accent-foreground"
     />
   )
 

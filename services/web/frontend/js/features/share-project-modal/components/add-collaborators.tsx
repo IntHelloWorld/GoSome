@@ -219,7 +219,7 @@ export default function AddCollaborators({ readOnly }: { readOnly?: boolean }) {
         </OLFormText>
       </OLFormGroup>
       <OLFormGroup>
-        <div className="float-end add-collaborator-controls">
+        <div className="add-collaborator-controls tw:float-end">
           <Select
             dataTestId="add-collaborator-select"
             items={privilegeOptions}

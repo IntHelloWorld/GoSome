@@ -14,7 +14,7 @@ function ChatFallbackError({ reconnect }: ChatFallbackErrorProps) {
       <div className="chat-error">
         <OLNotification type="error" content={t('chat_error')} />
         {reconnect && (
-          <p className="text-center">
+          <p className="tw:text-center">
             <OLButton variant="secondary" onClick={reconnect}>
               {t('reconnect')}
             </OLButton>

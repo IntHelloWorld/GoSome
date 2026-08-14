@@ -43,7 +43,7 @@ export const ColumnSizeIndicator = ({
       overlayProps={{ delay: 0, placement: 'bottom' }}
     >
       <button
-        className="btn table-generator-column-indicator-button"
+        className="table-generator-column-indicator-button tw:border-0 tw:bg-transparent"
         onClick={onClick}
       >
         <MaterialIcon

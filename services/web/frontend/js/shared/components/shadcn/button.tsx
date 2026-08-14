@@ -4,27 +4,27 @@ import MaterialIcon from '@/shared/components/material-icon'
 import type { ButtonProps as LegacyButtonProps } from '@/shared/components/types/button-props'
 import {
   Button,
-  type ButtonProps as ShadcnButtonProps,
+  type ButtonProps as UiButtonProps,
 } from '@/shared/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Spinner } from '@/shared/components/ui/spinner'
 
-const variantMap: Record<
+export const variantMap: Record<
   NonNullable<LegacyButtonProps['variant']>,
-  NonNullable<ShadcnButtonProps['variant']>
+  NonNullable<UiButtonProps['variant']>
 > = {
-  primary: 'primary',
-  secondary: 'secondary',
+  primary: 'default',
+  secondary: 'outline',
   ghost: 'ghost',
   danger: 'destructive',
-  'danger-ghost': 'destructiveGhost',
-  premium: 'premium',
-  'premium-secondary': 'premiumSecondary',
+  'danger-ghost': 'destructive',
+  premium: 'default',
+  'premium-secondary': 'outline',
   link: 'link',
 }
 
-const sizeMap: Record<
+export const sizeMap: Record<
   NonNullable<LegacyButtonProps['size']>,
-  NonNullable<ShadcnButtonProps['size']>
+  NonNullable<UiButtonProps['size']>
 > = {
   sm: 'sm',
   lg: 'lg',
@@ -53,31 +53,10 @@ const ShadcnButton = forwardRef<HTMLButtonElement, ShadcnButtonProps>(
     ref
   ) => {
     const { t } = useTranslation()
-    const content = (
-      <span
-        aria-hidden={isLoading || undefined}
-        className={cn(
-          'tw-inline-flex tw-items-center tw-gap-2',
-          isLoading && 'tw-opacity-0'
-        )}
-      >
-        {typeof leadingIcon === 'string' ? (
-          <MaterialIcon type={leadingIcon} />
-        ) : (
-          leadingIcon
-        )}
-        <span>{children}</span>
-        {typeof trailingIcon === 'string' ? (
-          <MaterialIcon type={trailingIcon} />
-        ) : (
-          trailingIcon
-        )}
-      </span>
-    )
     const buttonProps = {
       ...props,
       'aria-pressed': props['aria-pressed'] ?? active ?? undefined,
-      className: cn('tw-relative', className),
+      className,
       disabled: isLoading || props.disabled,
       size: size ? sizeMap[size] : undefined,
       style: style as React.CSSProperties | undefined,
@@ -88,15 +67,24 @@ const ShadcnButton = forwardRef<HTMLButtonElement, ShadcnButtonProps>(
       <Button ref={ref} {...buttonProps}>
         {isLoading ? (
           <>
-            <span
-              aria-hidden="true"
-              className="tw-absolute tw-size-4 tw-animate-spin tw-rounded-full tw-border-2 tw-border-solid tw-border-current tw-border-r-transparent"
-              data-testid="ol-spinner"
-            />
-            <span className="tw-sr-only">{loadingLabel ?? t('loading')}</span>
+            <Spinner data-testid="ol-spinner" />
+            {loadingLabel ?? t('loading')}
           </>
-        ) : null}
-        {content}
+        ) : (
+          <>
+            {typeof leadingIcon === 'string' ? (
+              <MaterialIcon type={leadingIcon} />
+            ) : (
+              leadingIcon
+            )}
+            <span>{children}</span>
+            {typeof trailingIcon === 'string' ? (
+              <MaterialIcon type={trailingIcon} />
+            ) : (
+              trailingIcon
+            )}
+          </>
+        )}
       </Button>
     )
   }

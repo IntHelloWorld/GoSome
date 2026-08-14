@@ -1,8 +1,8 @@
-import OLFormSelect from '@/shared/components/ol/ol-form-select'
+import { NativeSelect } from '@/shared/components/ui/native-select'
 import { ChangeEventHandler, useCallback } from 'react'
 import Setting from './setting'
 import classNames from 'classnames'
-import OLSpinner from '@/shared/components/ol/ol-spinner'
+import Spinner from '@/shared/components/shadcn/spinner'
 
 type PossibleValue = string | number | boolean
 
@@ -62,14 +62,13 @@ export default function DropdownSetting<T extends PossibleValue = string>({
   return (
     <Setting controlId={id} label={label} description={description}>
       {loading ? (
-        <OLSpinner size="sm" />
+        <Spinner size="sm" />
       ) : (
-        <OLFormSelect
+        <NativeSelect
           id={id}
           className={classNames('ide-dropdown-setting', {
             'ide-dropdown-setting-wide': width === 'wide',
           })}
-          size="sm"
           onChange={handleChange}
           value={value?.toString()}
           disabled={disabled}
@@ -97,7 +96,7 @@ export default function DropdownSetting<T extends PossibleValue = string>({
               ))}
             </optgroup>
           ))}
-        </OLFormSelect>
+        </NativeSelect>
       )}
     </Setting>
   )

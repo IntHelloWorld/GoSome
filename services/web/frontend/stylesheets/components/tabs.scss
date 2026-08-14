@@ -78,6 +78,11 @@
 
   .tab-content {
     margin-top: var(--spacing-11);
+
+    .tab-pane:not(.active),
+    .tab-pane[hidden] {
+      display: none;
+    }
   }
 }
 
@@ -85,4 +90,8 @@
 // a bookmarked tab hash
 [data-ol-bookmarkable-tabset] .tab-pane {
   scroll-margin-top: 120px;
+}
+
+.ol-collapse:not(.show) {
+  display: none;
 }

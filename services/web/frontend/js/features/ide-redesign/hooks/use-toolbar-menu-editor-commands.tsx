@@ -240,7 +240,7 @@ export const useToolbarMenuBarEditorCommands = () => {
       },
       {
         id: 'format-style-section',
-        label: 'Section',
+        label: t('toolbar_style_section'),
         handler: () => {
           setSectionHeadingLevel(view, 'section')
           view.focus()
@@ -248,7 +248,7 @@ export const useToolbarMenuBarEditorCommands = () => {
       },
       {
         id: 'format-style-subsection',
-        label: 'Subsection',
+        label: t('toolbar_style_subsection'),
         handler: () => {
           setSectionHeadingLevel(view, 'subsection')
           view.focus()
@@ -256,7 +256,7 @@ export const useToolbarMenuBarEditorCommands = () => {
       },
       {
         id: 'format-style-subsubsection',
-        label: 'Subsubsection',
+        label: t('toolbar_style_subsubsection'),
         handler: () => {
           setSectionHeadingLevel(view, 'subsubsection')
           view.focus()
@@ -264,7 +264,7 @@ export const useToolbarMenuBarEditorCommands = () => {
       },
       {
         id: 'format-style-paragraph',
-        label: 'Paragraph',
+        label: t('toolbar_style_paragraph'),
         handler: () => {
           setSectionHeadingLevel(view, 'paragraph')
           view.focus()
@@ -272,7 +272,7 @@ export const useToolbarMenuBarEditorCommands = () => {
       },
       {
         id: 'format-style-subparagraph',
-        label: 'Subparagraph',
+        label: t('toolbar_style_subparagraph'),
         handler: () => {
           setSectionHeadingLevel(view, 'subparagraph')
           view.focus()

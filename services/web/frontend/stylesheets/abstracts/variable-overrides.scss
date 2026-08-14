@@ -1,4 +1,4 @@
-// Overrides for Bootstrap 5's default Sass variables
+// Shared Sass values for the remaining server-rendered and editor styles.
 
 $prefix: bs-;
 
@@ -12,8 +12,10 @@ $component-active-color: $white;
 $font-family-sans-serif: 'Noto Sans', sans-serif;
 $font-family-serif: 'Merriweather', serif;
 $font-family-monospace: 'DM Mono', monospace;
+$font-family-base: $font-family-sans-serif;
 $font-size-base: 1rem;
 $font-size-sm: var(--font-size-02);
+$font-weight-base: 400;
 $line-height-base: 1.5;
 
 // Components
@@ -85,11 +87,15 @@ $input-disabled-bg: $bg-light-disabled;
 $input-disabled-border-color: var(--border-disabled);
 $input-color: $content-primary;
 $input-border-color: $neutral-60;
-$input-border-width: var(--bs-border-width);
+$input-border-width: 1px;
 $input-border-radius: $border-radius-base;
 $input-border-radius-sm: $border-radius-base;
 $input-border-radius-lg: $border-radius-base;
 $input-focus-border-color: var(--border-active);
+$input-focus-bg: $input-bg;
+$input-focus-color: $input-color;
+$input-focus-box-shadow: 0 0 $focus-ring-blur $focus-ring-width
+  $focus-ring-color;
 $input-placeholder-color: var(--content-placeholder);
 $input-plaintext-color: $content-primary;
 $input-height-border: calc(
@@ -111,9 +117,10 @@ $input-height-lg: add(
 
 // form-check-variables
 $form-check-label-color: var(--content-primary);
-$form-check-input-border: var(--bs-border-width) solid var(--border-primary);
+$form-check-input-border: 1px solid var(--border-primary);
 $form-check-input-border-radius: $border-radius-base;
 $form-check-input-focus-border: var(--border-primary);
+$form-check-input-focus-box-shadow: $input-focus-box-shadow;
 $form-check-input-disabled-opacity: 1;
 
 // form-switch-variables
@@ -145,7 +152,7 @@ $form-validation-states: (
     'color': $bg-danger-01,
     'icon': $form-feedback-icon-invalid,
     'tooltip-color': #fff,
-    'tooltip-bg-color': var(--bs-danger),
+    'tooltip-bg-color': var(--destructive),
     'focus-box-shadow': 0 0 $focus-ring-blur $focus-ring-width
       rgba($red-30, $focus-ring-opacity),
     'border-color': var(--#{$prefix}form-invalid-border-color),
@@ -191,7 +198,7 @@ $body-tertiary-bg: $bg-light-tertiary;
 
 // Badges
 $badge-font-size: var(--font-size-01);
-$badge-font-weight: var(--bs-body-font-weight);
+$badge-font-weight: 400;
 $badge-padding-y: $spacing-01;
 $badge-padding-x: $spacing-02;
 $badge-border-radius: $border-radius-base;
@@ -220,8 +227,7 @@ $popover-arrow-width: var(--spacing-04);
 $popover-arrow-height: var(--spacing-02);
 $popover-arrow-color: var(--bg-dark-primary);
 
-// Links. Ideally we'd point these to CSS variables but Bootstrap performs
-// calculations on link color during compilation.
+// Links
 $link-color: $link-ui;
 $link-hover-color: $link-ui-hover;
 $link-hover-decoration: none;
@@ -252,7 +258,7 @@ $navbar-toggler-border-radius: var(--border-radius-base);
 // Nav links
 $navbar-nav-link-padding-x: var(--navbar-btn-padding-h);
 
-// Spacing scale used by Bootstrap utilities
+// Legacy spacing scale
 $spacer: $spacing-06;
 $spacers: (
   0: 0,

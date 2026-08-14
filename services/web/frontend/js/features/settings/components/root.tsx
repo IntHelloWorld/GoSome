@@ -18,9 +18,7 @@ import { SSOProvider } from '../context/sso-context'
 import useWaitForI18n from '../../../shared/hooks/use-wait-for-i18n'
 import useScrollToIdOnLoad from '../../../shared/hooks/use-scroll-to-id-on-load'
 import { SSOAlert } from './emails/sso-alert'
-import OLRow from '@/shared/components/ol/ol-row'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLPageContentCard from '@/shared/components/ol/ol-page-content-card'
+import PageContentCard from '@/shared/components/shadcn/page-content-card'
 import { isSplitTestEnabled } from '@/utils/splitTestUtils'
 import NotificationsSection from './notifications-section'
 
@@ -33,12 +31,8 @@ function SettingsPageRoot() {
   }, [])
 
   return (
-    <div className="container">
-      <OLRow>
-        <OLCol xl={{ span: 10, offset: 1 }}>
-          {isReady ? <SettingsPageContent /> : null}
-        </OLCol>
-      </OLRow>
+    <div className="tw:mx-auto tw:w-full tw:max-w-6xl tw:px-4">
+      {isReady ? <SettingsPageContent /> : null}
     </div>
   )
 }
@@ -49,22 +43,24 @@ function SettingsPageContent() {
   const inNotificationsSplitTest = isSplitTestEnabled('email-notifications')
   return (
     <UserProvider>
-      <OLPageContentCard>
-        <div className="page-header">
-          <h1>{t('account_settings')}</h1>
+      <PageContentCard className="tw:[&_h3]:mt-0 tw:[&_h3]:text-lg tw:[&_h3]:font-semibold tw:[&_h3]:tracking-tight">
+        <div className="tw:border-b tw:border-border tw:pb-4">
+          <h1 className="tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {t('account_settings')}
+          </h1>
         </div>
-        <div>
+        <div className="tw:mt-6 tw:space-y-6">
           <ManagedAccountAlert />
           <EmailsSection />
           <SSOAlert />
-          <OLRow>
-            <OLCol lg={5}>
+          <div className="tw:grid tw:grid-cols-1 tw:gap-8 tw:lg:grid-cols-11">
+            <div className="tw:lg:col-span-5">
               <AccountInfoSection />
-            </OLCol>
-            <OLCol lg={{ span: 5, offset: 1 }}>
+            </div>
+            <div className="tw:lg:col-span-5 tw:lg:col-start-7">
               <PasswordSection />
-            </OLCol>
-          </OLRow>
+            </div>
+          </div>
           <hr />
           <SecuritySection />
           <SSOProvider>
@@ -95,7 +91,7 @@ function SettingsPageContent() {
             </>
           ) : null}
         </div>
-      </OLPageContentCard>
+      </PageContentCard>
     </UserProvider>
   )
 }

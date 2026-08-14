@@ -1,6 +1,6 @@
 import React from 'react'
 import Setting from './setting'
-import OLFormSwitch from '@/shared/components/ol/ol-form-switch'
+import { Switch } from '@/shared/components/ui/switch'
 
 export default function ToggleSetting({
   id,
@@ -17,17 +17,13 @@ export default function ToggleSetting({
   onChange: (newValue: boolean) => void
   disabled?: boolean
 }) {
-  const handleChange = () => {
-    onChange(!checked)
-  }
-
   return (
     <Setting controlId={id} label={label} description={description}>
-      <OLFormSwitch
+      <Switch
         id={id}
-        onChange={handleChange}
         checked={checked}
-        label={label}
+        aria-label={typeof label === 'string' ? label : undefined}
+        onCheckedChange={onChange}
         disabled={disabled}
       />
     </Setting>

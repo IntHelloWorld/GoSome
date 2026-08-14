@@ -1,4 +1,4 @@
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useTranslation } from 'react-i18next'
 import { Cobranding } from '../../../../../../types/cobranding'
@@ -12,7 +12,7 @@ export const ToolbarLogos = ({ cobranding }: ToolbarLogosProps) => {
 
   return (
     <div className="ide-redesign-toolbar-logos">
-      <OLTooltip
+      <Tooltip
         id="tooltip-home-button"
         description={t('back_to_your_projects')}
         overlayProps={{ delay: 0, placement: 'bottom' }}
@@ -23,7 +23,7 @@ export const ToolbarLogos = ({ cobranding }: ToolbarLogosProps) => {
             <MaterialIcon type="home" className="toolbar-ol-home-button" />
           </a>
         </div>
-      </OLTooltip>
+      </Tooltip>
       {cobranding && cobranding.logoImgUrl && (
         <>
           <span className="ide-redesign-toolbar-cobranding-separator" />

@@ -1,4 +1,4 @@
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import { memo } from 'react'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
 import { SchemaPanel } from './schema-panel'
@@ -12,7 +12,7 @@ function SchemaPanelContainer() {
     return null
   }
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <>{showPanel && <SchemaPanel view={view} mini={mini} />}</>,
     view.scrollDOM
   )

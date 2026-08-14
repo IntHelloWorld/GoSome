@@ -6,8 +6,12 @@ function MenuButton({ onClick }: { onClick: () => void }) {
 
   return (
     <div className="toolbar-item">
-      <button type="button" className="btn btn-full-height" onClick={onClick}>
-        <MaterialIcon type="menu" className="editor-menu-icon align-middle" />
+      <button
+        type="button"
+        className="btn-full-height tw:border-0 tw:bg-transparent"
+        onClick={onClick}
+      >
+        <MaterialIcon type="menu" className="editor-menu-icon tw:align-middle" />
         <p className="toolbar-label">{t('menu')}</p>
       </button>
     </div>

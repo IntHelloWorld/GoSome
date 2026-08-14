@@ -105,8 +105,10 @@ export function ActiveSubscription({
           />
         )}
       </div>
-      <h2 className="h3 fw-bold">{t('billing')}</h2>
-      <p className="mb-1" data-testid="billing-period">
+      <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+        {t('billing')}
+      </h2>
+      <p className="tw:mb-1" data-testid="billing-period">
         {subscription.plan.annual ? (
           <Trans
             i18nKey="billed_annually_at"
@@ -135,7 +137,7 @@ export function ActiveSubscription({
           />
         )}
       </p>
-      <p className="mb-1" data-testid="renews-on">
+      <p className="tw:mb-1" data-testid="renews-on">
         <Trans
           i18nKey="renews_on"
           values={{ date: subscription.payment.nextPaymentDueDate }}
@@ -151,7 +153,7 @@ export function ActiveSubscription({
               href={subscription.payment.accountManagementLink}
               target="_blank"
               rel="noreferrer noopener"
-              className="me-2"
+              className="tw:me-2"
             >
               {t('view_invoices')}
             </a>
@@ -167,13 +169,13 @@ export function ActiveSubscription({
           <a
             href={subscription.payment.accountManagementLink}
             rel="noreferrer noopener"
-            className="me-2"
+            className="tw:me-2"
           >
             {t('view_payment_portal')}
           </a>
         )}
       </div>
-      <div className="mt-3">
+      <div className="tw:mt-3">
         <PriceExceptions subscription={subscription} />
         {!recurlyLoadError && (
           <p>
@@ -184,21 +186,25 @@ export function ActiveSubscription({
         )}
       </div>
       <hr />
-      <h2 className="h3 fw-bold">{t('plan')}</h2>
-      <h3 className="h5 mt-0 mb-1 fw-bold">{planName}</h3>
+      <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+        {t('plan')}
+      </h2>
+      <h3 className="tw:mb-1 tw:mt-0 tw:text-lg tw:font-semibold">
+        {planName}
+      </h3>
       {subscription.pendingPlan &&
         subscription.pendingPlan.name !== subscription.plan.name && (
-          <p className="mb-1">{t('want_change_to_apply_before_plan_end')}</p>
+          <p className="tw:mb-1">{t('want_change_to_apply_before_plan_end')}</p>
         )}
       {isInFreeTrial(subscription.payment.trialEndsAt) &&
         subscription.payment.trialEndsAtFormatted && (
           <TrialEnding
             trialEndsAtFormatted={subscription.payment.trialEndsAtFormatted}
-            className="mb-1"
+            className="tw:mb-1"
           />
         )}
       {subscription.payment.totalLicenses > 0 && (
-        <p className="mb-1" data-testid="plan-licenses">
+        <p className="tw:mb-1" data-testid="plan-licenses">
           {isLegacyPlan &&
           subscription.payment.additionalLicenses > 0 &&
           !subscription.payment.pendingAdditionalLicenses ? (
@@ -224,7 +230,7 @@ export function ActiveSubscription({
         </p>
       )}
       {subscription.pendingPlan && (
-        <p className="mb-1" data-testid="pending-plan-change">
+        <p className="tw:mb-1" data-testid="pending-plan-change">
           {' '}
           <PendingPlanChange subscription={subscription} />
         </p>
@@ -252,7 +258,7 @@ export function ActiveSubscription({
         </>
       )}
       {!onStandalonePlan && (
-        <p className="mb-1" data-testid="plan-only-price">
+        <p className="tw:mb-1" data-testid="plan-only-price">
           {subscription.plan.annual
             ? t('x_price_per_year', {
                 price: subscription.payment.planOnlyDisplayPrice,
@@ -324,7 +330,7 @@ function PlanActions({
   }
 
   return (
-    <div className="mt-3">
+    <div className="tw:mt-3">
       {isSubscriptionEligibleForFlexibleGroupLicensing ? (
         <FlexibleGroupLicensingActions subscription={subscription} />
       ) : (

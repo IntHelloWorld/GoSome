@@ -46,7 +46,7 @@ function LoadingSpinner({
       className={classNames(
         'loading',
         className,
-        align === 'left' ? 'align-items-start' : 'align-items-center'
+        align === 'left' ? 'tw:items-start' : 'tw:items-center'
       )}
     >
       <OLSpinner size={size} />

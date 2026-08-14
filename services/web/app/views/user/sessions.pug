@@ -2,65 +2,76 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-10.offset-lg-1.col-xl-8.offset-xl-2
-					.card.clear-user-sessions
-						.card-body
-							.page-header
-								h1 #{translate("your_sessions")}
+		div(class='tw:mx-auto tw:w-full tw:max-w-4xl tw:px-4')
+			.shadcn-card.clear-user-sessions
+				.shadcn-card-content(class='tw:p-8')
+					div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+						h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("your_sessions")}
 
-							if currentSession.ip_address && currentSession.session_created
-								h3 #{translate("current_session")}
-								div
-									table.table.table-striped
+					div(class='tw:space-y-6')
+						if currentSession.ip_address && currentSession.session_created
+							section(class='tw:space-y-3')
+								h2(class='tw:text-lg tw:font-semibold') #{translate("current_session")}
+								div(class='tw:overflow-hidden tw:rounded-md tw:border tw:border-border')
+									table.shadcn-table
 										thead
 											tr
 												th #{translate("ip_address")}
 												th #{translate("session_created_at")}
+										tbody
 											tr
 												td #{currentSession.ip_address}
-												td #{moment(currentSession.session_created).utc().format('Do MMM YYYY, h:mm a')} UTC
+												td #{moment(currentSession.session_created).locale(currentLngCode).utc().format('LLL')} UTC
 
-							h3 #{translate("other_sessions")}
-							div
-								p.small
-									| !{translate("clear_sessions_description")}
+						section(class='tw:space-y-3')
+							h2(class='tw:text-lg tw:font-semibold') #{translate("other_sessions")}
+							p(class='tw:text-sm tw:text-muted-foreground')
+								| !{translate("clear_sessions_description")}
 
-							form(data-ol-async-form action='/user/sessions/clear' method='POST')
+							form(
+								class='tw:space-y-4'
+								data-ol-async-form
+								action='/user/sessions/clear'
+								method='POST'
+							)
 								input(name='_csrf' type='hidden' value=csrfToken)
 								div(data-ol-not-sent)
 									if sessions.length == 0
-										p.text-center
+										p(
+											class='tw:rounded-md tw:border tw:border-dashed tw:border-border tw:p-6 tw:text-center tw:text-sm tw:text-muted-foreground'
+										)
 											| #{translate("no_other_sessions")}
 
 									if sessions.length > 0
-										table.table.table-striped
-											thead
-												tr
-													th #{translate("ip_address")}
-													th #{translate("session_created_at")}
-											each session in sessions
-												tr
-													td #{session.ip_address}
-													td #{moment(session.session_created).utc().format('Do MMM YYYY, h:mm a')} UTC
+										div(class='tw:overflow-hidden tw:rounded-md tw:border tw:border-border')
+											table.shadcn-table
+												thead
+													tr
+														th #{translate("ip_address")}
+														th #{translate("session_created_at")}
+												tbody
+													each session in sessions
+														tr
+															td #{session.ip_address}
+															td #{moment(session.session_created).locale(currentLngCode).utc().format('LLL')} UTC
 
-										p.actions
-											.text-center
-												button.btn.btn-lg.btn-primary(
-													type='submit'
-													data-ol-disable-inflight
-												)
-													span(data-ol-inflight='idle') #{translate('clear_sessions')}
-													span(hidden data-ol-inflight='pending') #{translate("processing")}…
+										p.actions(class='tw:mt-4 tw:flex tw:justify-end')
+											button.shadcn-button.shadcn-button-primary(
+												type='submit'
+												data-ol-disable-inflight
+											)
+												span(data-ol-inflight='idle') #{translate('clear_sessions')}
+												span(hidden data-ol-inflight='pending') #{translate("processing")}…
 
 								div(hidden data-ol-sent)
-									p.text-center
+									p(
+										class='tw:rounded-md tw:border tw:border-dashed tw:border-border tw:p-6 tw:text-center tw:text-sm tw:text-muted-foreground'
+									)
 										| #{translate("no_other_sessions")}
 
-									p.text-success.text-center
+									p(class='tw:text-center tw:text-success')
 										| #{translate('clear_sessions_success')}
-							.page-separator
-							.d-flex.gap-3
-								a.btn.btn-secondary(href='/user/settings') #{translate('back_to_account_settings')}
-								a.btn.btn-secondary(href='/project') #{translate('back_to_your_projects')}
+					.page-separator(class='tw:my-6')
+					div(class='tw:flex tw:gap-3')
+						a.shadcn-button.shadcn-button-secondary(href='/user/settings') #{translate('back_to_account_settings')}
+						a.shadcn-button.shadcn-button-secondary(href='/project') #{translate('back_to_your_projects')}

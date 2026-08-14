@@ -1,8 +1,8 @@
 import { FC, useMemo } from 'react'
 import { WordCountData } from '@/features/word-count-modal/components/word-count-data'
 import { useTranslation } from 'react-i18next'
-import { Container, Row, Col, Form } from 'react-bootstrap'
 import OLNotification from '@/shared/components/ol/ol-notification'
+import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 import usePersistedState from '@/shared/hooks/use-persisted-state'
 
 const numberFormat = new Intl.NumberFormat()
@@ -73,27 +73,21 @@ export const WordCountsClient: FC<{ data: WordCountData }> = ({ data }) => {
   }, [included, items])
 
   return (
-    <Container fluid>
+    <div className="tw:w-full">
       {data.messages && (
-        <Row>
-          <Col xs={12}>
-            <OLNotification
-              type="error"
-              content={
-                <p style={{ whiteSpace: 'pre-wrap' }}>{data.messages}</p>
-              }
-            />
-          </Col>
-        </Row>
+        <OLNotification
+          type="error"
+          content={<p style={{ whiteSpace: 'pre-wrap' }}>{data.messages}</p>}
+        />
       )}
 
-      <Row className="mb-4">
+      <div className="tw:mb-4">
         <table style={{ width: 'auto' }}>
           <thead>
             <tr>
               <th />
-              <th className="visually-hidden">{t('words')}</th>
-              <th className="visually-hidden">{t('characters')}</th>
+              <th className="tw:sr-only">{t('words')}</th>
+              <th className="tw:sr-only">{t('characters')}</th>
             </tr>
           </thead>
           <tbody>
@@ -112,8 +106,7 @@ export const WordCountsClient: FC<{ data: WordCountData }> = ({ data }) => {
             {items.map(item => (
               <tr key={item.key}>
                 <th style={{ fontWeight: 'normal', paddingLeft: 20 }}>
-                  <Form.Check
-                    type="checkbox"
+                  <OLFormCheckbox
                     id={`word-count-${item.key}`}
                     label={`${item.label}:`}
                     checked={included.includes(item.key)}
@@ -137,25 +130,19 @@ export const WordCountsClient: FC<{ data: WordCountData }> = ({ data }) => {
             ))}
           </tbody>
         </table>
-      </Row>
+      </div>
 
-      <Row className="border-top py-2">
-        <Col xs={12}>
-          <b>{t('headers')}:</b> {data.headers}
-        </Col>
-      </Row>
+      <div className="tw:border-0 tw:border-t tw:border-solid tw:border-border tw:py-2">
+        <b>{t('headers')}:</b> {data.headers}
+      </div>
 
-      <Row className="border-top py-2">
-        <Col xs={12}>
-          <b>{t('inline_math')}:</b> {data.mathInline}
-        </Col>
-      </Row>
+      <div className="tw:border-0 tw:border-t tw:border-solid tw:border-border tw:py-2">
+        <b>{t('inline_math')}:</b> {data.mathInline}
+      </div>
 
-      <Row className="border-top py-2 pb-0">
-        <Col xs={12}>
-          <b>{t('display_math')}:</b> {data.mathDisplay}
-        </Col>
-      </Row>
-    </Container>
+      <div className="tw:border-0 tw:border-t tw:border-solid tw:border-border tw:pt-2">
+        <b>{t('display_math')}:</b> {data.mathDisplay}
+      </div>
+    </div>
   )
 }

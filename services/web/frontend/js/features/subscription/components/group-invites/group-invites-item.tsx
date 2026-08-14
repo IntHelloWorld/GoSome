@@ -13,11 +13,11 @@ export default function GroupInvitesItem({
   teamInvite,
 }: GroupInvitesItemProps) {
   return (
-    <OLRow className="row-spaced">
-      <OLCol lg={{ span: 8, offset: 2 }} className="text-center">
+    <OLRow className="tw:mt-5">
+      <OLCol lg={{ span: 8, offset: 2 }} className="tw:text-center">
         <OLPageContentCard>
-          <div className="page-header">
-            <h2>
+          <div className="tw:mb-6 tw:border-b tw:border-border tw:pb-4">
+            <h2 className="tw:m-0 tw:text-xl tw:font-semibold tw:tracking-tight">
               <Trans
                 i18nKey="invited_to_group"
                 values={{ inviterName: teamInvite.inviterName }}

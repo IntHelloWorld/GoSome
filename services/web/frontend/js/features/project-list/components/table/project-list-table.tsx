@@ -1,17 +1,24 @@
-import { useCallback, useRef, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import ProjectListTableRow from './project-list-table-row'
 import { useProjectListContext } from '../../context/project-list-context'
 import useSort from '../../hooks/use-sort'
 import withContent, { SortBtnProps } from '../sort/with-content'
-import OLTable from '@/shared/components/ol/ol-table'
-import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
+import { Checkbox } from '@/shared/components/ui/checkbox'
 import MaterialIcon from '@/shared/components/material-icon'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/ui/table'
 
 function SortBtn({ onClick, text, iconType, screenReaderText }: SortBtnProps) {
   return (
     <button
-      className="table-header-sort-btn d-none d-md-inline-block"
+      className="table-header-sort-btn tw:hidden! tw:md:inline-block!"
       onClick={onClick}
       aria-label={screenReaderText}
     >
@@ -32,45 +39,41 @@ function ProjectListTable() {
     selectOrUnselectAllProjects,
   } = useProjectListContext()
   const { handleSort } = useSort()
-  const checkAllRef = useRef<HTMLInputElement>(null)
-
-  const handleAllProjectsCheckboxChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      selectOrUnselectAllProjects(event.target.checked)
+  const handleAllProjectsCheckedChange = useCallback(
+    (checked: boolean | 'indeterminate') => {
+      selectOrUnselectAllProjects(checked === true)
     },
     [selectOrUnselectAllProjects]
   )
 
-  useEffect(() => {
-    if (checkAllRef.current) {
-      checkAllRef.current.indeterminate =
-        selectedProjects.length > 0 &&
-        selectedProjects.length !== visibleProjects.length
-    }
-  }, [selectedProjects, visibleProjects])
+  const allProjectsSelected =
+    visibleProjects.length > 0 &&
+    visibleProjects.length === selectedProjects.length
+  const someProjectsSelected =
+    selectedProjects.length > 0 && !allProjectsSelected
 
   return (
-    <OLTable className="project-dash-table" container={false} hover>
-      <caption className="visually-hidden">{t('projects_list')}</caption>
-      <thead className="visually-hidden-max-md">
-        <tr>
-          <th
-            className="dash-cell-checkbox d-none d-md-table-cell"
+    <Table
+      className="project-dash-table"
+      containerClassName="tw:overflow-x-hidden"
+    >
+      <caption className="tw:sr-only">{t('projects_list')}</caption>
+      <TableHeader className="visually-hidden-max-md">
+        <TableRow>
+          <TableHead
+            className="dash-cell-checkbox tw:hidden! tw:md:table-cell!"
             aria-label={t('select_projects')}
           >
-            <OLFormCheckbox
-              autoComplete="off"
-              onChange={handleAllProjectsCheckboxChange}
+            <Checkbox
+              onCheckedChange={handleAllProjectsCheckedChange}
               checked={
-                visibleProjects.length === selectedProjects.length &&
-                visibleProjects.length !== 0
+                someProjectsSelected ? 'indeterminate' : allProjectsSelected
               }
               disabled={visibleProjects.length === 0}
               aria-label={t('select_all_projects')}
-              inputRef={checkAllRef}
             />
-          </th>
-          <th
+          </TableHead>
+          <TableHead
             className="dash-cell-name"
             aria-label={t('title')}
             aria-sort={
@@ -87,15 +90,15 @@ function ProjectListTable() {
               sort={sort}
               onClick={() => handleSort('title')}
             />
-          </th>
-          <th
-            className="dash-cell-date-owner d-md-none"
+          </TableHead>
+          <TableHead
+            className="dash-cell-date-owner tw:md:hidden!"
             aria-label={t('date_and_owner')}
           >
             {t('date_and_owner')}
-          </th>
-          <th
-            className="dash-cell-owner d-none d-md-table-cell"
+          </TableHead>
+          <TableHead
+            className="dash-cell-owner tw:hidden! tw:md:table-cell!"
             aria-label={t('owner')}
             aria-sort={
               sort.by === 'owner'
@@ -111,9 +114,9 @@ function ProjectListTable() {
               sort={sort}
               onClick={() => handleSort('owner')}
             />
-          </th>
-          <th
-            className="dash-cell-date d-none d-md-table-cell"
+          </TableHead>
+          <TableHead
+            className="dash-cell-date tw:hidden! tw:md:table-cell!"
             aria-label={t('last_modified')}
             aria-sort={
               sort.by === 'lastUpdated'
@@ -129,16 +132,16 @@ function ProjectListTable() {
               sort={sort}
               onClick={() => handleSort('lastUpdated')}
             />
-          </th>
-          <th className="dash-cell-tag d-md-none" aria-label={t('tags')}>
+          </TableHead>
+          <TableHead className="dash-cell-tag tw:md:hidden!" aria-label={t('tags')}>
             {t('tags')}
-          </th>
-          <th className="dash-cell-actions" aria-label={t('actions')}>
+          </TableHead>
+          <TableHead className="dash-cell-actions" aria-label={t('actions')}>
             {t('actions')}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {visibleProjects.length > 0 ? (
           visibleProjects.map(p => (
             <ProjectListTableRow
@@ -148,14 +151,14 @@ function ProjectListTable() {
             />
           ))
         ) : (
-          <tr className="no-projects">
-            <td className="text-center" colSpan={5}>
+          <TableRow className="no-projects">
+            <TableCell className="tw:text-center" colSpan={5}>
               {t('no_projects')}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         )}
-      </tbody>
-    </OLTable>
+      </TableBody>
+    </Table>
   )
 }
 

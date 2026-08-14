@@ -1,18 +1,18 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tag } from '../../../../../../app/src/Features/Tags/types'
 import useAsync from '../../../../shared/hooks/use-async'
 import { deleteTag } from '../../util/api'
 import { debugConsole } from '@/utils/debugging'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLButton from '@/shared/components/ol/ol-button'
-import Notification from '@/shared/components/notification'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import Button from '@/shared/components/shadcn/button'
+import Notification from '@/shared/components/shadcn/notification'
 
 type DeleteTagModalProps = {
   id: string
@@ -28,7 +28,11 @@ export default function DeleteTagModal({
   onClose,
 }: DeleteTagModalProps) {
   const { t } = useTranslation()
-  const { isLoading, isError, runAsync } = useAsync()
+  const { isLoading, isError, reset, runAsync } = useAsync()
+
+  useEffect(() => {
+    if (!tag) reset()
+  }, [reset, tag])
 
   const runDeleteTag = useCallback(
     (tagId: string) => {
@@ -46,29 +50,30 @@ export default function DeleteTagModal({
   }
 
   return (
-    <OLModal show animation onHide={onClose} id={id} backdrop="static">
-      <OLModalHeader>
-        <OLModalTitle>{t('delete_tag')}</OLModalTitle>
-      </OLModalHeader>
+    <ShadcnModal show onHide={onClose} id={id} closeOnInteractOutside={false}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('delete_tag')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
+      <ShadcnModalBody>
         {t('about_to_delete_tag')}
         <ul>
           <li>{tag.name}</li>
         </ul>
         {isError && (
           <Notification
+            className="tw:mt-4"
             type="error"
             content={t('generic_something_went_wrong')}
           />
         )}
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={onClose} disabled={isLoading}>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={onClose} disabled={isLoading}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           onClick={() => runDeleteTag(tag._id)}
           variant="danger"
           disabled={isLoading}
@@ -76,8 +81,8 @@ export default function DeleteTagModal({
           loadingLabel={t('deleting')}
         >
           {t('delete')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

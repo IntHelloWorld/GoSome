@@ -1,23 +1,23 @@
 // Schema Panel Styles
 $panel-width: 320px;
-$header-height: 36px;
+$schema-panel-header-height: 36px;
 $footer-height: 60px;
 $highlight-color: #098842;
 
 :root {
   --schema-panel-width: #{$panel-width};
-  --schema-panel-bg-color: var(--bg-light-secondary);
-  --schema-panel-color: var(--content-primary);
-  --schema-panel-color-secondary: var(--content-secondary);
-  --schema-panel-border-color: var(--border-divider);
-  --schema-panel-header-bg-color: var(--bg-light-primary);
-  --schema-panel-footer-bg-color: var(--bg-light-primary);
-  --schema-panel-entry-bg-color: var(--bg-light-primary);
-  --schema-panel-button-hover-bg-color: var(--bg-light-tertiary);
-  --schema-panel-empty-state-bg-color: var(--bg-light-primary);
+  --schema-panel-bg-color: var(--muted);
+  --schema-panel-color: var(--foreground);
+  --schema-panel-color-secondary: var(--muted-foreground);
+  --schema-panel-border-color: var(--border);
+  --schema-panel-header-bg-color: var(--card);
+  --schema-panel-footer-bg-color: var(--card);
+  --schema-panel-entry-bg-color: var(--card);
+  --schema-panel-button-hover-bg-color: var(--accent);
+  --schema-panel-empty-state-bg-color: var(--card);
   --schema-panel-highlight-color: #{$highlight-color};
   --schema-panel-highlight-bg: rgba(9, 136, 66, 0.15);
-  --schema-panel-header-height: #{$header-height};
+  --schema-panel-header-height: #{$schema-panel-header-height};
   --schema-panel-footer-height: #{$footer-height};
   --schema-panel-top: 0;
   --schema-panel-bottom: 0;
@@ -26,15 +26,15 @@ $highlight-color: #098842;
 
   @include theme('dark') {
     .ide-redesign-main {
-      --schema-panel-bg-color: var(--bg-dark-secondary);
-      --schema-panel-color: var(--content-primary-dark);
-      --schema-panel-color-secondary: var(--content-secondary-dark);
-      --schema-panel-border-color: var(--border-divider-dark);
-      --schema-panel-header-bg-color: var(--bg-dark-primary);
-      --schema-panel-footer-bg-color: var(--bg-dark-primary);
-      --schema-panel-entry-bg-color: var(--bg-dark-primary);
-      --schema-panel-button-hover-bg-color: var(--bg-dark-tertiary);
-      --schema-panel-empty-state-bg-color: var(--bg-dark-primary);
+      --schema-panel-bg-color: var(--muted);
+      --schema-panel-color: var(--foreground);
+      --schema-panel-color-secondary: var(--muted-foreground);
+      --schema-panel-border-color: var(--border);
+      --schema-panel-header-bg-color: var(--card);
+      --schema-panel-footer-bg-color: var(--card);
+      --schema-panel-entry-bg-color: var(--card);
+      --schema-panel-button-hover-bg-color: var(--accent);
+      --schema-panel-empty-state-bg-color: var(--card);
       --schema-panel-highlight-bg: rgba(9, 136, 66, 0.25);
       --schema-panel-color-scheme: dark;
     }
@@ -54,7 +54,7 @@ $highlight-color: #098842;
 
   .schema-panel-inner {
     border-left: none;
-    border-right: 1px solid var(--border-divider-themed);
+    border-right: 1px solid var(--border);
   }
 
   .schema-panel-header {
@@ -72,9 +72,6 @@ $highlight-color: #098842;
       }
     }
   }
-
-
-
 }
 
 .schema-panel-inner {
@@ -93,7 +90,7 @@ $highlight-color: #098842;
 
   .dropdown-menu {
     z-index: 1;
-    min-width: var(--bs-dropdown-min-width);
+    min-width: 10rem;
   }
 }
 
@@ -141,7 +138,10 @@ $highlight-color: #098842;
     color: var(--schema-panel-color-secondary);
     font-size: var(--font-size-02);
     cursor: pointer;
-    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease;
 
     &:hover,
     &:focus {
@@ -199,13 +199,20 @@ $highlight-color: #098842;
   padding: var(--spacing-03);
   cursor: pointer;
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease,
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease,
+    border-color 0.2s ease,
     background-color 0.2s ease;
   z-index: 1;
 
   &:hover {
     @include shadow-sm;
-    border-color: color-mix(in srgb, var(--schema-panel-border-color) 55%, var(--schema-panel-highlight-color));
+    border-color: color-mix(
+      in srgb,
+      var(--schema-panel-border-color) 55%,
+      var(--schema-panel-highlight-color)
+    );
   }
 
   &--hovered {
@@ -225,9 +232,11 @@ $highlight-color: #098842;
     left: 0;
     width: 4px;
     border-radius: var(--border-radius-base) 0 0 var(--border-radius-base);
-    background: linear-gradient(180deg,
-        color-mix(in srgb, var(--schema-panel-highlight-color) 88%, white),
-        var(--schema-panel-highlight-color));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--schema-panel-highlight-color) 88%, white),
+      var(--schema-panel-highlight-color)
+    );
   }
 
   &--appearing {
@@ -311,7 +320,10 @@ $highlight-color: #098842;
     border-radius: 50%;
     padding: 0;
     opacity: 0;
-    transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease,
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      opacity 0.15s ease,
       transform 0.15s ease;
 
     .material-symbols {
@@ -326,7 +338,8 @@ $highlight-color: #098842;
     &:focus-visible {
       opacity: 1;
       transform: scale(1.03);
-      outline: 2px solid color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+      outline: 2px solid
+        color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
       outline-offset: 2px;
     }
   }
@@ -336,17 +349,25 @@ $highlight-color: #098842;
     width: 24px;
     height: 24px;
     padding: 0;
-    border: 1px solid color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
+    border: 1px solid
+      color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
     border-radius: 50%;
-    background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 50%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--schema-panel-button-hover-bg-color) 50%,
+      transparent
+    );
     color: var(--schema-panel-color);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     line-height: 1;
-    transition: background-color 0.16s ease, border-color 0.16s ease,
-      color 0.16s ease, transform 0.16s ease;
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      transform 0.16s ease;
 
     .material-symbols {
       font-size: 15px;
@@ -355,13 +376,22 @@ $highlight-color: #098842;
 
     &:hover,
     &:focus-visible {
-      background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 84%, var(--schema-panel-entry-bg-color));
-      border-color: color-mix(in srgb, var(--schema-panel-border-color) 92%, transparent);
+      background: color-mix(
+        in srgb,
+        var(--schema-panel-button-hover-bg-color) 84%,
+        var(--schema-panel-entry-bg-color)
+      );
+      border-color: color-mix(
+        in srgb,
+        var(--schema-panel-border-color) 92%,
+        transparent
+      );
       transform: translateY(-1px);
     }
 
     &:focus-visible {
-      outline: 2px solid color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+      outline: 2px solid
+        color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
       outline-offset: 2px;
     }
   }
@@ -398,7 +428,11 @@ $highlight-color: #098842;
     font-weight: 600;
     line-height: 1;
     color: var(--schema-panel-color-secondary);
-    background-color: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 82%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--schema-panel-button-hover-bg-color) 82%,
+      transparent
+    );
     padding: 4px 6px;
     border-radius: 999px;
   }
@@ -418,14 +452,20 @@ $highlight-color: #098842;
     line-height: 1.55;
     padding: var(--spacing-03);
     border-radius: calc(var(--border-radius-base) - 2px);
-    background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 42%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--schema-panel-button-hover-bg-color) 42%,
+      transparent
+    );
     max-height: 400px;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--schema-panel-border-color) transparent;
 
     &--collapsible {
-      transition: max-height 0.18s ease, height 0.18s ease;
+      transition:
+        max-height 0.18s ease,
+        height 0.18s ease;
     }
 
     &--collapsed {
@@ -444,12 +484,20 @@ $highlight-color: #098842;
       border: 1px solid transparent;
 
       &:hover {
-        border-color: color-mix(in srgb, var(--schema-panel-border-color) 30%, white);
+        border-color: color-mix(
+          in srgb,
+          var(--schema-panel-border-color) 30%,
+          white
+        );
       }
 
       &:focus {
         background: transparent;
-        border-color: color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+        border-color: color-mix(
+          in srgb,
+          var(--schema-panel-highlight-color) 30%,
+          white
+        );
       }
     }
 
@@ -477,16 +525,6 @@ $highlight-color: #098842;
     display: flex;
     justify-content: flex-start;
     margin-top: calc(var(--spacing-02) * -1);
-
-    .btn-inline-link {
-      padding-left: 0;
-      padding-right: 0;
-    }
-
-    .btn-inline-link:hover,
-    .btn-inline-link:focus-visible {
-      text-decoration: underline;
-    }
   }
 
   &__activity {
@@ -505,7 +543,7 @@ $highlight-color: #098842;
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    color: #3B82F6;
+    color: #3b82f6;
 
     .material-symbols {
       font-size: 13px;
@@ -520,7 +558,6 @@ $highlight-color: #098842;
     white-space: nowrap;
   }
 
-
   &__generate-btn {
     width: 100%;
     padding: var(--spacing-03) var(--spacing-04);
@@ -531,7 +568,9 @@ $highlight-color: #098842;
     cursor: pointer;
     font-size: var(--font-size-01);
     font-weight: 500;
-    transition: background-color 0.2s ease, transform 0.1s ease;
+    transition:
+      background-color 0.2s ease,
+      transform 0.1s ease;
 
     &:hover {
       background-color: #077a3b;
@@ -611,7 +650,9 @@ $highlight-color: #098842;
     cursor: pointer;
     font-size: var(--font-size-01);
     font-weight: 500;
-    transition: background-color 0.2s ease, transform 0.1s ease;
+    transition:
+      background-color 0.2s ease,
+      transform 0.1s ease;
 
     &:hover {
       background-color: #077a3b;
@@ -628,7 +669,6 @@ $highlight-color: #098842;
       transform: none;
     }
   }
-
 
   &__action-row {
     display: flex;
@@ -673,8 +713,11 @@ $highlight-color: #098842;
     font-weight: 600;
     letter-spacing: 0.01em;
     box-shadow: none;
-    transition: background-color 0.16s ease, border-color 0.16s ease,
-      color 0.16s ease, transform 0.16s ease;
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      transform 0.16s ease;
 
     .button-content {
       display: inline-flex;
@@ -700,13 +743,26 @@ $highlight-color: #098842;
     &.btn-ghost,
     &.btn-secondary {
       color: var(--schema-panel-color);
-      background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 50%, transparent);
-      border: 1px solid color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
+      background: color-mix(
+        in srgb,
+        var(--schema-panel-button-hover-bg-color) 50%,
+        transparent
+      );
+      border: 1px solid
+        color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
 
       &:hover,
       &:focus-visible {
-        background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 84%, var(--schema-panel-entry-bg-color));
-        border-color: color-mix(in srgb, var(--schema-panel-border-color) 92%, transparent);
+        background: color-mix(
+          in srgb,
+          var(--schema-panel-button-hover-bg-color) 84%,
+          var(--schema-panel-entry-bg-color)
+        );
+        border-color: color-mix(
+          in srgb,
+          var(--schema-panel-border-color) 92%,
+          transparent
+        );
       }
     }
 
@@ -725,20 +781,38 @@ $highlight-color: #098842;
 
     &--primary {
       color: var(--schema-panel-color);
-      background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 50%, transparent);
-      border: 1px solid color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
+      background: color-mix(
+        in srgb,
+        var(--schema-panel-button-hover-bg-color) 50%,
+        transparent
+      );
+      border: 1px solid
+        color-mix(in srgb, var(--schema-panel-border-color) 80%, transparent);
 
       &:hover,
       &:focus-visible {
-        background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 84%, var(--schema-panel-entry-bg-color));
-        border-color: color-mix(in srgb, var(--schema-panel-border-color) 92%, transparent);
+        background: color-mix(
+          in srgb,
+          var(--schema-panel-button-hover-bg-color) 84%,
+          var(--schema-panel-entry-bg-color)
+        );
+        border-color: color-mix(
+          in srgb,
+          var(--schema-panel-border-color) 92%,
+          transparent
+        );
       }
     }
 
     &--confirm {
       color: var(--schema-panel-highlight-color);
-      background: color-mix(in srgb, var(--schema-panel-highlight-color) 10%, transparent);
-      border: 1px solid color-mix(in srgb, var(--schema-panel-highlight-color) 20%, transparent);
+      background: color-mix(
+        in srgb,
+        var(--schema-panel-highlight-color) 10%,
+        transparent
+      );
+      border: 1px solid
+        color-mix(in srgb, var(--schema-panel-highlight-color) 20%, transparent);
     }
 
     &[disabled],
@@ -756,7 +830,11 @@ $highlight-color: #098842;
     padding: var(--spacing-03);
     border: 1px solid transparent;
     border-radius: calc(var(--border-radius-base) - 2px);
-    background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 42%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--schema-panel-button-hover-bg-color) 42%,
+      transparent
+    );
     color: var(--schema-panel-color);
     font-size: var(--font-size-01);
     font-family: inherit;
@@ -771,13 +849,21 @@ $highlight-color: #098842;
     box-sizing: border-box;
 
     &:hover {
-      border-color: color-mix(in srgb, var(--schema-panel-border-color) 30%, white);
+      border-color: color-mix(
+        in srgb,
+        var(--schema-panel-border-color) 30%,
+        white
+      );
     }
 
     &:focus {
       outline: none;
       background: transparent;
-      border-color: color-mix(in srgb, var(--schema-panel-highlight-color) 30%, white);
+      border-color: color-mix(
+        in srgb,
+        var(--schema-panel-highlight-color) 30%,
+        white
+      );
     }
 
     &--readonly {
@@ -785,7 +871,11 @@ $highlight-color: #098842;
 
       &:hover,
       &:focus {
-        background: color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 42%, transparent);
+        background: color-mix(
+          in srgb,
+          var(--schema-panel-button-hover-bg-color) 42%,
+          transparent
+        );
         border-color: transparent;
       }
     }
@@ -936,8 +1026,12 @@ $highlight-color: #098842;
 }
 
 @keyframes schema-streaming-fade-in {
-  from { opacity: 0.4; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .schema-panel-empty-state {
@@ -1236,7 +1330,6 @@ $highlight-color: #098842;
   }
 }
 
-
 .schema-panel-subview-overview {
   &.schema-panel-container {
     overflow-y: hidden;
@@ -1285,8 +1378,6 @@ $highlight-color: #098842;
   }
 }
 
-
-
 /* Loading & Animation Styles */
 
 /* Fade-in animation for content transitions */
@@ -1302,7 +1393,6 @@ $highlight-color: #098842;
 
 /* Pulse animation for loading states */
 @keyframes schema-panel-pulse {
-
   0%,
   100% {
     opacity: 1;
@@ -1339,10 +1429,12 @@ $highlight-color: #098842;
 
   &__line {
     height: 12px;
-    background: linear-gradient(90deg,
-        var(--schema-panel-button-hover-bg-color) 0%,
-        var(--schema-panel-color-secondary) 50%,
-        var(--schema-panel-button-hover-bg-color) 100%);
+    background: linear-gradient(
+      90deg,
+      var(--schema-panel-button-hover-bg-color) 0%,
+      var(--schema-panel-color-secondary) 50%,
+      var(--schema-panel-button-hover-bg-color) 100%
+    );
     background-size: 200% 100%;
     animation: schema-panel-shimmer 1.5s infinite;
     border-radius: var(--border-radius-base);
@@ -1387,20 +1479,20 @@ $highlight-color: #098842;
   }
 
   &--empty {
-    color: #9CA3AF;
+    color: #9ca3af;
   }
 
   &--synced {
-    color: #10B981;
+    color: #10b981;
   }
 
   &--summary-stale,
   &--source-stale {
-    color: #F59E0B;
+    color: #f59e0b;
   }
 
   &--generating {
-    color: #3B82F6;
+    color: #3b82f6;
 
     .material-symbols {
       animation: spin 0.8s linear infinite;
@@ -1408,7 +1500,7 @@ $highlight-color: #098842;
   }
 
   &--error {
-    color: #EF4444;
+    color: #ef4444;
   }
 
   &--clickable {
@@ -1473,7 +1565,10 @@ $highlight-color: #098842;
 
 /* Content fade transition */
 .schema-panel-summary__content {
-  transition: opacity 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 
   &--editable {
     transition:
@@ -1510,11 +1605,17 @@ $highlight-color: #098842;
   height: 22px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--schema-panel-border-color) 84%, transparent);
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--schema-panel-entry-bg-color) 92%, white),
-      color-mix(in srgb, var(--schema-panel-entry-bg-color) 100%, var(--schema-panel-bg-color)));
+  border: 1px solid
+    color-mix(in srgb, var(--schema-panel-border-color) 84%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--schema-panel-entry-bg-color) 92%, white),
+    color-mix(
+      in srgb,
+      var(--schema-panel-entry-bg-color) 100%,
+      var(--schema-panel-bg-color)
+    )
+  );
   color: var(--schema-panel-color-secondary);
   cursor: pointer;
   display: flex;
@@ -1538,10 +1639,24 @@ $highlight-color: #098842;
 
   &:hover {
     opacity: 1;
-    border-color: color-mix(in srgb, var(--schema-panel-color-secondary) 36%, var(--schema-panel-border-color));
-    background: linear-gradient(180deg,
-        color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 72%, var(--schema-panel-entry-bg-color)),
-        color-mix(in srgb, var(--schema-panel-button-hover-bg-color) 92%, var(--schema-panel-entry-bg-color)));
+    border-color: color-mix(
+      in srgb,
+      var(--schema-panel-color-secondary) 36%,
+      var(--schema-panel-border-color)
+    );
+    background: linear-gradient(
+      180deg,
+      color-mix(
+        in srgb,
+        var(--schema-panel-button-hover-bg-color) 72%,
+        var(--schema-panel-entry-bg-color)
+      ),
+      color-mix(
+        in srgb,
+        var(--schema-panel-button-hover-bg-color) 92%,
+        var(--schema-panel-entry-bg-color)
+      )
+    );
     color: var(--schema-panel-color);
     box-shadow:
       0 2px 6px rgb(15 23 42 / 0.12),
@@ -1551,7 +1666,8 @@ $highlight-color: #098842;
 
   &:focus-visible {
     opacity: 1;
-    outline: 2px solid color-mix(in srgb, var(--schema-panel-highlight-color) 36%, white);
+    outline: 2px solid
+      color-mix(in srgb, var(--schema-panel-highlight-color) 36%, white);
     outline-offset: 2px;
   }
 
@@ -1618,7 +1734,9 @@ $highlight-color: #098842;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
       background-color: var(--schema-panel-button-hover-bg-color);

@@ -20,7 +20,7 @@ mixin pagination(pages, page_path, max_btns)
 						a(aria-label=translate('go_to_first_page') href=page_path)
 							span(aria-hidden='true') &lt;&lt;
 							|
-							| First
+							| #{translate('pagination_first')}
 					li
 						a(
 							aria-label=translate('go_to_previous_page')
@@ -29,7 +29,7 @@ mixin pagination(pages, page_path, max_btns)
 						)
 							span(aria-hidden='true') &lt;
 							|
-							| Prev
+							| #{translate('pagination_previous')}
 
 				if pages.current_page - max_btns > 1
 					li(aria-hidden='true')
@@ -69,7 +69,7 @@ mixin pagination(pages, page_path, max_btns)
 							href=full_page_path + (parseInt(pages.current_page, 10) + 1)
 							rel='next'
 						)
-							| Next
+							| #{translate('pagination_next')}
 							|
 							span(aria-hidden='true') &gt;
 
@@ -78,6 +78,6 @@ mixin pagination(pages, page_path, max_btns)
 							aria-label=translate('go_to_last_page')
 							href=full_page_path + pages.total_pages
 						)
-							| Last
+							| #{translate('pagination_last')}
 							|
 							span(aria-hidden='true') &gt;&gt;

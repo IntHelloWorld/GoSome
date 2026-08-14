@@ -1,24 +1,28 @@
 import { useState } from 'react'
 import PropTypes from 'prop-types'
 import RegisterForm from './register-form'
-import OLRow from '@/shared/components/ol/ol-row'
-import OLCol from '@/shared/components/ol/ol-col'
 import OLCard from '@/shared/components/ol/ol-card'
-import Notification from '@/shared/components/notification'
+import { useTranslation } from 'react-i18next'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@/shared/components/ui/alert'
 
 function UserActivateRegister() {
+  const { t } = useTranslation()
   const [emails, setEmails] = useState([])
   const [failedEmails, setFailedEmails] = useState([])
   const [registerError, setRegisterError] = useState(false)
   const [registrationSuccess, setRegistrationSuccess] = useState(false)
 
   return (
-    <OLRow>
-      <OLCol>
-        <OLCard>
-          <div className="page-header">
-            <h1>Register new users</h1>
-          </div>
+    <div className="tw:mx-auto tw:w-full tw:max-w-3xl tw:px-4">
+      <OLCard>
+        <div className="tw:space-y-6">
+          <h1 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {t('register_new_users')}
+          </h1>
           <RegisterForm
             setRegistrationSuccess={setRegistrationSuccess}
             setEmails={setEmails}
@@ -31,65 +35,68 @@ function UserActivateRegister() {
           {registrationSuccess ? (
             <>
               <SuccessfulRegistrationMessage />
-              <hr />
               <DisplayEmailsList emails={emails} />
             </>
           ) : null}
-        </OLCard>
-      </OLCol>
-    </OLRow>
+        </div>
+      </OLCard>
+    </div>
   )
 }
 
 function UserActivateError({ failedEmails }) {
+  const { t } = useTranslation()
+
   return (
-    <div className="row-spaced">
-      <Notification
-        type="error"
-        content="Sorry, an error occured, failed to register these email:"
-        className="mb-3"
-      />
-      <ul>
-        {failedEmails.map(email => (
-          <li key={email}>{email}</li>
-        ))}
-      </ul>
-    </div>
+    <Alert variant="destructive">
+      <AlertTitle>{t('failed_to_register_emails')}</AlertTitle>
+      <AlertDescription>
+        <ul className="tw:list-disc tw:space-y-1 tw:pl-5">
+          {failedEmails.map(email => (
+            <li key={email}>{email}</li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   )
 }
 
 function SuccessfulRegistrationMessage() {
+  const { t } = useTranslation()
+
   return (
-    <div className="row-spaced text-success">
-      <p>We've sent out welcome emails to the registered users.</p>
-      <p>
-        You can also manually send them URLs below to allow them to reset their
-        password and log in for the first time.
-      </p>
-      <p>
-        (Password reset tokens will expire after one week and the user will need
-        registering again).
-      </p>
-    </div>
+    <Alert>
+      <AlertTitle>{t('registration_welcome_emails_sent')}</AlertTitle>
+      <AlertDescription>
+        <p>{t('registration_password_links_help')}</p>
+        <p>{t('registration_tokens_expire')}</p>
+      </AlertDescription>
+    </Alert>
   )
 }
 
 function DisplayEmailsList({ emails }) {
+  const { t } = useTranslation()
+
   return (
-    <table className="table table-striped ">
-      <tbody>
-        <tr>
-          <th>Email</th>
-          <th>Set Password Url</th>
-        </tr>
-        {emails.map(user => (
-          <tr key={user.email}>
-            <td>{user.email}</td>
-            <td style={{ wordBreak: 'break-all' }}>{user.setNewPasswordUrl}</td>
+    <div className="tw:overflow-x-auto tw:rounded-lg tw:border">
+      <table className="shadcn-table tw:min-w-xl">
+        <thead>
+          <tr>
+            <th>{t('email')}</th>
+            <th>{t('set_password_url')}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {emails.map(user => (
+            <tr key={user.email}>
+              <td>{user.email}</td>
+              <td className="tw:break-all">{user.setNewPasswordUrl}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

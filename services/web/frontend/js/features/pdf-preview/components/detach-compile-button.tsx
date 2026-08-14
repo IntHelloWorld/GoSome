@@ -19,7 +19,7 @@ function DetachCompileButton() {
   )
 
   return (
-    <div className="detach-compile-button-container ms-1">
+    <div className="detach-compile-button-container tw:ms-1">
       <OLTooltip
         id="detach-compile"
         description={tooltipElement}

@@ -45,7 +45,7 @@
       padding: var(--spacing-02);
     }
 
-    .form-label {
+    :is(.form-label, .ol-form-label) {
       font-weight: bold;
     }
 

@@ -3,69 +3,70 @@ include ../_mixins/back_to_btns
 
 block content
 	main#main-content.content.content-alt
-		.container.beta-opt-in-wrapper
-			.row
-				.col-lg-10.offset-lg-1.col-xl-8.offset-xl-2
-					.card
-						.card-body
-							.page-header
-								h1
-									| #{translate("sharelatex_beta_program")}
-							.beta-opt-in
-								.container-fluid
-									.row
-										.col-lg-12
-											if user.betaProgram
-												p.text-center
-													strong #{translate("beta_program_already_participating")}.
-												p !{translate("thank_you_for_being_part_of_our_beta_program", {}, ['strong'])}.
-											else
-												p.text-center
-													strong #{translate("beta_program_not_participating")}.
-												p !{translate("beta_program_benefits", {}, ['strong'])}
+		div(class='beta-opt-in-wrapper tw:mx-auto tw:w-full tw:max-w-4xl tw:px-4')
+			.shadcn-card(class='tw:overflow-hidden')
+				.shadcn-card-content(class='tw:p-8')
+					div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+						h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight')
+							| #{translate("sharelatex_beta_program")}
+					.beta-opt-in(class='tw:text-sm tw:leading-6')
+						div(class='tw:w-full tw:space-y-5')
+							if user.betaProgram
+								p(class='tw:text-base')
+									strong #{translate("beta_program_already_participating")}#{translate("sentence_ending_punctuation")}
+								p !{translate("thank_you_for_being_part_of_our_beta_program", {}, ['strong'])}#{translate("sentence_ending_punctuation")}
+							else
+								p(class='tw:text-base')
+									strong #{translate("beta_program_not_participating")}#{translate("sentence_ending_punctuation")}
+								p !{translate("beta_program_benefits", {}, ['strong'])}
 
-											p #[strong How it works:]
-											ul
-												li
-													| #{translate("beta_program_badge_description")}&nbsp;
-													span.beta-badge.badge.bg-beta.bg-beta(
-														aria-label=translate('beta_feature_badge')
-													)
-														span.badge-content β
-												li !{translate("you_will_be_able_to_contact_us_any_time_to_share_your_feedback", {}, ['strong'])}.
-												li !{translate("we_may_also_contact_you_from_time_to_time_by_email_with_a_survey", {}, ['strong'])}.
-												li !{translate("you_can_opt_in_and_out_of_the_program_at_any_time_on_this_page", {}, ['strong'])}.
-											p !{translate("note_features_under_development", {}, ['strong'])}.
+							div(class='tw:space-y-3')
+								p(class='tw:font-semibold') #{translate("how_it_works_with_colon")}
+								ul(class='tw:list-disc tw:space-y-2 tw:pl-5')
+									li
+										| #{translate("beta_program_badge_description")}&nbsp;
+										span.beta-badge.shadcn-badge(
+											aria-label=translate('beta_feature_badge')
+										)
+											span.badge-content β
+									li !{translate("you_will_be_able_to_contact_us_any_time_to_share_your_feedback", {}, ['strong'])}#{translate("sentence_ending_punctuation")}
+									li !{translate("we_may_also_contact_you_from_time_to_time_by_email_with_a_survey", {}, ['strong'])}#{translate("sentence_ending_punctuation")}
+									li !{translate("you_can_opt_in_and_out_of_the_program_at_any_time_on_this_page", {}, ['strong'])}#{translate("sentence_ending_punctuation")}
+							p(class='tw:rounded-md tw:border tw:border-border tw:bg-muted/40 tw:p-4') !{translate("note_features_under_development", {}, ['strong'])}#{translate("sentence_ending_punctuation")}
 
-									.row.text-center
-										.col-lg-12
-											if user.betaProgram
-												form(
-													data-ol-regular-form
-													method='post'
-													action='/beta/opt-out'
-													novalidate
+							div(class='tw:flex tw:justify-end')
+								div
+									if user.betaProgram
+										form(
+											data-ol-regular-form
+											method='post'
+											action='/beta/opt-out'
+											novalidate
+										)
+											input(name='_csrf' type='hidden' value=csrfToken)
+											div(class='tw:mb-4')
+												a.shadcn-button.shadcn-button-primary(
+													href='https://forms.gle/CFEsmvZQTAwHCd3X9'
+													target='_blank'
+													rel='noopener noreferrer'
+												) #{translate("give_feedback")}
+											div
+												button.shadcn-button.shadcn-button-secondary(
+													class='tw:h-8 tw:px-3'
+													type='submit'
+													data-ol-disabled-inflight
 												)
-													input(name='_csrf' type='hidden' value=csrfToken)
-													.form-group
-														a.btn.btn-primary.btn-lg(
-															href='https://forms.gle/CFEsmvZQTAwHCd3X9'
-															target='_blank'
-															rel='noopener noreferrer'
-														) #{translate("give_feedback")}
-													.form-group
-														button.btn.btn-secondary-info.btn-secondary.btn-sm(
-															type='submit'
-															data-ol-disabled-inflight
-														)
-															span(data-ol-inflight='idle') #{translate("beta_program_opt_out_action")}
-															span(hidden data-ol-inflight='pending') #{translate("processing")}…
-											else
-												form(data-ol-regular-form method='post' action='/beta/opt-in')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													.form-group
-														button.btn.btn-primary(type='submit' data-ol-disabled-inflight)
-															span(data-ol-inflight='idle') #{translate("beta_program_opt_in_action")}
-															span(hidden data-ol-inflight='pending') #{translate("joining")}…
-								.page-separator
-								+back-to-btns
+													span(data-ol-inflight='idle') #{translate("beta_program_opt_out_action")}
+													span(hidden data-ol-inflight='pending') #{translate("processing")}…
+									else
+										form(data-ol-regular-form method='post' action='/beta/opt-in')
+											input(name='_csrf' type='hidden' value=csrfToken)
+											div
+												button.shadcn-button.shadcn-button-primary(
+													type='submit'
+													data-ol-disabled-inflight
+												)
+													span(data-ol-inflight='idle') #{translate("beta_program_opt_in_action")}
+													span(hidden data-ol-inflight='pending') #{translate("joining")}…
+					.page-separator(class='tw:my-6')
+					+back-to-btns

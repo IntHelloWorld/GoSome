@@ -17,3 +17,13 @@
 .select-highlighted {
   background-color: var(--select-background-highlighted);
 }
+
+.select-dropdown-menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.select-dropdown-menu-up {
+  top: auto;
+  bottom: calc(100% + var(--spacing-01));
+}

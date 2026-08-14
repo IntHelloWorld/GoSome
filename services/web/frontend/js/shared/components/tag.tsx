@@ -1,38 +1,53 @@
 import { useTranslation } from 'react-i18next'
-import { Badge, BadgeProps } from 'react-bootstrap'
+import type { BadgeProps } from '@/shared/components/badge/badge'
+import { badgeVariants } from '@/shared/components/ui/badge'
+import { cn } from '@/lib/utils'
 import MaterialIcon from '@/shared/components/material-icon'
-import { MergeAndOverride } from '../../../../types/utils'
 import classnames from 'classnames'
 import { forwardRef } from 'react'
 
-type TagProps = MergeAndOverride<
-  BadgeProps,
-  {
-    prepend?: React.ReactNode
-    contentProps?: React.ComponentProps<'button'>
-    closeBtnProps?: React.ComponentProps<'button'>
-  }
->
+type TagProps = Omit<BadgeProps, 'prepend'> & {
+  prepend?: React.ReactNode
+  contentProps?: React.ComponentProps<'button'>
+  closeBtnProps?: React.ComponentProps<'button'>
+}
 
 const Tag = forwardRef<HTMLElement, TagProps>(
   (
-    { prepend, children, contentProps, closeBtnProps, className, ...rest },
+    {
+      as: _as,
+      badgeContentRef: _badgeContentRef,
+      bg: _bg,
+      pill,
+      prepend,
+      text,
+      children,
+      contentProps,
+      closeBtnProps,
+      className,
+      ...rest
+    },
     ref
   ) => {
     const { t } = useTranslation()
 
     const content = (
       <>
-        {prepend && <span className="badge-prepend">{prepend}</span>}
+        {prepend ? <span className="badge-prepend">{prepend}</span> : null}
         <span className="badge-content">{children}</span>
       </>
     )
 
     return (
-      <Badge
-        ref={ref}
-        bg="light"
-        className={classnames('badge-tag', className)}
+      <span
+        ref={ref as React.Ref<HTMLSpanElement>}
+        className={cn(
+          badgeVariants({ variant: 'secondary' }),
+          'badge badge-tag',
+          pill && 'tw:rounded-full',
+          text === 'danger' && 'tw:text-destructive',
+          className
+        )}
         {...rest}
       >
         {contentProps?.onClick ? (
@@ -48,13 +63,12 @@ const Tag = forwardRef<HTMLElement, TagProps>(
           </button>
         ) : (
           <span
-            {...contentProps}
             className={classnames('badge-tag-content', contentProps?.className)}
           >
             {content}
           </span>
         )}
-        {closeBtnProps && (
+        {closeBtnProps ? (
           <button
             type="button"
             className="badge-close"
@@ -63,8 +77,8 @@ const Tag = forwardRef<HTMLElement, TagProps>(
           >
             <MaterialIcon className="badge-close-icon" type="close" />
           </button>
-        )}
-      </Badge>
+        ) : null}
+      </span>
     )
   }
 )

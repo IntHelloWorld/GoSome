@@ -9,12 +9,12 @@ function BetaProgramSection() {
     <>
       <h3>{t('sharelatex_beta_program')}</h3>
       {betaProgram ? null : (
-        <p className="small">
+        <p className="tw:text-sm">
           {/* eslint-disable-next-line react/jsx-key */}
           <Trans i18nKey="beta_program_benefits" components={[<span />]} />
         </p>
       )}
-      <p className="small">
+      <p className="tw:text-sm">
         {betaProgram
           ? t('beta_program_already_participating')
           : t('beta_program_not_participating')}

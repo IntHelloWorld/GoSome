@@ -27,7 +27,7 @@ export const MathDropdown = memo(function MathDropdown() {
     >
       {writefullInstance && (
         <>
-          <DropdownHeader className="ol-cm-toolbar-header mx-2">
+          <DropdownHeader className="ol-cm-toolbar-header tw:mx-2">
             {t('toolbar_insert_math_lowercase')}
           </DropdownHeader>
           <OLListGroupItem

@@ -2,7 +2,7 @@ import MaterialIcon from '@/shared/components/material-icon'
 import { Trans, useTranslation } from 'react-i18next'
 import { GroupSSOLinkingStatus } from '../../../../../types/subscription/sso'
 import getMeta from '../../../utils/meta'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 function SecuritySection() {
   const { t } = useTranslation()
@@ -82,12 +82,12 @@ function SecuritySection() {
                 </div>
                 {linked ? null : (
                   <div className="button-column">
-                    <OLButton
+                    <LinkButton
                       variant="primary"
                       href={`/subscription/${groupId}/sso_enrollment`}
                     >
                       {t('set_up_sso')}
-                    </OLButton>
+                    </LinkButton>
                   </div>
                 )}
               </div>

@@ -159,7 +159,7 @@ function AgentToolActivities({
         </div>
       ))}
       {running && (
-        <span className="visually-hidden">{t('agent_tool_running')}</span>
+        <span className="tw:sr-only">{t('agent_tool_running')}</span>
       )}
     </div>
   )

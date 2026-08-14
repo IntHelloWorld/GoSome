@@ -289,14 +289,14 @@ export const FileContainer: FC<{
       <div className="file-container-file">
         <span
           className={classNames({
-            'text-success': status === FileUploadStatus.SUCCESS,
-            'text-danger': status === FileUploadStatus.ERROR,
+            'tw:text-success': status === FileUploadStatus.SUCCESS,
+            'tw:text-destructive': status === FileUploadStatus.ERROR,
           })}
         >
           {status === FileUploadStatus.UPLOADING ? (
             <OLSpinner size="sm" />
           ) : (
-            <MaterialIcon type={icon} className="align-text-bottom" />
+            <MaterialIcon type={icon} className="tw:align-text-bottom" />
           )}
         </span>
         <div className="file-info">
@@ -307,7 +307,7 @@ export const FileContainer: FC<{
         </div>
         <OLButton
           variant="link"
-          className="p-0 text-decoration-none"
+          className="tw:p-0 tw:no-underline"
           aria-label={t('remove_or_replace_figure')}
           onClick={() => onDelete && onDelete()}
         >

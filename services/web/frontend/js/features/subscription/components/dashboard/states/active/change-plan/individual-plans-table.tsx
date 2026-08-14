@@ -46,7 +46,7 @@ function ChangePlanButton({ plan }: { plan: Plan }) {
     return <KeepCurrentPlanButton />
   } else if (isCurrentPlanForUser && !personalSubscription.pendingPlan) {
     return (
-      <b className="d-inline-flex align-items-center">
+      <b className="tw:inline-flex tw:items-center">
         <MaterialIcon type="check" />
         &nbsp;{t('your_plan')}
       </b>
@@ -55,7 +55,7 @@ function ChangePlanButton({ plan }: { plan: Plan }) {
     personalSubscription?.pendingPlan?.planCode?.split('_')[0] === plan.planCode
   ) {
     return (
-      <b className="d-inline-flex align-items-center">
+      <b className="tw:inline-flex tw:items-center">
         <MaterialIcon type="check" />
         &nbsp;{t('your_new_plan')}
       </b>
@@ -70,13 +70,13 @@ function PlansRow({ plan }: { plan: Plan }) {
 
   return (
     <tr>
-      <td className="align-middle">
+      <td className="tw:align-middle">
         <strong>{plan.name}</strong>
       </td>
-      <td className="align-middle">
+      <td className="tw:align-middle">
         {plan.displayPrice} / {plan.annual ? t('year') : t('month')}
       </td>
-      <td className="align-middle text-center">
+      <td className="tw:text-center tw:align-middle">
         <ChangePlanButton plan={plan} />
       </td>
     </tr>
@@ -110,9 +110,9 @@ export function IndividualPlansTable({ plans }: { plans: Array<Plan> }) {
   if (!filteredPlans || recurlyLoadError) return null
 
   return (
-    <table className="table align-middle table-vertically-centered-cells m-0">
+    <table className="shadcn-table table-vertically-centered-cells tw:m-0 tw:w-full tw:border-collapse tw:align-middle">
       <thead>
-        <tr className="d-none d-md-table-row">
+        <tr className="tw:hidden tw:md:table-row">
           <th>{t('name')}</th>
           <th>{t('price')}</th>
           <th />

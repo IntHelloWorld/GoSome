@@ -22,21 +22,21 @@ export default function Invite({
   const { t } = useTranslation()
   return (
     <OLRow className="project-invite">
-      <OLCol xs={8}>
+      <OLCol xs={12} sm={8}>
         <div>{invite.email}</div>
-        <div className="small">
+        <div className="tw:text-sm">
           {t('invite_not_accepted')}
           .&nbsp;
           {isProjectOwner && <ResendInvite invite={invite} />}
         </div>
       </OLCol>
 
-      <OLCol xs={3} className="text-end">
+      <OLCol xs={10} sm={3} className="tw:mt-1 tw:sm:mt-0 tw:sm:text-end">
         <MemberPrivileges privileges={invite.privileges} />
       </OLCol>
 
       {isProjectOwner && (
-        <OLCol xs={1} className="text-center">
+        <OLCol xs={2} sm={1} className="tw:mt-1 tw:text-center tw:sm:mt-0">
           <RevokeInvite invite={invite} />
         </OLCol>
       )}
@@ -63,7 +63,6 @@ function ResendInvite({ invite }: { invite: ProjectMember }) {
           }
         })
         .finally(() => {
-          // NOTE: disabled as react-bootstrap v0.33.1 isn't forwarding the ref to the `button`
           // if (buttonRef.current) {
           //   buttonRef.current.blur()
           // }
@@ -77,7 +76,7 @@ function ResendInvite({ invite }: { invite: ProjectMember }) {
   return (
     <OLButton
       variant="link"
-      className="btn-inline-link"
+      className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
       onClick={handleClick}
       disabled={inFlight}
       // ref={buttonRef}
@@ -120,7 +119,7 @@ function RevokeInvite({ invite }: { invite: ProjectMember }) {
         variant="link"
         onClick={handleClick}
         aria-label={t('revoke')}
-        className="btn-inline-link text-decoration-none"
+        className="tw:size-7 tw:p-0 tw:no-underline tw:hover:no-underline"
       >
         <MaterialIcon type="clear" />
       </OLButton>

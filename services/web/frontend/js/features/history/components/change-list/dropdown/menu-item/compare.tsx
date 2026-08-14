@@ -37,7 +37,7 @@ function Compare({
       overlayProps={{ placement: 'left' }}
     >
       <button className="history-compare-btn" onClick={handleCompareVersion}>
-        <span className="visually-hidden">{tooltipDescription}</span>
+        <span className="tw:sr-only">{tooltipDescription}</span>
         {icon}
       </button>
     </OLTooltip>

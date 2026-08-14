@@ -41,7 +41,7 @@ export default function MemberRow({
       {hasWriteAccess && <SelectUserCheckbox user={user} />}
       <td
         className={classnames('cell-email', {
-          'text-muted': user.invite,
+          'tw:text-muted-foreground': user.invite,
         })}
       >
         <span>
@@ -70,7 +70,7 @@ export default function MemberRow({
                   <MaterialIcon
                     type="account_circle"
                     accessibilityLabel={t('group_admin')}
-                    className="align-middle"
+                    className="tw:align-middle"
                   />
                 </span>
               </OLTooltip>
@@ -80,14 +80,14 @@ export default function MemberRow({
       </td>
       <td
         className={classnames('cell-name', {
-          'text-muted': user.invite,
+          'tw:text-muted-foreground': user.invite,
         })}
       >
         {user.first_name} {user.last_name}
       </td>
       <td
         className={classnames('cell-last-active', {
-          'text-muted': user.invite,
+          'tw:text-muted-foreground': user.invite,
         })}
       >
         {user.last_active_at
@@ -97,7 +97,7 @@ export default function MemberRow({
       {groupSSOActive && (
         <td
           className={classnames('cell-security', {
-            'text-muted': user.invite,
+            'tw:text-muted-foreground': user.invite,
           })}
         >
           <div className="managed-user-security">

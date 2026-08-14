@@ -33,11 +33,11 @@ const HelpToggle = () => {
     return (
       <OLButton
         variant="link"
-        className="figure-modal-help-link me-auto"
+        className="figure-modal-help-link tw:me-auto"
         onClick={() => dispatch({ helpShown: false })}
       >
         <span>
-          <MaterialIcon type="arrow_left_alt" className="align-text-bottom" />
+          <MaterialIcon type="arrow_left_alt" className="tw:align-text-bottom" />
         </span>{' '}
         {t('back')}
       </OLButton>
@@ -46,11 +46,11 @@ const HelpToggle = () => {
   return (
     <OLButton
       variant="link"
-      className="figure-modal-help-link me-auto"
+      className="figure-modal-help-link tw:me-auto"
       onClick={() => dispatch({ helpShown: true })}
     >
       <span>
-        <MaterialIcon type="help" className="align-text-bottom" />
+        <MaterialIcon type="help" className="tw:align-text-bottom" />
       </span>{' '}
       {t('help')}
     </OLButton>

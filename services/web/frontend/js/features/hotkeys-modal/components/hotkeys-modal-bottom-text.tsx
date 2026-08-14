@@ -3,7 +3,7 @@ import * as eventTracking from '../../../infrastructure/event-tracking'
 
 export default function HotkeysModalBottomText() {
   return (
-    <div className="hotkeys-modal-bottom-text">
+    <div className="hotkeys-modal-bottom-text tw:rounded-md tw:bg-muted/40 tw:p-3 tw:text-sm tw:text-muted-foreground">
       <Trans
         i18nKey="a_more_comprehensive_list_of_keyboard_shortcuts"
         components={[

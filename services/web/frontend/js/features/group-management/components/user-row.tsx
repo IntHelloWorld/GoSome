@@ -64,7 +64,7 @@ export default function UserRow({
         ) : (
           <MaterialIcon
             type="check"
-            className="text-success"
+            className="tw:text-success"
             accessibilityLabel={t('accepted_invite')}
           />
         )}

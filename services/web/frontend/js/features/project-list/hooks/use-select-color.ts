@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useColorPickerContext } from '../context/color-picker-context'
 
 export default function useSelectColor(defaultColor?: string) {
@@ -12,12 +12,17 @@ export default function useSelectColor(defaultColor?: string) {
   } = useColorPickerContext()
 
   useEffect(() => {
-    setSelectedColor(defaultColor)
+    if (defaultColor !== undefined) {
+      setSelectedColor(defaultColor)
+    }
   }, [defaultColor, setSelectedColor])
 
-  const selectColor = (color: string) => {
-    setSelectedColor(color)
-  }
+  const selectColor = useCallback(
+    (color?: string) => {
+      setSelectedColor(color)
+    },
+    [setSelectedColor]
+  )
 
   const openCustomPicker = () => {
     setShowCustomPicker(true)

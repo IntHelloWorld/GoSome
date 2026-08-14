@@ -1,8 +1,8 @@
 import { FC } from 'react'
 import SplitTestBadge from '@/shared/components/split-test-badge'
-import MaterialIcon from '@/shared/components/material-icon'
 import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import OLCloseButton from '@/shared/components/ol/ol-close-button'
 
 // TODO ide-redesign-cleanup: Remove this component and only use RailPanelHeader
 export const PanelHeading: FC<
@@ -33,14 +33,10 @@ export const PanelHeading: FC<
         description={t('close')}
         overlayProps={{ placement: 'bottom' }}
       >
-        <button
-          type="button"
-          className="btn panel-heading-close-button"
-          aria-label={t('close')}
+        <OLCloseButton
+          className="panel-heading-close-button"
           onClick={handleClose}
-        >
-          <MaterialIcon type="close" />
-        </button>
+        />
       </OLTooltip>
     </div>
   )

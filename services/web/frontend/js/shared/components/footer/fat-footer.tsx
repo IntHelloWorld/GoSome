@@ -95,7 +95,7 @@ function FatFooter() {
         <div className={`fat-footer-sections ${hideFatFooter ? 'hidden' : ''}`}>
           <div className="footer-section" id="footer-brand">
             <a href="/" aria-label={t('overleaf')} className="footer-brand">
-              <span className="visually-hidden">{t('overleaf')}</span>
+              <span className="tw:sr-only">{t('overleaf')}</span>
             </a>
           </div>
 

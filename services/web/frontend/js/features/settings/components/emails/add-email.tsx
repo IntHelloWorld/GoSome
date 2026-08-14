@@ -17,11 +17,10 @@ import { isValidEmail } from '../../../../shared/utils/email'
 import getMeta from '../../../../utils/meta'
 import { ReCaptcha2 } from '../../../../shared/components/recaptcha-2'
 import { useRecaptcha } from '../../../../shared/hooks/use-recaptcha'
-import OLCol from '@/shared/components/ol/ol-col'
 import { ConfirmEmailForm } from '@/features/settings/components/emails/confirm-email-form'
 import RecaptchaConditions from '@/shared/components/recaptcha-conditions'
 import SsoLinkingInfoGroup from './add-email/sso-linking-info-group'
-import Notification from '@/shared/components/notification'
+import Notification from '@/shared/components/shadcn/notification'
 
 function AddEmail() {
   const { t } = useTranslation()
@@ -130,10 +129,10 @@ function AddEmail() {
   if (!isFormVisible) {
     return (
       <Layout isError={isError} error={error}>
-        <OLCol lg={12}>
+        <div className="tw:lg:col-span-12">
           <Cell>
             {state.data.emailCount >= emailAddressLimit ? (
-              <span className="small">
+              <span className="tw:text-sm">
                 <Trans
                   i18nKey="email_limit_reached"
                   values={{
@@ -148,7 +147,7 @@ function AddEmail() {
               <AddAnotherEmailBtn onClick={handleShowAddEmailForm} />
             )}
           </Cell>
-        </OLCol>
+        </div>
       </Layout>
     )
   }
@@ -163,13 +162,13 @@ function AddEmail() {
     </>
   )
   const recaptchaConditions = (
-    <OLCol>
+    <div className="tw:lg:col-span-12">
       <Cell>
         <div className="affiliations-table-cell-tabbed">
           <RecaptchaConditions />
         </div>
       </Cell>
-    </OLCol>
+    </div>
   )
 
   if (!isValidEmail(newEmail)) {
@@ -177,19 +176,19 @@ function AddEmail() {
       <form>
         <Layout isError={isError} error={error}>
           <ReCaptcha2 page="addEmail" recaptchaRef={recaptchaRef} />
-          <OLCol lg={8}>
+          <div className="tw:lg:col-span-8">
             <Cell>
               {InputComponent}
               <div className="affiliations-table-cell-tabbed">
                 <div>{t('start_by_adding_your_email')}</div>
               </div>
             </Cell>
-          </OLCol>
-          <OLCol lg={4}>
+          </div>
+          <div className="tw:lg:col-span-4">
             <Cell className="text-lg-end">
               <AddNewEmailBtn email={newEmail} disabled />
             </Cell>
-          </OLCol>
+          </div>
           {recaptchaConditions}
         </Layout>
       </form>
@@ -203,7 +202,7 @@ function AddEmail() {
     <form>
       <Layout isError={isError} error={error}>
         <ReCaptcha2 page="addEmail" recaptchaRef={recaptchaRef} />
-        <OLCol lg={8}>
+        <div className="tw:lg:col-span-8">
           <Cell>
             {InputComponent}
             {!isSsoAvailableForDomain ? (
@@ -224,9 +223,9 @@ function AddEmail() {
               </div>
             ) : null}
           </Cell>
-        </OLCol>
+        </div>
         {!isSsoAvailableForDomain ? (
-          <OLCol lg={4}>
+          <div className="tw:lg:col-span-4">
             <Cell className="text-lg-end">
               <AddNewEmailBtn
                 email={newEmail}
@@ -235,9 +234,9 @@ function AddEmail() {
                 onClick={handleAddNewEmail}
               />
             </Cell>
-          </OLCol>
+          </div>
         ) : (
-          <OLCol lg={12}>
+          <div className="tw:lg:col-span-12">
             <Cell>
               <div className="affiliations-table-cell-tabbed">
                 <AddEmailViaSSO
@@ -247,7 +246,7 @@ function AddEmail() {
                 />
               </div>
             </Cell>
-          </OLCol>
+          </div>
         )}
         {recaptchaConditions}
       </Layout>
@@ -272,10 +271,10 @@ function AddEmailViaSSO({
           type="error"
           ariaLive="polite"
           content={
-            <>
-              This institution is already linked with your account via another
-              email address.
-            </>
+            <Trans
+              i18nKey="institution_account_tried_to_add_already_linked"
+              components={[<strong />]}
+            />
           }
         />
       )
@@ -290,11 +289,10 @@ function AddEmailViaSSO({
         type="error"
         ariaLive="polite"
         content={
-          <>
-            Your company email address has been registered under a verified
-            domain, and cannot be added as a secondary email. Please create a
-            new <strong>Overleaf</strong> account linked to this email address.
-          </>
+          <Trans
+            i18nKey="company_email_registered_under_verified_domain"
+            components={[<strong />]}
+          />
         }
       />
     )

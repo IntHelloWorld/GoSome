@@ -90,7 +90,7 @@ export const FileNameInput = ({
             content={t(
               'a_file_with_that_name_already_exists_and_will_be_overriden'
             )}
-            className="mt-1 mb-0"
+            className="tw:mb-0 tw:mt-1"
           />
         )}
       </OLFormGroup>

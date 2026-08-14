@@ -14,6 +14,7 @@ import {
 import OLButton from '@/shared/components/ol/ol-button'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLFormLabel from '@/shared/components/ol/ol-form-label'
+import { Alert } from '@/shared/components/ui/alert'
 import OLFormGroup from '@/shared/components/ol/ol-form-group'
 
 function FileTreeModalCreateFolder() {
@@ -65,22 +66,22 @@ function FileTreeModalCreateFolder() {
           handleCreateFolder={handleCreateFolder}
         />
         {!validName ? (
-          <div
-            role="alert"
+          <Alert
             aria-label={t('files_cannot_include_invalid_characters')}
-            className="alert alert-danger file-tree-modal-alert"
+            className="file-tree-modal-alert"
+            variant="destructive"
           >
             {t('files_cannot_include_invalid_characters')}
-          </div>
+          </Alert>
         ) : null}
         {error ? (
-          <div
-            role="alert"
+          <Alert
             aria-label={errorMessage()}
-            className="alert alert-danger file-tree-modal-alert"
+            className="file-tree-modal-alert"
+            variant="destructive"
           >
             {errorMessage()}
-          </div>
+          </Alert>
         ) : null}
       </OLModalBody>
 

@@ -2,9 +2,9 @@ import { useState, useEffect, forwardRef } from 'react'
 import { useCombobox } from 'downshift'
 import classnames from 'classnames'
 import { escapeRegExp } from 'lodash'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+import FormControl from '@/shared/components/shadcn/form-control'
 import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
+import FormLabel from '@/shared/components/shadcn/form-label'
 import DSFormLabel from '@/shared/components/ds/ds-form-label'
 import DSFormControl from '@/shared/components/ds/ds-form-control'
 import { Check } from '@phosphor-icons/react'
@@ -127,10 +127,10 @@ function Downshift({
 
   if (isCiam) {
     return (
-      <div className="dropdown d-block">
+      <div className="dropdown tw:block">
         <DSFormLabel
           {...getLabelProps()}
-          className={showLabel ? '' : 'visually-hidden'}
+          className={showLabel ? '' : 'tw:sr-only'}
         >
           {label}
         </DSFormLabel>
@@ -150,15 +150,15 @@ function Downshift({
   }
 
   return (
-    <div className={classnames('dropdown', 'd-block')}>
+    <div className={classnames('dropdown', 'tw:block')}>
       <div>
-        <OLFormLabel
+        <FormLabel
           {...getLabelProps()}
-          className={showLabel ? '' : 'visually-hidden'}
+          className={showLabel ? '' : 'tw:sr-only'}
         >
           {label}
-        </OLFormLabel>
-        <OLFormControl
+        </FormLabel>
+        <FormControl
           {...getInputProps({
             onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
               setValue(event.target.value)

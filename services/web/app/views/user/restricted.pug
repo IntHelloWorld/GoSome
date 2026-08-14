@@ -2,13 +2,11 @@ extends ../layout-marketing
 include ../_mixins/material_symbol
 
 block content
-	main.content#main-content
-		.container
-			.row
-				.col-md-8.offset-md-2.text-center
-					.page-header
-						h1 #{translate("restricted_no_permission")}
-					p
-						a.inline-material-symbols(href="/")
-							+material-symbol("arrow_left_alt")
-							| #{translate("take_me_home")}
+	main#main-content.content.content-alt
+		div(class='tw:mx-auto tw:w-full tw:max-w-lg tw:px-4')
+			.shadcn-card
+				.shadcn-card-content(class='tw:text-center')
+					h1(class='tw:text-2xl tw:font-semibold') #{translate("restricted_no_permission")}
+					a.shadcn-button.shadcn-button-primary.inline-material-symbols(href="/")
+						+material-symbol("arrow_left_alt")
+						| #{translate("take_me_home")}

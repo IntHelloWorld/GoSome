@@ -25,7 +25,9 @@ function SsoLinkingInfoGroup({ domainInfo }: SSOLinkingInfoProps) {
         />
       </p>
 
-      <p>This feature is currently unavailable.</p>
+      <p>
+        <Trans i18nKey="feature_currently_unavailable" />
+      </p>
     </>
   )
 }

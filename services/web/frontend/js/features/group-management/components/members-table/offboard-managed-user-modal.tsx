@@ -133,7 +133,7 @@ export default function OffboardManagedUserModal({
             />
           </OLFormGroup>
           {error && (
-            <OLNotification type="error" content={error} className="mb-0" />
+            <OLNotification type="error" content={error} className="tw:mb-0" />
           )}
         </OLModalBody>
         <OLModalFooter>

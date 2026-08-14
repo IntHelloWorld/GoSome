@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { DropdownItem } from 'react-bootstrap'
-import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
+import { DropdownItem } from '@/shared/components/shadcn/dropdown-menu'
 import {
   type ExtraSegmentations,
   useSendProjectListMB,
@@ -17,17 +16,13 @@ export default function ContactUsItem({
   const sendMB = useSendProjectListMB()
 
   return (
-    <DropdownListItem>
-      <DropdownItem
-        as="button"
-        role="menuitem"
-        onClick={() => {
-          sendMB('menu-click', { item: 'contact', location })
-          showModal()
-        }}
-      >
-        {t('contact_us')}
-      </DropdownItem>
-    </DropdownListItem>
+    <DropdownItem
+      onClick={() => {
+        sendMB('menu-click', { item: 'contact', location })
+        showModal()
+      }}
+    >
+      {t('contact_us')}
+    </DropdownItem>
   )
 }

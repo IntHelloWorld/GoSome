@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import LeaveModalContent from './modal-content'
-import { OLModal } from '@/shared/components/ol/ol-modal'
+import { ShadcnModal } from '@/shared/components/shadcn/modal'
 
 type LeaveModalProps = {
   isOpen: boolean
@@ -17,13 +17,13 @@ function LeaveModal({ isOpen, handleClose }: LeaveModalProps) {
   }, [handleClose, inFlight])
 
   return (
-    <OLModal animation show={isOpen} onHide={handleHide} id="leave-modal">
+    <ShadcnModal show={isOpen} onHide={handleHide} id="leave-modal">
       <LeaveModalContent
         handleHide={handleHide}
         inFlight={inFlight}
         setInFlight={setInFlight}
       />
-    </OLModal>
+    </ShadcnModal>
   )
 }
 

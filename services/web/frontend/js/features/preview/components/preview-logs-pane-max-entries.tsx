@@ -56,7 +56,7 @@ function PreviewLogsPaneMaxEntriesContent({
     return (
       <>
         <p>
-          <MaterialIcon type="lightbulb" className="align-middle" />
+          <MaterialIcon type="lightbulb" className="tw:align-middle" />
           &nbsp;
           <strong>{t('tip')}: </strong>
           <Trans
@@ -83,7 +83,7 @@ function PreviewLogsPaneMaxEntriesContent({
 
   return (
     <p>
-      <MaterialIcon type="lightbulb" className="align-middle" />
+      <MaterialIcon type="lightbulb" className="tw:align-middle" />
       &nbsp;
       <strong>{t('tip')}: </strong>
       {t('log_entry_maximum_entries_see_full_logs')}

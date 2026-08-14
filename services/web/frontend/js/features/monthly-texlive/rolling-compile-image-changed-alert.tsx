@@ -43,7 +43,7 @@ const RollingCompileImageChangedAlert = () => {
 
   return (
     <OLNotification
-      className="mt-5"
+      className="tw:mt-5"
       isDismissible
       onDismiss={onClose}
       content={content}

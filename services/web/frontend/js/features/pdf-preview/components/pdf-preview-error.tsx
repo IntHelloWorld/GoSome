@@ -186,7 +186,7 @@ function PdfPreviewError({
           <ErrorLogEntry title={t('no_pdf_error_title')}>
             {t('no_pdf_error_explanation')}
 
-            <ul className="my-1 ps-3">
+            <ul className="tw:my-1 tw:ps-3">
               <li>{t('no_pdf_error_reason_unrecoverable_error')}</li>
               <li>
                 <Trans

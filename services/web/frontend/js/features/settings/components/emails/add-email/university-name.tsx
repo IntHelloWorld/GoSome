@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 type UniversityNameProps = {
   name: string
@@ -12,11 +12,15 @@ function UniversityName({ name, onClick }: UniversityNameProps) {
   return (
     <p>
       {name}
-      <span className="small">
+      <span className="tw:text-sm">
         {' '}
-        <OLButton variant="link" onClick={onClick} className="btn-inline-link">
+        <Button
+          variant="link"
+          onClick={onClick}
+          className="tw:h-auto tw:px-1 tw:py-0"
+        >
           {t('change')}
-        </OLButton>
+        </Button>
       </span>
     </p>
   )

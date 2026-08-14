@@ -1,5 +1,5 @@
 :root {
-  --bs-heading-color: var(--content-primary);
+  --ol-heading-color: var(--content-primary);
 }
 
 .modal {
@@ -8,45 +8,45 @@
 }
 
 @include media-breakpoint-up(sm) {
-  .modal-dialog {
+  :is(.modal-dialog, .ol-modal-dialog) {
     @include modal-md;
   }
 
-  .modal-sm {
+  :is(.modal-sm, .ol-modal-sm) {
     @include modal-sm;
   }
 }
 
 @include media-breakpoint-up(md) {
-  .modal-md {
+  :is(.modal-md, .ol-modal-md) {
     @include modal-md;
   }
 }
 
 @include media-breakpoint-up(lg) {
-  .modal-lg {
+  :is(.modal-lg, .ol-modal-lg) {
     @include modal-lg;
   }
 }
 
-.modal-content {
+:is(.modal-content, .ol-modal-content) {
   @include shadow-lg;
 
   border-radius: var(--border-radius-base);
 
-  .modal-header {
-    .modal-title {
+  :is(.modal-header, .ol-modal-header) {
+    :is(.modal-title, .ol-modal-title) {
       @include heading-sm;
 
       line-height: 35px;
     }
 
-    .btn-close {
+    :is(.btn-close, .ol-close-button) {
       margin-right: 0;
     }
   }
 
-  .modal-footer {
+  :is(.modal-footer, .ol-modal-footer) {
     padding: var(--spacing-06);
     gap: var(--spacing-04);
 

@@ -12,13 +12,13 @@
 .form-group-ds label,
 .website-redesign .form-group-ds label,
 .website-redesign .form-label-ds {
-  --bs-body-font-family: var(--ds-font-family-sans), sans-serif;
-  --bs-success-rgb: 25, 117, 76; // #19754c
-  --bs-danger-rgb: 195, 9, 43; // #c3092b
+  --ol-body-font-family: var(--ds-font-family-sans), sans-serif;
+  --ol-success-rgb: 25, 117, 76; // #19754c
+  --ol-danger-rgb: 195, 9, 43; // #c3092b
   --content-placeholder: var(--ds-color-text-disabled);
 
   font-family:
-    var(--ds-font-family-sans), sans-serif; // Without this, it inherits the body's --bs-body-font-family which isn't the DS font
+    var(--ds-font-family-sans), sans-serif; // Without this, it inherits the body's --ol-body-font-family which isn't the DS font
 
   color: var(--ds-color-text-primary);
   margin-bottom: var(--ds-spacing-100);
@@ -34,7 +34,7 @@
   margin-bottom: var(--ds-spacing-400);
 }
 
-input.form-control.form-control-ds {
+input:is(.form-control, .shadcn-input).form-control-ds {
   border-radius: var(--ds-border-radius-200);
   border-color: var(--ds-color-neutral-300);
   color: var(--ds-color-neutral-950);
@@ -83,7 +83,7 @@ input.form-control.form-control-ds {
   }
 }
 
-.form-label.form-label-ds {
+:is(.form-label, .ol-form-label, .shadcn-label).form-label-ds {
   @include ds-body-md-semibold;
 
   color: var(--ds-color-text-primary);
@@ -156,19 +156,12 @@ input.form-control.form-control-ds {
 
   .form-control-start-icon-ds {
     left: 0;
-    padding-left: calc(var(--form-control-padding-x) + var(--bs-border-width));
+    padding-left: calc(var(--form-control-padding-x) + 1px);
   }
 
   .form-control-end-icon-ds {
     right: 0;
-    padding-right: calc(var(--form-control-padding-x) + var(--bs-border-width));
-
-    .form-control-search-clear-btn {
-      @include reset-button;
-
-      display: flex;
-      justify-content: center;
-    }
+    padding-right: calc(var(--form-control-padding-x) + 1px);
   }
 
   --icon-width: 20px;
@@ -192,7 +185,7 @@ input.form-control.form-control-ds {
   }
 }
 
-.form-check-ds input.form-check-input,
+.form-check-ds input:is(.form-check-input, .ol-form-check-input),
 input.check-input-ds {
   @function form-check-svg($type, $color) {
     @if $type == 'checkbox' {
@@ -281,17 +274,17 @@ input.check-input-ds {
       var(--ds-form-check-label-gap)
   );
 
-  &:has(.form-check-input:focus-visible) {
+  &:has(:is(.form-check-input, .ol-form-check-input):focus-visible) {
     @include ds-focus-outline;
 
     border-radius: var(--ds-border-radius-100);
   }
 
-  .form-check-label {
+  :is(.form-check-label, .ol-form-check-label) {
     @include ds-body-md-regular;
   }
 
-  .form-check-input {
+  :is(.form-check-input, .ol-form-check-input) {
     margin-left: calc(
       -1 *
         (

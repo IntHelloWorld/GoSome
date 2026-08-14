@@ -4,8 +4,8 @@ mixin begin_now_card(eventTracking, locationEventSegmentation)
 	- var isUserLoggedIn = !!getSessionUser()
 
 	.begin-now-card
-		.card.card-pattern
-			.card-body
+		.shadcn-card.card-pattern
+			.shadcn-card-content
 				p.dm-mono
 					span.font-size-display-xs
 						span.text-purple-bright \begin
@@ -16,16 +16,16 @@ mixin begin_now_card(eventTracking, locationEventSegmentation)
 				p #{translate("discover_why_over_people_worldwide_trust_overleaf", {count: settings.userCountInMillions})}
 				p.card-links
 					if !isUserLoggedIn
-						a.btn.btn-primary.card-link(
+					a.shadcn-button.shadcn-button-primary.card-link(
 							href=registerURL
 							event-tracking-mb=eventTracking ? 'true' : null
 							event-tracking=eventTracking
 							event-tracking-trigger=eventTracking ? 'click' : null
 							event-segmentation=eventTracking ? {location: locationEventSegmentation, destination: registerURL} : null
 						) #{translate("sign_up_for_free")}
-					a.btn.card-link(
-						href=plansURL
-						class={'btn-primary': isUserLoggedIn, 'btn-secondary': !isUserLoggedIn}
+				a.shadcn-button.card-link(
+					href=plansURL
+					class={'shadcn-button-primary': isUserLoggedIn, 'shadcn-button-secondary': !isUserLoggedIn}
 						event-tracking-mb=eventTracking ? 'true' : null
 						event-tracking=eventTracking
 						event-tracking-trigger=eventTracking ? 'click' : null

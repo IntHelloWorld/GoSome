@@ -5,8 +5,8 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
-} from '@/shared/components/dropdown/dropdown-menu'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+} from '@/shared/components/shadcn/dropdown-menu'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import {
   getBackgroundColorForUserId,
   hslStringToLuminance,
@@ -73,7 +73,7 @@ const OnlineUserWidget = ({
     goToUser(user)
   }, [goToUser, user])
   return (
-    <OLTooltip
+    <Tooltip
       id={id}
       description={user.name}
       overlayProps={{
@@ -85,7 +85,7 @@ const OnlineUserWidget = ({
       <button className="online-users-row-button" onClick={onClick}>
         <OnlineUserCircle user={user} />
       </button>
-    </OLTooltip>
+    </Tooltip>
   )
 }
 
@@ -117,13 +117,13 @@ const OnlineUserOverflow = ({
   return (
     <Dropdown align="end">
       <DropdownToggle className="online-users-row-button online-user-overflow-toggle">
-        <OLTooltip
+        <Tooltip
           id="connected-users"
           description={t('n_more_collaborators', { count: users.length })}
           overlayProps={{ placement: 'bottom' }}
         >
           <span className="online-user-circle">+{users.length}</span>
-        </OLTooltip>
+        </Tooltip>
       </DropdownToggle>
       <DropdownMenu className="online-user-overflow-dropdown">
         <DropdownHeader aria-hidden="true">

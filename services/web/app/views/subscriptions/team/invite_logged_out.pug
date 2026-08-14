@@ -5,27 +5,29 @@ block append meta
 
 block content
 	main#main-content.content.content-alt.team-invite
-		.container
-			.row
-				.col-lg-8.m-auto
-					.card.text-center
-						.card-body
-							.page-header
-								h1.text-center !{translate("invited_to_group", {inviterName: inviterName, appName: appName }, [{name: 'span', attrs: {class: 'team-invite-name'}}])}
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:lg:w-2/3')
+					.shadcn-card(class='tw:text-center')
+						.shadcn-card-content
+							div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+								h1(
+									class='tw:m-0 tw:text-center tw:text-2xl tw:font-semibold tw:tracking-tight'
+								) !{translate("invited_to_group", {inviterName: inviterName, appName: appName }, [{name: 'span', attrs: {class: 'team-invite-name'}}])}
 
 							if accountExists
 								div
 									p #{translate("invited_to_group_login_benefits", {appName: appName})}
 									p #{translate("invited_to_group_login", {emailAddress: emailAddress})}
 									p
-										a.btn.btn-primary(
-											href=`/login?redir=/subscription/invites/${inviteToken}${groupSSOActive ? "&hide_sso_login=true" : ""}`
-										) #{translate("login_to_accept_invitation")}
+									a.shadcn-button.shadcn-button-primary(
+										href=`/login?redir=/subscription/invites/${inviteToken}${groupSSOActive ? "&hide_sso_login=true" : ""}`
+									) #{translate("login_to_accept_invitation")}
 							else
 								div
 									p #{translate("invited_to_group_register_benefits", {appName: appName})}
 									p #{translate("invited_to_group_register", {inviterName: inviterName})}
 									p
-										a.btn.btn-primary(
-											href=`/register?redir=/subscription/invites/${inviteToken}${groupSSOActive ? "&hide_sso_login=true" : ""}`
-										) #{translate("register_to_accept_invitation")}
+									a.shadcn-button.shadcn-button-primary(
+										href=`/register?redir=/subscription/invites/${inviteToken}${groupSSOActive ? "&hide_sso_login=true" : ""}`
+									) #{translate("register_to_accept_invitation")}

@@ -43,7 +43,7 @@ export default function LeftMenuButton({
         <LeftMenuButtonIcon svgIcon={svgIcon} icon={icon} />
         <span translate={translate}>{children}</span>
         {disabledAccesibilityText ? (
-          <span className="visually-hidden">{disabledAccesibilityText}</span>
+          <span className="tw:sr-only">{disabledAccesibilityText}</span>
         ) : null}
       </div>
     )

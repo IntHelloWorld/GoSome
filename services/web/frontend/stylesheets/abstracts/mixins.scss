@@ -1,15 +1,42 @@
 // Button
 
+@mixin box-shadow($shadow) {
+  box-shadow: $shadow;
+}
+
+@mixin list-unstyled {
+  padding-left: 0;
+  list-style: none;
+}
+
+@mixin text-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
 @mixin ol-button-size(
   $font-size,
   $line-height,
   $padding-y,
   $padding-x: var(--spacing-06)
 ) {
-  --bs-btn-font-size: #{$font-size};
-  --bs-btn-line-height: #{$line-height};
-  --bs-btn-padding-y: #{$padding-y};
-  --bs-btn-padding-x: #{$padding-x};
+  --ol-btn-font-size: #{$font-size};
+  --ol-btn-line-height: #{$line-height};
+  --ol-btn-padding-y: #{$padding-y};
+  --ol-btn-padding-x: #{$padding-x};
 }
 
 @mixin ol-button-variant(
@@ -24,28 +51,28 @@
   $disabled-border: $disabled-background,
   $active-background: $hover-background
 ) {
-  --bs-btn-color: #{$color};
-  --bs-btn-bg: #{$background};
-  --bs-btn-border-color: #{$border};
-  --bs-btn-hover-color: #{$color};
-  --bs-btn-hover-bg: #{$hover-background};
-  --bs-btn-hover-border-color: #{$hover-border};
-  --bs-btn-active-color: #{$color};
-  --bs-btn-active-bg: #{$active-background};
-  --bs-btn-active-border-color: #{$hover-border};
-  --bs-btn-disabled-color: #{$disabled-color};
-  --bs-btn-disabled-bg: #{$disabled-background};
-  --bs-btn-disabled-border-color: #{$disabled-border};
+  --ol-btn-color: #{$color};
+  --ol-btn-bg: #{$background};
+  --ol-btn-border-color: #{$border};
+  --ol-btn-hover-color: #{$color};
+  --ol-btn-hover-bg: #{$hover-background};
+  --ol-btn-hover-border-color: #{$hover-border};
+  --ol-btn-active-color: #{$color};
+  --ol-btn-active-bg: #{$active-background};
+  --ol-btn-active-border-color: #{$hover-border};
+  --ol-btn-disabled-color: #{$disabled-color};
+  --ol-btn-disabled-bg: #{$disabled-background};
+  --ol-btn-disabled-border-color: #{$disabled-border};
 
   @if $borderless {
-    --bs-btn-border-width: 0;
+    --ol-btn-border-width: 0;
   }
 
   // Use the default state colors when in a loading state
   &[data-ol-loading='true'] {
-    color: var(--bs-btn-color);
-    background-color: var(--bs-btn-bg);
-    border-color: var(--bs-btn-border-color);
+    color: var(--ol-btn-color);
+    background-color: var(--ol-btn-bg);
+    border-color: var(--ol-btn-border-color);
     opacity: 1;
   }
 }
@@ -241,7 +268,7 @@
   .checkbox,
   .radio-inline,
   .checkbox-inline,
-  .form-label {
+  :is(.form-label, .ol-form-label) {
     color: $color;
   }
 

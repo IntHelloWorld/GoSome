@@ -7,9 +7,9 @@ block vars
 
 block content
 	main#main-content.content.content-alt
-		.container-custom-sm.mx-auto
-			.card
-				.card-body
-					h3 #{translate('your_account_is_suspended')}
-					p #{translate('sorry_this_account_has_been_suspended')}
-					p !{translate('please_contact_us_if_you_think_this_is_in_error', {}, [{name: 'a', attrs: {href: `mailto:${settings.adminEmail}`}}])}
+		div(class='tw:mx-auto tw:w-full tw:max-w-md tw:px-4')
+			.shadcn-card
+				.shadcn-card-content
+					h1(class='tw:mb-3 tw:mt-0 tw:text-2xl tw:font-semibold') #{translate('your_account_is_suspended')}
+					p(class='tw:mb-1 tw:text-muted-foreground') #{translate('sorry_this_account_has_been_suspended')}
+					p(class='tw:mb-0 tw:text-muted-foreground') !{translate('please_contact_us_if_you_think_this_is_in_error', {}, [{name: 'a', attrs: {href: `mailto:${settings.adminEmail}`}}])}

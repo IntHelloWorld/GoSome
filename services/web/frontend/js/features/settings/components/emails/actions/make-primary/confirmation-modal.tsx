@@ -1,25 +1,22 @@
 import { useTranslation, Trans } from 'react-i18next'
-import { MergeAndOverride } from '../../../../../../../../types/utils'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 import { type UserEmailData } from '../../../../../../../../types/user-email'
 
-type ConfirmationModalProps = MergeAndOverride<
-  React.ComponentProps<typeof OLModal>,
-  {
-    email: string
-    isConfirmDisabled: boolean
-    onConfirm: () => void
-    onHide: () => void
-    primary?: UserEmailData
-  }
->
+type ConfirmationModalProps = {
+  email: string
+  isConfirmDisabled: boolean
+  onConfirm: () => void
+  onHide: () => void
+  primary?: UserEmailData
+  show?: boolean
+}
 
 function ConfirmationModal({
   email,
@@ -32,11 +29,11 @@ function ConfirmationModal({
   const { t } = useTranslation()
 
   return (
-    <OLModal show={show} onHide={onHide}>
-      <OLModalHeader>
-        <OLModalTitle>{t('confirm_primary_email_change')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody className="pb-0">
+    <ShadcnModal show={show} onHide={onHide}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('confirm_primary_email_change')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody className="tw:pb-0">
         <p>
           <Trans
             i18nKey="do_you_want_to_change_your_primary_email_address_to"
@@ -58,20 +55,20 @@ function ConfirmationModal({
             />
           </p>
         )}
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={onHide}>
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={onHide}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="primary"
           disabled={isConfirmDisabled}
           onClick={onConfirm}
         >
           {t('change_primary_email')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }
 

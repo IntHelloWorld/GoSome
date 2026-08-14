@@ -1,4 +1,4 @@
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import Setting from './setting'
 
 export default function ButtonSetting({
@@ -18,7 +18,7 @@ export default function ButtonSetting({
 }) {
   return (
     <Setting controlId={id} label={label} description={description}>
-      <OLButton
+      <Button
         id={id}
         variant="secondary"
         size="sm"
@@ -26,7 +26,7 @@ export default function ButtonSetting({
         disabled={disabled}
       >
         {buttonText}
-      </OLButton>
+      </Button>
     </Setting>
   )
 }

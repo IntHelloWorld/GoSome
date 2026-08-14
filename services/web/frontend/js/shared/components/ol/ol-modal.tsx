@@ -1,87 +1,96 @@
-import FocusTrap from '../focus-trap'
+import { useEffect, useRef } from 'react'
 import {
-  Modal,
-  ModalProps,
-  ModalHeaderProps,
-  ModalTitleProps,
-  ModalFooterProps,
-} from 'react-bootstrap'
-import { ModalBodyProps } from 'react-bootstrap/ModalBody'
-import type { Options as FocusTrapOptions } from 'focus-trap'
-import { useTranslation } from 'react-i18next'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 
-type OLModalProps = ModalProps & {
+type OLModalProps = React.PropsWithChildren<{
+  animation?: boolean
+  backdrop?: boolean | 'static'
+  backdropClassName?: string
+  centered?: boolean
+  className?: string
+  id?: string
+  keyboard?: boolean
+  onExited?: () => void
   size?: 'sm' | 'lg'
   onHide: () => void
   show?: boolean
-} & Pick<
-    FocusTrapOptions,
-    | 'escapeDeactivates'
-    | 'clickOutsideDeactivates'
-    | 'returnFocusOnDeactivate'
-    | 'initialFocus'
-  >
+  style?: React.CSSProperties
+  clickOutsideDeactivates?: boolean
+  escapeDeactivates?: boolean
+  initialFocus?: false
+  returnFocusOnDeactivate?: boolean
+  'aria-describedby'?: string
+  'aria-labelledby'?: string
+  'data-testid'?: string
+}>
 
-type OLModalHeaderProps = ModalHeaderProps & {
+type OLModalHeaderProps = React.ComponentProps<typeof ShadcnModalHeader> & {
   closeButton?: boolean
 }
 
 export function OLModal({
-  children,
   show = false,
   onHide,
-  returnFocusOnDeactivate = true, // Return focus to trigger element when modal closes
-  escapeDeactivates = false, // Let React-Bootstrap Modal handle Escape key to avoid double Escape key handling
-  clickOutsideDeactivates = true, // Allow focus trap to deactivate on outside click and let React-Bootstrap Modal handle it
+  returnFocusOnDeactivate = true,
+  escapeDeactivates: _escapeDeactivates = false,
+  clickOutsideDeactivates = true,
   initialFocus,
+  animation: _animation,
+  backdrop = true,
+  centered: _centered,
+  keyboard = true,
+  onExited,
   ...props
 }: OLModalProps) {
-  return (
-    <Modal show={show} onHide={onHide} {...props}>
-      <FocusTrap
-        active={show}
-        focusTrapOptions={{
-          escapeDeactivates,
-          clickOutsideDeactivates,
-          returnFocusOnDeactivate,
-          initialFocus,
-        }}
-      >
-        {children}
-      </FocusTrap>
-    </Modal>
-  )
-}
+  const wasShown = useRef(show)
 
-export function OLModalHeader({
-  children,
-  closeButton = true,
-  ...props
-}: OLModalHeaderProps) {
-  const { t } = useTranslation()
+  useEffect(() => {
+    if (wasShown.current && !show) {
+      onExited?.()
+    }
+    wasShown.current = show
+  }, [onExited, show])
+
   return (
-    <Modal.Header
-      closeButton={closeButton}
-      closeLabel={t('close_dialog')}
+    <ShadcnModal
+      closeOnEscape={keyboard}
+      closeOnInteractOutside={
+        backdrop !== 'static' && clickOutsideDeactivates !== false
+      }
+      modal={backdrop !== false}
+      onHide={onHide}
+      preventAutoFocus={initialFocus === false}
+      restoreFocus={returnFocusOnDeactivate !== false}
+      show={show}
+      showBackdrop={backdrop !== false}
       {...props}
-    >
-      {children}
-    </Modal.Header>
+    />
   )
 }
 
-export function OLModalTitle({ children, ...props }: ModalTitleProps) {
-  return (
-    <Modal.Title as="h2" {...props}>
-      {children}
-    </Modal.Title>
-  )
+export function OLModalHeader(props: OLModalHeaderProps) {
+  return <ShadcnModalHeader {...props} />
 }
 
-export function OLModalBody({ children, ...props }: ModalBodyProps) {
-  return <Modal.Body {...props}>{children}</Modal.Body>
+export function OLModalTitle(
+  props: React.ComponentProps<typeof ShadcnModalTitle>
+) {
+  return <ShadcnModalTitle {...props} />
 }
 
-export function OLModalFooter({ children, ...props }: ModalFooterProps) {
-  return <Modal.Footer {...props}>{children}</Modal.Footer>
+export function OLModalBody(
+  props: React.ComponentProps<typeof ShadcnModalBody>
+) {
+  return <ShadcnModalBody {...props} />
+}
+
+export function OLModalFooter(
+  props: React.ComponentProps<typeof ShadcnModalFooter>
+) {
+  return <ShadcnModalFooter {...props} />
 }

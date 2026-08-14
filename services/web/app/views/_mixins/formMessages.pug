@@ -9,7 +9,7 @@ mixin formMessagesNewStyle(extraClass = 'form-messages-bottom-margin')
 
 mixin customFormMessage(key, kind)
 	if kind === 'success'
-		.alert.alert-success(
+		.shadcn-alert-success(
 			hidden
 			data-ol-custom-form-message=key
 			role='alert'
@@ -17,7 +17,7 @@ mixin customFormMessage(key, kind)
 		)
 			block
 	else if kind === 'danger'
-		.alert.alert-danger(
+		.shadcn-alert-destructive(
 			hidden
 			data-ol-custom-form-message=key
 			role='alert'
@@ -25,7 +25,7 @@ mixin customFormMessage(key, kind)
 		)
 			block
 	else
-		.alert.alert-warning(
+		.shadcn-alert-warning(
 			hidden
 			data-ol-custom-form-message=key
 			role='alert'
@@ -33,7 +33,7 @@ mixin customFormMessage(key, kind)
 		)
 			block
 
-mixin customFormMessageNewStyle(key, kind, extraClass = 'mb-3')
+mixin customFormMessageNewStyle(key, kind, extraClass = 'tw:mb-3')
 	- extraClass = extraClass ? ' ' + extraClass : ''
 	if kind === 'success'
 		div(
@@ -45,7 +45,7 @@ mixin customFormMessageNewStyle(key, kind, extraClass = 'mb-3')
 		)
 			.notification-icon
 				+material-symbol('check_circle')
-			.notification-content.text-left
+			.notification-content(class='tw:text-left')
 				block
 	else if kind === 'danger'
 		div(
@@ -57,7 +57,7 @@ mixin customFormMessageNewStyle(key, kind, extraClass = 'mb-3')
 		)
 			.notification-icon
 				+material-symbol('error')
-			.notification-content.text-left
+			.notification-content(class='tw:text-left')
 				block
 	else
 		div(
@@ -69,12 +69,12 @@ mixin customFormMessageNewStyle(key, kind, extraClass = 'mb-3')
 		)
 			.notification-icon
 				+material-symbol('warning')
-			.notification-content.text-left
+			.notification-content(class='tw:text-left')
 				block
 
 mixin customValidationMessage(key)
-	.invalid-feedback.mt-2(hidden data-ol-custom-form-message=key)
-		i.fa.fa-fw.fa-warning.me-1(aria-hidden='true')
+	div(class='tw:mt-2 tw:flex tw:gap-1 tw:text-sm tw:text-destructive' hidden data-ol-custom-form-message=key)
+		i.fa.fa-fw.fa-warning(aria-hidden='true')
 		div
 			block
 
@@ -82,5 +82,5 @@ mixin customValidationMessageNewStyle(key)
 	.notification.notification-type-error(hidden data-ol-custom-form-message=key)
 		.notification-icon
 			+material-symbol('error')
-		.notification-content.text-left.small
+		.notification-content.small(class='tw:text-left')
 			block

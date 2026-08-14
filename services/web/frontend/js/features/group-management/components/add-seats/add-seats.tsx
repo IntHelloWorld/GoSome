@@ -6,16 +6,13 @@ import useAbortController from '@/shared/hooks/use-abort-controller'
 import LoadingSpinner from '@/shared/components/loading-spinner'
 import Notification from '@/shared/components/notification'
 import IconButton from '@/shared/components/button/icon-button'
-import {
-  Card,
-  Row,
-  Col,
-  FormGroup,
-  FormLabel,
-  FormControl,
-} from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
+import OLFormControl from '@/shared/components/ol/ol-form-control'
+import OLFormGroup from '@/shared/components/ol/ol-form-group'
+import OLFormLabel from '@/shared/components/ol/ol-form-label'
 import FormText from '@/shared/components/form/form-text'
-import Button from '@/shared/components/button/button'
+import LegacyButton from '@/shared/components/button/button'
+import ShadcnButton from '@/shared/components/shadcn/button'
 import PoNumber from '@/features/group-management/components/add-seats/po-number'
 import CostSummary from '@/features/group-management/components/add-seats/cost-summary'
 import RequestStatus from '@/features/group-management/components/request-status'
@@ -332,128 +329,131 @@ function AddSeats() {
   }
 
   return (
-    <div className="container">
-      <Row>
-        <Col xxl={5} xl={6} lg={7} md={9} className="mx-auto">
-          <div className="group-heading" data-testid="group-heading">
-            <IconButton
-              variant="ghost"
-              href="/user/subscription"
-              size="lg"
-              icon="arrow_back"
-              accessibilityLabel={t('back_to_subscription')}
-            />
-            <h2>{groupName || t('group_subscription')}</h2>
-          </div>
-          <Card className="card-description-secondary">
-            <Card.Body>
-              <form
-                noValidate
-                className="d-grid gap-4"
-                onSubmit={handleSubmit}
-                ref={formRef}
-                data-testid="add-more-users-group-form"
-              >
-                <div className="d-grid gap-1">
-                  <h4 className="fw-bold m-0 card-description-secondary">
-                    {t('buy_more_licenses')}
-                  </h4>
-                  <div>
-                    {t('your_current_plan_supports_up_to_x_licenses', {
-                      users: totalLicenses,
-                    })}
-                  </div>
-                  <div>
-                    <Trans
-                      i18nKey="if_you_want_to_reduce_the_number_of_licenses_please_contact_support"
-                      components={[
-                        // eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key
-                        <a
-                          href="/contact"
-                          onClick={() => {
-                            sendMB('flex-add-users-form', {
-                              action: 'click-contact-customer-support-link',
-                            })
-                          }}
-                        />,
-                      ]}
-                    />
-                  </div>
+    <div className="tw:mx-auto tw:w-full tw:px-3">
+      <div className="tw:mx-auto tw:w-full tw:md:w-3/4 tw:lg:w-7/12 tw:xl:w-1/2 tw:2xl:w-5/12">
+        <div
+          className="tw:mb-6 tw:flex tw:items-center tw:gap-4"
+          data-testid="group-heading"
+        >
+          <IconButton
+            variant="ghost"
+            href="/user/subscription"
+            size="lg"
+            icon="arrow_back"
+            accessibilityLabel={t('back_to_subscription')}
+          />
+          <h1 className="tw:m-0 tw:break-all tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {groupName || t('group_subscription')}
+          </h1>
+        </div>
+        <Card>
+          <CardContent>
+            <form
+              noValidate
+              className="tw:grid tw:gap-4"
+              onSubmit={handleSubmit}
+              ref={formRef}
+              data-testid="add-more-users-group-form"
+            >
+              <div className="tw:grid tw:gap-1">
+                <h2 className="tw:m-0 tw:text-lg tw:font-semibold tw:tracking-tight">
+                  {t('buy_more_licenses')}
+                </h2>
+                <div>
+                  {t('your_current_plan_supports_up_to_x_licenses', {
+                    users: totalLicenses,
+                  })}
                 </div>
                 <div>
-                  <FormGroup controlId="number-of-users-input">
-                    <FormLabel>
-                      {t('how_many_licenses_do_you_want_to_buy')}
-                    </FormLabel>
-                    <FormControl
-                      type="text"
-                      required
-                      className="w-25"
-                      name="seats"
-                      onChange={handleSeatsChange}
-                      isInvalid={Boolean(addSeatsInputError)}
-                    />
-                    {Boolean(addSeatsInputError) && (
-                      <FormText type="error">{addSeatsInputError}</FormText>
-                    )}
-                  </FormGroup>
-                  {isCollectionMethodManual && (
-                    <PoNumber
-                      error={poNumberInputError}
-                      validate={validatePoNumber}
-                    />
-                  )}
+                  <Trans
+                    i18nKey="if_you_want_to_reduce_the_number_of_licenses_please_contact_support"
+                    components={[
+                      // eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key
+                      <a
+                        href="/contact"
+                        onClick={() => {
+                          sendMB('flex-add-users-form', {
+                            action: 'click-contact-customer-support-link',
+                          })
+                        }}
+                      />,
+                    ]}
+                  />
                 </div>
-                <CostSummarySection
-                  isLoadingCostSummary={isLoadingCostSummary}
-                  isErrorCostSummary={isErrorCostSummary}
-                  errorCostSummary={errorCostSummary}
-                  shouldContactSales={shouldContactSales}
-                  costSummaryData={costSummaryData}
-                  totalLicenses={totalLicenses}
-                />
-                <div className="d-flex align-items-center justify-content-end gap-2">
-                  {!isProfessional && (
-                    <a
-                      href="/user/subscription/group/upgrade-subscription"
-                      rel="noreferrer noopener"
-                      className="me-auto"
-                      onClick={() => {
-                        sendMB('flex-upgrade')
-                      }}
-                    >
-                      {t('upgrade_my_plan')}
-                    </a>
+              </div>
+              <div>
+                <OLFormGroup controlId="number-of-users-input">
+                  <OLFormLabel>
+                    {t('how_many_licenses_do_you_want_to_buy')}
+                  </OLFormLabel>
+                  <OLFormControl
+                    type="text"
+                    required
+                    className="tw:w-1/4"
+                    name="seats"
+                    onChange={handleSeatsChange}
+                    isInvalid={Boolean(addSeatsInputError)}
+                  />
+                  {Boolean(addSeatsInputError) && (
+                    <FormText type="error">{addSeatsInputError}</FormText>
                   )}
-                  <Button
-                    variant="secondary"
-                    href="/user/subscription"
-                    onClick={() =>
-                      sendMB('flex-add-users-form', {
-                        action: 'click-cancel-button',
-                      })
-                    }
+                </OLFormGroup>
+                {isCollectionMethodManual && (
+                  <PoNumber
+                    error={poNumberInputError}
+                    validate={validatePoNumber}
+                  />
+                )}
+              </div>
+              <CostSummarySection
+                isLoadingCostSummary={isLoadingCostSummary}
+                isErrorCostSummary={isErrorCostSummary}
+                errorCostSummary={errorCostSummary}
+                shouldContactSales={shouldContactSales}
+                costSummaryData={costSummaryData}
+                totalLicenses={totalLicenses}
+              />
+              <div className="tw:flex tw:items-center tw:justify-end tw:gap-2">
+                {!isProfessional && (
+                  <a
+                    href="/user/subscription/group/upgrade-subscription"
+                    rel="noreferrer noopener"
+                    className="tw:me-auto"
+                    onClick={() => {
+                      sendMB('flex-upgrade')
+                    }}
                   >
-                    {t('cancel')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    disabled={
-                      isAddingSeats ||
-                      isLoadingCostSummary ||
-                      isSendingMailToSales
-                    }
-                    isLoading={isAddingSeats || isSendingMailToSales}
-                  >
-                    {shouldContactSales ? t('send_request') : t('buy_licenses')}
-                  </Button>
-                </div>
-              </form>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+                    {t('upgrade_my_plan')}
+                  </a>
+                )}
+                <LegacyButton
+                  variant="secondary"
+                  href="/user/subscription"
+                  onClick={() =>
+                    sendMB('flex-add-users-form', {
+                      action: 'click-cancel-button',
+                    })
+                  }
+                >
+                  {t('cancel')}
+                </LegacyButton>
+                <ShadcnButton
+                  variant="primary"
+                  type="submit"
+                  disabled={
+                    isAddingSeats ||
+                    isLoadingCostSummary ||
+                    isSendingMailToSales
+                  }
+                  isLoading={isAddingSeats || isSendingMailToSales}
+                >
+                  {shouldContactSales ? t('send_request') : t('buy_licenses')}
+                </ShadcnButton>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }
@@ -478,7 +478,7 @@ function CostSummarySection({
   const { t } = useTranslation()
 
   if (isLoadingCostSummary) {
-    return <LoadingSpinner className="ms-auto me-auto" />
+    return <LoadingSpinner className="tw:mx-auto" />
   }
 
   if (shouldContactSales) {

@@ -22,11 +22,20 @@
     border-radius: 3px;
   }
 
-  .progress {
+  .bonus-progress {
+    display: flex;
+    overflow: hidden;
     margin-top: var(--spacing-05);
     margin-left: calc(var(--spacing-06) * -1);
     margin-right: calc(var(--spacing-06) * -1);
     height: 30px;
+    border-radius: var(--border-radius-base);
+    background: var(--bg-light-tertiary);
+  }
+
+  .bonus-progress-bar {
+    background: var(--bg-info-01);
+    transition: width 200ms ease;
   }
 
   .perk {

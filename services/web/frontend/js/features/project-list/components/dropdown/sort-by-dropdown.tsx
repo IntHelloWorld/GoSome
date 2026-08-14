@@ -51,16 +51,16 @@ function SortByDropdown() {
     <Dropdown className="projects-sort-dropdown" align="end">
       <DropdownToggle
         id="projects-sort-dropdown"
-        className="pe-0 mb-0 btn-transparent"
+        className="btn-transparent tw:mb-0 tw:pe-0"
         size="sm"
         aria-label={t('sort_projects')}
       >
-        <span className="text-truncate" aria-hidden>
+        <span className="tw:truncate" aria-hidden>
           {title}
         </span>
       </DropdownToggle>
       <DropdownMenu flip={false}>
-        <DropdownHeader className="text-uppercase">
+        <DropdownHeader className="tw:uppercase">
           {t('sort_by')}:
         </DropdownHeader>
         <ItemWithContent

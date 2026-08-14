@@ -1,5 +1,3 @@
-import { Tooltip } from 'bootstrap'
-
 function getElementWidth(el: Element) {
   const elComputedStyle = window.getComputedStyle(el)
   const elPaddingX =
@@ -11,18 +9,15 @@ function getElementWidth(el: Element) {
   return el.scrollWidth - elPaddingX - elBorderX
 }
 
-const footerLanguageElement = document.querySelector(
-  '[data-ol-lang-selector-tooltip]'
-) as Element
-if (footerLanguageElement) {
-  // eslint-disable-next-line no-new
-  new Tooltip(footerLanguageElement)
-}
-
-const allTooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-allTooltips.forEach(element => {
-  // eslint-disable-next-line no-new
-  new Tooltip(element)
+const tooltipElements = document.querySelectorAll<HTMLElement>(
+  '[data-ol-lang-selector-tooltip], [data-ol-tooltip]'
+)
+tooltipElements.forEach(element => {
+  const description =
+    element.dataset.olTooltip ??
+    element.getAttribute('aria-label') ??
+    element.textContent?.trim()
+  if (description) element.title = description
 })
 
 const possibleBadgeTooltips = document.querySelectorAll('[data-badge-tooltip]')
@@ -36,8 +31,10 @@ possibleBadgeTooltips.forEach(element => {
   if (element.parentElement) {
     const parentWidth = getElementWidth(element.parentElement)
     if (element.scrollWidth > parentWidth) {
-      // eslint-disable-next-line no-new
-      new Tooltip(element)
+      element.setAttribute(
+        'title',
+        element.getAttribute('aria-label') ?? element.textContent?.trim() ?? ''
+      )
     } else {
       element.parentElement.style.maxWidth = 'none'
     }

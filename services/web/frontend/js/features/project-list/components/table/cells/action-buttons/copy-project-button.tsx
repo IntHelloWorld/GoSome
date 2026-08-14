@@ -10,8 +10,8 @@ import {
 } from '../../../../../../../../types/project/dashboard/api'
 import { useProjectTags } from '@/features/project-list/hooks/use-project-tags'
 import { isSmallDevice } from '../../../../../../infrastructure/event-tracking'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type CopyButtonProps = {
   project: Project
@@ -98,14 +98,14 @@ const CopyProjectButtonTooltip = memo(function CopyProjectButtonTooltip({
   return (
     <CopyProjectButton project={project}>
       {(text, handleOpenModal) => (
-        <OLTooltip
+        <ShadcnTooltip
           key={`tooltip-copy-project-${project.id}`}
           id={`copy-project-${project.id}`}
           description={text}
           overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
         >
           <span>
-            <OLIconButton
+            <ShadcnIconButton
               onClick={handleOpenModal}
               variant="link"
               accessibilityLabel={text}
@@ -113,7 +113,7 @@ const CopyProjectButtonTooltip = memo(function CopyProjectButtonTooltip({
               icon="file_copy"
             />
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
     </CopyProjectButton>
   )

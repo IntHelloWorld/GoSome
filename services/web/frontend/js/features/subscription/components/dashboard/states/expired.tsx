@@ -18,7 +18,7 @@ export function ExpiredSubscription({
           target="_blank"
           rel="noreferrer noopener"
           variant="secondary"
-          className="me-1"
+          className="tw:me-1"
         >
           {t('view_your_invoices')}
         </OLButton>

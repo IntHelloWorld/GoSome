@@ -1,13 +1,18 @@
-import { Overlay, OverlayProps, Popover } from 'react-bootstrap'
 import {
   NewEditorTourStage,
   useNewEditorTourContext,
 } from '../../contexts/new-editor-tour-context'
 import Close from '@/shared/components/close'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import { useEffect } from 'react'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
+import {
+  AnchoredPopover,
+  AnchoredPopoverBody,
+  AnchoredPopoverHeader,
+  type PopoverPlacement,
+} from '@/shared/components/shadcn/anchored-popover'
 
 export default function EditorTourTooltip({
   children,
@@ -20,7 +25,7 @@ export default function EditorTourTooltip({
   target: HTMLElement | null
   header: string
   stage: NewEditorTourStage
-  placement?: OverlayProps['placement']
+  placement?: PopoverPlacement
 }) {
   const { t } = useTranslation()
   const {
@@ -48,30 +53,36 @@ export default function EditorTourTooltip({
   }
 
   return (
-    <Overlay show placement={placement} target={target} onHide={dismissTour}>
-      <Popover className="editor-tour-tooltip">
-        <Popover.Header>
+    <AnchoredPopover
+      open
+      placement={placement}
+      target={target}
+      onOpenChange={open => {
+        if (!open) dismissTour()
+      }}
+      className="editor-tour-tooltip"
+    >
+        <AnchoredPopoverHeader>
           {header}
           <Close variant="dark" onDismiss={dismissTour} />
-        </Popover.Header>
-        <Popover.Body>
+        </AnchoredPopoverHeader>
+        <AnchoredPopoverBody>
           {children}
           <div className="editor-tour-tooltip-footer">
             <div>
               {stageNumber}/{totalStages}
             </div>
             {isFinalStage ? (
-              <OLButton onClick={finishTour} variant="link">
+              <Button onClick={finishTour} variant="link">
                 {t('finish')}
-              </OLButton>
+              </Button>
             ) : (
-              <OLButton onClick={goToNextStage} variant="link">
+              <Button onClick={goToNextStage} variant="link">
                 {t('next')}
-              </OLButton>
+              </Button>
             )}
           </div>
-        </Popover.Body>
-      </Popover>
-    </Overlay>
+        </AnchoredPopoverBody>
+    </AnchoredPopover>
   )
 }

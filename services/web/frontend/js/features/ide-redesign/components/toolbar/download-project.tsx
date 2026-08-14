@@ -1,6 +1,6 @@
 import { useCommandProvider } from '@/features/ide-react/hooks/use-command-provider'
-import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import { DropdownItem } from '@/shared/components/shadcn/dropdown-menu'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import { isSmallDevice, sendMB } from '@/infrastructure/event-tracking'
 import { useDetachCompileContext as useCompileContext } from '@/shared/context/detach-compile-context'
 import { useProjectContext } from '@/shared/context/project-context'
@@ -31,14 +31,14 @@ export const DownloadProjectZip = () => {
   )
 
   return (
-    <OLDropdownMenuItem
+    <DropdownItem
       href={`/project/${projectId}/download/zip`}
       target="_blank"
       rel="noreferrer"
       onClick={sendDownloadEvent}
     >
       {t('download_as_source_zip')}
-    </OLDropdownMenuItem>
+    </DropdownItem>
   )
 }
 
@@ -75,7 +75,7 @@ export const DownloadProjectPDF = () => {
   )
 
   const button = (
-    <OLDropdownMenuItem
+    <DropdownItem
       href={pdfDownloadUrl || pdfUrl}
       target="_blank"
       rel="noreferrer"
@@ -83,18 +83,18 @@ export const DownloadProjectPDF = () => {
       disabled={!pdfUrl}
     >
       {t('download_as_pdf')}
-    </OLDropdownMenuItem>
+    </DropdownItem>
   )
 
   if (!pdfUrl) {
     return (
-      <OLTooltip
+      <Tooltip
         id="tooltip-download-pdf-unavailable"
         description={t('please_compile_pdf_before_download')}
         overlayProps={{ placement: 'right', delay: 0 }}
       >
         <span>{button}</span>
-      </OLTooltip>
+      </Tooltip>
     )
   } else {
     return button

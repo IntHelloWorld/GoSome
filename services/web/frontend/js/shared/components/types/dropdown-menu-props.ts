@@ -1,6 +1,5 @@
 import type { ElementType, ReactNode, PropsWithChildren } from 'react'
 import type { ButtonProps } from '@/shared/components/types/button-props'
-import type { DropdownMenuProps as BS5DropdownMenuProps } from 'react-bootstrap'
 
 type SplitButtonVariants = Extract<
   ButtonProps['variant'],
@@ -22,6 +21,7 @@ export type DropdownProps = {
   onSelect?: (eventKey: any, event: object) => any
   onToggle?: (show: boolean) => void
   show?: boolean
+  unpositioned?: boolean
   autoClose?: boolean | 'inside' | 'outside'
   drop?: 'up' | 'up-centered' | 'start' | 'end' | 'down' | 'down-centered'
   focusFirstItemOnShow?: false | true | 'keyboard'
@@ -72,7 +72,12 @@ export type DropdownMenuProps = PropsWithChildren<{
   flip?: boolean
   id?: string
   renderOnMount?: boolean
-  popperConfig?: BS5DropdownMenuProps['popperConfig']
+  popperConfig?: {
+    modifiers?: Array<{
+      name: string
+      options?: { offset?: [number, number] }
+    }>
+  }
 }>
 
 export type DropdownDividerProps = PropsWithChildren<{

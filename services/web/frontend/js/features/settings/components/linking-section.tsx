@@ -5,7 +5,7 @@ import { useSSOContext, SSOSubscription } from '../context/sso-context'
 import { SSOLinkingWidget } from './linking/sso-widget'
 import getMeta from '../../../utils/meta'
 import { useBroadcastUser } from '@/shared/hooks/user-channel/use-broadcast-user'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 
 const availableIntegrationLinkingWidgets = importOverleafModules(
   'integrationLinkingWidgets'
@@ -104,7 +104,7 @@ function LinkingSection() {
         <>
           <h3 id="project-sync">{t('project_synchronisation')}</h3>
           {projectSyncSuccessMessage ? (
-            <OLNotification
+            <Notification
               type="success"
               content={projectSyncSuccessMessage}
             />
@@ -144,7 +144,7 @@ function LinkingSection() {
         <>
           <h3 id="linked-accounts">{t('linked_accounts')}</h3>
           {ssoErrorMessage ? (
-            <OLNotification
+            <Notification
               type="error"
               content={`${t('sso_link_error')}: ${ssoErrorMessage}`}
             />

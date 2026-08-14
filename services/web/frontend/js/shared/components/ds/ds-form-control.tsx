@@ -1,49 +1,62 @@
-import React, { forwardRef } from 'react'
-import { Form, FormControlProps } from 'react-bootstrap'
-import classnames from 'classnames'
+import { forwardRef } from 'react'
+import { useDSFormGroup } from '@/shared/components/ds/ds-form-group'
+import { Input } from '@/shared/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/shared/components/ui/input-group'
 
-interface DSFormControlProps extends FormControlProps {
-  prepend?: React.ReactNode
+export interface DSFormControlProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'size'
+> {
   append?: React.ReactNode
+  htmlSize?: number
+  isInvalid?: boolean
+  isValid?: boolean
+  prepend?: React.ReactNode
+  size?: 'sm' | 'lg'
 }
 
 const DSFormControl = forwardRef<HTMLInputElement, DSFormControlProps>(
-  ({ prepend, append, className, ...props }, ref) => {
-    if (prepend || append) {
-      const wrapperClassNames = classnames(
-        'form-control-wrapper-ds form-control-wrapper-lg-ds',
-        {
-          'form-control-wrapper-disabled-ds': props.disabled,
-        }
-      )
+  (
+    {
+      append,
+      htmlSize,
+      id,
+      isInvalid,
+      isValid,
+      prepend,
+      size: _size,
+      ...props
+    },
+    ref
+  ) => {
+    const controlId = useDSFormGroup()
+    const inputProps = {
+      ...props,
+      'aria-invalid': isInvalid || props['aria-invalid'] || undefined,
+      'data-valid': isValid || undefined,
+      id: id ?? controlId,
+      ref,
+      size: htmlSize,
+    }
 
-      const formControlClassNames = classnames('form-control-ds', className, {
-        'form-control-offset-start-ds': prepend,
-        'form-control-offset-end-ds': append,
-      })
-
-      return (
-        <div className={wrapperClassNames}>
-          {prepend && (
-            <span className="form-control-start-icon-ds">{prepend}</span>
-          )}
-          <Form.Control
-            {...props}
-            className={formControlClassNames}
-            ref={ref}
-          />
-          {append && <span className="form-control-end-icon-ds">{append}</span>}
-        </div>
-      )
+    if (!prepend && !append) {
+      return <Input {...inputProps} />
     }
 
     return (
-      <Form.Control
-        ref={ref}
-        size="lg"
-        className={classnames('form-control-ds', className)}
-        {...props}
-      />
+      <InputGroup data-disabled={props.disabled || undefined}>
+        {prepend ? (
+          <InputGroupAddon align="inline-start">{prepend}</InputGroupAddon>
+        ) : null}
+        <InputGroupInput {...inputProps} />
+        {append ? (
+          <InputGroupAddon align="inline-end">{append}</InputGroupAddon>
+        ) : null}
+      </InputGroup>
     )
   }
 )

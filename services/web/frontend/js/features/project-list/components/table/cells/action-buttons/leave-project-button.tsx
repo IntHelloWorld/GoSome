@@ -6,8 +6,8 @@ import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { leaveProject } from '../../../../util/api'
 import { Project } from '../../../../../../../../types/project/dashboard/api'
 import getMeta from '@/utils/meta'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type LeaveProjectButtonProps = {
   project: Project
@@ -62,14 +62,14 @@ const LeaveProjectButtonTooltip = memo(function LeaveProjectButtonTooltip({
   return (
     <LeaveProjectButton project={project}>
       {(text, handleOpenModal) => (
-        <OLTooltip
+        <ShadcnTooltip
           key={`tooltip-leave-project-${project.id}`}
           id={`leave-project-${project.id}`}
           description={text}
           overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
         >
           <span>
-            <OLIconButton
+            <ShadcnIconButton
               onClick={handleOpenModal}
               variant="link"
               accessibilityLabel={text}
@@ -77,7 +77,7 @@ const LeaveProjectButtonTooltip = memo(function LeaveProjectButtonTooltip({
               icon="logout"
             />
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
     </LeaveProjectButton>
   )

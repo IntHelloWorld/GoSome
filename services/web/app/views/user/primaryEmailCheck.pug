@@ -5,37 +5,49 @@ block vars
 
 block content
 	main#main-content
-		.auth-aux-container
-			img.w-50.d-block(
-				src=buildImgPath('ol-brand/overleaf.svg')
-				alt=settings.appName
-			)
-			h1.h3.mb-3 #{translate("keep_your_account_safe")}
-			div(data-ol-multi-submit)
-				p.small.mb-4
-					| !{translate("primary_email_check_question", { email: getUserEmail() }, ["strong"])}
-				form(
-					data-ol-async-form
-					action='/user/emails/primary-email-check'
-					method='POST'
+		.auth-aux-container(class='tw:max-w-lg tw:px-4')
+			div(class='shadcn-card shadcn-card-content tw:mt-4')
+				img(
+					class='primary-email-check-logo-light tw:mb-6 tw:w-36'
+					src=buildImgPath('ol-brand/overleaf.svg')
+					alt=settings.appName
 				)
-					input(name='_csrf' type='hidden' value=csrfToken)
-					+formMessagesNewStyle
-
-					button.btn.btn-primary.w-100.mb-3(type='submit' data-ol-disabled-inflight)
-						span(data-ol-inflight='idle') #{translate("yes_that_is_correct")}
-						span(hidden data-ol-inflight='pending') #{translate("confirming")}…
-
-				a.btn.btn-secondary.w-100.mb-4(
-					href='/user/settings#add-email'
-					data-ol-slow-link
-					event-tracking='primary-email-check-change-email'
-					event-tracking-mb='true'
-					event-tracking-trigger='click'
+				img(
+					class='primary-email-check-logo-dark tw:mb-6 tw:w-36'
+					src=buildImgPath('ol-brand/overleaf-white.svg')
+					alt=settings.appName
 				)
-					span(data-ol-inflight='idle') #{translate("no_update_email")}
-					span(hidden data-ol-inflight='pending') #{translate("redirecting")}… 
-				p.small.mb-2
-					| #{translate("keep_your_email_updated")}
-				p.small
-					| !{translate("learn_more_about_emails", {}, [{name: 'a', attrs: {href: '/learn/how-to/Keeping_your_account_secure', 'event-tracking': 'primary-email-check-learn-more', 'event-tracking-mb': 'true', 'event-tracking-trigger': 'click' }}])}
+				h1(class='tw:mb-3 tw:mt-0 tw:text-2xl tw:font-semibold') #{translate("keep_your_account_safe")}
+				div(data-ol-multi-submit)
+					p(class='tw:mb-4 tw:text-sm tw:text-muted-foreground')
+						| !{translate("primary_email_check_question", { email: getUserEmail() }, ["strong"])}
+					form(
+						data-ol-async-form
+						action='/user/emails/primary-email-check'
+						method='POST'
+					)
+						input(name='_csrf' type='hidden' value=csrfToken)
+						+formMessagesNewStyle
+
+						button.shadcn-button.shadcn-button-primary(
+							class='tw:mb-3 tw:w-full'
+							type='submit'
+							data-ol-disabled-inflight
+						)
+							span(data-ol-inflight='idle') #{translate("yes_that_is_correct")}
+							span(hidden data-ol-inflight='pending') #{translate("confirming")}…
+
+					a.shadcn-button.shadcn-button-ghost(
+						class='tw:mb-4 tw:w-full'
+						href='/user/settings#add-email'
+						data-ol-slow-link
+						event-tracking='primary-email-check-change-email'
+						event-tracking-mb='true'
+						event-tracking-trigger='click'
+					)
+						span(data-ol-inflight='idle') #{translate("no_update_email")}
+						span(hidden data-ol-inflight='pending') #{translate("redirecting")}…
+					p(class='tw:mb-2 tw:text-sm tw:text-muted-foreground')
+						| #{translate("keep_your_email_updated")}
+					p(class='tw:text-sm tw:text-muted-foreground')
+						| !{translate("learn_more_about_emails", {}, [{name: 'a', attrs: {href: '/learn/how-to/Keeping_your_account_secure', 'event-tracking': 'primary-email-check-learn-more', 'event-tracking-mb': 'true', 'event-tracking-trigger': 'click' }}])}

@@ -34,7 +34,9 @@ function EditorSwitch() {
       aria-label={t('toolbar_code_visual_editor_switch')}
     >
       <fieldset className="toggle-switch">
-        <legend className="visually-hidden">Editor mode.</legend>
+        <legend className="tw:sr-only">
+          {t('toolbar_code_visual_editor_switch')}
+        </legend>
 
         <input
           type="radio"
@@ -49,10 +51,7 @@ function EditorSwitch() {
           <span>{t('code_editor')}</span>
         </label>
 
-        <RichTextToggle
-          checked={visual}
-          handleChange={handleChange}
-        />
+        <RichTextToggle checked={visual} handleChange={handleChange} />
       </fieldset>
     </div>
   )

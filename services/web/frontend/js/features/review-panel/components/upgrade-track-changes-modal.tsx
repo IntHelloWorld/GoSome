@@ -64,7 +64,7 @@ function UpgradeTrackChangesModal({
           </OLCol>
         </OLRow>
         {Boolean(project?.owner) && (
-          <div className="text-center">
+          <div className="tw:text-center">
             {project?.owner._id === user.id ? (
               user.allowedFreeTrial ? (
                 <OLButton

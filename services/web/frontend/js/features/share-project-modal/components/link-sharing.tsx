@@ -118,12 +118,12 @@ function PrivateSharing({
   const { t } = useTranslation()
   return (
     <OLRow className="public-access-level">
-      <OLCol xs={12} className="text-center">
+      <OLCol xs={12} className="tw:text-center">
         <strong>{t('link_sharing_is_off_short')}</strong>
         <span>&nbsp;&nbsp;</span>
         <OLButton
           variant="link"
-          className="btn-inline-link"
+          className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
           onClick={() => {
             setAccessLevel('tokenBased')
             eventTracking.sendMB('link-sharing-click', { projectId })
@@ -166,12 +166,12 @@ function TokenBasedSharing({
 
   return (
     <OLRow className="public-access-level">
-      <OLCol xs={12} className="text-center">
+      <OLCol xs={12} className="tw:text-center">
         <strong>{t('link_sharing_is_on')}</strong>
         <span>&nbsp;&nbsp;</span>
         <OLButton
           variant="link"
-          className="btn-inline-link"
+          className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
           onClick={() => setAccessLevel('private')}
           disabled={inflight}
         >
@@ -181,7 +181,7 @@ function TokenBasedSharing({
         <LinkSharingInfo />
         <OLButton
           variant="link"
-          className="btn-chevron align-middle"
+          className="btn-chevron tw:align-middle"
           onClick={() => setShowLinks(!showLinks)}
         >
           <MaterialIcon
@@ -228,7 +228,7 @@ function LegacySharing({
 
   return (
     <OLRow className="public-access-level">
-      <OLCol xs={12} className="text-center">
+      <OLCol xs={12} className="tw:text-center">
         <strong>
           {accessLevel === 'readAndWrite' && t('this_project_is_public')}
           {accessLevel === 'readOnly' && t('this_project_is_public_read_only')}
@@ -236,7 +236,7 @@ function LegacySharing({
         <span>&nbsp;&nbsp;</span>
         <OLButton
           variant="link"
-          className="btn-inline-link"
+          className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
           onClick={() => setAccessLevel('private')}
           disabled={inflight}
         >
@@ -331,7 +331,7 @@ function LinkSharingInfo() {
         target="_blank"
         rel="noopener"
       >
-        <MaterialIcon type="help" className="align-middle" />
+        <MaterialIcon type="help" className="tw:align-middle" />
       </a>
     </OLTooltip>
   )

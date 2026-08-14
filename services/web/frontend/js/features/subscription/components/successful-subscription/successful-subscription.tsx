@@ -14,6 +14,7 @@ import {
 } from '../../data/add-on-codes'
 import { PaidSubscription } from '../../../../../../types/subscription/dashboard/subscription'
 import { useBroadcastUser } from '@/shared/hooks/user-channel/use-broadcast-user'
+import OLButton from '@/shared/components/ol/ol-button'
 
 function SuccessfulSubscription() {
   const { t } = useTranslation()
@@ -28,12 +29,14 @@ function SuccessfulSubscription() {
   const onAiStandalonePlan = isStandaloneAiPlanCode(subscription.planCode)
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3">
       <OLRow>
         <OLCol lg={{ span: 8, offset: 2 }}>
           <OLPageContentCard>
-            <div className="page-header">
-              <h2>{t('thanks_for_subscribing')}</h2>
+            <div className="tw:mb-8 tw:border-b tw:border-border tw:pb-4">
+              <h1 className="tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight">
+                {t('thanks_for_subscribing')}
+              </h1>
             </div>
             <OLNotification
               type="success"
@@ -68,12 +71,12 @@ function SuccessfulSubscription() {
             />
             {subscription.groupPlan && (
               <p>
-                <a
+                <OLButton
                   href={`/manage/groups/${subscription._id}/members`}
-                  className="btn btn-primary btn-large"
+                  size="lg"
                 >
                   {t('add_your_first_group_member_now')}
-                </a>
+                </OLButton>
               </p>
             )}
             <ThankYouSection
@@ -109,13 +112,12 @@ function SuccessfulSubscription() {
               The {appName} Team
             </p>
             <p>
-              <a
-                className="btn btn-primary"
+              <OLButton
                 href={postCheckoutRedirect || '/project'}
                 rel="noopener noreferrer"
               >
                 {t('back_to_your_projects')}
-              </a>
+              </OLButton>
             </p>
           </OLPageContentCard>
         </OLCol>

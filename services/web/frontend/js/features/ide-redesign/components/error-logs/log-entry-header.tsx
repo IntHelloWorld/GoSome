@@ -8,14 +8,14 @@ import {
   KeyboardEventHandler,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import {
   ErrorLevel,
   SourceLocation,
   LogEntry as LogEntryData,
 } from '@/features/pdf-preview/util/types'
 import useResizeObserver from '@/features/preview/hooks/use-resize-observer'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import IconButton from '@/shared/components/shadcn/icon-button'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
@@ -144,14 +144,14 @@ function LogEntryHeader({
         <div className="log-entry-header-content">
           <h3 className={logEntryHeaderTextClasses}>{headerTitleText}</h3>
           {locationSpanOverflown && formattedLocationText && locationText ? (
-            <OLTooltip
+            <Tooltip
               id={locationText}
               description={locationText}
               overlayProps={{ placement: 'right' }}
               tooltipProps={{ className: 'log-location-tooltip' }}
             >
               {formattedLocationText}
-            </OLTooltip>
+            </Tooltip>
           ) : (
             formattedLocationText
           )}
@@ -161,18 +161,18 @@ function LogEntryHeader({
       {actionButtonsOverride ?? (
         <div className="log-entry-header-actions">
           {showGoToCodeButton && (
-            <OLTooltip
+            <Tooltip
               id={`go-to-location-${locationText}`}
               description={t('go_to_code_location')}
               overlayProps={{ placement: 'bottom' }}
             >
-              <OLIconButton
+              <IconButton
                 onClick={onSourceLocationClick}
                 variant="ghost"
                 icon="my_location"
                 accessibilityLabel={t('go_to_code_location')}
               />
-            </OLTooltip>
+            </Tooltip>
           )}
           {actionComponents.map(({ import: { default: Component }, path }) => (
             <Component key={path} logEntry={logEntry} id={id} />

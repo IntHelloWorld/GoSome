@@ -11,7 +11,7 @@ import { getJSON } from '../../../../../infrastructure/fetch-json'
 import useAbortController from '../../../../../shared/hooks/use-abort-controller'
 import domainBlocklist from '../../../domain-blocklist'
 import { debugConsole } from '@/utils/debugging'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+import FormControl from '@/shared/components/shadcn/form-control'
 
 const LOCAL_AND_DOMAIN_REGEX = /([^@]+)@(.+)/
 
@@ -172,13 +172,13 @@ function Input({ onChange, handleAddNewEmail }: InputProps) {
 
   return (
     <div className="input-suggestions">
-      <OLFormControl
+      <FormControl
         data-testid="affiliations-email-shadow"
         readOnly
         className="input-suggestions-shadow"
         value={suggestion || ''}
       />
-      <OLFormControl
+      <FormControl
         id="affiliations-email"
         data-testid="affiliations-email"
         className="input-suggestions-main"

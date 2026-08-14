@@ -1,0 +1,89 @@
+// Breakpoints match the Tailwind/shadcn responsive contract used in markup.
+$ui-breakpoints: (
+  xs: 0,
+  sm: 640px,
+  md: 768px,
+  lg: 1024px,
+  xl: 1280px,
+  xxl: 1536px,
+);
+
+// Compatibility name consumed by server-rendered footer layout calculations.
+$grid-breakpoints: $ui-breakpoints;
+
+@function ui-breakpoint-min($name) {
+  $minimum: map-get($ui-breakpoints, $name);
+
+  @if $minimum == null {
+    @error 'Unknown breakpoint: #{$name}';
+  }
+
+  @return if($minimum == 0, null, $minimum);
+}
+
+@function ui-breakpoint-max($name) {
+  $maximum: map-get($ui-breakpoints, $name);
+
+  @if $maximum == null {
+    @error 'Unknown breakpoint: #{$name}';
+  }
+
+  @return if($maximum == 0, null, $maximum - 0.02px);
+}
+
+@function ui-breakpoint-next($name) {
+  $names: map-keys($ui-breakpoints);
+  $index: index($names, $name);
+
+  @if not $index {
+    @error 'Unknown breakpoint: #{$name}';
+  }
+
+  @return if($index < length($names), nth($names, $index + 1), null);
+}
+
+@mixin media-breakpoint-up($name) {
+  $minimum: ui-breakpoint-min($name);
+
+  @if $minimum {
+    @media (min-width: $minimum) {
+      @content;
+    }
+  } @else {
+    @content;
+  }
+}
+
+@mixin media-breakpoint-down($name) {
+  $maximum: ui-breakpoint-max($name);
+
+  @if $maximum {
+    @media (max-width: $maximum) {
+      @content;
+    }
+  } @else {
+    @content;
+  }
+}
+
+@mixin media-breakpoint-only($name) {
+  $minimum: ui-breakpoint-min($name);
+  $next: ui-breakpoint-next($name);
+  $maximum: if($next, ui-breakpoint-max($next), null);
+
+  @if $minimum and $maximum {
+    @media (min-width: $minimum) and (max-width: $maximum) {
+      @content;
+    }
+  } @else if $minimum {
+    @include media-breakpoint-up($name) {
+      @content;
+    }
+  } @else if $maximum {
+    @media (max-width: $maximum) {
+      @content;
+    }
+  } @else {
+    @content;
+  }
+}

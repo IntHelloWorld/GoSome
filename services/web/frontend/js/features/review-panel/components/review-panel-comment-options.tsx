@@ -7,13 +7,17 @@ import {
   DropdownMenu,
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
-import classnames from 'classnames'
+import { cn } from '@/lib/utils'
 
 const ReviewPanelCommentDropdownToggleButton = forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement>
 >((props, ref) => (
-  <button {...props} ref={ref} className={classnames(props.className, 'btn')} />
+  <button
+    {...props}
+    ref={ref}
+    className={cn(props.className, 'review-panel-action-button')}
+  />
 ))
 ReviewPanelCommentDropdownToggleButton.displayName =
   'ReviewPanelCommentDropdownToggleButton'

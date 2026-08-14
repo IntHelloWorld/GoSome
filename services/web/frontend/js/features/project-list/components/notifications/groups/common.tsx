@@ -10,7 +10,8 @@ import {
 } from '../../../../../../../types/project/dashboard/notification'
 import GroupInvitationNotification from './group-invitation/group-invitation'
 import { debugConsole } from '@/utils/debugging'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 function Common() {
   const notifications = getMeta('ol-notifications') || []
@@ -86,14 +87,14 @@ function CommonNotification({ notification }: CommonNotificationProps) {
           }
           action={
             accepted ? (
-              <OLButton
+              <LinkButton
                 variant="secondary"
                 href={`/project/${notification.messageOpts.projectId}`}
               >
                 {t('open_project')}
-              </OLButton>
+              </LinkButton>
             ) : (
-              <OLButton
+              <Button
                 variant="secondary"
                 isLoading={isLoading}
                 loadingLabel={t('joining')}
@@ -101,7 +102,7 @@ function CommonNotification({ notification }: CommonNotificationProps) {
                 onClick={() => handleAcceptInvite(notification)}
               >
                 {t('join_project')}
-              </OLButton>
+              </Button>
             )
           }
         />
@@ -117,12 +118,12 @@ function CommonNotification({ notification }: CommonNotificationProps) {
             </>
           }
           action={
-            <OLButton
+            <LinkButton
               variant="secondary"
               href="https://www.overleaf.com/events/wfh2020"
             >
               View
-            </OLButton>
+            </LinkButton>
           }
         />
       ) : templateKey === 'notification_ip_matched_affiliation' ? (
@@ -176,7 +177,7 @@ function CommonNotification({ notification }: CommonNotificationProps) {
             </>
           }
           action={
-            <OLButton
+            <LinkButton
               variant="secondary"
               href={
                 notification.messageOpts.ssoEnabled
@@ -187,7 +188,7 @@ function CommonNotification({ notification }: CommonNotificationProps) {
               {notification.messageOpts.ssoEnabled
                 ? t('link_account')
                 : t('add_affiliation')}
-            </OLButton>
+            </LinkButton>
           }
         />
       ) : templateKey === 'notification_tpds_file_limit' ? (
@@ -203,13 +204,13 @@ function CommonNotification({ notification }: CommonNotificationProps) {
           }
           action={
             notification.messageOpts.projectId ? (
-              <OLButton
+              <LinkButton
                 variant="secondary"
                 onClick={() => id && handleDismiss(id)}
                 href={`/project/${notification.messageOpts.projectId}`}
               >
                 Open project
-              </OLButton>
+              </LinkButton>
             ) : undefined
           }
         />

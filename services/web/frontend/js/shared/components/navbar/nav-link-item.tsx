@@ -1,5 +1,4 @@
 import { ReactNode } from 'react'
-import { Nav } from 'react-bootstrap'
 import NavItem from '@/shared/components/navbar/nav-item'
 
 export default function NavLinkItem({
@@ -10,14 +9,19 @@ export default function NavLinkItem({
 }: {
   href: string
   className?: string
-  onClick?: React.ComponentProps<typeof Nav.Link>['onClick']
+  onClick?: React.AnchorHTMLAttributes<HTMLAnchorElement>['onClick']
   children: ReactNode
 }) {
   return (
     <NavItem className={className}>
-      <Nav.Link role="menuitem" href={href} onClick={onClick}>
+      <a
+        className="navbar-link"
+        role="menuitem"
+        href={href}
+        onClick={onClick}
+      >
         {children}
-      </Nav.Link>
+      </a>
     </NavItem>
   )
 }

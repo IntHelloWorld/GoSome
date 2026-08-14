@@ -3,14 +3,12 @@ import { UserEmailData } from '../../../../../../types/user-email'
 import getMeta from '../../../../utils/meta'
 import ReconfirmationInfoSuccess from './reconfirmation-info/reconfirmation-info-success'
 import ReconfirmationInfoPromptText from './reconfirmation-info/reconfirmation-info-prompt-text'
-import OLRow from '@/shared/components/ol/ol-row'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 import { useUserEmailsContext } from '@/features/settings/context/user-email-context'
 import { ssoAvailableForInstitution } from '@/features/settings/utils/sso'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from '@/shared/hooks/use-location'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import ResendConfirmationCodeModal from '@/features/settings/components/emails/resend-confirmation-code-modal'
 
 type ReconfirmationInfoProps = {
@@ -42,9 +40,9 @@ function ReconfirmationInfo({ userEmailData }: ReconfirmationInfoProps) {
     userEmailData.samlProviderId === reconfirmedViaSAML
   ) {
     return (
-      <OLRow>
-        <OLCol lg={12}>
-          <OLNotification
+      <div className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12">
+        <div className="tw:lg:col-span-12">
+          <Notification
             type="info"
             content={
               <ReconfirmationInfoSuccess
@@ -52,8 +50,8 @@ function ReconfirmationInfo({ userEmailData }: ReconfirmationInfoProps) {
               />
             }
           />
-        </OLCol>
-      </OLRow>
+        </div>
+      </div>
     )
   }
 
@@ -62,7 +60,7 @@ function ReconfirmationInfo({ userEmailData }: ReconfirmationInfoProps) {
   }
 
   return (
-    <OLNotification
+    <Notification
       type="info"
       content={
         <ReconfirmationInfoPromptText
@@ -72,7 +70,7 @@ function ReconfirmationInfo({ userEmailData }: ReconfirmationInfoProps) {
       }
       action={
         affiliation?.institution && ssoAvailable ? (
-          <OLButton
+          <Button
             variant="secondary"
             disabled={isPending}
             onClick={() => {
@@ -83,7 +81,7 @@ function ReconfirmationInfo({ userEmailData }: ReconfirmationInfoProps) {
             }}
           >
             {t('confirm_affiliation')}
-          </OLButton>
+          </Button>
         ) : (
           <ResendConfirmationCodeModal
             email={userEmailData.email}

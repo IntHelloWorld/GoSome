@@ -72,9 +72,9 @@ function GroupPrice({
   return (
     <>
       <span aria-hidden>
-        {totalPrice} <span className="small">/ {t('year')}</span>
+        {totalPrice} <span className="tw:text-sm">/ {t('year')}</span>
       </span>
-      <span className="visually-hidden">
+      <span className="tw:sr-only">
         {queryingGroupPlanToChangeToPrice
           ? t('loading_prices')
           : t('x_price_per_year', {
@@ -88,7 +88,7 @@ function GroupPrice({
             price: perUserPrice,
           })}
         </span>
-        <span className="visually-hidden">
+        <span className="tw:sr-only">
           {queryingGroupPlanToChangeToPrice
             ? t('loading_prices')
             : t('x_price_per_user', {
@@ -177,7 +177,7 @@ export function ChangeToGroupModal() {
         backdrop="static"
       >
         <OLModalHeader>
-          <OLModalTitle className="lh-sm">
+          <OLModalTitle className="tw:leading-tight">
             {t('customize_your_group_subscription')}
             {showGroupDiscount && (
               <p className="group-subscription-modal-title-discount">
@@ -188,11 +188,11 @@ export function ChangeToGroupModal() {
         </OLModalHeader>
 
         <OLModalBody>
-          <div className="container-fluid plans group-subscription-modal">
+          <div className="plans group-subscription-modal tw:w-full">
             {groupPlanToChangeToPriceError && <GenericErrorAlert />}
-            <div className="row">
-              <div className="col-md-6 text-center">
-                <div className="circle circle-lg mb-4 mx-auto">
+            <div className="tw:grid tw:gap-6 tw:md:grid-cols-2">
+              <div className="tw:text-center">
+                <div className="circle circle-lg tw:mx-auto tw:mb-4">
                   <GroupPrice
                     groupPlanToChangeToPrice={groupPlanToChangeToPrice}
                     queryingGroupPlanToChangeToPrice={
@@ -201,8 +201,8 @@ export function ChangeToGroupModal() {
                   />
                 </div>
                 <p>{t('each_user_will_have_access_to')}:</p>
-                <ul className="list-unstyled">
-                  <li className="mb-3">
+                <ul className="tw:list-none tw:p-0">
+                  <li className="tw:mb-3">
                     <strong>
                       <GroupPlanCollaboratorCount
                         planCode={groupPlanToChangeToCode}
@@ -217,14 +217,14 @@ export function ChangeToGroupModal() {
                   <li>{t('track_changes')}</li>
                   <li>
                     <span aria-hidden>+ {t('more').toLowerCase()}</span>
-                    <span className="visually-hidden">{t('plus_more')}</span>
+                    <span className="tw:sr-only">{t('plus_more')}</span>
                   </li>
                 </ul>
               </div>
 
-              <div className="col-md-6">
+              <div>
                 <form className="form">
-                  <fieldset className="form-group">
+                  <OLFormGroup as="fieldset">
                     <legend className="legend-as-label">{t('plan')}</legend>
                     {groupPlans.plans.map(option => (
                       <div key={option.code}>
@@ -241,7 +241,7 @@ export function ChangeToGroupModal() {
                         />
                       </div>
                     ))}
-                  </fieldset>
+                  </OLFormGroup>
 
                   <OLFormGroup controlId="size">
                     <OLFormLabel>{t('number_of_users')}</OLFormLabel>
@@ -275,7 +275,7 @@ export function ChangeToGroupModal() {
                 </form>
               </div>
             </div>
-            <div className="educational-discount-badge pt-4 text-center">
+            <div className="educational-discount-badge tw:pt-4 tw:text-center">
               {groupPlanToChangeToUsage === 'educational' && (
                 <p className="applied">
                   {t('educational_percent_discount_applied', {
@@ -288,7 +288,7 @@ export function ChangeToGroupModal() {
         </OLModalBody>
 
         <OLModalFooter>
-          <div className="text-center">
+          <div className="tw:text-center">
             {groupPlanToChangeToPrice?.includesTax && (
               <p>
                 <Trans
@@ -312,7 +312,7 @@ export function ChangeToGroupModal() {
                 {t('new_subscription_will_be_billed_immediately')}
               </strong>
             </p>
-            <hr className="thin my-3" />
+            <hr className="tw:my-3" />
             {error && (
               <OLNotification
                 type="error"
@@ -339,10 +339,10 @@ export function ChangeToGroupModal() {
             >
               {t('upgrade_now')}
             </OLButton>
-            <hr className="thin my-3" />
+            <hr className="tw:my-3" />
             <OLButton
               variant="link"
-              className="btn-inline-link"
+              className="tw:h-auto tw:p-0"
               onClick={showContactModal}
             >
               {t('need_more_than_x_licenses', {

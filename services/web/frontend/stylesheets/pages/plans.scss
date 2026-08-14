@@ -119,7 +119,7 @@ $z-index-group-member-picker-list: 1;
 
     // explicit padding to tell that the bottom left and bottom right
     // does not have bottom border defined in .plans-new-tabs
-    // technically unnecessary because padding is already defined in bootstrap column
+    // Technically unnecessary because padding is already defined by the grid column.
     padding: 0 16px;
   }
 

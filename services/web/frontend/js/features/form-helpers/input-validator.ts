@@ -11,7 +11,7 @@ export default function inputValidator(
   messageEl.className =
     inputEl.getAttribute('data-ol-validation-message-classes') ||
     classNames(
-      'small text-danger mt-2 form-text',
+      'tw:mt-2 tw:text-sm tw:text-destructive',
 
       { 'form-text-ds': isDsBranded }
     )

@@ -1,8 +1,31 @@
-import { FormGroupProps } from 'react-bootstrap'
-import FormGroup from '@/shared/components/form/form-group'
+import { createContext, useContext } from 'react'
+import { Field, FieldSet } from '@/shared/components/ui/field'
 
-function OLFormGroup(props: FormGroupProps) {
-  return <FormGroup {...props} />
+const OLFormGroupContext = createContext<string | undefined>(undefined)
+
+export function useOLFormGroup() {
+  return useContext(OLFormGroupContext)
+}
+
+type OLFormGroupProps = React.HTMLAttributes<HTMLElement> & {
+  as?: React.ElementType
+  controlId?: string
+}
+
+function OLFormGroup({
+  as: Component = 'div',
+  controlId,
+  ...props
+}: OLFormGroupProps) {
+  return (
+    <OLFormGroupContext.Provider value={controlId}>
+      {Component === 'fieldset' ? (
+        <FieldSet {...props} />
+      ) : (
+        <Field {...props} />
+      )}
+    </OLFormGroupContext.Provider>
+  )
 }
 
 export default OLFormGroup

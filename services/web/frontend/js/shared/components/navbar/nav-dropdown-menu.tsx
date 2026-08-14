@@ -1,41 +1,54 @@
 import { type ReactNode, useState } from 'react'
-import { Dropdown } from 'react-bootstrap'
 import { CaretUp, CaretDown } from '@phosphor-icons/react'
 import { useDsNavStyle } from '@/features/project-list/components/use-is-ds-nav'
+import {
+  Dropdown,
+  DropdownMenu,
+  DropdownToggle,
+} from '@/shared/components/shadcn/dropdown-menu'
 
 export default function NavDropdownMenu({
   title,
   className,
+  menuClassName,
   children,
   onToggle,
 }: {
   title: string
   className?: string
+  menuClassName?: string
   children: ReactNode
   onToggle?: (nextShow: boolean) => void
 }) {
   const [show, setShow] = useState(false)
   const dsNavStyle = useDsNavStyle()
-  // Can't use a NavDropdown here because it's impossible to render the menu as
-  // a <ul> element using NavDropdown
   const Caret = show ? CaretUp : CaretDown
   return (
     <Dropdown
       as="li"
       role="none"
       className={className}
+      show={show}
+      align="end"
       onToggle={nextShow => {
         setShow(nextShow)
         onToggle?.(nextShow)
       }}
     >
-      <Dropdown.Toggle role="menuitem">
+      <DropdownToggle
+        role="menuitem"
+        className={show ? 'dropdown-toggle show' : 'dropdown-toggle'}
+      >
         {title}
-        {dsNavStyle && <Caret weight="bold" className="ms-2" />}
-      </Dropdown.Toggle>
-      <Dropdown.Menu as="ul" role="menu" align="end">
+        {dsNavStyle && <Caret weight="bold" className="tw:ms-2" />}
+      </DropdownToggle>
+      <DropdownMenu
+        portal={false}
+        className={`navbar-dropdown-menu ${menuClassName ?? ''}`}
+        aria-label={title}
+      >
         {children}
-      </Dropdown.Menu>
+      </DropdownMenu>
     </Dropdown>
   )
 }

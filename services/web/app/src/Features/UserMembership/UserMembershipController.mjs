@@ -284,7 +284,7 @@ export default {
   exportCsv: expressify(exportCsv),
   new(req, res, next) {
     res.render('user_membership/new', {
-      entityName: req.params.name,
+      entityName: req.entityName,
       entityId: req.params.id,
     })
   },

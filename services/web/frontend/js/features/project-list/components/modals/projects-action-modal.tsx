@@ -5,15 +5,15 @@ import { getUserFacingMessage } from '../../../../infrastructure/fetch-json'
 import useIsMounted from '../../../../shared/hooks/use-is-mounted'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
 import { isSmallDevice } from '../../../../infrastructure/event-tracking'
-import Notification from '@/shared/components/notification'
-import OLButton from '@/shared/components/ol/ol-button'
+import Notification from '@/shared/components/shadcn/notification'
+import Button from '@/shared/components/shadcn/button'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 
 type ProjectsActionModalProps = {
   title?: string
@@ -73,22 +73,21 @@ function ProjectsActionModal({
   }, [action, showModal])
 
   return (
-    <OLModal
-      animation
+    <ShadcnModal
       show={showModal}
       onHide={handleCloseModal}
       id="action-project-modal"
-      backdrop="static"
+      closeOnInteractOutside={false}
     >
-      <OLModalHeader>
-        <OLModalTitle>{title}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{title}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody>
         {children}
         {!isProcessing &&
           errors.length > 0 &&
           errors.map((error, i) => (
-            <div className="notification-list" key={i}>
+            <div className="tw:mt-4" key={i}>
               <Notification
                 type="error"
                 title={error.projectName}
@@ -96,20 +95,20 @@ function ProjectsActionModal({
               />
             </div>
           ))}
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={handleCloseModal}>
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={handleCloseModal}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="danger"
           onClick={() => handleActionForProjects(projects)}
           disabled={isProcessing}
         >
           {t('confirm')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }
 

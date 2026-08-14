@@ -22,7 +22,7 @@ import {
 } from './codemirror-context'
 import { mathPreviewStateField } from '../extensions/math-preview'
 import { getTooltip } from '@codemirror/view'
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 
@@ -54,7 +54,7 @@ const MathPreviewTooltipContainer: FC = () => {
     return null
   }
 
-  return ReactDOM.createPortal(<MathPreviewTooltipMenu />, inner)
+  return createPortal(<MathPreviewTooltipMenu />, inner)
 }
 
 const MathPreviewTooltipMenu: FC = () => {

@@ -116,7 +116,7 @@ const DropDownToggleButton = React.forwardRef<
       <button
         type="button"
         className="online-user online-user-multi"
-        onClick={props.onClick} // required by Bootstrap Dropdown to trigger an opening
+        onClick={props.onClick} // required by the dropdown trigger
         ref={ref}
       >
         <strong>{props.onlineUserCount}</strong>&nbsp;

@@ -6,9 +6,13 @@ import NewProjectButton from '../new-project-button'
 import SidebarFilters from './sidebar-filters'
 import AddAffiliation, { useAddAffiliation } from '../add-affiliation'
 import { usePersistedResize } from '@/shared/hooks/use-resize'
-import { Dropdown } from 'react-bootstrap'
+import {
+  Dropdown,
+  DropdownMenu,
+  DropdownToggle,
+} from '@/shared/components/dropdown/dropdown-menu'
 import getMeta from '@/utils/meta'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import { NavDropdownMenuItems } from '@/shared/components/navbar/nav-dropdown-from-data'
 import { NavbarDropdownItemData } from '@/shared/components/types/navbar'
 import { useContactUsModal } from '@/shared/hooks/use-contact-us-modal'
@@ -17,7 +21,6 @@ import { AccountMenuItems } from '@/shared/components/navbar/account-menu-items'
 import { useScrolled } from '@/features/project-list/components/sidebar/use-scroll'
 import { useSendProjectListMB } from '@/features/project-list/components/project-list-events'
 import { SurveyWidgetDsNav } from '@/features/project-list/components/survey-widget-ds-nav'
-import { useFeatureFlag } from '@/shared/context/split-test-context'
 
 function SidebarDsNav() {
   const { t } = useTranslation()
@@ -37,11 +40,10 @@ function SidebarDsNav() {
     item => item.text === 'help_and_resources'
   ) as NavbarDropdownItemData
   const { containerRef, scrolledUp, scrolledDown } = useScrolled()
-  const themedDsNav = useFeatureFlag('themed-project-dashboard')
 
   return (
     <div
-      className="project-list-sidebar-wrapper-react d-none d-md-flex"
+      className="project-list-sidebar-wrapper-react tw:hidden! tw:md:flex!"
       {...getTargetProps({
         style: {
           ...(mousePos?.x && { flexBasis: `${mousePos.x}px` }),
@@ -76,11 +78,12 @@ function SidebarDsNav() {
           <SurveyWidgetDsNav />
         </div>
         <nav
-          className="d-flex flex-row gap-3 mb-2"
+          className="tw:mb-2 tw:flex tw:flex-row tw:gap-3"
           aria-label={t('account_help')}
         >
           {helpItem && (
             <Dropdown
+              align="end"
               className="ds-nav-icon-dropdown"
               onToggle={show => {
                 setShowHelpDropdown(show)
@@ -90,8 +93,8 @@ function SidebarDsNav() {
               }}
               role="menu"
             >
-              <Dropdown.Toggle role="menuitem" aria-label={t('help')}>
-                <OLTooltip
+              <DropdownToggle role="menuitem" aria-label={t('help')}>
+                <ShadcnTooltip
                   description={t('help')}
                   id="help-icon"
                   overlayProps={{
@@ -102,12 +105,11 @@ function SidebarDsNav() {
                   <div>
                     <Question size={24} />
                   </div>
-                </OLTooltip>
-              </Dropdown.Toggle>
-              <Dropdown.Menu
+                </ShadcnTooltip>
+              </DropdownToggle>
+              <DropdownMenu
                 as="ul"
                 role="menu"
-                align="end"
                 popperConfig={{
                   modifiers: [{ name: 'offset', options: { offset: [0, 5] } }],
                 }}
@@ -117,12 +119,13 @@ function SidebarDsNav() {
                   showContactUsModal={showContactUsModal}
                   location="sidebar"
                 />
-              </Dropdown.Menu>
+              </DropdownMenu>
             </Dropdown>
           )}
           {sessionUser && (
             <>
               <Dropdown
+                align="end"
                 className="ds-nav-icon-dropdown"
                 onToggle={show => {
                   setShowAccountDropdown(show)
@@ -135,8 +138,8 @@ function SidebarDsNav() {
                 }}
                 role="menu"
               >
-                <Dropdown.Toggle role="menuitem" aria-label={t('Account')}>
-                  <OLTooltip
+                <DropdownToggle role="menuitem" aria-label={t('Account')}>
+                  <ShadcnTooltip
                     description={t('Account')}
                     id="open-account"
                     overlayProps={{
@@ -147,12 +150,11 @@ function SidebarDsNav() {
                     <div>
                       <User size={24} />
                     </div>
-                  </OLTooltip>
-                </Dropdown.Toggle>
-                <Dropdown.Menu
+                  </ShadcnTooltip>
+                </DropdownToggle>
+                <DropdownMenu
                   as="ul"
                   role="menu"
-                  align="end"
                   popperConfig={{
                     modifiers: [
                       { name: 'offset', options: { offset: [-50, 5] } },
@@ -162,9 +164,9 @@ function SidebarDsNav() {
                   <AccountMenuItems
                     sessionUser={sessionUser}
                     showSubscriptionLink={showSubscriptionLink}
-                    showThemeToggle={themedDsNav}
+                    showThemeToggle
                   />
-                </Dropdown.Menu>
+                </DropdownMenu>
               </Dropdown>
               <UserProvider>{contactUsModal}</UserProvider>
             </>

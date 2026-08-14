@@ -23,7 +23,7 @@
     --search-modifier-checked-color: var(--green-70);
     --search-modifier-color: var(--content-primary);
 
-    &[data-bs-theme='dark'] {
+    &[data-ol-theme='dark'] {
       --full-project-search-bg-color: var(--bg-dark-primary);
       --full-project-search-color: var(--content-secondary-dark);
       --full-project-search-results-bg-color: var(--bg-dark-primary);
@@ -128,12 +128,12 @@
   --matched-hit-highlight-color: var(--bg-light-tertiary);
   --matched-hit-selected-highlight-color: var(--bg-accent-02);
   --matched-hit-selected-unfocused-highlight-color: var(--bg-accent-02);
-  --collapsible-file-header-count-color: var(--bs-body-color);
+  --collapsible-file-header-count-color: var(--content-primary);
   --collapsible-file-header-count-bg-color: var(--bg-light-secondary);
   --search-modifier-checked-bg: var(--neutral-30);
   --search-modifier-hover-color: var(--neutral-20);
 
-  &[data-bs-theme='dark'] {
+  &[data-ol-theme='dark'] {
     --full-project-search-bg-color: var(--bg-dark-secondary);
     --full-project-search-color: var(--content-secondary-dark);
     --full-project-search-results-bg-color: var(--bg-dark-tertiary);
@@ -142,7 +142,7 @@
     --matched-hit-highlight-color: var(--bg-dark-secondary);
     --matched-hit-selected-highlight-color: var(--bg-accent-02);
     --matched-hit-selected-unfocused-highlight-color: var(--bg-dark-primary);
-    --collapsible-file-header-count-color: var(--bs-body-color);
+    --collapsible-file-header-count-color: var(--content-primary);
     --collapsible-file-header-count-bg-color: var(--bg-dark-secondary);
     --panel-heading-color: var(--content-primary-dark);
     --search-modifier-checked-bg: var(--neutral-90);
@@ -172,6 +172,8 @@
   inset: 0;
   display: flex;
   flex-direction: column;
+  container-name: full-project-search;
+  container-type: inline-size;
   overflow: hidden;
   z-index: 2;
   background-color: var(--full-project-search-bg-color);
@@ -192,6 +194,16 @@
   .full-project-search-form {
     padding: 8px;
     flex-shrink: 0;
+  }
+
+  @container full-project-search (max-width: 220px) {
+    .full-project-search-input-row {
+      flex-direction: column;
+
+      button {
+        width: 100%;
+      }
+    }
   }
 
   .form-check {
@@ -286,7 +298,10 @@
   }
 
   .matched-file-hit {
+    display: flex;
+    width: 100%;
     border: none;
+    color: inherit;
     cursor: pointer;
     align-items: flex-start;
     padding: var(--spacing-02) var(--spacing-05);

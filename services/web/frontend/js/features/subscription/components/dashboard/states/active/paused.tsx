@@ -65,34 +65,34 @@ export function PausedSubscription({
         )}
       </p>
 
-      <p className="d-inline-flex flex-wrap gap-1">
+      <p className="tw:inline-flex tw:flex-wrap tw:gap-1">
         {subscription.payment.billingDetailsLink ? (
           <>
-            <a
+            <OLButton
               href={subscription.payment.billingDetailsLink}
               target="_blank"
               rel="noreferrer noopener"
-              className="btn btn-secondary-info btn-secondary"
+              variant="secondary"
             >
               {t('update_your_billing_details')}
-            </a>{' '}
-            <a
+            </OLButton>{' '}
+            <OLButton
               href={subscription.payment.accountManagementLink}
               target="_blank"
               rel="noreferrer noopener"
-              className="btn btn-secondary-info btn-secondary"
+              variant="secondary"
             >
               {t('view_your_invoices')}
-            </a>
+            </OLButton>
           </>
         ) : (
-          <a
+          <OLButton
             href={subscription.payment.accountManagementLink}
             rel="noreferrer noopener"
-            className="btn btn-secondary-info btn-secondary"
+            variant="secondary"
           >
             {t('view_payment_portal')}
-          </a>
+          </OLButton>
         )}
       </p>
 

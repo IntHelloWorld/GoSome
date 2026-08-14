@@ -1,6 +1,6 @@
 import { ReactNode } from 'react'
 import MaterialIcon from '@/shared/components/material-icon'
-import OLSpinner from '@/shared/components/ol/ol-spinner'
+import Spinner from '@/shared/components/shadcn/spinner'
 
 type Status = 'pending' | 'success' | 'error'
 
@@ -16,7 +16,7 @@ export default function LinkingStatus({
   return (
     <span>
       <StatusIcon status={status} />
-      <span className="small"> {description}</span>
+      <span className="tw:text-sm"> {description}</span>
     </span>
   )
 }
@@ -42,7 +42,7 @@ function StatusIcon({ status }: StatusIconProps) {
         />
       )
     case 'pending':
-      return <OLSpinner size="sm" />
+      return <Spinner size="sm" />
     default:
       return null
   }

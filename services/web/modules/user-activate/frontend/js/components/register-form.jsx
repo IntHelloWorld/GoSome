@@ -7,8 +7,6 @@ import OLForm from '@/shared/components/ol/ol-form'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLFormLabel from '@/shared/components/ol/ol-form-label'
 import OLFormText from '@/shared/components/ol/ol-form-text'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLRow from '@/shared/components/ol/ol-row'
 function RegisterForm({
   setRegistrationSuccess,
   setEmails,
@@ -58,35 +56,31 @@ function RegisterForm({
   }
 
   return (
-    <OLForm onSubmit={handleRegister}>
-      <OLRow>
-        <OLCol lg={8}>
-          <OLFormLabel htmlFor="register-new-user-email">
-            Emails to register new users
-          </OLFormLabel>
-          <OLFormControl
-            id="register-new-user-email"
-            name="email"
-            type="text"
-            aria-describedby="register-new-user-email-helper"
-          />
-          <OLFormText id="register-new-user-email-helper">
-            {t('add_comma_separated_emails_help')}
-          </OLFormText>
-        </OLCol>
-        <OLCol
-          lg={4}
-          className="mt-3 mt-lg-0 d-flex align-items-center flex-column flex-lg-row"
-        >
-          <OLButton
-            type="submit"
-            isLoading={isLoading}
-            loadingLabel={t('registering')}
-          >
-            Register
-          </OLButton>
-        </OLCol>
-      </OLRow>
+    <OLForm
+      className="tw:flex tw:flex-col tw:items-stretch tw:gap-4 tw:sm:flex-row tw:sm:items-end"
+      onSubmit={handleRegister}
+    >
+      <div className="tw:min-w-0 tw:flex-1 tw:space-y-2">
+        <OLFormLabel htmlFor="register-new-user-email">
+          {t('emails_to_register_new_users')}
+        </OLFormLabel>
+        <OLFormControl
+          id="register-new-user-email"
+          name="email"
+          type="text"
+          aria-describedby="register-new-user-email-helper"
+        />
+        <OLFormText id="register-new-user-email-helper">
+          {t('add_comma_separated_emails_help')}
+        </OLFormText>
+      </div>
+      <OLButton
+        type="submit"
+        isLoading={isLoading}
+        loadingLabel={t('registering')}
+      >
+        {t('register')}
+      </OLButton>
     </OLForm>
   )
 }

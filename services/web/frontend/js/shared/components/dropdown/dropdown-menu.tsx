@@ -1,146 +1,86 @@
 import React, { forwardRef } from 'react'
-import {
-  Dropdown as BS5Dropdown,
-  DropdownToggle as BS5DropdownToggle,
-  DropdownMenu as BS5DropdownMenu,
-  DropdownItem as BS5DropdownItem,
-  DropdownDivider as BS5DropdownDivider,
-  DropdownHeader as BS5DropdownHeader,
-  Button as BS5Button,
-} from 'react-bootstrap'
 import type {
   DropdownProps,
-  DropdownItemProps,
   DropdownToggleProps,
   DropdownMenuProps,
   DropdownDividerProps,
   DropdownHeaderProps,
 } from '@/shared/components/types/dropdown-menu-props'
+import {
+  Dropdown as FloatingDropdown,
+  DropdownDivider as FloatingDropdownDivider,
+  DropdownHeader as FloatingDropdownHeader,
+  DropdownItem,
+  DropdownMenu as FloatingDropdownMenu,
+  DropdownToggle as FloatingDropdownToggle,
+} from '@/shared/components/shadcn/dropdown-menu'
+import { Button } from '@/shared/components/ui/button'
 import MaterialIcon from '@/shared/components/material-icon'
-import { fixedForwardRef } from '@/utils/react'
 import classnames from 'classnames'
 
-export function Dropdown({ ...props }: DropdownProps) {
-  return <BS5Dropdown {...props} />
+function normalizeAlign(align: DropdownProps['align']) {
+  if (!align || typeof align === 'string') return align
+  return Object.values(align)[0]
 }
 
-function DropdownItem(
-  {
-    active,
-    children,
-    className,
-    description,
-    leadingIcon,
-    trailingIcon,
-    ...props
-  }: DropdownItemProps,
-  ref: React.ForwardedRef<typeof BS5DropdownItem>
-) {
-  let leadingIconComponent = null
-  if (leadingIcon) {
-    if (typeof leadingIcon === 'string') {
-      leadingIconComponent = (
-        <MaterialIcon
-          className="dropdown-item-leading-icon"
-          type={leadingIcon}
-        />
-      )
-    } else {
-      leadingIconComponent = (
-        <span className="dropdown-item-leading-icon" aria-hidden="true">
-          {leadingIcon}
-        </span>
-      )
-    }
-  }
+function normalizeDrop(drop: DropdownProps['drop']) {
+  if (drop === 'up-centered') return 'up'
+  if (drop === 'down-centered') return 'down'
+  return drop
+}
 
-  let trailingIconComponent = null
-  if (trailingIcon) {
-    if (typeof trailingIcon === 'string') {
-      const trailingIconType = active ? 'check' : trailingIcon
-
-      trailingIconComponent = (
-        <MaterialIcon
-          className="dropdown-item-trailing-icon"
-          type={trailingIconType}
-        />
-      )
-    } else {
-      trailingIconComponent = (
-        <span className="dropdown-item-trailing-icon" aria-hidden="true">
-          {trailingIcon}
-        </span>
-      )
-    }
-  }
-
+export function Dropdown({ align, drop, ...props }: DropdownProps) {
   return (
-    <BS5DropdownItem
-      active={active}
-      className={className}
-      role="menuitem"
+    <FloatingDropdown
       {...props}
-      ref={ref}
-    >
-      {leadingIconComponent}
-      <div
-        className={classnames({
-          'dropdown-item-description-container': description,
-        })}
-      >
-        {children}
-        {trailingIconComponent}
-        {description && (
-          <span className="dropdown-item-description">{description}</span>
-        )}
-      </div>
-    </BS5DropdownItem>
+      align={normalizeAlign(align)}
+      drop={normalizeDrop(drop)}
+    />
   )
 }
 
-function EmptyLeadingIcon() {
-  return <span className="dropdown-item-leading-icon-empty" />
-}
-
-const ForwardReferredDropdownItem = fixedForwardRef(DropdownItem, {
-  EmptyLeadingIcon,
-})
-
-export { ForwardReferredDropdownItem as DropdownItem }
+export { DropdownItem }
 
 export const DropdownToggleCustom = forwardRef<
   HTMLButtonElement,
-  React.ComponentProps<typeof BS5Button>
->(({ children, className, ...props }, ref) => (
-  <BS5Button
+  React.ButtonHTMLAttributes<HTMLButtonElement>
+>(({ children, className, type = 'button', ...props }, ref) => (
+  <Button
     ref={ref}
+    type={type}
     className={classnames('custom-toggle', className)}
     {...props}
   >
     {children}
     <MaterialIcon type="expand_more" />
-  </BS5Button>
+  </Button>
 ))
 DropdownToggleCustom.displayName = 'DropdownToggleCustom'
 
-export const DropdownToggle = forwardRef<
-  typeof BS5DropdownToggle,
-  DropdownToggleProps
->((props, ref) => <BS5DropdownToggle {...props} ref={ref} />)
+export const DropdownToggle = forwardRef<HTMLElement, DropdownToggleProps>(
+  (props, ref) => <FloatingDropdownToggle {...props} ref={ref} />
+)
 DropdownToggle.displayName = 'DropdownToggle'
 
-export const DropdownMenu = forwardRef<
-  typeof BS5DropdownMenu,
-  DropdownMenuProps
->(({ as = 'ul', ...props }, ref) => {
-  return <BS5DropdownMenu as={as} role="menu" {...props} ref={ref} />
-})
+export const DropdownMenu = forwardRef<HTMLElement, DropdownMenuProps>(
+  ({ as = 'ul', ...props }, ref) => (
+    <FloatingDropdownMenu
+      as={as}
+      portal={false}
+      {...props}
+      ref={ref}
+    />
+  )
+)
 DropdownMenu.displayName = 'DropdownMenu'
 
-export function DropdownDivider({ as = 'li', ...props }: DropdownDividerProps) {
-  return <BS5DropdownDivider as={as} {...props} />
+export function DropdownDivider({
+  as = 'li',
+  ...props
+}: DropdownDividerProps) {
+  return <FloatingDropdownDivider as={as} {...props} />
 }
 
 export function DropdownHeader({ as = 'li', ...props }: DropdownHeaderProps) {
-  return <BS5DropdownHeader as={as} {...props} />
+  return <FloatingDropdownHeader as={as} {...props} />
 }

@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import Notification from './notification'
 import customLocalStorage from '@/infrastructure/local-storage'
 import { useTranslation } from 'react-i18next'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 function AccessibilitySurveyBanner() {
   const { t } = useTranslation()
@@ -27,19 +27,19 @@ function AccessibilitySurveyBanner() {
 
   return (
     <Notification
-      className="visually-hidden"
+      className="tw:sr-only"
       type="info"
       onDismiss={handleClose}
       content={<p>{t('help_improve_screen_reader_fill_out_this_survey')}</p>}
       action={
-        <OLButton
+        <LinkButton
           variant="secondary"
           href="https://docs.google.com/forms/d/e/1FAIpQLSdxKP_biRXvrkmJzlBjMwI_qPSuv4NbBvYUzSOc3OOTIOTmnQ/viewform"
           target="_blank"
           rel="noreferrer"
         >
           {t('take_survey')}
-        </OLButton>
+        </LinkButton>
       }
     />
   )

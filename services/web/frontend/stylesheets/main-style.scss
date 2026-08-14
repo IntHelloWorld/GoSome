@@ -9,18 +9,8 @@
 @import '../fonts/open-dyslexic-mono/open-dyslexic-mono.css';
 @import '../fonts/material-symbols/material-symbols.css';
 
-// Vendor CSS
-// TODO Bootstrap 5: Check whether this works with Bootstrap 5, and whether we can replace it
-@import 'vendor/select/select';
-
-// Bootstrap-related
-
-// Note that files containing Bootstrap or Sass files that interact with
-// Bootstrap's Sass variables must use @import rather than @use because
-// Bootstrap relies on its variables, mixins etc. all being global.
-
-// Include Bootstrap 5 itself, plus overrides and extend Bootstrap styles.
-@import 'base/bootstrap';
+// Project-owned foundation for the remaining server-rendered and editor styles.
+@import 'base/foundation';
 
 // Extra colours for the website redesign
 @import 'base/colors';

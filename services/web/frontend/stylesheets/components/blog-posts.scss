@@ -15,7 +15,7 @@
   margin-top: var(--spacing-16);
 
   .blog-list-container-title {
-    margin-top: 0; // needed to override bootstrap * + h1
+    margin-top: 0; // override the adjacent-heading rule
 
     small {
       @include body-lg;

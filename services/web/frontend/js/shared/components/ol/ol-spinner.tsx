@@ -1,4 +1,4 @@
-import { Spinner } from 'react-bootstrap'
+import Spinner from '@/shared/components/shadcn/spinner'
 
 export type OLSpinnerSize = 'sm' | 'lg'
 
@@ -9,15 +9,7 @@ function OLSpinner({
   size?: OLSpinnerSize
   className?: string
 }) {
-  return (
-    <Spinner
-      size={size === 'sm' ? 'sm' : undefined}
-      animation="border"
-      aria-hidden="true"
-      className={className}
-      data-testid="ol-spinner"
-    />
-  )
+  return <Spinner size={size} className={className} />
 }
 
 export default OLSpinner

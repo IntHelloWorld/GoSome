@@ -125,7 +125,7 @@ function HistoryVersion({
           )}
 
           {selectionState !== 'selected' && !faded ? (
-            <div data-testid="compare-icon-version" className="float-end">
+            <div data-testid="compare-icon-version" className="tw:float-end">
               {selectionState !== 'withinSelected' ? (
                 <CompareItems
                   updateRange={updateRange}

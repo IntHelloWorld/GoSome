@@ -92,7 +92,7 @@ export const ReviewPanelResolvedThread: FC<{
             >
               <button
                 type="button"
-                className="btn"
+                className="review-panel-action-button"
                 onClick={handleReopenThread}
               >
                 <MaterialIcon type="refresh" accessibilityLabel={t('reopen')} />
@@ -107,7 +107,7 @@ export const ReviewPanelResolvedThread: FC<{
             >
               <button
                 type="button"
-                className="btn"
+                className="review-panel-action-button"
                 onClick={handleDeleteThread}
               >
                 <MaterialIcon type="delete" accessibilityLabel={t('delete')} />

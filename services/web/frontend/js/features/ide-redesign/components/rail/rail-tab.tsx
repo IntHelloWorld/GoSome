@@ -1,12 +1,12 @@
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
 import classNames from 'classnames'
 import { forwardRef, ReactElement } from 'react'
-import { NavLink } from 'react-bootstrap'
 import { RailElement } from '../../utils/rail-types'
+import { TabsTrigger } from '@/shared/components/shadcn/tabs'
 
 const RailTab = forwardRef<
-  HTMLAnchorElement,
+  HTMLElement,
   {
     icon: RailElement['icon']
     eventKey: string
@@ -14,28 +14,32 @@ const RailTab = forwardRef<
     indicator?: ReactElement
     title: string
     disabled?: boolean
+    onClick?: React.MouseEventHandler<HTMLButtonElement>
   }
->(({ icon, eventKey, open, indicator, title, disabled = false }, ref) => {
-  return (
-    <OLTooltip
-      id={`rail-tab-tooltip-${eventKey}`}
-      description={title}
-      overlayProps={{ delay: 0, placement: 'right' }}
-    >
-      <NavLink
-        ref={ref}
-        eventKey={eventKey}
-        className={classNames('ide-rail-tab-link', {
-          'open-rail': open,
-        })}
-        disabled={disabled}
+>(
+  ({ icon, eventKey, open, indicator, title, disabled = false, onClick }, ref) => {
+    return (
+      <Tooltip
+        id={`rail-tab-tooltip-${eventKey}`}
+        description={title}
+        overlayProps={{ delay: 0, placement: 'right' }}
       >
-        <RailTabIcon icon={icon} title={title} open={open} />
-        {indicator}
-      </NavLink>
-    </OLTooltip>
-  )
-})
+        <TabsTrigger
+          ref={ref}
+          value={eventKey}
+          className={classNames('ide-rail-tab-link', {
+            'open-rail': open,
+          })}
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <RailTabIcon icon={icon} title={title} open={open} />
+          {indicator}
+        </TabsTrigger>
+      </Tooltip>
+    )
+  }
+)
 
 const RailTabIcon = ({
   icon,

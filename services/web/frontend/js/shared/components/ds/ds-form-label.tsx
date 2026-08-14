@@ -1,14 +1,13 @@
-import { ComponentProps } from 'react'
-import { Form } from 'react-bootstrap'
-import classnames from 'classnames'
+import type { LabelHTMLAttributes } from 'react'
+import { FieldLabel } from '@/shared/components/ui/field'
+import { useDSFormGroup } from '@/shared/components/ds/ds-form-group'
 
 function DSFormLabel({
-  className,
+  htmlFor,
   ...props
-}: ComponentProps<typeof Form.Label>) {
-  return (
-    <Form.Label {...props} className={classnames('form-label-ds', className)} />
-  )
+}: LabelHTMLAttributes<HTMLLabelElement>) {
+  const controlId = useDSFormGroup()
+  return <FieldLabel {...props} htmlFor={htmlFor ?? controlId} />
 }
 
 export default DSFormLabel

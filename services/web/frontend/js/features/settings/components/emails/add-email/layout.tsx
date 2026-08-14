@@ -1,7 +1,6 @@
 import { UseAsyncReturnType } from '../../../../../shared/hooks/use-async'
 import { getUserFacingMessage } from '../../../../../infrastructure/fetch-json'
-import OLRow from '@/shared/components/ol/ol-row'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 
 type LayoutProps = {
   children: React.ReactNode
@@ -12,9 +11,11 @@ type LayoutProps = {
 function Layout({ isError, error, children }: LayoutProps) {
   return (
     <div className="affiliations-table-row-highlighted">
-      <OLRow>{children}</OLRow>
+      <div className="tw:grid tw:grid-cols-1 tw:lg:grid-cols-12">
+        {children}
+      </div>
       {isError && (
-        <OLNotification
+        <Notification
           type="error"
           content={getUserFacingMessage(error) ?? ''}
         />

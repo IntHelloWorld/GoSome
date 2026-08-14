@@ -152,7 +152,7 @@ export const FullProjectSearchResults: FC<{
             toggleCollapsed={() => toggleCollapse(matchedFile.path)}
           />
           {!collapsedFiles.has(matchedFile.path) && (
-            <div className="list-group matched-file-hits" role="listbox">
+            <div className="matched-file-hits" role="listbox">
               {matchedFile.hits.map(hit => {
                 return (
                   <MatchedHit

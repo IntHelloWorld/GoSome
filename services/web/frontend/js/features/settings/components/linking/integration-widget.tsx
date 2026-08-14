@@ -1,16 +1,17 @@
 import { useCallback, useState, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import OLBadge from '@/shared/components/ol/ol-badge'
+import { Badge } from '@/shared/components/ui/badge'
 import getMeta from '../../../../utils/meta'
 import { sendMB } from '../../../../infrastructure/event-tracking'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 
 function trackUpgradeClick(integration: string) {
   sendMB('settings-upgrade-click', { integration })
@@ -69,9 +70,11 @@ export function IntegrationLinkingWidget({
       <div className="description-container">
         <div className="title-row">
           <h4 id={id}>{title}</h4>
-          {!hasFeature && <OLBadge bg="info">{t('premium_feature')}</OLBadge>}
+          {!hasFeature && (
+            <Badge variant="secondary">{t('premium_feature')}</Badge>
+          )}
         </div>
-        <p className="small">
+        <p className="tw:text-sm">
           {description}{' '}
           <a href={helpPath} target="_blank" rel="noreferrer">
             {t('learn_more_about', { appName: title })}
@@ -128,18 +131,18 @@ function ActionButton({
 
   if (!hasFeature) {
     return (
-      <OLButton
+      <LinkButton
         variant="primary"
         href="/user/subscription/plans"
         onClick={() => trackUpgradeClick(integration)}
         aria-labelledby={`${titleId} ${upgradeTextId}`}
       >
         <span id={upgradeTextId}>{t('upgrade')}</span>
-      </OLButton>
+      </LinkButton>
     )
   } else if (linked) {
     return (
-      <OLButton
+      <Button
         variant="danger-ghost"
         aria-labelledby={`${unlinkTextId} ${titleId}`}
         onClick={handleUnlinkClick}
@@ -147,22 +150,22 @@ function ActionButton({
         id={unlinkTextId}
       >
         {t('unlink')}
-      </OLButton>
+      </Button>
     )
   } else {
     return (
       <>
         {disabled ? (
-          <OLButton
+          <Button
             disabled
             variant="secondary"
             aria-labelledby={`${linkTextId} ${titleId}`}
             id={linkTextId}
           >
             {t('link')}
-          </OLButton>
+          </Button>
         ) : (
-          <OLButton
+          <LinkButton
             variant="secondary"
             href={linkPath}
             onClick={() => trackLinkingClick(integration)}
@@ -170,7 +173,7 @@ function ActionButton({
             id={linkTextId}
           >
             {t('link')}
-          </OLButton>
+          </LinkButton>
         )}
       </>
     )
@@ -208,30 +211,34 @@ function UnlinkConfirmationModal({
   }
 
   return (
-    <OLModal show={show} onHide={handleHide}>
-      <OLModalHeader>
-        <OLModalTitle>{title}</OLModalTitle>
-      </OLModalHeader>
+    <ShadcnModal show={show} onHide={handleHide}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{title}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
+      <ShadcnModalBody>
         <p>{content}</p>
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <form action={unlinkPath} method="POST" className="form-inline">
+      <ShadcnModalFooter>
+        <form
+          action={unlinkPath}
+          method="POST"
+          className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2"
+        >
           <input type="hidden" name="_csrf" value={getMeta('ol-csrfToken')} />
-          <OLButton variant="secondary" onClick={handleCancel}>
+          <Button variant="secondary" onClick={handleCancel}>
             {t('cancel')}
-          </OLButton>
-          <OLButton
+          </Button>
+          <Button
             type="submit"
             variant="danger-ghost"
             onClick={handleConfirm}
           >
             {t('unlink')}
-          </OLButton>
+          </Button>
         </form>
-      </OLModalFooter>
-    </OLModal>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

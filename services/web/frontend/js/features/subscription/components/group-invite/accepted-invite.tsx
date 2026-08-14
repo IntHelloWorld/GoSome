@@ -1,5 +1,6 @@
 import getMeta from '@/utils/meta'
 import { useTranslation } from 'react-i18next'
+import OLButton from '@/shared/components/ol/ol-button'
 
 export default function AcceptedInvite() {
   const { t } = useTranslation()
@@ -12,12 +13,12 @@ export default function AcceptedInvite() {
     : '/project'
 
   return (
-    <div className="text-center">
+    <div className="tw:text-center">
       <p>{t('joined_team', { inviterName })}</p>
       <p>
-        <a href={doneLink} className="btn btn-primary">
+        <OLButton href={doneLink}>
           {t('done')}
-        </a>
+        </OLButton>
       </p>
     </div>
   )

@@ -1,8 +1,9 @@
-import { forwardRef } from 'react'
-import { Form, FormControlProps } from 'react-bootstrap'
+import { forwardRef, type ComponentProps } from 'react'
 import classnames from 'classnames'
+import DSFormControl from '@/shared/components/ds/ds-form-control'
 
-interface CIAMSixDigitsInputProps extends FormControlProps {
+interface CIAMSixDigitsInputProps
+  extends Omit<ComponentProps<typeof DSFormControl>, 'value'> {
   value: string | undefined
 }
 
@@ -17,10 +18,9 @@ const CIAMSixDigitsInput = forwardRef<
   const displayValue = group2 ? `${group1}${separator}${group2}` : group1
   return (
     <div className="ciam-six-digits-container">
-      <Form.Control
+      <DSFormControl
         ref={ref}
         {...props}
-        size="lg"
         onChange={v => {
           const inputValue = v.target.value
           const sanitizedValue = inputValue.replaceAll(/\D/g, '').slice(0, 6)

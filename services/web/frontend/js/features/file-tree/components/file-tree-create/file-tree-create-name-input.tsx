@@ -71,7 +71,7 @@ export default function FileTreeCreateNameInput({
       {touchedName && !validName && (
         <OLNotification
           type="error"
-          className="row-spaced-small"
+          className="tw:mt-3"
           content={t('files_cannot_include_invalid_characters')}
         />
       )}
@@ -93,7 +93,7 @@ function ErrorMessage({ error }: { error: string | Record<string, any> }) {
       return (
         <OLNotification
           type="error"
-          className="row-spaced-small"
+          className="tw:mt-3"
           content={t('file_already_exists')}
         />
       )
@@ -102,7 +102,7 @@ function ErrorMessage({ error }: { error: string | Record<string, any> }) {
       return (
         <OLNotification
           type="error"
-          className="row-spaced-small"
+          className="tw:mt-3"
           content={t('files_cannot_include_invalid_characters')}
         />
       )
@@ -111,7 +111,7 @@ function ErrorMessage({ error }: { error: string | Record<string, any> }) {
       return (
         <OLNotification
           type="error"
-          className="row-spaced-small"
+          className="tw:mt-3"
           content={t('blocked_filename')}
         />
       )

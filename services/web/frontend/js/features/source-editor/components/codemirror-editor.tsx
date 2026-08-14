@@ -270,7 +270,7 @@ function CodeMirrorEditorContent() {
         view={view}
       />
       <CodemirrorOutline />
-      <div className="h-100 d-flex flex-column overflow-hidden">
+      <div className="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
         {showComposer && (
           <div className="ol-cm-toolbar-portal composer-mode-toolbar-portal">
             {newEditor && showReviewPanelHeader && <ReviewPanelHeader />}
@@ -292,7 +292,7 @@ function CodeMirrorEditorContent() {
             </div>
           </div>
         )}
-        <div className="position-relative flex-grow-1 overflow-hidden">
+        <div className="tw:relative tw:grow tw:overflow-hidden">
           {!showComposer && <CodeMirrorView />}
           {showComposer && <ComposerEditor />}
         </div>

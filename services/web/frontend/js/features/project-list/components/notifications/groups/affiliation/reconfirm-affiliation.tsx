@@ -4,7 +4,7 @@ import getMeta from '../../../../../../utils/meta'
 import { UserEmailData } from '../../../../../../../../types/user-email'
 import { Institution } from '../../../../../../../../types/institution'
 import { useLocation } from '../../../../../../shared/hooks/use-location'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import Notification from '@/features/project-list/components/notifications/notification'
 import ResendConfirmationCodeModal from '@/features/settings/components/emails/resend-confirmation-code-modal'
 
@@ -55,7 +55,7 @@ function ReconfirmAffiliation({
       }
       action={
         ssoEnabled ? (
-          <OLButton
+          <Button
             variant="secondary"
             isLoading={isPending}
             loadingLabel={t('reconfirming')}
@@ -68,7 +68,7 @@ function ReconfirmAffiliation({
             }}
           >
             {t('confirm_affiliation')}
-          </OLButton>
+          </Button>
         ) : (
           <ResendConfirmationCodeModal
             email={email}

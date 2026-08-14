@@ -76,7 +76,7 @@ export const ReviewPanelResolvedThreadsMenu: FC = () => {
   }, [threads, allComments])
 
   if (loading) {
-    return <LoadingSpinner className="ms-auto me-auto" />
+    return <LoadingSpinner className="tw:mx-auto" />
   }
 
   if (!resolvedThreads.length) {

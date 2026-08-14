@@ -21,7 +21,8 @@
   align-items: center;
   width: 100%;
   height: 100%;
-  background-color: #fff;
+  color: var(--foreground);
+  background-color: var(--background);
 
   .loading-screen-brand-container {
     min-width: 200px;
@@ -52,7 +53,7 @@
     padding-top: var(--spacing-09);
     font-family: $font-family-serif;
     font-size: var(--font-size-07);
-    color: var(--content-secondary);
+    color: var(--muted-foreground);
   }
 
   .loading-screen-ellip {

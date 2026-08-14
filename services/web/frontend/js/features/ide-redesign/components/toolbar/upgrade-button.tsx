@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 export default function UpgradeButton() {
   const { t } = useTranslation()
@@ -12,7 +12,7 @@ export default function UpgradeButton() {
 
   return (
     <div className="ide-redesign-toolbar-button-container">
-      <OLButton
+      <LinkButton
         variant="premium"
         size="sm"
         href="/user/subscription/plans?itm_referrer=editor-header-upgrade-prompt"
@@ -20,7 +20,7 @@ export default function UpgradeButton() {
         onClick={handleClick}
       >
         {t('upgrade')}
-      </OLButton>
+      </LinkButton>
     </div>
   )
 }

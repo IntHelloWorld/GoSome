@@ -2,44 +2,63 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-8.offset-lg-2.col-xl-6.offset-xl-3
-					.card
-						.card-body
-							.page-header
-								h1 #{translate("register")}
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:lg:w-2/3 tw:xl:w-1/2')
+					div(class='shadcn-card tw:mt-2')
+						.shadcn-card-content
+							div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+								h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("register")}
 							if sharedProjectData && sharedProjectData.user_first_name !== undefined
-								h2 #{translate("user_wants_you_to_see_project", {username:sharedProjectData.user_first_name, projectname:""})}
+								h2(class='tw:text-lg tw:font-semibold tw:tracking-tight') #{translate("user_wants_you_to_see_project", {username:sharedProjectData.user_first_name, projectname:""})}
 									em #{sharedProjectData.project_name}
 								p #{translate("join_sl_to_view_project")}.
 								p #{translate("already_have_sl_account")}
-									| 
+									|
 									a(href='/login') #{translate("login_here")}
 							else if newTemplateData && newTemplateData.templateName !== undefined
-								h2 #{translate("register_to_edit_template", {templateName:newTemplateData.templateName})}
+								h2(class='tw:text-lg tw:font-semibold tw:tracking-tight') #{translate("register_to_edit_template", {templateName:newTemplateData.templateName})}
 								p #{translate("already_have_sl_account")}
-									| 
+									|
 									a(href='/login') #{translate("login_here")}
 							else
-								form(method="post", action="/user/register")
-									input(type="hidden", name="_csrf", value=csrfToken)
-									
-									.form-group
-										label(for="registerName") #{translate("name")}
-										input.form-control#registerName(type="text", name="name", required=true, autocomplete="name")
-									
-									.form-group
-										label(for="registerEmail") #{translate("email")}
-										input.form-control#registerEmail(type="email", name="email", required=true, autocomplete="email")
-									
-									.form-group
-										label(for="registerPassword") #{translate("password")}
-										input.form-control#registerPassword(type="password", name="password", required=true, autocomplete="new-password", minlength="8")
-									
-									button.btn.btn-primary(type="submit") #{translate("register")}
-								
-								p.text-center
+								form(method='post' action='/user/register')
+									input(name='_csrf' type='hidden' value=csrfToken)
+									+formMessagesNewStyle
+									if error
+										.shadcn-alert-destructive(role='alert')= error === 'EmailAlreadyRegistered' ? translate('email_already_registered') : error
+
+									.shadcn-form-group
+										label.shadcn-label(for='registerName') #{translate("name")}
+										input#registerName.shadcn-input(
+											name='name'
+											type='text'
+											required
+											autocomplete='name'
+										)
+
+									.shadcn-form-group
+										label.shadcn-label(for='registerEmail') #{translate("email")}
+										input#registerEmail.shadcn-input(
+											name='email'
+											type='email'
+											required
+											autocomplete='email'
+										)
+
+									.shadcn-form-group
+										label.shadcn-label(for='registerPassword') #{translate("password")}
+										input#registerPassword.shadcn-input(
+											name='password'
+											type='password'
+											required
+											autocomplete='new-password'
+											minlength='8'
+										)
+
+									button.shadcn-button.shadcn-button-primary(class='tw:w-full' type='submit') #{translate("register")}
+
+								p(class='tw:mt-4 tw:text-center')
 									| #{translate("already_have_sl_account")}
-									| 
+									|
 									a(href='/login') #{translate("login_here")}

@@ -1,4 +1,4 @@
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+import FormControl from '@/shared/components/shadcn/form-control'
 import {
   ChangeEventHandler,
   useCallback,
@@ -55,7 +55,7 @@ const EditableLabel = ({
   )
 
   return (
-    <OLFormControl
+    <FormControl
       className={className}
       ref={inputRef}
       type="text"

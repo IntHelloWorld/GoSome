@@ -6,8 +6,8 @@ import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { deleteProject } from '../../../../util/api'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import getMeta from '@/utils/meta'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type DeleteProjectButtonProps = {
   project: Project
@@ -63,14 +63,14 @@ const DeleteProjectButtonTooltip = memo(function DeleteProjectButtonTooltip({
   return (
     <DeleteProjectButton project={project}>
       {(text, handleOpenModal) => (
-        <OLTooltip
+        <ShadcnTooltip
           key={`tooltip-delete-project-${project.id}`}
           id={`delete-project-${project.id}`}
           description={text}
           overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
         >
           <span>
-            <OLIconButton
+            <ShadcnIconButton
               onClick={handleOpenModal}
               variant="link"
               accessibilityLabel={text}
@@ -78,7 +78,7 @@ const DeleteProjectButtonTooltip = memo(function DeleteProjectButtonTooltip({
               icon="block"
             />
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
     </DeleteProjectButton>
   )

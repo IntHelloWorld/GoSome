@@ -22,7 +22,7 @@ export const GenericErrorBoundaryFallback: FC<React.PropsWithChildren> = ({
       />
       {children || (
         <div className="error-message">
-          <DefaultMessage className="small" style={{ fontWeight: 'bold' }} />
+          <DefaultMessage className="tw:text-sm" style={{ fontWeight: 'bold' }} />
         </div>
       )}
       <OLButton variant="primary" onClick={handleClick}>

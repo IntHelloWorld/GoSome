@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
 import MaterialIcon from '@/shared/components/material-icon'
-import { Placement } from 'react-bootstrap/types'
 import useSynctex from '../hooks/use-synctex'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
@@ -40,7 +39,9 @@ const GoToCodeButton = memo(function GoToCodeButton({
 
   const overlayProps = useMemo(
     () => ({
-      placement: (isDetachLayout ? 'bottom' : 'right') as Placement,
+      placement: (isDetachLayout ? 'bottom' : 'right') as
+        | 'bottom'
+        | 'right',
     }),
     [isDetachLayout]
   )

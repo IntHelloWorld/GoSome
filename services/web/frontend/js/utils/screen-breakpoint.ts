@@ -6,26 +6,23 @@ type Breakpoint = {
 }
 
 /**
- * Maps window width to Bootstrap 5 breakpoint names
- * Breakpoints based on Bootstrap 5 documentation:
- * xs: 0-575px
- * sm: 576-767px
- * md: 768-991px
- * lg: 992-1199px
- * xl: 1200-1399px
- * xxl: ≥1400px
+ * Maps window width to the Tailwind/shadcn responsive contract.
+ * xs: 0-639px
+ * sm: 640-767px
+ * md: 768-1023px
+ * lg: 1024-1279px
+ * xl: 1280-1535px
+ * xxl: >=1536px
  * @param {number} width - Window width in pixels
- * @returns {BreakpointName} Bootstrap breakpoint name
+ * @returns {BreakpointName} UI breakpoint name
  */
-export function getBootstrapBreakpoint(
-  width: number
-): BreakpointName | undefined {
+export function getUiBreakpoint(width: number): BreakpointName | undefined {
   const breakpoints: Breakpoint[] = [
-    { name: 'xxl', minWidth: 1400 },
-    { name: 'xl', minWidth: 1200 },
-    { name: 'lg', minWidth: 992 },
+    { name: 'xxl', minWidth: 1536 },
+    { name: 'xl', minWidth: 1280 },
+    { name: 'lg', minWidth: 1024 },
     { name: 'md', minWidth: 768 },
-    { name: 'sm', minWidth: 576 },
+    { name: 'sm', minWidth: 640 },
     { name: 'xs', minWidth: 0 },
   ]
 

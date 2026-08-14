@@ -5,9 +5,8 @@ import { forwardRef, ReactElement, useCallback } from 'react'
 import {
   Dropdown,
   DropdownToggle,
-} from '@/shared/components/dropdown/dropdown-menu'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import { DropdownToggle as BS5DropdownToggle } from 'react-bootstrap'
+} from '@/shared/components/shadcn/dropdown-menu'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 
 type RailActionButton = {
   key: string
@@ -44,14 +43,14 @@ const RailActionElement = forwardRef<HTMLButtonElement, { action: RailAction }>(
     if ('dropdown' in action) {
       return (
         <Dropdown align="end" drop="end">
-          <OLTooltip
+          <Tooltip
             id={`rail-dropdown-tooltip-${action.key}`}
             description={action.title}
             overlayProps={{ delay: 0, placement: 'right' }}
           >
             <span>
               <DropdownToggle
-                ref={ref as React.ForwardedRef<typeof BS5DropdownToggle>}
+                ref={ref as React.ForwardedRef<HTMLElement>}
                 id={`rail-dropdown-btn-${action.key}`}
                 className="ide-rail-tab-link ide-rail-tab-button ide-rail-tab-dropdown"
                 as="button"
@@ -64,18 +63,19 @@ const RailActionElement = forwardRef<HTMLButtonElement, { action: RailAction }>(
                 />
               </DropdownToggle>
             </span>
-          </OLTooltip>
+          </Tooltip>
           {action.dropdown}
         </Dropdown>
       )
     } else {
       return (
-        <OLTooltip
+        <Tooltip
           id={`rail-tab-tooltip-${action.key}`}
           description={action.title}
           overlayProps={{ delay: 0, placement: 'right' }}
         >
           <button
+            id={`rail-action-btn-${action.key}`}
             ref={ref}
             onClick={onActionClick}
             className="ide-rail-tab-link ide-rail-tab-button"
@@ -87,7 +87,7 @@ const RailActionElement = forwardRef<HTMLButtonElement, { action: RailAction }>(
               unfilled
             />
           </button>
-        </OLTooltip>
+        </Tooltip>
       )
     }
   }

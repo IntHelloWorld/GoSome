@@ -5,14 +5,15 @@ import IEEELogo from '../../../../shared/svgs/ieee-logo'
 import GoogleLogo from '../../../../shared/svgs/google-logo'
 import OrcidLogo from '../../../../shared/svgs/orcid-logo'
 import LinkingStatus from './status'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 
 const providerLogos: { readonly [p: string]: JSX.Element } = {
   collabratec: <IEEELogo />,
@@ -72,7 +73,7 @@ export function SSOLinkingWidget({
         <div className="title-row">
           <h4 id={providerId}>{title}</h4>
         </div>
-        <p className="small">
+        <p className="tw:text-sm">
           {description?.replace(/<[^>]+>/g, '')}{' '}
           {helpPath ? (
             <a href={helpPath} target="_blank" rel="noreferrer">
@@ -123,31 +124,31 @@ function ActionButton({
 
   if (unlinkRequestInflight) {
     return (
-      <OLButton variant="danger-ghost" disabled>
+      <Button variant="danger-ghost" disabled>
         {t('unlinking')}
-      </OLButton>
+      </Button>
     )
   } else if (accountIsLinked) {
     return (
-      <OLButton
+      <Button
         variant="danger-ghost"
         onClick={onUnlinkClick}
         aria-labelledby={`${linkTextId} ${titleId}`}
         id={linkTextId}
       >
         {t('unlink')}
-      </OLButton>
+      </Button>
     )
   } else {
     return (
-      <OLButton
+      <LinkButton
         variant="secondary"
         href={linkPath}
         aria-labelledby={`${linkTextId} ${titleId}`}
         id={linkTextId}
       >
         {t('link')}
-      </OLButton>
+      </LinkButton>
     )
   }
 }
@@ -168,25 +169,25 @@ function UnlinkConfirmModal({
   const { t } = useTranslation()
 
   return (
-    <OLModal show={show} onHide={handleHide}>
-      <OLModalHeader>
-        <OLModalTitle>
+    <ShadcnModal show={show} onHide={handleHide}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>
           {t('unlink_provider_account_title', { provider: title })}
-        </OLModalTitle>
-      </OLModalHeader>
+        </ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
+      <ShadcnModalBody>
         <p>{t('unlink_provider_account_warning', { provider: title })}</p>
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={handleHide}>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={handleHide}>
           {t('cancel')}
-        </OLButton>
-        <OLButton variant="danger-ghost" onClick={handleConfirmation}>
+        </Button>
+        <Button variant="danger-ghost" onClick={handleConfirmation}>
           {t('unlink')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

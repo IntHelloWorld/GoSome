@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { getOwnerName } from '../../../util/project'
 import { Project } from '../../../../../../../types/project/dashboard/api'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
 
 type LinkSharingIconProps = {
@@ -17,7 +17,7 @@ function LinkSharingIcon({
 }: LinkSharingIconProps) {
   const { t } = useTranslation()
   return (
-    <OLTooltip
+    <ShadcnTooltip
       key={`tooltip-link-sharing-${project.id}`}
       id={`tooltip-link-sharing-${project.id}`}
       description={t('link_sharing')}
@@ -28,11 +28,11 @@ function LinkSharingIcon({
         {prependSpace ? ' ' : ''}
         <MaterialIcon
           type="link"
-          className="align-text-bottom"
+          className="tw:align-text-bottom"
           accessibilityLabel={t('link_sharing')}
         />
       </span>
-    </OLTooltip>
+    </ShadcnTooltip>
   )
 }
 

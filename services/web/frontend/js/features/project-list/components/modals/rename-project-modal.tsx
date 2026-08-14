@@ -15,19 +15,18 @@ import { useProjectListContext } from '../../context/project-list-context'
 import { getUserFacingMessage } from '../../../../infrastructure/fetch-json'
 import { debugConsole } from '@/utils/debugging'
 import { isSmallDevice } from '../../../../infrastructure/event-tracking'
-import Notification from '@/shared/components/notification'
+import Notification from '@/shared/components/shadcn/notification'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLForm from '@/shared/components/ol/ol-form'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import Button from '@/shared/components/shadcn/button'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import FormControl from '@/shared/components/shadcn/form-control'
 
 type RenameProjectModalProps = {
   handleCloseModal: () => void
@@ -42,7 +41,7 @@ function RenameProjectModal({
 }: RenameProjectModalProps) {
   const { t } = useTranslation()
   const [newProjectName, setNewProjectName] = useState(project.name)
-  const { error, isError, isLoading, runAsync } = useAsync()
+  const { error, isError, isLoading, reset, runAsync } = useAsync()
   const { toggleSelectedProject, updateProjectViewData } =
     useProjectListContext()
 
@@ -62,8 +61,12 @@ function RenameProjectModal({
   )
 
   useEffect(() => {
-    setNewProjectName(project.name)
-  }, [project.name])
+    if (showModal) {
+      setNewProjectName(project.name)
+    } else {
+      reset()
+    }
+  }, [project.name, reset, showModal])
 
   const handleSubmit = useCallback(
     (event: FormEvent) => {
@@ -98,51 +101,51 @@ function RenameProjectModal({
   }
 
   return (
-    <OLModal
-      animation
+    <ShadcnModal
       show={showModal}
       onHide={handleCloseModal}
       id="rename-project-modal"
-      backdrop="static"
+      initialFocusElementId="rename-project-form-name"
+      closeOnInteractOutside={false}
     >
-      <OLModalHeader>
-        <OLModalTitle>{t('rename_project')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('rename_project')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody>
         {isError && (
-          <div className="notification-list">
+          <div className="tw:mb-4">
             <Notification
               type="error"
               content={getUserFacingMessage(error) as string}
             />
           </div>
         )}
-        <OLForm id="rename-project-form" onSubmit={handleSubmit}>
-          <OLFormGroup controlId="rename-project-form-name">
-            <OLFormLabel>{t('new_name')}</OLFormLabel>
-            <OLFormControl
+        <form id="rename-project-form" onSubmit={handleSubmit}>
+          <FormGroup controlId="rename-project-form-name" className="tw:mb-0">
+            <FormLabel>{t('new_name')}</FormLabel>
+            <FormControl
               type="text"
               required
               value={newProjectName}
               onChange={handleOnChange}
             />
-          </OLFormGroup>
-        </OLForm>
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={handleCloseModal}>
+          </FormGroup>
+        </form>
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={handleCloseModal}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="primary"
           type="submit"
           form="rename-project-form"
           disabled={isLoading || !isValid}
         >
           {t('rename')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }
 

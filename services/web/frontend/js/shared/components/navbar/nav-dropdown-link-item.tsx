@@ -1,7 +1,5 @@
 import { ReactNode } from 'react'
-import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
-import { DropdownItem } from 'react-bootstrap'
-import { DropdownItemProps } from 'react-bootstrap/DropdownItem'
+import { DropdownItem } from '@/shared/components/shadcn/dropdown-menu'
 
 export default function NavDropdownLinkItem({
   href,
@@ -9,14 +7,12 @@ export default function NavDropdownLinkItem({
   children,
 }: {
   href: string
-  onClick?: DropdownItemProps['onClick']
+  onClick?: React.MouseEventHandler
   children: ReactNode
 }) {
   return (
-    <DropdownListItem>
-      <DropdownItem href={href} role="menuitem" onClick={onClick}>
-        {children}
-      </DropdownItem>
-    </DropdownListItem>
+    <DropdownItem href={href} onClick={onClick}>
+      {children}
+    </DropdownItem>
   )
 }

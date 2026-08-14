@@ -3,7 +3,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import Notification from '../notification'
 import getMeta from '../../../../../utils/meta'
 import useAsyncDismiss from '../hooks/useAsyncDismiss'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 function Institution() {
   const { t } = useTranslation()
@@ -64,12 +64,12 @@ function Institution() {
                   </>
                 }
                 action={
-                  <OLButton
+                  <LinkButton
                     variant="secondary"
                     href={`${samlInitPath}?university_id=${institutionId}&auto=/project&email=${email}`}
                   >
                     {t('link_account')}
-                  </OLButton>
+                  </LinkButton>
                 }
               />
             )}
@@ -173,13 +173,13 @@ function Institution() {
                   </>
                 }
                 action={
-                  <OLButton
+                  <LinkButton
                     variant="secondary"
                     href="/learn/how-to/Institutional_Login"
                     target="_blank"
                   >
                     {t('find_out_more')}
-                  </OLButton>
+                  </LinkButton>
                 }
               />
             )}

@@ -140,22 +140,30 @@ export function ManagersTable({
   )
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:px-3">
       <OLRow>
         <OLCol lg={{ span: 10, offset: 1 }}>
-          <div className="group-heading" data-testid="group-heading">
+          <div
+            className="tw:mb-6 tw:flex tw:items-center tw:gap-4"
+            data-testid="group-heading"
+          >
             <BackButton
               href="/user/subscription"
               accessibilityLabel={t('back_to_subscription')}
             />
-            <h1 className="heading">{groupName || translations.title}</h1>
+            <h1 className="tw:m-0 tw:break-all tw:text-2xl tw:font-semibold tw:tracking-tight">
+              {groupName || translations.title}
+            </h1>
           </div>
           <OLCard>
             <div
-              className="page-header mb-4"
+              className="tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-4 tw:border-b tw:border-border tw:pb-4"
               data-testid="page-header-members-details"
             >
-              <div className="float-end">
+              <h2 className="tw:m-0 tw:text-lg tw:font-semibold tw:tracking-tight">
+                {translations.subtitle}
+              </h2>
+              <div className="tw:shrink-0">
                 {removeMemberInflightCount > 0 ? (
                   <OLButton variant="danger" disabled>
                     {t('removing')}&hellip;
@@ -170,9 +178,8 @@ export function ManagersTable({
                   </>
                 )}
               </div>
-              <h2 className="h3 mt-0">{translations.subtitle}</h2>
             </div>
-            <div className="row-spaced-small">
+            <div className="tw:mt-3">
               <ErrorAlert error={removeMemberError} />
               <OLTable
                 className="managed-entities-table managed-entities-list structured-list"
@@ -217,7 +224,7 @@ export function ManagersTable({
                 <tbody>
                   {users.length === 0 && (
                     <tr>
-                      <td className="text-center" colSpan={5}>
+                      <td className="tw:text-center" colSpan={5}>
                         <small>{t('no_members')}</small>
                       </td>
                     </tr>
@@ -259,7 +266,7 @@ export function ManagersTable({
                       </OLCol>
                       <OLCol
                         lg={2}
-                        className="mt-3 mt-lg-0 d-flex align-items-center d-flex flex-column flex-lg-row"
+                        className="tw:flex! tw:flex-col tw:items-center tw:mt-3 tw:lg:mt-0 tw:lg:flex-row"
                       >
                         <OLButton
                           variant="primary"

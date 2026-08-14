@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import PropTypes from 'prop-types'
-import classNames from 'classnames'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/shared/components/ui/button'
+import MaterialIcon from '@/shared/components/material-icon'
 
 function Pagination({ currentPage, totalPages, handlePageClick }) {
   const { t } = useTranslation()
@@ -55,21 +56,26 @@ function Pagination({ currentPage, totalPages, handlePageClick }) {
 
   return (
     <nav role="navigation" aria-label={t('pagination_navigation')}>
-      <ul className="pagination">
+      <ul className="tw:m-0 tw:flex tw:list-none tw:items-center tw:gap-1 tw:p-0">
         {currentPage > 1 && (
           <li>
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
               onClick={event => handlePageClick(event, currentPage - 1)}
               aria-label={t('go_prev_page')}
             >
-              «
-            </button>
+              <MaterialIcon type="chevron_left" />
+            </Button>
           </li>
         )}
 
         {morePrevPages && (
           <li>
-            <span className="ellipses">…</span>
+            <span className="tw:flex tw:size-8 tw:items-center tw:justify-center tw:text-muted-foreground">
+              …
+            </span>
           </li>
         )}
 
@@ -84,18 +90,23 @@ function Pagination({ currentPage, totalPages, handlePageClick }) {
 
         {moreNextPages && (
           <li>
-            <span className="ellipses">…</span>
+            <span className="tw:flex tw:size-8 tw:items-center tw:justify-center tw:text-muted-foreground">
+              …
+            </span>
           </li>
         )}
 
         {currentPage < totalPages && (
           <li>
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
               onClick={event => handlePageClick(event, currentPage + 1)}
               aria-label={t('go_next_page')}
             >
-              »
-            </button>
+              <MaterialIcon type="chevron_right" />
+            </Button>
           </li>
         )}
       </ul>
@@ -105,19 +116,21 @@ function Pagination({ currentPage, totalPages, handlePageClick }) {
 
 function PaginationItem({ page, currentPage, handlePageClick }) {
   const { t } = useTranslation()
-  const itemClassName = classNames({ active: currentPage === page })
-  const ariaCurrent = currentPage === page
+  const isCurrent = currentPage === page
   const ariaLabel =
     currentPage === page ? t('page_current', { page }) : t('go_page', { page })
   return (
-    <li className={itemClassName}>
-      <button
-        aria-current={ariaCurrent}
+    <li>
+      <Button
+        type="button"
+        variant={isCurrent ? 'default' : 'outline'}
+        size="icon-sm"
+        aria-current={isCurrent ? 'page' : undefined}
         onClick={event => handlePageClick(event, page)}
         aria-label={ariaLabel}
       >
         {page}
-      </button>
+      </Button>
     </li>
   )
 }

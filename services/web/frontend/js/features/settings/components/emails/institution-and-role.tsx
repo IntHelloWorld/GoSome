@@ -9,8 +9,8 @@ import { getJSON, postJSON } from '../../../../infrastructure/fetch-json'
 import defaultRoles from '../../data/roles'
 import defaultDepartments from '../../data/departments'
 import { University } from '../../../../../../types/university'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
+import Button from '@/shared/components/shadcn/button'
+import FormGroup from '@/shared/components/shadcn/form-group'
 
 type InstitutionAndRoleProps = {
   userEmailData: UserEmailData
@@ -99,7 +99,7 @@ function InstitutionAndRole({ userEmailData }: InstitutionAndRoleProps) {
     <>
       <div>{affiliation.institution.name}</div>
       {!isChangingAffiliationInProgress ? (
-        <div className="small">
+        <div className="tw:text-sm">
           {(affiliation.role || affiliation.department) && (
             <>
               {[affiliation.role, affiliation.department]
@@ -108,20 +108,20 @@ function InstitutionAndRole({ userEmailData }: InstitutionAndRoleProps) {
               <br />
             </>
           )}
-          <OLButton
+          <Button
             onClick={handleChangeAffiliation}
             variant="link"
-            className="btn-inline-link"
+            className="tw:h-auto tw:p-0"
           >
             {!affiliation.department && !affiliation.role
               ? t('add_role_and_department')
               : t('change_role_and_department')}
-          </OLButton>
+          </Button>
         </div>
       ) : (
-        <div className="affiliation-change-container small">
+        <div className="affiliation-change-container tw:text-sm">
           <form onSubmit={handleSubmit}>
-            <OLFormGroup className="mb-2">
+            <FormGroup className="tw:mb-2">
               <DownshiftInput
                 items={[...defaultRoles]}
                 inputValue={role}
@@ -130,8 +130,8 @@ function InstitutionAndRole({ userEmailData }: InstitutionAndRoleProps) {
                 setValue={setRole}
                 ref={roleRef}
               />
-            </OLFormGroup>
-            <OLFormGroup className="mb-2">
+            </FormGroup>
+            <FormGroup className="tw:mb-2">
               <DownshiftInput
                 items={departments}
                 inputValue={department}
@@ -139,8 +139,8 @@ function InstitutionAndRole({ userEmailData }: InstitutionAndRoleProps) {
                 showLabel
                 setValue={setDepartment}
               />
-            </OLFormGroup>
-            <OLButton
+            </FormGroup>
+            <Button
               variant="primary"
               type="submit"
               disabled={!role || !department}
@@ -148,24 +148,24 @@ function InstitutionAndRole({ userEmailData }: InstitutionAndRoleProps) {
               loadingLabel={t('saving')}
             >
               {t('save_or_cancel-save')}
-            </OLButton>
+            </Button>
             {!isLoading && (
               <>
-                <span className="mx-1">{t('save_or_cancel-or')}</span>
-                <OLButton
+                <span className="tw:mx-1">{t('save_or_cancel-or')}</span>
+                <Button
                   variant="link"
                   onClick={handleCancelAffiliationChange}
-                  className="btn-inline-link"
+                  className="tw:h-auto tw:p-0"
                 >
                   {t('save_or_cancel-cancel')}
-                </OLButton>
+                </Button>
               </>
             )}
           </form>
         </div>
       )}
       {isError && (
-        <div className="text-danger small">
+        <div className="tw:text-sm tw:text-destructive">
           {t('generic_something_went_wrong')}
         </div>
       )}

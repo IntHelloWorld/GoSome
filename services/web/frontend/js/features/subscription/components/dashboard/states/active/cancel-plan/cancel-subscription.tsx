@@ -178,7 +178,7 @@ export function CancelSubscription() {
 
   return (
     <>
-      <div className="text-center">
+      <div className="tw:text-center">
         <p>
           <strong>{t('wed_love_you_to_stay')}</strong>
         </p>

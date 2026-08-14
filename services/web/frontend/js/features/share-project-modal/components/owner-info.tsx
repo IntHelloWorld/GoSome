@@ -10,13 +10,15 @@ export default function OwnerInfo() {
 
   return (
     <OLRow className="project-member">
-      <OLCol xs={8}>
+      <OLCol xs={12} sm={8}>
         <div className="project-member-email-icon">
           <MaterialIcon type="person" />
-          <div className="email-warning">{project?.owner.email}</div>
+          <div className="email-warning tw:min-w-0 tw:wrap-break-word">
+            {project?.owner.email}
+          </div>
         </div>
       </OLCol>
-      <OLCol xs={4} className="text-end">
+      <OLCol xs={12} sm={4} className="tw:mt-1 tw:sm:mt-0 tw:sm:text-end">
         {t('owner')}
       </OLCol>
     </OLRow>

@@ -3,7 +3,8 @@ import {
   DropdownDivider,
   DropdownMenu,
   DropdownToggle,
-} from '@/shared/components/dropdown/dropdown-menu'
+  DropdownItem,
+} from '@/shared/components/shadcn/dropdown-menu'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +13,6 @@ import { useEditorContext } from '@/shared/context/editor-context'
 import { useIdeReactContext } from '@/features/ide-react/context/ide-react-context'
 import { DownloadProjectPDF, DownloadProjectZip } from './download-project'
 import { useCallback, useState } from 'react'
-import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
 import EditableLabel from './editable-label'
 import { DuplicateProject } from './duplicate-project'
 
@@ -59,7 +59,7 @@ export const ToolbarProjectTitle = () => {
     <Dropdown align="start" className="ide-redesign-toolbar-project-dropdown">
       <DropdownToggle
         id="project-title-options"
-        className="ide-redesign-toolbar-project-dropdown-toggle ide-redesign-toolbar-dropdown-toggle-subdued fw-bold ide-redesign-toolbar-button-subdued"
+        className="ide-redesign-toolbar-project-dropdown-toggle ide-redesign-toolbar-dropdown-toggle-subdued ide-redesign-toolbar-button-subdued tw:font-bold"
       >
         <span className="ide-redesign-toolbar-project-name" translate="no">
           {name}
@@ -80,14 +80,14 @@ export const ToolbarProjectTitle = () => {
         <DownloadProjectZip />
         <DropdownDivider />
         <DuplicateProject />
-        <OLDropdownMenuItem
+        <DropdownItem
           onClick={() => {
             setIsRenaming(true)
           }}
           disabled={!hasRenamePermissions}
         >
           {t('rename')}
-        </OLDropdownMenuItem>
+        </DropdownItem>
       </DropdownMenu>
     </Dropdown>
   )

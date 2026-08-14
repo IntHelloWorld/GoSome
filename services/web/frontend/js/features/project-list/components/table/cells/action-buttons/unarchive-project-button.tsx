@@ -3,8 +3,8 @@ import { memo, useCallback } from 'react'
 import { Project } from '../../../../../../../../types/project/dashboard/api'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import { unarchiveProject } from '../../../../util/api'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type UnarchiveProjectButtonProps = {
   project: Project
@@ -41,14 +41,14 @@ const UnarchiveProjectButtonTooltip = memo(
     return (
       <UnarchiveProjectButton project={project}>
         {(text, handleUnarchiveProject) => (
-          <OLTooltip
+          <ShadcnTooltip
             key={`tooltip-unarchive-project-${project.id}`}
             id={`unarchive-project-${project.id}`}
             description={text}
             overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
           >
             <span>
-              <OLIconButton
+              <ShadcnIconButton
                 onClick={handleUnarchiveProject}
                 variant="link"
                 accessibilityLabel={text}
@@ -56,7 +56,7 @@ const UnarchiveProjectButtonTooltip = memo(
                 icon="restore_page"
               />
             </span>
-          </OLTooltip>
+          </ShadcnTooltip>
         )}
       </UnarchiveProjectButton>
     )

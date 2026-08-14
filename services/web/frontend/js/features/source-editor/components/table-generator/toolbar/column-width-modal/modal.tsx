@@ -143,11 +143,11 @@ const ColumnWidthModalBody = () => {
       </OLModalHeader>
       <OLModalBody>
         <OLForm id="table-generator-width-form" onSubmit={onSubmit}>
-          <OLRow className="g-3">
+          <OLRow className="tw:gap-y-3">
             <OLCol lg={8}>
               <OLFormGroup
                 controlId="column-width-modal-width"
-                className="mb-0"
+                className="tw:mb-0"
               >
                 <OLFormLabel>{t('column_width')}</OLFormLabel>
                 <OLFormControl
@@ -160,12 +160,12 @@ const ColumnWidthModalBody = () => {
               </OLFormGroup>
             </OLCol>
             <OLCol lg={4}>
-              <OLFormGroup className="mb-0">
+              <OLFormGroup className="tw:mb-0!">
                 <Select
                   label={
                     <>
                       &nbsp;
-                      <span className="visually-hidden">
+                      <span className="tw:sr-only">
                         {t('length_unit')}
                       </span>
                     </>
@@ -180,7 +180,7 @@ const ColumnWidthModalBody = () => {
             </OLCol>
           </OLRow>
           {unitHelp && (
-            <p className="my-1">
+            <p className="tw:my-1">
               {unitHelp.label}{' '}
               {unitHelp.tooltip && (
                 <OLTooltip
@@ -189,20 +189,20 @@ const ColumnWidthModalBody = () => {
                   overlayProps={{ delay: 0, placement: 'top' }}
                 >
                   <span>
-                    <MaterialIcon type="help" className="align-middle" />
+                    <MaterialIcon type="help" className="tw:align-middle" />
                   </span>
                 </OLTooltip>
               )}
             </p>
           )}
-          <div className="mt-2">
+          <div className="tw:mt-2">
             <Trans
               i18nKey="to_use_text_wrapping_in_your_table_make_sure_you_include_the_array_package"
               // eslint-disable-next-line react/jsx-key
               components={[<b />, <code />]}
             />
           </div>
-          <div className="mt-1 table-generator-usepackage-copy">
+          <div className="table-generator-usepackage-copy tw:mt-1">
             <code>
               \usepackage{'{'}array{'}'}
             </code>

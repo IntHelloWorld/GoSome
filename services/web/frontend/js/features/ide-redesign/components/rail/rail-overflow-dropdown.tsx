@@ -1,4 +1,7 @@
-import { DropdownMenu } from '@/shared/components/dropdown/dropdown-menu'
+import {
+  DropdownMenu,
+  useDropdownClose,
+} from '@/shared/components/shadcn/dropdown-menu'
 import { RailTabKey } from '../../contexts/rail-context'
 import { RailElement } from '../../utils/rail-types'
 import RailTab from './rail-tab'
@@ -13,6 +16,8 @@ export default function RailOverflowDropdown({
   isOpen: boolean
   selectedTab: RailTabKey
 }) {
+  const closeDropdown = useDropdownClose()
+
   return (
     <DropdownMenu className="ide-rail-overflow-dropdown">
       {tabs
@@ -26,6 +31,7 @@ export default function RailOverflowDropdown({
             indicator={indicator}
             title={title}
             disabled={disabled}
+            onClick={closeDropdown}
           />
         ))}
     </DropdownMenu>

@@ -22,6 +22,7 @@ export default function LoggedInItems({
       <NavDropdownMenu
         title={t('Account')}
         className="nav-item-account"
+        menuClassName="tw:w-max tw:min-w-48 tw:max-w-64"
         onToggle={nextShow => {
           if (nextShow) {
             sendProjectListMB('menu-expand', {

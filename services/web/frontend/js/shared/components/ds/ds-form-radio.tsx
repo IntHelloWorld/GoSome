@@ -1,26 +1,19 @@
-import { Form, FormCheckProps } from 'react-bootstrap'
-import classNames from 'classnames'
+import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Field, FieldLabel } from '@/shared/components/ui/field'
 
-type DSFormRadioProps = Pick<
-  FormCheckProps,
-  | 'disabled'
-  | 'checked'
-  | 'onChange'
-  | 'label'
-  | 'name'
-  | 'value'
-  | 'id'
-  | 'className'
->
+type DSFormRadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode
+}
 
-function DSFormRadio(props: DSFormRadioProps) {
-  const { className, ...rest } = props
+function DSFormRadio({ className, id, label, ...props }: DSFormRadioProps) {
+  const generatedId = useId()
+  const controlId = id ?? generatedId
+
   return (
-    <Form.Check
-      type="radio"
-      className={classNames('form-check-ds', className)}
-      {...rest}
-    />
+    <Field className={className} orientation="horizontal">
+      <input {...props} id={controlId} type="radio" />
+      {label ? <FieldLabel htmlFor={controlId}>{label}</FieldLabel> : null}
+    </Field>
   )
 }
 

@@ -1,18 +1,20 @@
 import { useTranslation } from 'react-i18next'
-import OLButton, { OLButtonProps } from '@/shared/components/ol/ol-button'
+import Button, {
+  type ShadcnButtonProps,
+} from '@/shared/components/shadcn/button'
 
-function AddAnotherEmailBtn({ onClick, ...props }: OLButtonProps) {
+function AddAnotherEmailBtn({ onClick, ...props }: ShadcnButtonProps) {
   const { t } = useTranslation()
 
   return (
-    <OLButton
+    <Button
       variant="link"
       onClick={onClick}
-      className="btn-inline-link"
+      className="tw:h-auto tw:p-0"
       {...props}
     >
       {t('add_another_email')}
-    </OLButton>
+    </Button>
   )
 }
 

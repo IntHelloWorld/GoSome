@@ -2,7 +2,7 @@ import {
   DropdownDivider,
   DropdownHeader,
   DropdownItem,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 import { MenuBar } from '@/shared/components/menu-bar/menu-bar'
 import { MenuBarDropdown } from '@/shared/components/menu-bar/menu-bar-dropdown'
 import { MenuBarOption } from '@/shared/components/menu-bar/menu-bar-option'
@@ -43,6 +43,7 @@ export const ToolbarMenuBar = () => {
   const openProject = useOpenProject()
 
   const anonymous = getMeta('ol-anonymous')
+  const showSupport = getMeta('ol-showSupport')
 
   useCommandProvider(
     () => [
@@ -229,7 +230,7 @@ export const ToolbarMenuBar = () => {
         >
           <ChangeLayoutOptions />
           <DropdownDivider />
-          <DropdownHeader>Editor settings</DropdownHeader>
+          <DropdownHeader>{t('editor_settings')}</DropdownHeader>
           <MenuBarOption
             eventKey="show_breadcrumbs"
             title={t('show_breadcrumbs')}
@@ -273,12 +274,16 @@ export const ToolbarMenuBar = () => {
             target="_blank"
             rel="noopener noreferrer"
           />
-          <DropdownDivider />
-          <MenuBarOption
-            eventKey="contact_us"
-            title={t('contact_us')}
-            onClick={openContactUsModal}
-          />
+          {showSupport ? (
+            <>
+              <DropdownDivider />
+              <MenuBarOption
+                eventKey="contact_us"
+                title={t('contact_us')}
+                onClick={openContactUsModal}
+              />
+            </>
+          ) : null}
         </MenuBarDropdown>
       </MenuBar>
       <WordCountModal

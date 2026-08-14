@@ -96,7 +96,7 @@ function InputName({
 }) {
   const [value, setValue] = useState(initialValue)
 
-  // The react-bootstrap Dropdown re-focuses on the Dropdown.Toggle
+  // The dropdown re-focuses its toggle after an item is selected.
   // after a menu item is clicked, following the ARIA authoring practices:
   // https://www.w3.org/TR/wai-aria-practices/examples/menu-button/menu-button-links.html
   // To improve UX, we want to auto-focus to the input when renaming. We use

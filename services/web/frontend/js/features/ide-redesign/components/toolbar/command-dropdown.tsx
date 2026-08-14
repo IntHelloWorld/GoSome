@@ -7,7 +7,7 @@ import {
 import {
   DropdownDivider,
   DropdownHeader,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 import {
   MenuBarDropdown,
   NestedMenuBarDropdown,

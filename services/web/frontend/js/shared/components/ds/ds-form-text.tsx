@@ -1,59 +1,25 @@
-import { Form, FormTextProps as BS5FormTextProps } from 'react-bootstrap'
-import classnames from 'classnames'
-import { MergeAndOverride } from '@ol-types/utils'
-import { CheckCircle, WarningCircle } from '@phosphor-icons/react'
+import type { ElementType, HTMLAttributes } from 'react'
+import ShadcnFormText from '@/shared/components/shadcn/form-text'
 
 type TextType = 'success' | 'error'
 
-export type FormTextProps = MergeAndOverride<
-  BS5FormTextProps,
-  {
-    type?: TextType
-    marginless?: boolean
-  }
->
-
-const typeClasses = {
-  error: 'text-danger',
-  success: 'text-success',
-} as const
-
-export const getFormTextClass = (type?: TextType) =>
-  type && type in typeClasses
-    ? typeClasses[type as keyof typeof typeClasses]
-    : undefined
-
-function FormTextIcon({ type }: { type?: TextType }) {
-  switch (type) {
-    case 'success':
-      return <CheckCircle className="ciam-form-text-icon" />
-    case 'error':
-      return <WarningCircle className="ciam-form-text-icon" />
-    default:
-      return null
-  }
+export type FormTextProps = HTMLAttributes<HTMLElement> & {
+  as?: ElementType
+  marginless?: boolean
+  muted?: boolean
+  type?: TextType
 }
 
+export const getFormTextClass = (_type?: TextType) => undefined
+
 function DSFormText({
+  as: _as,
+  marginless: _marginless,
+  muted: _muted,
   type,
-  marginless,
-  children,
-  className,
-  ...rest
+  ...props
 }: FormTextProps) {
-  return (
-    <Form.Text
-      className={classnames('form-text-ds', className, getFormTextClass(type), {
-        marginless,
-      })}
-      {...rest}
-    >
-      <span className="form-text-inner-ds">
-        <FormTextIcon type={type} />
-        <span>{children}</span>
-      </span>
-    </Form.Text>
-  )
+  return <ShadcnFormText type={type} {...props} />
 }
 
 export default DSFormText

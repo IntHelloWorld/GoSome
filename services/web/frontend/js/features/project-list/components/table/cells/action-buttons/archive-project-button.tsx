@@ -5,8 +5,8 @@ import ArchiveProjectModal from '../../../modals/archive-project-modal'
 import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import { archiveProject } from '../../../../util/api'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type ArchiveProjectButtonProps = {
   project: Project
@@ -65,14 +65,14 @@ const ArchiveProjectButtonTooltip = memo(function ArchiveProjectButtonTooltip({
   return (
     <ArchiveProjectButton project={project}>
       {(text, handleOpenModal) => (
-        <OLTooltip
+        <ShadcnTooltip
           key={`tooltip-archive-project-${project.id}`}
           id={`archive-project-${project.id}`}
           description={text}
           overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
         >
           <span>
-            <OLIconButton
+            <ShadcnIconButton
               onClick={handleOpenModal}
               variant="link"
               accessibilityLabel={text}
@@ -80,7 +80,7 @@ const ArchiveProjectButtonTooltip = memo(function ArchiveProjectButtonTooltip({
               icon="inbox"
             />
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
     </ArchiveProjectButton>
   )

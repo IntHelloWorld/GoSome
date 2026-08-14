@@ -1,4 +1,7 @@
 .ide-settings-tab-nav.nav {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   width: 300px;
   border-right: 1px solid var(--ui-border);
   padding: var(--spacing-02);
@@ -6,11 +9,12 @@
 }
 
 .ide-settings-tab-content {
-  max-height: 75%;
-  height: 500px;
-  width: 100%;
+  min-width: 0;
+  height: 100%;
+  flex: 1 1 0;
   padding: 0 var(--spacing-06);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .ide-settings-tab-subtitle {
@@ -92,6 +96,52 @@
   display: flex;
   justify-content: flex-end;
   margin-left: var(--spacing-06);
+}
+
+.ide-settings-tab-link-spacer {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 639px) {
+  .ide-settings-tab-nav.nav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-border);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ide-settings-tab-link {
+      flex: 0 0 auto;
+      align-items: center;
+      width: max-content;
+      white-space: nowrap;
+
+      .ide-settings-tab-link-spacer {
+        display: none;
+      }
+    }
+  }
+
+  .ide-settings-tab-content {
+    padding: 0 var(--spacing-04);
+  }
+
+  .ide-dropdown-setting,
+  .ide-dropdown-setting-wide {
+    width: 100%;
+  }
+
+  .ide-setting-input {
+    min-width: 120px;
+    max-width: 55%;
+    margin-left: var(--spacing-04);
+  }
 }
 
 .ide-radio-setting-options {

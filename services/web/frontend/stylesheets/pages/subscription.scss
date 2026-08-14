@@ -133,7 +133,7 @@
       }
 
       tr {
-        border-bottom: 1px solid var(--bs-border-color);
+        border-bottom: 1px solid var(--border-divider);
 
         td,
         th {
@@ -277,7 +277,7 @@
       margin: var(--spacing-05) 0 0 0;
     }
 
-    .form-group {
+    :is(.form-group, .ol-form-group) {
       &:not(.payment-method-toggle) {
         margin-bottom: var(--spacing-05);
       }
@@ -287,8 +287,8 @@
       }
     }
 
-    .form-check {
-      margin-bottom: 0; // override bootstrap5 default margin-bottom of 0.125rem
+    :is(.form-check, .ol-form-check) {
+      margin-bottom: 0; // override the legacy default margin-bottom of 0.125rem
     }
 
     .checkout-form-submit {
@@ -306,7 +306,7 @@
 
       // Everything under .form-group is to make the form better match
       // Stripe's payment inputs
-      .form-group {
+      :is(.form-group, .ol-form-group) {
         // we can't use "Noto Sans" as the font within PaymentElement,
         // so we're using sans-serif for the text elsewhere in the page
         font-family: sans-serif;
@@ -332,10 +332,10 @@
           }
 
           &.is-invalid {
-            border-color: var(--bs-form-invalid-border-color);
+            border-color: var(--destructive);
             box-shadow:
               0 1px 3px 0 rgb(0 0 0 / 10%),
-              0 0 0 1px var(--bs-form-invalid-border-color);
+              0 0 0 1px var(--destructive);
           }
         }
 
@@ -364,7 +364,7 @@
   }
 
   .btn-ghost {
-    --bs-btn-bg: transparent;
+    --ol-btn-bg: transparent;
   }
 }
 
@@ -393,7 +393,7 @@
     text-decoration: underline;
   }
 
-  // Hide the dropdown caret, BS5 react-bootstrap does not have a prop for this
+  // The custom options trigger renders its own icon, so hide the legacy caret.
   &::after {
     display: none;
   }
@@ -404,11 +404,11 @@
 .change-currency-dropdown-selected-icon {
   position: absolute;
   right: 10px;
-  top: var(--bs-dropdown-item-padding-y);
+  top: var(--spacing-02);
 }
 
 .payment-method-toggle {
-  .form-check {
+  :is(.form-check, .ol-form-check) {
     &:first-of-type {
       margin-bottom: var(--spacing-05);
     }
@@ -500,51 +500,6 @@
 
     .button-content {
       color: var(--link-web);
-    }
-  }
-}
-
-.add-on-card {
-  display: flex;
-  align-items: center;
-  padding: var(--spacing-05);
-  gap: var(--spacing-05);
-  border: 1px solid var(--border-divider);
-  border-radius: var(--border-radius-base);
-
-  .add-on-card-icon {
-    width: 40px;
-    height: 40px;
-  }
-
-  .add-on-card-content {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .heading {
-    @include body-base;
-
-    font-weight: 600;
-  }
-
-  .description {
-    color: var(--content-secondary);
-  }
-
-  .highlight {
-    color: var(--content-primary);
-  }
-
-  .add-on-options-toggle {
-    padding: var(--spacing-04);
-    font-size: 0;
-    line-height: 1;
-    border: none;
-    border-radius: 50%;
-
-    &::after {
-      content: none;
     }
   }
 }

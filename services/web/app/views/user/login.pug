@@ -2,47 +2,55 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-6.offset-lg-3.col-xl-4.offset-xl-4
-					.card
-						.card-body
-							.page-header
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:lg:w-1/2 tw:xl:w-1/3')
+					div(class='shadcn-card tw:mt-2')
+						.shadcn-card-content
+							div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
 								if login_support_title
-									h1 !{login_support_title}
+									h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') !{login_support_title}
 								else
-									h1 #{translate("log_in")} 
+									h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("log_in")}
+							if registered
+								.notification.notification-type-success(class='tw:mb-4' role='status')
+									.notification-icon
+										+material-symbol('check_circle')
+									.notification-content(class='tw:text-left') #{translate('registration_success')}
 							form(name='loginForm' data-ol-async-form action='/login' method='POST')
 								input(name='_csrf' type='hidden' value=csrfToken)
 								+formMessagesNewStyle
 								+customFormMessageNewStyle('invalid-password-retry-or-reset', 'danger')
 									| !{translate('email_or_password_wrong_try_again_or_reset', {}, [{ name: 'a', attrs: { href: '/user/password/reset', 'aria-describedby': 'resetPasswordDescription' } }])}
-									span.visually-hidden(id='resetPasswordDescription')
+									span(class='tw:sr-only' id='resetPasswordDescription')
 										| #{translate('reset_password_link')}
 								+customFormMessageNewStyle('password-compromised')
 									| !{translate('password_compromised_try_again_or_use_known_device_or_reset', {}, [{name: 'a', attrs: {href: 'https://haveibeenpwned.com/passwords', rel: 'noopener noreferrer', target: '_blank'}}, {name: 'a', attrs: {href: '/user/password/reset', target: '_blank'}}])}.
-								.form-group
-									label(for='email') #{translate("email")}
-									input#email.form-control(
+								.shadcn-form-group
+									label.shadcn-label(for='email') #{translate("email")}
+									input#email.shadcn-input(
 										name='email'
 										type='email'
 										required
 										autofocus='true'
 										autocomplete='username'
 									)
-								.form-group
-									label(for='password') #{translate("password")}
-									input#password.form-control(
+								.shadcn-form-group
+									label.shadcn-label(for='password') #{translate("password")}
+									input#password.shadcn-input(
 										name='password'
 										type='password'
 										autocomplete='current-password'
 										required
 									)
-								.actions
-									button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
+								.actions(class='tw:flex tw:items-center tw:justify-between tw:gap-4')
+									button.shadcn-button.shadcn-button-primary(
+										type='submit'
+										data-ol-disabled-inflight
+									)
 										span(data-ol-inflight='idle') #{translate("login")}
 										span(hidden data-ol-inflight='pending') #{translate("logging_in")}…
-									a.float-end(href='/user/password/reset') #{translate("forgot_your_password")}?
+									a(href='/user/password/reset') #{translate("forgot_your_password")}?
 								if login_support_text
 									hr
-									p.text-center !{login_support_text}
+									p(class='tw:text-center') !{login_support_text}

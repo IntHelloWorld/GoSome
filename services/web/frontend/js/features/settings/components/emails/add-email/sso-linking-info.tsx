@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { DomainInfo } from './input'
 import getMeta from '../../../../../utils/meta'
 import { useLocation } from '../../../../../shared/hooks/use-location'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 type SSOLinkingInfoProps = {
   domainInfo: DomainInfo
@@ -53,7 +53,7 @@ function SsoLinkingInfo({ domainInfo, email }: SSOLinkingInfoProps) {
           {t('find_out_more_about_institution_login')}.
         </a>
       </p>
-      <OLButton
+      <Button
         variant="primary"
         className="btn-link-accounts"
         size="sm"
@@ -61,7 +61,7 @@ function SsoLinkingInfo({ domainInfo, email }: SSOLinkingInfoProps) {
         onClick={handleLinkAccountsButtonClick}
       >
         {t('link_accounts_and_add_email')}
-      </OLButton>
+      </Button>
     </>
   )
 }

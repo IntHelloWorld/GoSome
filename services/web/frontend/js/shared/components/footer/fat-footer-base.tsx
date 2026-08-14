@@ -79,7 +79,7 @@ function SocialMediaLink({
   return (
     <a className={classNames('fat-footer-social', className)} href={href}>
       {icon}
-      <span className="visually-hidden">{accessibilityLabel}</span>
+      <span className="tw:sr-only">{accessibilityLabel}</span>
     </a>
   )
 }

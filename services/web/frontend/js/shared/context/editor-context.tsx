@@ -19,6 +19,7 @@ import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { WritefullAPI } from './types/writefull-instance'
 import { Cobranding } from '../../../../types/cobranding'
 import { SymbolWithCharacter } from '../../../../modules/symbol-palette/frontend/js/data/symbols'
+import { useTranslation } from 'react-i18next'
 
 export const EditorContext = createContext<
   | {
@@ -44,6 +45,7 @@ export const EditorContext = createContext<
 >(undefined)
 
 export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
+  const { t } = useTranslation()
   const { id: userId, featureUsage } = useUserContext()
   const { role } = useDetachContext()
   const { showGenericMessageModal } = useModalsContext()
@@ -125,14 +127,14 @@ export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
             const { data, status } = response
 
             showGenericMessageModal(
-              'Error renaming project',
-              status === 400 ? data : 'Please try again in a moment'
+              t('error_renaming_project'),
+              status === 400 ? data : t('please_try_again_in_a_few_moments')
             )
           }
         )
       }
     },
-    [projectName, updateProject, projectId, showGenericMessageModal]
+    [projectName, updateProject, projectId, showGenericMessageModal, t]
   )
 
   const { setTitle } = useBrowserWindow()
@@ -148,13 +150,13 @@ export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
       parts.push('-')
     }
 
-    parts.push('Online LaTeX Editor')
+    parts.push(t('online_latex_editor'))
     parts.push(getMeta('ol-ExposedSettings').appName)
 
     const title = parts.join(' ')
 
     setTitle(title)
-  }, [projectName, setTitle, role])
+  }, [projectName, setTitle, role, t])
 
   const insertSymbol = useCallback((symbol: SymbolWithCharacter) => {
     window.dispatchEvent(

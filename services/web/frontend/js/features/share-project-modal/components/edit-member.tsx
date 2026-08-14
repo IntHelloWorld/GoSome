@@ -146,8 +146,8 @@ export default function EditMember({
         }
       }}
     >
-      <OLFormGroup className="project-member row">
-        <OLCol xs={8}>
+      <OLFormGroup className="project-member ol-row tw:flex! tw:flex-wrap! tw:-mx-3">
+        <OLCol xs={12} sm={8}>
           <div className="project-member-email-icon">
             <MaterialIcon
               type={
@@ -165,7 +165,7 @@ export default function EditMember({
                   : undefined
               }
             />
-            <div className="email-warning">
+            <div className="email-warning tw:min-w-0 tw:wrap-break-word">
               {member.email}
               {member.pendingEditor && (
                 <div className="subtitle">{t('view_only_downgraded')}</div>
@@ -183,14 +183,14 @@ export default function EditMember({
                 </div>
               )}
               {isReviewerOnFreeProject && (
-                <div className="small">
+                <div className="tw:text-sm">
                   <Trans
                     i18nKey="comment_only_upgrade_to_enable_track_changes"
                     components={[
                       // eslint-disable-next-line react/jsx-key
                       <OLButton
                         variant="link"
-                        className="btn-inline-link"
+                        className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
                         onClick={() => upgradePlan('track-changes')}
                       />,
                     ]}
@@ -201,7 +201,11 @@ export default function EditMember({
           </div>
         </OLCol>
 
-        <OLCol xs={4} className="project-member-actions">
+        <OLCol
+          xs={12}
+          sm={4}
+          className="project-member-actions tw:mt-1 tw:sm:mt-0"
+        >
           {confirmRemoval && (
             <ChangePrivilegesActions
               handleReset={() => setPrivileges(member.privileges)}
@@ -325,7 +329,7 @@ function ChangePrivilegesActions({
   const { t } = useTranslation()
 
   return (
-    <div className="text-center">
+    <div className="tw:text-center">
       <OLButton type="submit" size="sm" variant="primary">
         {t('change_or_cancel-change')}
       </OLButton>
@@ -334,7 +338,7 @@ function ChangePrivilegesActions({
         &nbsp;
         <OLButton
           variant="link"
-          className="btn-inline-link"
+          className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
           onClick={handleReset}
         >
           {t('change_or_cancel-cancel')}

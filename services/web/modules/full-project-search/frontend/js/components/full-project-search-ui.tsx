@@ -18,9 +18,8 @@ import {
 import { SearchQuery } from '@codemirror/search'
 import { debugConsole } from '@/utils/debugging'
 import useEventListener from '@/shared/hooks/use-event-listener'
-import { Col, Form, Row } from 'react-bootstrap'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
-import Button from '@/shared/components/button/button'
+import Button from '@/shared/components/shadcn/button'
 import Notification from '@/shared/components/notification'
 import '../../stylesheets/full-project-search.scss'
 import { userStyles } from '@/shared/utils/styles'
@@ -189,7 +188,7 @@ const FullProjectSearchUI: FC = () => {
     <div
       className="full-project-search"
       style={variableStyle}
-      data-bs-theme={activeOverallTheme === 'light' ? 'light' : 'dark'}
+      data-ol-theme={activeOverallTheme === 'light' ? 'light' : 'dark'}
     >
       {newEditor ? (
         <RailPanelHeader title={t('search')} />
@@ -205,14 +204,14 @@ const FullProjectSearchUI: FC = () => {
         className="full-project-search-form"
         onKeyDown={handleKeyDown}
       >
-        <Form
+        <form
           onSubmit={handleSubmit}
           role="search"
           id="full-project-search"
           aria-label={t('search_all_project_files')}
         >
-          <Row className="g-1">
-            <Col>
+          <div className="full-project-search-input-row tw:flex tw:gap-1">
+            <div className="tw:min-w-0 tw:flex-1">
               <OLFormControl
                 type="search"
                 name="search"
@@ -225,16 +224,16 @@ const FullProjectSearchUI: FC = () => {
                 onInput={handleInput}
                 placeholder={`${t('search_all_project_files')}…`}
               />
-            </Col>
-            <Col className="col-auto">
-              <Button type="submit" className="btn btn-primary" size="sm">
+            </div>
+            <div className="tw:flex-none">
+              <Button type="submit" size="sm">
                 {t('search')}
               </Button>
-            </Col>
-          </Row>
+            </div>
+          </div>
 
           <FullProjectSearchModifiers ref={modifiersRef} />
-        </Form>
+        </form>
       </div>
 
       {error && <Notification type="error" content={error} />}

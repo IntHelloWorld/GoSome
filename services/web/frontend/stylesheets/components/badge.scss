@@ -5,7 +5,7 @@ $max-width: 160px;
   align-items: stretch;
   max-width: 100%;
   line-height: var(--line-height-01);
-  padding: 0 var(--bs-badge-padding-x);
+  padding: 0 var(--spacing-02);
 
   &:not(.badge-tag) {
     max-width: $max-width;
@@ -50,7 +50,7 @@ $max-width: 160px;
 .badge-content {
   @include text-truncate;
 
-  padding: var(--bs-badge-padding-y) 0;
+  padding: var(--spacing-01) 0;
   min-width: 1em;
 }
 
@@ -70,8 +70,8 @@ $max-width: 160px;
   align-items: center;
   overflow: hidden;
   max-width: $max-width;
-  padding-left: var(--bs-badge-padding-x);
-  padding-right: var(--bs-badge-padding-x);
+  padding-left: var(--spacing-02);
+  padding-right: var(--spacing-02);
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
 
@@ -84,8 +84,8 @@ $max-width: 160px;
 .badge-tag-content-btn {
   @include reset-button;
 
-  padding-left: var(--bs-badge-padding-x);
-  padding-right: var(--bs-badge-padding-x);
+  padding-left: var(--spacing-02);
+  padding-right: var(--spacing-02);
 }
 
 .badge-tag-circle {
@@ -128,7 +128,7 @@ $max-width: 160px;
   .badge {
     @include body-sm;
 
-    padding: 0 var(--bs-badge-padding-x);
+    padding: 0 var(--spacing-02);
     transition: background-color 0.15s ease-in-out;
 
     &:hover {

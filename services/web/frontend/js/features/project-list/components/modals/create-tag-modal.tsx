@@ -10,18 +10,17 @@ import { MAX_TAG_LENGTH } from '../../util/tag'
 import { ColorPicker } from '../color-picker/color-picker'
 import { debugConsole } from '@/utils/debugging'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
-import OLForm from '@/shared/components/ol/ol-form'
-import Notification from '@/shared/components/notification'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import Button from '@/shared/components/shadcn/button'
+import FormControl from '@/shared/components/shadcn/form-control'
+import Notification from '@/shared/components/shadcn/notification'
 
 type CreateTagModalProps = {
   id: string
@@ -39,13 +38,22 @@ export default function CreateTagModal({
   disableCustomColor,
 }: CreateTagModalProps) {
   const { tags } = useProjectListContext()
-  const { selectedColor } = useSelectColor()
+  const { selectedColor, selectColor } = useSelectColor()
   const { t } = useTranslation()
-  const { isLoading, isError, runAsync, status } = useAsync<Tag>()
+  const { isLoading, isError, reset, runAsync, status } = useAsync<Tag>()
   const { autoFocusedRef } = useRefWithAutoFocus<HTMLInputElement>()
 
   const [tagName, setTagName] = useState<string>()
   const [validationError, setValidationError] = useState<string>()
+
+  useEffect(() => {
+    if (!show) {
+      setTagName(undefined)
+      setValidationError(undefined)
+      selectColor(undefined)
+      reset()
+    }
+  }, [reset, selectColor, show])
 
   const runCreateTag = useCallback(() => {
     if (tagName) {
@@ -80,50 +88,60 @@ export default function CreateTagModal({
   }
 
   return (
-    <OLModal show animation onHide={onClose} id={id} backdrop="static">
-      <OLModalHeader>
-        <OLModalTitle>{t('create_new_tag')}</OLModalTitle>
-      </OLModalHeader>
+    <ShadcnModal
+      show
+      onHide={onClose}
+      id={id}
+      closeOnInteractOutside={false}
+    >
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('create_new_tag')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
-        <OLForm onSubmit={handleSubmit}>
-          <OLFormGroup controlId="create-tag-modal-form">
-            <OLFormLabel>{t('new_tag_name')}</OLFormLabel>
-            <OLFormControl
+      <ShadcnModalBody>
+        <form onSubmit={handleSubmit}>
+          <FormGroup controlId="create-tag-modal-form">
+            <FormLabel>{t('new_tag_name')}</FormLabel>
+            <FormControl
               name="new-tag-form-name"
               onChange={e => setTagName(e.target.value)}
               ref={autoFocusedRef}
               required
               type="text"
             />
-          </OLFormGroup>
-          <OLFormGroup aria-hidden="true">
-            <OLFormLabel>{t('tag_color')}</OLFormLabel>:{' '}
+          </FormGroup>
+          <FormGroup aria-hidden="true" className="tw:mb-0">
+            <FormLabel>{t('tag_color')}</FormLabel>
             <div>
               <ColorPicker disableCustomColor={disableCustomColor} />
             </div>
-          </OLFormGroup>
-        </OLForm>
+          </FormGroup>
+        </form>
         {validationError && (
-          <Notification type="error" content={validationError} />
+          <Notification
+            className="tw:mt-4"
+            type="error"
+            content={validationError}
+          />
         )}
         {isError && (
           <Notification
+            className="tw:mt-4"
             type="error"
             content={t('generic_something_went_wrong')}
           />
         )}
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton
+      <ShadcnModalFooter>
+        <Button
           variant="secondary"
           onClick={onClose}
           disabled={status === 'pending'}
         >
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           onClick={() => runCreateTag()}
           variant="primary"
           disabled={
@@ -133,8 +151,8 @@ export default function CreateTagModal({
           loadingLabel={t('creating')}
         >
           {t('create')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

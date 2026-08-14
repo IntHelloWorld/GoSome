@@ -22,7 +22,7 @@ function ChatToggleButton({
       <button type="button" className={classes} onClick={onClick}>
         <MaterialIcon
           type="chat"
-          className={classNames('align-middle', {
+          className={classNames('tw:align-middle', {
             bounce: hasUnreadMessages,
           })}
         />

@@ -102,7 +102,7 @@ const ToolbarHeader = React.memo(function ToolbarHeader({
           )}
       </div>
       {getMeta('ol-showUpgradePrompt') && (
-        <div className="d-flex align-items-center">
+        <div className="tw:flex tw:items-center">
           <UpgradePrompt />
         </div>
       )}
@@ -117,7 +117,7 @@ const ToolbarHeader = React.memo(function ToolbarHeader({
         <OnlineUsersWidget onlineUsers={onlineUsers} goToUser={goToUser} />
 
         {historyIsOpen ? (
-          <div className="d-flex align-items-center">
+          <div className="tw:flex tw:items-center">
             <BackToEditorButton onClick={toggleHistoryOpen} />
           </div>
         ) : (

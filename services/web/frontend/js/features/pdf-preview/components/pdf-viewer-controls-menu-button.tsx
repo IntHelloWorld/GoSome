@@ -47,6 +47,9 @@ export default function PdfViewerControlsMenuButton({
           className="pdf-toolbar-btn pdfjs-toolbar-popover-button"
           onClick={togglePopover}
           ref={targetRef}
+          aria-label={t('view_options')}
+          aria-expanded={popoverOpen}
+          aria-controls="pdf-toolbar-popover-menu"
         >
           <MaterialIcon type="more_horiz" />
         </OLButton>
@@ -63,7 +66,7 @@ export default function PdfViewerControlsMenuButton({
         onHide={() => togglePopover(false)}
       >
         <OLPopover
-          className="pdfjs-toolbar-popover"
+          className="pdfjs-toolbar-popover tw:w-auto! tw:flex-row! tw:items-center! tw:gap-0! tw:px-0! tw:py-2!"
           id="pdf-toolbar-popover-menu"
           ref={popoverRef}
         >

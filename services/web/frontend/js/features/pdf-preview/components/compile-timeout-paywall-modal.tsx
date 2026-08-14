@@ -130,8 +130,8 @@ export function CompileTimeoutPaywallModal({
       onHide={onHide}
       centered
     >
-      <OLModalHeader className="border-0 pb-0" closeButton>
-        <div className="w-100 text-center">
+      <OLModalHeader className="tw:border-0 tw:pb-0" closeButton>
+        <div className="tw:w-full tw:text-center">
           <OLModalTitle>{t('get_more_compile_time')}</OLModalTitle>
         </div>
       </OLModalHeader>

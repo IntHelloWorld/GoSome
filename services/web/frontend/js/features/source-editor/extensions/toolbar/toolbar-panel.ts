@@ -85,11 +85,16 @@ const toolbarTheme = EditorView.theme({
   '&.overall-theme-dark .ol-cm-toolbar-ai-sparkle-white': {
     display: 'block',
   },
-  '.ol-cm-toolbar-button-menu-popover': {
-    backgroundColor: 'initial',
+  '.ol-cm-toolbar-button-menu-popover:not(.ol-cm-toolbar-button-menu-popover-unstyled)': {
+    width: '240px',
+    gap: '4px',
+    padding: '8px',
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    borderRadius: 'var(--radius-md)',
     '& > .popover-content, & > .popover-body': {
       padding: 0,
-      color: 'initial',
+      color: 'inherit',
     },
     '& .arrow, & .popover-arrow': {
       display: 'none',
@@ -112,10 +117,25 @@ const toolbarTheme = EditorView.theme({
         backgroundColor: 'rgba(125, 125, 125, 0.2)',
       },
     },
+    '& [data-slot="item-group"]': {
+      gap: '4px',
+    },
+    '& [data-slot="item"]': {
+      padding: '10px 12px',
+      gap: '10px',
+      color: 'inherit',
+      borderColor: 'var(--border)',
+      backgroundColor: 'transparent',
+      '&:hover, &:focus-visible': {
+        backgroundColor: 'var(--accent)',
+        color: 'var(--accent-foreground)',
+      },
+    },
   },
   '.ol-cm-toolbar-button-group': {
     display: 'flex',
     alignItems: 'center',
+    flexShrink: '0',
     whiteSpace: 'nowrap',
     flexWrap: 'nowrap',
     padding: '0 4px',
@@ -126,21 +146,25 @@ const toolbarTheme = EditorView.theme({
       borderLeft: 'none',
     },
     '&.ol-cm-toolbar-stretch': {
-      flex: 1,
+      flex: '1 1 auto',
+      minWidth: '24px',
       '.editor-toggle-switch + &': {
         borderLeft: 'none', // avoid a left border when no toolbar buttons are shown
       },
     },
-    '&.overflow-hidden': {
+    '&.ol-cm-toolbar-button-group-overflowed': {
       borderLeft: 'none',
       width: 0,
+      minWidth: 0,
       padding: 0,
+      overflow: 'hidden',
     },
   },
   '.ol-cm-toolbar-button': {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: '0',
     padding: '0',
     margin: '0 1px',
     backgroundColor: 'transparent',
@@ -166,7 +190,7 @@ const toolbarTheme = EditorView.theme({
       opacity: '0.2',
       cursor: 'not-allowed',
     },
-    '.overflow-hidden &': {
+    '.ol-cm-toolbar-button-group-overflowed &': {
       display: 'none',
     },
     '&.ol-cm-toolbar-button-math': {
@@ -222,14 +246,13 @@ const toolbarTheme = EditorView.theme({
     },
   },
   '.ol-cm-toolbar-menu-popover': {
-    border: 'none',
-    borderRadius: '0',
-    borderBottomLeftRadius: '4px',
-    borderBottomRightRadius: '4px',
-    boxShadow: '0 2px 5px rgb(0 0 0 / 20%)',
-    backgroundColor: 'var(--editor-toolbar-bg)',
-    color: 'var(--toolbar-btn-color)',
-    padding: '0',
+    width: '160px',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-md)',
+    boxShadow: 'var(--shadow-md)',
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    padding: '4px',
     '&.bottom': {
       marginTop: '1px',
     },
@@ -244,7 +267,7 @@ const toolbarTheme = EditorView.theme({
       color: 'inherit',
     },
     '& .ol-cm-toolbar-menu': {
-      minWidth: '120px',
+      width: '100%',
       display: 'flex',
       flexDirection: 'column',
       boxSizing: 'border-box',
@@ -253,24 +276,20 @@ const toolbarTheme = EditorView.theme({
     '& .ol-cm-toolbar-menu-item': {
       border: 'none',
       background: 'none',
-      padding: '4px 12px',
-      height: '40px',
+      padding: '6px 8px',
+      height: '32px',
       display: 'flex',
       alignItems: 'center',
-      fontWeight: 'bold',
+      borderRadius: 'var(--radius-sm)',
+      fontWeight: '500',
       color: 'inherit',
       '&.ol-cm-toolbar-menu-item-active': {
-        backgroundColor: 'rgba(125, 125, 125, 0.1)',
+        backgroundColor: 'var(--accent)',
+        color: 'var(--accent-foreground)',
       },
-      '&:hover': {
-        backgroundColor: 'rgba(125, 125, 125, 0.2)',
-        color: 'inherit',
-      },
-      '&.section-level-section': {
-        fontSize: '1.44em',
-      },
-      '&.section-level-subsection': {
-        fontSize: '1.2em',
+      '&:hover, &:focus-visible': {
+        backgroundColor: 'var(--accent)',
+        color: 'var(--accent-foreground)',
       },
       '&.section-level-body': {
         fontWeight: 'normal',

@@ -12,6 +12,7 @@ import {
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import createNewProjectImage from '../../images/create-a-new-project.svg'
+import { Card } from '@/shared/components/ui/card'
 
 const CustomDropdownToggle = forwardRef<
   HTMLButtonElement,
@@ -30,22 +31,24 @@ const CustomDropdownToggle = forwardRef<
   }
 
   return (
-    <button
-      ref={ref}
-      className="card welcome-message-card"
-      onClick={handleClick}
-      id="create-new-project-dropdown-button"
-      aria-expanded={ariaExpanded}
-      aria-haspopup="true"
-    >
-      <span>{t('create_a_new_project')}</span>
-      <img
-        className="welcome-message-card-img"
-        src={createNewProjectImage}
-        aria-hidden="true"
-        alt=""
-      />
-    </button>
+    <Card className="tw:group tw:my-4 tw:h-[200px] tw:overflow-hidden tw:rounded-(--border-radius-large) tw:p-0 tw:lg:mx-6 tw:lg:my-0 tw:lg:h-[240px]">
+      <button
+        ref={ref}
+        className="tw:flex tw:h-full tw:w-full tw:appearance-none tw:flex-col tw:items-center tw:justify-between tw:border-0 tw:bg-transparent tw:px-6 tw:py-8 tw:text-card-foreground tw:hover:bg-muted"
+        onClick={handleClick}
+        id="create-new-project-dropdown-button"
+        aria-expanded={ariaExpanded}
+        aria-haspopup="true"
+      >
+        <span>{t('create_a_new_project')}</span>
+        <img
+          className="tw:max-w-full tw:lg:mb-6"
+          src={createNewProjectImage}
+          aria-hidden="true"
+          alt=""
+        />
+      </button>
+    </Card>
   )
 })
 CustomDropdownToggle.displayName = 'CustomDropdownToggle'
@@ -95,7 +98,7 @@ function WelcomeMessageCreateNewProjectDropdown({
   )
 
   return (
-    <Dropdown>
+    <Dropdown className="tw:flex tw:w-[280px] tw:flex-1 tw:flex-col tw:lg:w-auto tw:lg:flex-[0_1_312px]">
       <DropdownToggle
         as={CustomDropdownToggle}
         id="create-new-project-dropdown-toggle-btn"

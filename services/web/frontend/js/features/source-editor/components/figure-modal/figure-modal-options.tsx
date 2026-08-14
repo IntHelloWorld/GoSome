@@ -48,7 +48,7 @@ export const FigureModalFigureOptions: FC = () => {
           }
         />
       </OLFormGroup>
-      <OLFormGroup className="mb-0">
+      <OLFormGroup className="tw:mb-0!">
         <div className="figure-modal-switcher-input">
           <div>
             {t('image_width')}{' '}
@@ -59,7 +59,7 @@ export const FigureModalFigureOptions: FC = () => {
                 overlayProps={{ delay: 0, placement: 'top' }}
               >
                 <span>
-                  <MaterialIcon type="warning" className="align-text-bottom" />
+                  <MaterialIcon type="warning" className="tw:align-text-bottom" />
                 </span>
               </OLTooltip>
             ) : (
@@ -71,7 +71,7 @@ export const FigureModalFigureOptions: FC = () => {
                 overlayProps={{ delay: 0, placement: 'bottom' }}
               >
                 <span>
-                  <MaterialIcon type="help" className="align-text-bottom" />
+                  <MaterialIcon type="help" className="tw:align-text-bottom" />
                 </span>
               </OLTooltip>
             )}

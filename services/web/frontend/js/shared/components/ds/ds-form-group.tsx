@@ -1,17 +1,27 @@
-import { forwardRef } from 'react'
-import { Form, FormGroupProps } from 'react-bootstrap'
-import classnames from 'classnames'
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  type HTMLAttributes,
+} from 'react'
+import { Field } from '@/shared/components/ui/field'
 
-const DSFormGroup = forwardRef<typeof Form.Group, FormGroupProps>(
-  ({ className, ...props }, ref) => {
-    return (
-      <Form.Group
-        className={classnames('form-group-ds', className)}
-        {...props}
-        ref={ref}
-      />
-    )
-  }
+const DSFormGroupContext = createContext<string | undefined>(undefined)
+
+export function useDSFormGroup() {
+  return useContext(DSFormGroupContext)
+}
+
+export type DSFormGroupProps = HTMLAttributes<HTMLDivElement> & {
+  controlId?: string
+}
+
+const DSFormGroup = forwardRef<HTMLDivElement, DSFormGroupProps>(
+  ({ controlId, ...props }, ref) => (
+    <DSFormGroupContext.Provider value={controlId}>
+      <Field ref={ref} {...props} />
+    </DSFormGroupContext.Provider>
+  )
 )
 DSFormGroup.displayName = 'DSFormGroup'
 

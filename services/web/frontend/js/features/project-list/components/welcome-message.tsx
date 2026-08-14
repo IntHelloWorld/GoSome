@@ -8,7 +8,7 @@ import WelcomeMessageCreateNewProjectDropdown from './welcome-message-new/welcom
 import learnLatexImage from '../images/learn-latex.svg'
 import browseTemplatesImage from '../images/browse-templates.svg'
 import getMeta from '@/utils/meta'
-import OLPageContentCard from '@/shared/components/ol/ol-page-content-card'
+import PageContentCard from '@/shared/components/shadcn/page-content-card'
 
 export default function WelcomeMessage() {
   const { t } = useTranslation()
@@ -19,18 +19,20 @@ export default function WelcomeMessage() {
 
   return (
     <>
-      <OLPageContentCard>
+      <PageContentCard>
         <div className="welcome-new-wrapper">
-          <div className="welcome text-center">
-            <h2 className="welcome-title">{t('welcome_to_sl')}</h2>
-            <div className="welcome-message-cards-wrapper">
+          <div className="welcome tw:text-center">
+            <h2 className="tw:mt-8 tw:text-3xl tw:font-bold tw:leading-tight tw:text-card-foreground! tw:sm:text-4xl">
+              {t('welcome_to_sl')}
+            </h2>
+            <div className="tw:mt-10 tw:flex tw:flex-col tw:items-center tw:justify-between tw:lg:flex-row tw:lg:justify-center">
               <WelcomeMessageCreateNewProjectDropdown
                 setActiveModal={modal => setActiveModal(modal)}
               />
               {wikiEnabled && (
                 <WelcomeMessageLink
                   imgSrc={learnLatexImage}
-                  title="Learn LaTeX with a tutorial"
+                  title={t('learn_latex_with_tutorial')}
                   href="/learn/latex/Learn_LaTeX_in_30_minutes"
                   target="_blank"
                 />
@@ -38,17 +40,18 @@ export default function WelcomeMessage() {
               {templatesEnabled && (
                 <WelcomeMessageLink
                   imgSrc={browseTemplatesImage}
-                  title="Browse templates"
+                  title={t('browse_templates')}
                   href="/templates"
                 />
               )}
             </div>
           </div>
         </div>
-      </OLPageContentCard>
+      </PageContentCard>
       <NewProjectButtonModal
         modal={activeModal}
         onHide={() => setActiveModal(null)}
+        returnFocusElementId="create-new-project-dropdown-button"
       />
     </>
   )

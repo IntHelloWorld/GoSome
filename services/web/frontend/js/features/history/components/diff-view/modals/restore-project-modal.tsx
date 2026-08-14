@@ -65,7 +65,7 @@ export const RestoreProjectModal = ({
           <OLNotification
             type="error"
             content={errorContent}
-            className="row-spaced-small"
+            className="tw:mt-3"
           />
         ) : null}
       </OLModalBody>

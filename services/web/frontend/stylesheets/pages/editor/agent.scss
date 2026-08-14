@@ -1,17 +1,17 @@
 :root {
-  --agent-panel-bg: var(--bg-light-secondary);
-  --agent-panel-surface: var(--bg-light-primary);
-  --agent-panel-surface-muted: var(--bg-light-tertiary);
-  --agent-panel-color: var(--content-primary);
-  --agent-panel-color-secondary: var(--content-secondary);
-  --agent-panel-border: var(--border-divider);
+  --agent-panel-bg: var(--muted);
+  --agent-panel-surface: var(--card);
+  --agent-panel-surface-muted: var(--accent);
+  --agent-panel-color: var(--foreground);
+  --agent-panel-color-secondary: var(--muted-foreground);
+  --agent-panel-border: var(--border);
   --agent-panel-accent: #098842;
   --agent-panel-accent-bg: rgba(9, 136, 66, 0.1);
-  --agent-panel-error: var(--content-danger);
+  --agent-panel-error: var(--destructive);
   --agent-panel-code-bg: #202124;
   --agent-panel-code-color: #f1f3f4;
-  --agent-panel-user-message-bg: #ffffff;
-  --agent-panel-user-message-color: #111827;
+  --agent-panel-user-message-bg: var(--card);
+  --agent-panel-user-message-color: var(--card-foreground);
   --agent-panel-diff-card-bg: #202124;
   --agent-panel-diff-card-header-bg: #2b2c30;
   --agent-panel-diff-card-content-bg: #17181b;
@@ -23,21 +23,21 @@
   --agent-panel-diff-removed-bg: rgba(211, 47, 47, 0.22);
   --agent-panel-approve: #34a853;
   --agent-panel-reject: #ea4335;
-  --agent-panel-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  --agent-panel-shadow: var(--shadow-xs);
 
   @include theme('dark') {
     .ide-redesign-main {
-      --agent-panel-bg: var(--bg-dark-secondary);
-      --agent-panel-surface: var(--bg-dark-primary);
-      --agent-panel-surface-muted: var(--bg-dark-tertiary);
-      --agent-panel-color: var(--content-primary-dark);
-      --agent-panel-color-secondary: var(--content-secondary-dark);
-      --agent-panel-border: var(--border-divider-dark);
+      --agent-panel-bg: var(--muted);
+      --agent-panel-surface: var(--card);
+      --agent-panel-surface-muted: var(--accent);
+      --agent-panel-color: var(--foreground);
+      --agent-panel-color-secondary: var(--muted-foreground);
+      --agent-panel-border: var(--border);
       --agent-panel-accent-bg: rgba(9, 136, 66, 0.22);
       --agent-panel-code-bg: #202124;
       --agent-panel-code-color: #f1f3f4;
-      --agent-panel-user-message-bg: #ffffff;
-      --agent-panel-user-message-color: #111827;
+      --agent-panel-user-message-bg: var(--card);
+      --agent-panel-user-message-color: var(--card-foreground);
       --agent-panel-shadow: none;
     }
   }

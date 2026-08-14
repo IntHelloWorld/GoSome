@@ -7,18 +7,17 @@ import {
 } from '../../../../infrastructure/fetch-json'
 import { useRefWithAutoFocus } from '../../../../shared/hooks/use-ref-with-auto-focus'
 import { useLocation } from '../../../../shared/hooks/use-location'
-import Notification from '@/shared/components/notification'
+import Notification from '@/shared/components/shadcn/notification'
 import {
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLForm from '@/shared/components/ol/ol-form'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import FormControl from '@/shared/components/shadcn/form-control'
+import Button from '@/shared/components/shadcn/button'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import FormGroup from '@/shared/components/shadcn/form-group'
 
 type NewProjectData = {
   project_id: string
@@ -74,11 +73,11 @@ function ModalContentNewProjectForm({ onCancel, template = 'none' }: Props) {
 
   return (
     <>
-      <OLModalHeader>
-        <OLModalTitle>{t('new_project')}</OLModalTitle>
-      </OLModalHeader>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('new_project')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
+      <ShadcnModalBody>
         {isError && (
           <div className="notification-list">
             <Notification
@@ -87,24 +86,24 @@ function ModalContentNewProjectForm({ onCancel, template = 'none' }: Props) {
             />
           </div>
         )}
-        <OLForm onSubmit={handleSubmit}>
-          <OLFormGroup controlId="project-name">
-            <OLFormLabel>{t('project_name')}</OLFormLabel>
-            <OLFormControl
+        <form onSubmit={handleSubmit}>
+          <FormGroup controlId="project-name" className="tw:mb-0">
+            <FormLabel>{t('project_name')}</FormLabel>
+            <FormControl
               type="text"
               ref={autoFocusedRef}
               onChange={handleChangeName}
               value={projectName}
             />
-          </OLFormGroup>
-        </OLForm>
-      </OLModalBody>
+          </FormGroup>
+        </form>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={onCancel}>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={onCancel}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           variant="primary"
           onClick={createNewProject}
           disabled={projectName === '' || isLoading || redirecting}
@@ -112,8 +111,8 @@ function ModalContentNewProjectForm({ onCancel, template = 'none' }: Props) {
           loadingLabel={t('creating')}
         >
           {t('create')}
-        </OLButton>
-      </OLModalFooter>
+        </Button>
+      </ShadcnModalFooter>
     </>
   )
 }

@@ -100,22 +100,30 @@ export default function GroupMembers() {
   }
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:px-3">
       <OLRow>
         <OLCol lg={{ span: 10, offset: 1 }}>
-          <div className="group-heading" data-testid="group-heading">
+          <div
+            className="tw:mb-6 tw:flex tw:items-center tw:gap-4"
+            data-testid="group-heading"
+          >
             <BackButton
               href="/user/subscription"
               accessibilityLabel={t('back_to_subscription')}
             />
-            <h1 className="heading">{groupName || t('group_subscription')}</h1>
+            <h1 className="tw:m-0 tw:break-all tw:text-2xl tw:font-semibold tw:tracking-tight">
+              {groupName || t('group_subscription')}
+            </h1>
           </div>
           <OLCard>
             <div
-              className="page-header mb-4"
+              className="tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-4 tw:border-b tw:border-border tw:pb-4"
               data-testid="page-header-members-details"
             >
-              <div className="float-end">
+              <h2 className="tw:m-0 tw:text-lg tw:font-semibold tw:tracking-tight">
+                {t('members_management')}
+              </h2>
+              <div className="tw:shrink-0 tw:text-end">
                 {selectedUsers.length === 0 && groupSizeDetails()}
                 {removeMemberLoading ? (
                   <OLButton variant="danger" disabled>
@@ -131,9 +139,8 @@ export default function GroupMembers() {
                   </>
                 )}
               </div>
-              <h2 className="h3 mt-0">{t('members_management')}</h2>
             </div>
-            <div className="row-spaced-small">
+            <div className="tw:mt-3">
               <ErrorAlert error={removeMemberError} />
               <MembersList groupId={groupId} hasWriteAccess={hasWriteAccess} />
             </div>
@@ -147,12 +154,12 @@ export default function GroupMembers() {
                   <OLNotification
                     content={t('members_added')}
                     type="success"
-                    className="mt-2 mb-3"
+                    className="tw:mb-3 tw:mt-2"
                   />
                 )}
                 <ErrorAlert error={inviteError} />
                 <form onSubmit={onAddMembersSubmit}>
-                  <OLRow className="align-items-center">
+                  <OLRow className="tw:items-center">
                     <OLCol lg={8}>
                       <OLFormLabel htmlFor="add-members-emails">
                         {t('invite_more_members')}
@@ -168,8 +175,8 @@ export default function GroupMembers() {
                         {t('add_comma_separated_emails_help')}
                       </OLFormText>
                     </OLCol>
-                    <OLCol lg={4} className="mt-3 mt-lg-0">
-                      <div className="align-items-center d-flex flex-column flex-lg-row gap-3 text-center">
+                    <OLCol lg={4} className="tw:mt-3 tw:lg:mt-0">
+                      <div className="tw:flex! tw:flex-col tw:items-center tw:gap-3 tw:text-center tw:lg:flex-row">
                         <OLButton
                           variant="primary"
                           onClick={onAddMembersSubmit}

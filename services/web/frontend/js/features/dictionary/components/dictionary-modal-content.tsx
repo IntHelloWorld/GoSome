@@ -88,7 +88,7 @@ export default function DictionaryModalContent({
             ))}
           </ul>
         ) : (
-          <p className="dictionary-empty-body text-center">
+          <p className="dictionary-empty-body tw:text-center">
             <i>{t('edit_dictionary_empty')}</i>
           </p>
         )}

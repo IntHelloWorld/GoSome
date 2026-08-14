@@ -6,8 +6,12 @@ function ShareProjectButton({ onClick }: { onClick: () => void }) {
 
   return (
     <div className="toolbar-item">
-      <button type="button" className="btn btn-full-height" onClick={onClick}>
-        <MaterialIcon type="group_add" className="align-middle" />
+      <button
+        type="button"
+        className="btn-full-height tw:border-0 tw:bg-transparent"
+        onClick={onClick}
+      >
+        <MaterialIcon type="group_add" className="tw:align-middle" />
         <p className="toolbar-label">{t('share')}</p>
       </button>
       <div id="toolbar-cio-share" className="toolbar-cio-tooltip" />

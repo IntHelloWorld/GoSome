@@ -88,7 +88,7 @@
 }
 
 .labs-opt-in {
-  .form-group {
+  :is(.form-group, .ol-form-group) {
     margin-top: var(--spacing-06);
   }
 }

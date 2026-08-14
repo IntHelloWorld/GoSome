@@ -1,4 +1,4 @@
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import { useCodeMirrorViewContext } from '../../source-editor/components/codemirror-context'
 import { memo } from 'react'
 import ReviewPanel from './review-panel'
@@ -13,7 +13,7 @@ function ReviewPanelContainer() {
     return null
   }
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <>
       <ReviewModeSwitcher />
       {showPanel && <ReviewPanel mini={mini} />}

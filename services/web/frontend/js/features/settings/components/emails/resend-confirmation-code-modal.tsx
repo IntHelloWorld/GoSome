@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { FetchError, postJSON } from '@/infrastructure/fetch-json'
 import useAsync from '../../../../shared/hooks/use-async'
 import { UserEmailData } from '../../../../../../types/user-email'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 import { ConfirmEmailForm } from '@/features/settings/components/emails/confirm-email-form'
 
 type ResendConfirmationEmailButtonProps = {
@@ -50,18 +50,17 @@ function ResendConfirmationCodeModal({
   return (
     <>
       {modalVisible && (
-        <OLModal
-          animation
+        <ShadcnModal
           show={modalVisible}
           onHide={() => setModalVisible(false)}
-          id="action-project-modal"
-          backdrop="static"
+          id="resend-confirmation-code-modal"
+          closeOnInteractOutside={false}
         >
-          <OLModalHeader>
-            <OLModalTitle>{t('confirm_your_email')}</OLModalTitle>
-          </OLModalHeader>
+          <ShadcnModalHeader>
+            <ShadcnModalTitle>{t('confirm_your_email')}</ShadcnModalTitle>
+          </ShadcnModalHeader>
 
-          <OLModalBody>
+          <ShadcnModalBody>
             <ConfirmEmailForm
               isModal
               flow="resend"
@@ -81,28 +80,30 @@ function ResendConfirmationCodeModal({
                   : undefined
               }
             />
-          </OLModalBody>
-          <OLModalFooter>
-            <OLButton
+          </ShadcnModalBody>
+          <ShadcnModalFooter>
+            <Button
               variant="secondary"
               disabled={isLoading}
               onClick={() => setModalVisible(false)}
             >
               {t('cancel')}
-            </OLButton>
-          </OLModalFooter>
-        </OLModal>
+            </Button>
+          </ShadcnModalFooter>
+        </ShadcnModal>
       )}
-      <OLButton
+      <Button
         variant={triggerVariant}
         disabled={groupLoading}
         isLoading={isLoading}
         loadingLabel={t('sending')}
         onClick={handleResendConfirmationEmail}
-        className={triggerVariant === 'link' ? 'btn-inline-link' : undefined}
+        className={
+          triggerVariant === 'link' ? 'tw:h-auto tw:p-0' : undefined
+        }
       >
         {t('send_confirmation_code')}
-      </OLButton>
+      </Button>
     </>
   )
 }

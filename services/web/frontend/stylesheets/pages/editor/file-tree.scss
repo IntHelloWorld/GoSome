@@ -213,9 +213,13 @@
   z-index: 100;
 }
 
-.context-menu-upwards {
-  top: auto;
-  bottom: 100%;
+.context-menu-anchor {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .editor-sidebar {
@@ -686,7 +690,7 @@
 }
 
 .modal-new-file-list {
-  background-color: var(--bg-light-secondary);
+  background-color: var(--muted);
   width: 220px;
 
   ul {
@@ -712,27 +716,27 @@
       .btn:focus {
         outline: none;
         text-decoration: none;
-        background-color: white;
+        background-color: var(--accent);
       }
     }
 
     li.active {
-      background-color: white;
+      background-color: var(--accent);
 
       /* old modal (a) */
       a {
-        color: var(--link-ui);
+        color: var(--accent-foreground);
       }
 
       /* new modal (button) */
       .btn {
-        color: var(--link-ui);
+        color: var(--accent-foreground);
         text-decoration: none;
       }
     }
 
     li:hover {
-      background-color: white;
+      background-color: var(--accent);
     }
   }
 }
@@ -794,6 +798,7 @@
 
 .modal-new-file-body-upload .uppy-Dashboard {
   .uppy-Dashboard-inner {
+    background-color: var(--muted);
     border: none;
   }
 
@@ -802,13 +807,19 @@
   }
 
   .uppy-Dashboard-AddFiles {
+    background-color: var(--muted);
     margin: 0;
     border: 1px dashed var(--border-primary);
     height: 100%;
 
     .uppy-Dashboard-AddFiles-title {
+      color: var(--muted-foreground);
       font-size: inherit;
     }
+  }
+
+  .uppy-Dashboard-browse {
+    color: var(--primary);
   }
 
   .uppy-Dashboard-AddFiles-title {

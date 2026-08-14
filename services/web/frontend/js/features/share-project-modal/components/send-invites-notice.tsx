@@ -32,7 +32,7 @@ export default function SendInvitesNotice() {
         />
       )}
       <OLRow className="public-access-level public-access-level-notice">
-        <OLCol className="text-center">
+        <OLCol className="tw:text-center">
           <AccessLevel level={publicAccessLevel} />
         </OLCol>
       </OLRow>

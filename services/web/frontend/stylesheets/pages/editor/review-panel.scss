@@ -7,30 +7,30 @@ $rp-type-blue: #6b7797;
   --rp-base-font-size: var(--font-size-01);
   --rp-border-grey: #{$rp-border-grey};
   --rp-type-blue: #{$rp-type-blue};
-  --review-panel-bg-color: var(--bg-light-secondary);
-  --review-panel-color: var(--content-primary);
-  --review-panel-color-secondary: var(--content-secondary);
-  --review-panel-header-bg-color: var(--bg-light-primary);
-  --review-panel-footer-bg-color: var(--bg-light-primary);
-  --review-panel-entry-bg-color: var(--bg-light-primary);
-  --review-panel-empty-state-bg-color: var(--bg-light-primary);
-  --review-panel-button-hover-bg-color: var(--bg-light-tertiary);
-  --review-panel-border-color: var(--border-divider);
+  --review-panel-bg-color: var(--muted);
+  --review-panel-color: var(--foreground);
+  --review-panel-color-secondary: var(--muted-foreground);
+  --review-panel-header-bg-color: var(--card);
+  --review-panel-footer-bg-color: var(--card);
+  --review-panel-entry-bg-color: var(--card);
+  --review-panel-empty-state-bg-color: var(--card);
+  --review-panel-button-hover-bg-color: var(--accent);
+  --review-panel-border-color: var(--border);
   --review-panel-width: 230px;
   --review-panel-width-mini: 24px;
   --review-panel-color-scheme: light;
 
   @include theme('dark') {
     .ide-redesign-main {
-      --review-panel-bg-color: var(--bg-dark-secondary);
-      --review-panel-color: var(--content-primary-dark);
-      --review-panel-color-secondary: var(--content-secondary-dark);
-      --review-panel-header-bg-color: var(--bg-dark-primary);
-      --review-panel-footer-bg-color: var(--bg-dark-primary);
-      --review-panel-entry-bg-color: var(--bg-dark-primary);
-      --review-panel-empty-state-bg-color: var(--bg-dark-primary);
-      --review-panel-button-hover-bg-color: var(--bg-dark-tertiary);
-      --review-panel-border-color: var(--border-divider-dark);
+      --review-panel-bg-color: var(--muted);
+      --review-panel-color: var(--foreground);
+      --review-panel-color-secondary: var(--muted-foreground);
+      --review-panel-header-bg-color: var(--card);
+      --review-panel-footer-bg-color: var(--card);
+      --review-panel-entry-bg-color: var(--card);
+      --review-panel-empty-state-bg-color: var(--card);
+      --review-panel-button-hover-bg-color: var(--accent);
+      --review-panel-border-color: var(--border);
       --review-panel-color-scheme: dark;
     }
   }
@@ -43,7 +43,7 @@ $rp-type-blue: #6b7797;
 
   .review-panel-inner {
     border-left: none;
-    border-right: 1px solid var(--border-divider-themed);
+    border-right: 1px solid var(--border);
   }
 
   .review-panel-header {
@@ -97,7 +97,7 @@ $rp-type-blue: #6b7797;
 
   .dropdown-menu {
     z-index: 1;
-    min-width: var(--bs-dropdown-min-width);
+    min-width: 10rem;
   }
 }
 
@@ -166,7 +166,7 @@ $rp-type-blue: #6b7797;
     align-items: center;
     gap: var(--spacing-03);
 
-    .btn {
+    .review-panel-action-button {
       background-color: transparent;
       color: var(--review-panel-color);
       border-width: 0;
@@ -272,9 +272,9 @@ del.review-panel-content-highlight {
 }
 
 .review-panel-resolved-comments {
-  --bs-popover-border-width: 1px;
-  --bs-popover-bg: var(--bg-light-secondary);
-  --bs-popover-body-color: var(--content-secondary);
+  --ol-popover-border-width: 1px;
+  --ol-popover-bg: var(--bg-light-secondary);
+  --ol-popover-body-color: var(--content-secondary);
 
   width: 280px;
 
@@ -316,10 +316,6 @@ del.review-panel-content-highlight {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-04);
-
-  .btn-inline-link {
-    font-size: 12px;
-  }
 }
 
 .review-panel-resolved-comment-header {
@@ -339,7 +335,7 @@ del.review-panel-content-highlight {
   align-items: center;
   gap: var(--spacing-03);
 
-  .btn {
+  .review-panel-action-button {
     background-color: transparent;
     border-width: 0;
     color: var(--content-primary);
@@ -406,14 +402,7 @@ del.review-panel-content-highlight {
 }
 
 .review-panel-expandable-links {
-  .btn-inline-link {
-    text-decoration: none;
-    line-height: 1;
-  }
-
-  .btn-inline-link:hover {
-    text-decoration: underline;
-  }
+  line-height: 1;
 }
 
 .review-panel-comment-input {
@@ -576,7 +565,7 @@ del.review-panel-content-highlight {
   z-index: 1;
 }
 
-.schema-panel-overview-section-children:hover>.schema-panel-tree-guide {
+.schema-panel-overview-section-children:hover > .schema-panel-tree-guide {
   background-color: rgba(150, 150, 150, 0.8);
 }
 
@@ -698,7 +687,9 @@ del.review-panel-content-highlight {
   }
 
   &.upwards {
-    top: calc(var(--review-panel-top) + var(--review-panel-header-height) + 16px);
+    top: calc(
+      var(--review-panel-top) + var(--review-panel-header-height) + 16px
+    );
   }
 }
 
@@ -849,7 +840,7 @@ del.review-panel-content-highlight {
   }
 
   // prevent gap between button and menu
-  >.dropdown-menu {
+  > .dropdown-menu {
     margin-top: -2px;
   }
 }
@@ -892,6 +883,8 @@ del.review-panel-content-highlight {
 
   .review-mode-switcher-toggle-label {
     display: none;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   &.review-mode-switcher-toggle-button-expanded {

@@ -57,7 +57,10 @@ function FileTreeToolbarLeft() {
         description={t('new_file')}
         overlayProps={{ placement: 'bottom' }}
       >
-        <button className="btn" onClick={createWithAnalytics}>
+        <button
+          className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
+          onClick={createWithAnalytics}
+        >
           <MaterialIcon type="description" accessibilityLabel={t('new_file')} />
         </button>
       </OLTooltip>
@@ -66,7 +69,11 @@ function FileTreeToolbarLeft() {
         description={t('new_folder')}
         overlayProps={{ placement: 'bottom' }}
       >
-        <button className="btn" onClick={startCreatingFolder} tabIndex={-1}>
+        <button
+          className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
+          onClick={startCreatingFolder}
+          tabIndex={-1}
+        >
           <MaterialIcon type="folder" accessibilityLabel={t('new_folder')} />
         </button>
       </OLTooltip>
@@ -75,7 +82,11 @@ function FileTreeToolbarLeft() {
         description={t('upload')}
         overlayProps={{ placement: 'bottom' }}
       >
-        <button className="btn" onClick={uploadWithAnalytics} tabIndex={-1}>
+        <button
+          className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
+          onClick={uploadWithAnalytics}
+          tabIndex={-1}
+        >
           <MaterialIcon type="upload" accessibilityLabel={t('upload')} />
         </button>
       </OLTooltip>
@@ -102,7 +113,11 @@ function FileTreeToolbarRight() {
           description={t('rename')}
           overlayProps={{ placement: 'bottom' }}
         >
-          <button className="btn" onClick={startRenaming} tabIndex={-1}>
+          <button
+            className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
+            onClick={startRenaming}
+            tabIndex={-1}
+          >
             <MaterialIcon type="edit" accessibilityLabel={t('rename')} />
           </button>
         </OLTooltip>
@@ -114,7 +129,11 @@ function FileTreeToolbarRight() {
           description={t('delete')}
           overlayProps={{ placement: 'bottom' }}
         >
-          <button className="btn" onClick={startDeleting} tabIndex={-1}>
+          <button
+            className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
+            onClick={startDeleting}
+            tabIndex={-1}
+          >
             <MaterialIcon type="delete" accessibilityLabel={t('delete')} />
           </button>
         </OLTooltip>

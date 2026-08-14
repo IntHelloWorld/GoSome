@@ -24,7 +24,7 @@ export function BillingPeriodToggle({
     <fieldset
       className={`billing-period-toggle ${variant === 'premium' ? 'billing-period-toggle-premium' : ''}`}
     >
-      <legend className="visually-hidden">
+      <legend className="tw:sr-only">
         {t('billing_period_sentence_case')}
       </legend>
       <input

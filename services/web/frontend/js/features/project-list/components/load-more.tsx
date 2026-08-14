@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useProjectListContext } from '../context/project-list-context'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 export default function LoadMore() {
   const {
@@ -13,16 +13,16 @@ export default function LoadMore() {
   const { t } = useTranslation()
 
   return (
-    <div className="text-center">
+    <div className="tw:text-center">
       {hiddenProjectsCount > 0 ? (
         <>
-          <OLButton
+          <Button
             variant="secondary"
             className="project-list-load-more-button"
             onClick={() => loadMoreProjects()}
           >
             {t('show_x_more_projects', { x: loadMoreCount })}
-          </OLButton>
+          </Button>
         </>
       ) : null}
       <p>
@@ -34,13 +34,13 @@ export default function LoadMore() {
                 n: visibleProjects.length + hiddenProjectsCount,
               })}
             </span>{' '}
-            <OLButton
+            <Button
               variant="link"
               onClick={() => showAllProjects()}
-              className="btn-inline-link"
+              className="tw:h-auto tw:p-0 tw:align-baseline tw:text-[inherit]"
             >
               {t('show_all_projects')}
-            </OLButton>
+            </Button>
           </>
         ) : (
           <span aria-live="polite">

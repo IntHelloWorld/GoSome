@@ -3,7 +3,7 @@ mixin nav-item
 		block
 
 mixin nav-link
-	a.nav-link(role='menuitem')&attributes(attributes)
+	a.navbar-link(role='menuitem')&attributes(attributes)
 		block
 
 mixin dropdown-menu
@@ -20,4 +20,4 @@ mixin dropdown-menu-link-item
 			block
 
 mixin dropdown-menu-divider
-	li.dropdown-divider.d-none.d-lg-block(role='separator')
+	li.dropdown-divider(class='tw:hidden tw:lg:block' role='separator')

@@ -98,20 +98,20 @@ function PreviewSubscriptionChange() {
       : (preview.change as PremiumSubscriptionChange).plan.name
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3">
       <OLRow>
         <OLCol md={{ offset: 2, span: 8 }}>
           <RedirectedPaymentErrorNotification />
           <TrialDisabledNotification />
-          <OLCard className="p-3">
+          <OLCard className="tw:p-3">
             {preview.change.type === 'add-on-purchase' ? (
-              <h1>
+              <h1 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
                 {t('add_add_on_to_your_plan', {
                   addOnName: preview.change.addOn.name,
                 })}
               </h1>
             ) : preview.change.type === 'premium-subscription' ? (
-              <h1>
+              <h1 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
                 {t('subscribe_to_plan', { planName: preview.change.plan.name })}
               </h1>
             ) : null}
@@ -158,8 +158,10 @@ function PreviewSubscriptionChange() {
               </div>
             )}
 
-            <OLCard className="payment-summary-card mt-5">
-              <h3>{t('due_today')}:</h3>
+            <OLCard className="payment-summary-card tw:mt-5">
+              <h3 className="tw:text-lg tw:font-semibold tw:tracking-tight">
+                {t('due_today')}:
+              </h3>
               {filteredLineItems.length > 1 ? (
                 <>
                   {filteredLineItems.map((item, index) => (
@@ -169,7 +171,7 @@ function PreviewSubscriptionChange() {
                           ? `Refund: ${item.description}`
                           : item.description}
                       </OLCol>
-                      <OLCol xs={3} className="text-end">
+                      <OLCol xs={3} className="tw:text-end">
                         <strong>
                           {formatCurrency(item.subtotal, preview.currency)}
                         </strong>
@@ -181,7 +183,7 @@ function PreviewSubscriptionChange() {
                 <>
                   <OLRow>
                     <OLCol xs={9}>{changeName}</OLCol>
-                    <OLCol xs={3} className="text-end">
+                    <OLCol xs={3} className="tw:text-end">
                       <strong>
                         {formatCurrency(
                           preview.immediateCharge.subtotal,
@@ -194,11 +196,11 @@ function PreviewSubscriptionChange() {
               )}
 
               {preview.immediateCharge.tax > 0 && (
-                <OLRow className="mt-1">
+                <OLRow className="tw:mt-1">
                   <OLCol xs={9}>
                     {t('vat')} {preview.nextInvoice.tax.rate * 100}%
                   </OLCol>
-                  <OLCol xs={3} className="text-end">
+                  <OLCol xs={3} className="tw:text-end">
                     {formatCurrency(
                       preview.immediateCharge.tax,
                       preview.currency
@@ -207,9 +209,9 @@ function PreviewSubscriptionChange() {
                 </OLRow>
               )}
 
-              <OLRow className="mt-1">
+              <OLRow className="tw:mt-1">
                 <OLCol xs={9}>{t('total_today')}</OLCol>
-                <OLCol xs={3} className="text-end">
+                <OLCol xs={3} className="tw:text-end">
                   <strong>
                     {formatCurrency(
                       preview.immediateCharge.total,
@@ -220,7 +222,7 @@ function PreviewSubscriptionChange() {
               </OLRow>
             </OLCard>
 
-            <div className="mt-5">
+            <div className="tw:mt-5">
               <Trans
                 i18nKey="this_total_reflects_the_amount_due_until"
                 values={{ date: moment(preview.nextInvoice.date).format('LL') }}
@@ -237,12 +239,12 @@ function PreviewSubscriptionChange() {
               />
             </div>
             {aiAddOnChange && (
-              <div className="plan-terms mt-3">
+              <div className="plan-terms tw:mt-3">
                 *{t('fair_usage_policy_applies')}
               </div>
             )}
 
-            <div className="mt-5">
+            <div className="tw:mt-5">
               <OLButton
                 variant="primary"
                 size="lg"
@@ -253,11 +255,13 @@ function PreviewSubscriptionChange() {
               </OLButton>
             </div>
 
-            <OLCard className="payment-summary-card mt-5">
-              <h3>{t('future_payments')}:</h3>
-              <OLRow className="mt-1">
+            <OLCard className="payment-summary-card tw:mt-5">
+              <h3 className="tw:text-lg tw:font-semibold tw:tracking-tight">
+                {t('future_payments')}:
+              </h3>
+              <OLRow className="tw:mt-1">
                 <OLCol xs={9}>{preview.nextInvoice.plan.name}</OLCol>
-                <OLCol xs={3} className="text-end">
+                <OLCol xs={3} className="tw:text-end">
                   {formatCurrency(
                     preview.nextInvoice.plan.amount,
                     preview.currency
@@ -266,23 +270,23 @@ function PreviewSubscriptionChange() {
               </OLRow>
 
               {preview.nextInvoice.addOns.map(addOn => (
-                <OLRow className="mt-1" key={addOn.code}>
+                <OLRow className="tw:mt-1" key={addOn.code}>
                   <OLCol xs={9}>
                     {addOn.name}
                     {addOn.quantity > 1 ? ` ×${addOn.quantity}` : ''}
                   </OLCol>
-                  <OLCol xs={3} className="text-end">
+                  <OLCol xs={3} className="tw:text-end">
                     {formatCurrency(addOn.amount, preview.currency)}
                   </OLCol>
                 </OLRow>
               ))}
 
               {preview.nextInvoice.tax.rate > 0 && (
-                <OLRow className="mt-1">
+                <OLRow className="tw:mt-1">
                   <OLCol xs={9}>
                     {t('vat')} {preview.nextInvoice.tax.rate * 100}%
                   </OLCol>
-                  <OLCol xs={3} className="text-end">
+                  <OLCol xs={3} className="tw:text-end">
                     {formatCurrency(
                       preview.nextInvoice.tax.amount,
                       preview.currency
@@ -291,19 +295,19 @@ function PreviewSubscriptionChange() {
                 </OLRow>
               )}
 
-              <OLRow className="mt-1">
+              <OLRow className="tw:mt-1">
                 <OLCol xs={9}>
                   {preview.nextPlan.annual
                     ? t('total_per_year')
                     : t('total_per_month')}
                 </OLCol>
-                <OLCol xs={3} className="text-end">
+                <OLCol xs={3} className="tw:text-end">
                   {formatCurrency(preview.nextInvoice.total, preview.currency)}
                 </OLCol>
               </OLRow>
             </OLCard>
 
-            <div className="mt-5">
+            <div className="tw:mt-5">
               <Trans
                 i18nKey="the_next_payment_will_be_collected_on"
                 values={{ date: moment(preview.nextInvoice.date).format('LL') }}

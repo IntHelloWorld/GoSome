@@ -7,18 +7,19 @@ include ../../../../../app/views/_mixins/material_symbol
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.col-lg-6.col-xl-4.m-auto
-				.notification-list
-					.notification.notification-type-success(aria-live='off' role='alert')
-						.notification-content-and-cta
-							.notification-icon
-								+material-symbol('check_circle')
-							.notification-content
-								p
-									| #{translate("nearly_activated")}
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(
+				class='shadcn-card shadcn-card-content tw:mx-auto tw:w-full tw:lg:w-1/2 tw:xl:w-1/3'
+			)
+				.shadcn-alert-success(
+					class='tw:flex tw:items-start tw:gap-3'
+					aria-live='off'
+					role='alert'
+				)
+					+material-symbol('check_circle')
+					p(class='tw:mb-0 tw:text-foreground') #{translate("nearly_activated")}
 
-				h1.h3 #{translate("please_set_a_password")}
+				h1(class='tw:mb-4 tw:mt-0 tw:text-2xl tw:font-semibold') #{translate("please_set_a_password")}
 
 				form(
 					name='activationForm'
@@ -37,9 +38,9 @@ block content
 					input(name='_csrf' type='hidden' value=csrfToken)
 					input(name='passwordResetToken' type='hidden' value=token)
 
-					.form-group
-						label(for='emailField') #{translate("email")}
-						input#emailField.form-control(
+					.shadcn-form-group
+						label.shadcn-label(for='emailField') #{translate("email")}
+						input#emailField.shadcn-input(
 							name='email'
 							aria-label='email'
 							type='email'
@@ -49,9 +50,9 @@ block content
 							required
 							disabled
 						)
-					.form-group
-						label(for='passwordField') #{translate("password")}
-						input#passwordField.form-control(
+					.shadcn-form-group
+						label.shadcn-label(for='passwordField') #{translate("password")}
+						input#passwordField.shadcn-input(
 							name='password'
 							type='password'
 							placeholder='********'
@@ -61,7 +62,8 @@ block content
 							minlength=settings.passwordStrengthOptions.length.min
 						)
 					.actions
-						button.btn.btn-primary(
+						button.shadcn-button.shadcn-button-primary(
+							class='tw:w-full'
 							type='submit'
 							data-ol-disabled-inflight
 							aria-label=translate('activate')

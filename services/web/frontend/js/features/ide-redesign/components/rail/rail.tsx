@@ -1,6 +1,5 @@
 import { FC, RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Nav, TabContainer } from 'react-bootstrap'
 import { useLayoutContext } from '@/shared/context/layout-context'
 import { RailTabKey, useRailContext } from '../../contexts/rail-context'
 import FileTreeOutlinePanel from '../file-tree/file-tree-outline-panel'
@@ -34,6 +33,7 @@ import EditorTourGotQuestionsTooltip from '../editor-tour/editor-tour-got-questi
 import { shouldIncludeElement } from '../../utils/rail-utils'
 import { useEditorContext } from '@/shared/context/editor-context'
 import AgentPanelRoot from '@/features/agent/components/agent-panel-root'
+import { Tabs, TabsList } from '@/shared/components/shadcn/tabs'
 
 const moduleRailEntries = (
   importOverleafModules('railEntries') as {
@@ -71,7 +71,7 @@ export const RailLayout = () => {
 
   const isHistoryView = view === 'history'
 
-  const fileTreeRef = useRef<HTMLAnchorElement>(null)
+  const fileTreeRef = useRef<HTMLElement>(null)
   const settingsRef = useRef<HTMLButtonElement>(null)
 
   const railTabs: RailElement[] = useMemo(
@@ -160,6 +160,7 @@ export const RailLayout = () => {
         icon: 'settings',
         title: t('settings'),
         action: () => {
+          settingsRef.current?.focus()
           sendEvent('rail-click', { tab: 'settings' })
           setLeftMenuShown(true)
         },
@@ -259,13 +260,12 @@ export const RailLayout = () => {
   }, [t, isOpen, selectedTab, tabsInOverflow])
 
   return (
-    <TabContainer
-      mountOnEnter // Only render when necessary (so that we can lazy load tab content)
-      unmountOnExit={false} // TODO: Should we unmount the tabs when they're not used?
-      transition={false}
-      activeKey={selectedTab}
-      onSelect={onTabSelect}
+    <Tabs
+      orientation="vertical"
+      value={selectedTab}
+      onValueChange={onTabSelect}
       id="ide-rail-tabs"
+      className="tw:contents"
     >
       {/* The <Nav> element is a "div" and has a "role="tablist"".
           But it should be identified as a navigation landmark.
@@ -274,7 +274,7 @@ export const RailLayout = () => {
         className={classNames('ide-rail', { hidden: isHistoryView })}
         aria-label={t('sidebar')}
       >
-        <Nav activeKey={selectedTab} className="ide-rail-tabs-nav">
+        <TabsList className="ide-rail-tabs-nav">
           <div className="ide-rail-tabs-wrapper" ref={tabWrapperRef}>
             {tabsInRail
               .filter(shouldIncludeElement)
@@ -301,7 +301,7 @@ export const RailLayout = () => {
               />
             ))}
           </nav>
-        </Nav>
+        </TabsList>
       </nav>
       <EditorTourRailTooltip target={fileTreeRef.current} />
       <EditorTourThemeTooltip target={settingsRef.current} />
@@ -318,6 +318,6 @@ export const RailLayout = () => {
       />
       <RailResizeHandle isPanelOpen={isAnyPanelOpen} />
       <RailModals />
-    </TabContainer>
+    </Tabs>
   )
 }

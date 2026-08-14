@@ -7,6 +7,7 @@ import { RowLink } from './row-link'
 import { debugConsole } from '@/utils/debugging'
 import getMeta from '@/utils/meta'
 import OLButton from '@/shared/components/ol/ol-button'
+import { Spinner } from '@/shared/components/ui/spinner'
 
 type ManagedInstitutionProps = {
   institution: Institution
@@ -57,7 +58,7 @@ export default function ManagedInstitution({
           tOptions={{ interpolation: { escapeValue: true } }}
         />
       </p>
-      <ul className="list-group p-0">
+      <ul className="ol-list-group tw:p-0">
         <RowLink
           href={`/metrics/institutions/${institution.v1Id}`}
           heading={t('view_metrics')}
@@ -79,13 +80,13 @@ export default function ManagedInstitution({
       </ul>
       <div>
         <p>
-          <span>Monthly metrics emails: </span>
+          <span>{t('monthly_metrics_emails')}: </span>
           {subscriptionChanging ? (
-            <i className="fa fa-spin fa-refresh" />
+            <Spinner className="tw:inline-block tw:align-middle" />
           ) : (
             <OLButton
               variant="link"
-              className="btn-inline-link"
+              className="tw:h-auto tw:p-0 tw:align-baseline"
               onClick={e =>
                 changeInstitutionalEmailSubscription(e, institution.v1Id)
               }

@@ -11,7 +11,7 @@
     }
   }
 
-  .row {
+  :is(.row, .ol-row) {
     margin-left: 0;
     margin-right: 0;
   }

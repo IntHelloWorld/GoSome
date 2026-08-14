@@ -1,8 +1,8 @@
 import React, { useRef, forwardRef, useImperativeHandle } from 'react'
 import { SearchQuery } from '@codemirror/search'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import { Form } from 'react-bootstrap'
 import { useTranslation } from 'react-i18next'
+import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 
 export const FullProjectSearchModifiers = forwardRef(
   function FullProjectSearchModifiers(props, ref) {
@@ -30,13 +30,13 @@ export const FullProjectSearchModifiers = forwardRef(
           overlayProps={{ placement: 'bottom' }}
         >
           <span>
-            <Form.Check
-              inline
+            <OLFormCheckbox
+              className="tw:inline-flex"
               label="Aa"
               name="caseSensitive"
               type="checkbox"
               id="project-search-caseSensitive"
-              ref={caseSensitiveRef}
+              inputRef={caseSensitiveRef}
             />
           </span>
         </OLTooltip>
@@ -46,13 +46,13 @@ export const FullProjectSearchModifiers = forwardRef(
           overlayProps={{ placement: 'bottom' }}
         >
           <span>
-            <Form.Check
-              inline
+            <OLFormCheckbox
+              className="tw:inline-flex"
               label="[.*]"
               name="regexp"
               type="checkbox"
               id="project-search-regexp"
-              ref={regexpRef}
+              inputRef={regexpRef}
             />
           </span>
         </OLTooltip>
@@ -62,13 +62,13 @@ export const FullProjectSearchModifiers = forwardRef(
           overlayProps={{ placement: 'bottom' }}
         >
           <span>
-            <Form.Check
-              inline
+            <OLFormCheckbox
+              className="tw:inline-flex"
               label="W"
               name="wholeWord"
               type="checkbox"
               id="project-search-wholeWord"
-              ref={wholeWordRef}
+              inputRef={wholeWordRef}
             />
           </span>
         </OLTooltip>

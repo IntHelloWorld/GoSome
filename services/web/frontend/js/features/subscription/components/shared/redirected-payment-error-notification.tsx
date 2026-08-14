@@ -13,7 +13,7 @@ export default function RedirectedPaymentErrorNotification() {
 
   return (
     <OLNotification
-      className="mb-4"
+      className="tw:mb-4"
       aria-live="polite"
       content={
         <Trans

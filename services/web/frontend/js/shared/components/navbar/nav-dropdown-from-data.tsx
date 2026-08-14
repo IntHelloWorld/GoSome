@@ -5,9 +5,9 @@ import type {
 import NavDropdownDivider from '@/shared/components/navbar/nav-dropdown-divider'
 import { isDropdownLinkItem } from '@/shared/components/navbar/util'
 import NavDropdownLinkItem from '@/shared/components/navbar/nav-dropdown-link-item'
-import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
 import NavDropdownMenu from '@/shared/components/navbar/nav-dropdown-menu'
 import ContactUsItem from '@/shared/components/navbar/contact-us-item'
+import { DropdownHeader } from '@/shared/components/shadcn/dropdown-menu'
 import {
   type ExtraSegmentations,
   useSendProjectListMB,
@@ -83,11 +83,7 @@ export function NavDropdownMenuItems({
             </NavDropdownLinkItem>
           )
         } else {
-          return (
-            <DropdownListItem key={index}>
-              {child.translatedText}
-            </DropdownListItem>
-          )
+          return <DropdownHeader key={index}>{child.translatedText}</DropdownHeader>
         }
       })}
     </>

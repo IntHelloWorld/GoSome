@@ -8,6 +8,24 @@
   }
 }
 
+.primary-email-check-logo-light {
+  display: block;
+}
+
+.primary-email-check-logo-dark {
+  display: none;
+}
+
+@include theme('dark') {
+  .primary-email-check-logo-light {
+    display: none;
+  }
+
+  .primary-email-check-logo-dark {
+    display: block;
+  }
+}
+
 .auth-aux-container {
   padding-top: calc($header-height + $spacing-11);
   max-width: 320px;

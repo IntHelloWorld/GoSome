@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import Notification from '../../notification'
 import { GroupInvitationStatus } from './hooks/use-group-invitation-notification'
 import type { NotificationGroupInvitation } from '../../../../../../../../types/project/dashboard/notification'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 
 type GroupInvitationCancelIndividualSubscriptionNotificationProps = {
   setGroupInvitationStatus: Dispatch<SetStateAction<GroupInvitationStatus>>
@@ -32,18 +32,18 @@ export default function GroupInvitationCancelIndividualSubscriptionNotification(
       })}
       action={
         <>
-          <OLButton
+          <Button
             variant="secondary"
             onClick={() =>
               setGroupInvitationStatus(GroupInvitationStatus.AskToJoin)
             }
-            className="me-1"
+            className="tw:me-1"
           >
             {t('not_now')}
-          </OLButton>
-          <OLButton variant="secondary" onClick={cancelPersonalSubscription}>
+          </Button>
+          <Button variant="secondary" onClick={cancelPersonalSubscription}>
             {t('cancel_my_subscription')}
-          </OLButton>
+          </Button>
         </>
       }
     />

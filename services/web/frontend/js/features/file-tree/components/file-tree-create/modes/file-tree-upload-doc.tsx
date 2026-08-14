@@ -6,8 +6,7 @@ import { Dashboard } from '@uppy/react'
 import { useFileTreeActionable } from '../../../contexts/file-tree-actionable'
 import { useProjectContext } from '../../../../../shared/context/project-context'
 import * as eventTracking from '../../../../../infrastructure/event-tracking'
-import '@uppy/core/dist/style.css'
-import '@uppy/dashboard/dist/style.css'
+import './file-tree-upload-doc.css'
 import { refreshProjectMetadata } from '../../../util/api'
 import ErrorMessage from '../error-message'
 import { debugConsole } from '@/utils/debugging'
@@ -25,6 +24,7 @@ import {
 import getMeta from '@/utils/meta'
 
 export default function FileTreeUploadDoc() {
+  const { t } = useTranslation()
   const { parentFolderId, cancel, droppedFiles, setDroppedFiles } =
     useFileTreeActionable()
   const { fileTreeData } = useFileTreeData()
@@ -300,11 +300,10 @@ export default function FileTreeUploadDoc() {
               // `%{browse}` is replaced with a link that opens the system file selection dialog.
               // TODO: 'drag_here' or 'drop_files_here_to_upload'?
               // dropHereOr: `${t('drag_here')} ${t('or')} %{browse}`,
-              dropPasteBoth: `Drop or paste your files, folder, or images here. %{browseFiles} or %{browseFolders} from your computer.`,
+              dropPasteBoth: t('drop_or_paste_files_folder_images_here'),
               // Used as the label for the link that opens the system file selection dialog.
-              // browseFiles: t('select_from_your_computer')
-              browseFiles: 'Select files',
-              browseFolders: 'select a folder',
+              browseFiles: t('select_files'),
+              browseFolders: t('select_a_folder'),
             },
           }}
         />

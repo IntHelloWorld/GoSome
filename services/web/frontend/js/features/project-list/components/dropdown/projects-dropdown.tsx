@@ -77,11 +77,11 @@ function ProjectsDropdown() {
     <Dropdown>
       <DropdownToggle
         id="projects-types-dropdown-toggle-btn"
-        className="ps-0 mb-0 btn-transparent h3"
+        className="btn-transparent tw:mb-0 tw:ps-0 tw:text-2xl"
         size="lg"
         aria-label={t('filter_projects')}
       >
-        <span className="text-truncate" aria-hidden>
+        <span className="tw:truncate" aria-hidden>
           {title}
         </span>
       </DropdownToggle>
@@ -101,7 +101,7 @@ function ProjectsDropdown() {
         <li role="none">
           <Item filter="trashed" text={t('trashed_projects')} />
         </li>
-        <DropdownHeader className="text-uppercase">{t('tags')}:</DropdownHeader>
+        <DropdownHeader className="tw:uppercase">{t('tags')}:</DropdownHeader>
         <TagsList />
       </DropdownMenu>
     </Dropdown>

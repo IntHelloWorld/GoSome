@@ -1,0 +1,6 @@
+// Project-owned Sass foundation retained for legacy Pug and editor styles.
+@import '../foundations/all';
+@import '../abstracts/all';
+
+// Dynamic server-rendered content still consumes the legacy grid class API.
+@import 'grid';

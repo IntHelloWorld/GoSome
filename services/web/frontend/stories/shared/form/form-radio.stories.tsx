@@ -1,10 +1,10 @@
-import { Form } from 'react-bootstrap'
 import type { Meta, StoryObj } from '@storybook/react'
 import { figmaDesignUrl } from '../../../../.storybook/utils/figma-design-url'
+import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 
-const meta: Meta<(typeof Form)['Check']> = {
+const meta: Meta<typeof OLFormCheckbox> = {
   title: 'Shared / Components / Form',
-  component: Form.Check,
+  component: OLFormCheckbox,
   parameters: {
     controls: {
       include: ['disabled'],
@@ -13,7 +13,7 @@ const meta: Meta<(typeof Form)['Check']> = {
 }
 export default meta
 
-type Story = StoryObj<(typeof Form)['Check']>
+type Story = StoryObj<typeof OLFormCheckbox>
 
 export const Radio: Story = {
   args: {

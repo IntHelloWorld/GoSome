@@ -4,7 +4,7 @@ function OLBadge(props: React.ComponentProps<typeof Badge>) {
   let { bg, text, ...rest } = props
 
   // For warning badges, use a light background by default. We still want the
-  // Bootstrap warning colour to be dark for text though, so make an
+  // Warning badges need dark text, so make an
   // adjustment here
   if (bg === 'warning') {
     bg = 'warning-light-bg'

@@ -4,6 +4,7 @@ import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import isInFreeTrial from '../../../../../util/is-in-free-trial'
 import { PaidSubscription } from '../../../../../../../../../types/subscription/dashboard/subscription'
+import { Card } from '@/shared/components/ui/card'
 
 export function ChangeToGroupPlan() {
   const { t } = useTranslation()
@@ -22,10 +23,11 @@ export function ChangeToGroupPlan() {
   }
 
   return (
-    <div className="card-gray text-center mt-3 p-3">
-      <h2 style={{ marginTop: 0 }}>{t('looking_multiple_licenses')}</h2>
-      <p style={{ margin: 0 }}>{t('reduce_costs_group_licenses')}</p>
-      <br />
+    <Card className="tw:mt-3 tw:gap-3 tw:bg-muted/50 tw:p-4 tw:text-center">
+      <h2 className="tw:m-0 tw:text-xl tw:font-semibold tw:tracking-tight">
+        {t('looking_multiple_licenses')}
+      </h2>
+      <p className="tw:m-0">{t('reduce_costs_group_licenses')}</p>
       {!subscription?.payment?.isEligibleForGroupPlan ? (
         <>
           <OLTooltip
@@ -49,6 +51,6 @@ export function ChangeToGroupPlan() {
           {t('change_to_group_plan')}
         </OLButton>
       )}
-    </div>
+    </Card>
   )
 }

@@ -1,5 +1,5 @@
-//- Avoids including Bootstrap's own JS to prevent conflicts with react-bootstrap,
-//- since Bootstrap 5's JS and react-bootstrap should not be used together on the same page.
+//- React pages use shadcn/Radix/Floating UI interactions, so the Pug
+//- compatibility interaction bundle is intentionally not loaded here.
 extends ./layout-base
 
 include ./_mixins/formMessages

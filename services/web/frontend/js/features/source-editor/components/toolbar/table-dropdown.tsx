@@ -41,7 +41,7 @@ export const TableDropdown = memo(function TableDropdown() {
           disablePopover={selectSizeDropdown.open}
           icon={<MaterialIcon type="table_chart" />}
         >
-          <DropdownHeader className="ol-cm-toolbar-header mx-2">
+          <DropdownHeader className="ol-cm-toolbar-header tw:mx-2">
             {t('toolbar_table_insert_table_lowercase')}
           </DropdownHeader>
           <OLListGroupItem
@@ -64,7 +64,7 @@ export const TableDropdown = memo(function TableDropdown() {
             />
             <span>{t('generate_from_text_or_image')}</span>
           </OLListGroupItem>
-          <div className="ol-cm-toolbar-dropdown-divider mx-2 my-0" />
+          <div className="ol-cm-toolbar-dropdown-divider tw:mx-2 tw:my-0" />
           <OLListGroupItem
             aria-label={t('toolbar_insert_table')}
             onMouseDown={event => {

@@ -1,13 +1,13 @@
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 import { useCallback, useEffect, useState } from 'react'
 import useTutorial from '@/shared/hooks/promotions/use-tutorial'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import { useEditorContext } from '@/shared/context/editor-context'
 import { useShouldShowNewEditorIntro } from '../utils/new-editor-utils'
@@ -62,11 +62,13 @@ export default function NewEditorIntroModal() {
   }, [dismissTutorial, clearPopup])
 
   return (
-    <OLModal show={showModal} onHide={closeModal}>
-      <OLModalHeader>
-        <OLModalTitle>{t('introducing_overleafs_new_look')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody className="new-editor-intro-modal-body">
+    <ShadcnModal show={showModal} onHide={closeModal}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>
+          {t('introducing_overleafs_new_look')}
+        </ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody className="new-editor-intro-modal-body">
         <div>{t('the_new_and_improved_overleaf_editor_design')}</div>
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video autoPlay loop muted>
@@ -75,12 +77,12 @@ export default function NewEditorIntroModal() {
         <div>
           {t('weve_made_it_easier_to_find_and_use_the_tools_you_need_today')}
         </div>
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton onClick={startProductTour} variant="primary">
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button onClick={startProductTour} variant="primary">
           {t('explore_what_s_new')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

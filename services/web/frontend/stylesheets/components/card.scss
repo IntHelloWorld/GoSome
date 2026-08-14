@@ -1,11 +1,11 @@
-.card {
-  --bs-card-bg: var(--white);
-  --bs-card-border-width: 0;
-  --bs-card-border-radius: var(--border-radius-base);
-  --bs-card-spacer-x: var(--spacing-08);
-  --bs-card-spacer-y: var(--spacing-08);
+:is(.card, .shadcn-card) {
+  --ol-card-bg: var(--white);
+  --ol-card-border-width: 0;
+  --ol-card-border-radius: var(--border-radius-base);
+  --ol-card-spacer-x: var(--spacing-08);
+  --ol-card-spacer-y: var(--spacing-08);
 
-  .card-body {
+  :is(.card-body, .shadcn-card-content) {
     > :first-child {
       margin-top: 0;
     }
@@ -20,7 +20,7 @@
     border-radius: var(--border-radius-large);
     color: var(--green-10);
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-09);
     }
 
@@ -50,7 +50,7 @@
       0 4px 12px 0 #1e25301f;
     border-top: 8px solid var(--sapphire-blue);
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-09) var(--spacing-10);
     }
   }
@@ -71,7 +71,7 @@
       linear-gradient(to right, var(--blue-40), #254c84, var(--blue-70))
         border-box;
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-10);
     }
 
@@ -93,7 +93,7 @@
     border-radius: var(--spacing-04);
     border: 2px solid var(--sapphire-blue);
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-10);
     }
 
@@ -134,7 +134,7 @@
       color: var(--white);
     }
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-13);
     }
   }
@@ -169,7 +169,7 @@
       color: var(--white);
     }
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-13);
     }
   }
@@ -179,7 +179,7 @@
     border-radius: var(--border-radius-medium);
     border: 2px solid var(--neutral-20);
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-10);
     }
   }
@@ -189,7 +189,7 @@
     border-radius: var(--border-radius-medium);
     border: 2px solid var(--green-50);
 
-    .card-body {
+    :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-09);
     }
   }
@@ -211,7 +211,7 @@
   background-color: var(--neutral-10);
   border-radius: var(--border-radius-base);
 
-  .card-body {
+  :is(.card-body, .shadcn-card-content) {
     padding: var(--spacing-10) var(--spacing-09);
   }
 }

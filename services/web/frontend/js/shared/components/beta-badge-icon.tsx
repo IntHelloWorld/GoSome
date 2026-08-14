@@ -7,7 +7,7 @@ const BetaBadgeIcon: FC<{
 }> = ({ phase = 'beta' }) => {
   const badgeClass = chooseBadgeClass(phase)
   if (badgeClass === 'info-badge') {
-    return <MaterialIcon type="info" className="align-middle info-badge" />
+    return <MaterialIcon type="info" className="info-badge tw:align-middle" />
   } else if (badgeClass === 'alpha-badge') {
     return (
       <OLBadge bg="primary" className="alpha-badge">
@@ -15,7 +15,7 @@ const BetaBadgeIcon: FC<{
       </OLBadge>
     )
   } else if (badgeClass === 'labs-badge') {
-    return <MaterialIcon type="science" className="align-middle labs-badge" />
+    return <MaterialIcon type="science" className="labs-badge tw:align-middle" />
   } else {
     return (
       <OLBadge className="beta-badge" bg="beta">

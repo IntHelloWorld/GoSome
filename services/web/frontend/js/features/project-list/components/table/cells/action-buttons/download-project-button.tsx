@@ -4,8 +4,8 @@ import { Project } from '../../../../../../../../types/project/dashboard/api'
 import * as eventTracking from '../../../../../../infrastructure/event-tracking'
 import { useLocation } from '../../../../../../shared/hooks/use-location'
 import { isSmallDevice } from '../../../../../../infrastructure/event-tracking'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type DownloadProjectButtonProps = {
   project: Project
@@ -39,14 +39,14 @@ const DownloadProjectButtonTooltip = memo(
     return (
       <DownloadProjectButton project={project}>
         {(text, downloadProject) => (
-          <OLTooltip
+          <ShadcnTooltip
             key={`tooltip-download-project-${project.id}`}
             id={`download-project-${project.id}`}
             description={text}
             overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
           >
             <span>
-              <OLIconButton
+              <ShadcnIconButton
                 onClick={downloadProject}
                 variant="link"
                 accessibilityLabel={text}
@@ -54,7 +54,7 @@ const DownloadProjectButtonTooltip = memo(
                 icon="download"
               />
             </span>
-          </OLTooltip>
+          </ShadcnTooltip>
         )}
       </DownloadProjectButton>
     )

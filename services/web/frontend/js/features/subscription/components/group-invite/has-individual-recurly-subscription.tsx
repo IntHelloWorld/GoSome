@@ -40,11 +40,11 @@ export default function HasIndividualRecurlySubscription({
         <Notification
           type="error"
           content={t('something_went_wrong_canceling_your_subscription')}
-          className="my-3"
+          className="tw:my-3"
         />
       )}
 
-      <div className="text-center">
+      <div className="tw:text-center">
         <p>{t('cancel_personal_subscription_first')}</p>
         <p>
           <OLButton

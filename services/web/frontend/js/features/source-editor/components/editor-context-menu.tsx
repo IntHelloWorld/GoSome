@@ -1,5 +1,5 @@
 import { FC, Fragment, memo } from 'react'
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { getTooltip } from '@codemirror/view'
 import {
@@ -25,7 +25,7 @@ const EditorContextMenu: FC = () => {
     return null
   }
 
-  return ReactDOM.createPortal(<EditorContextMenuContent />, tooltipView.dom)
+  return createPortal(<EditorContextMenuContent />, tooltipView.dom)
 }
 
 const EditorContextMenuContent: FC = memo(function EditorContextMenuContent() {

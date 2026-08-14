@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { sendMB } from '@/infrastructure/event-tracking'
 import { useTranslation } from 'react-i18next'
-import { Button, Container, Nav, Navbar } from 'react-bootstrap'
 import useWaitForI18n from '@/shared/hooks/use-wait-for-i18n'
 import AdminMenu from '@/shared/components/navbar/admin-menu'
 import type { DefaultNavbarMetadata } from '@/shared/components/types/default-navbar-metadata'
@@ -16,6 +15,8 @@ import { X } from '@phosphor-icons/react'
 import overleafWhiteLogo from '@/shared/svgs/overleaf-white.svg'
 import overleafBlackLogo from '@/shared/svgs/overleaf-black.svg'
 import type { CSSPropertiesWithVariables } from '../../../../../types/css-properties-with-variables'
+import ShadcnLinkButton from '@/shared/components/shadcn/link-button'
+import { cn } from '@/lib/utils'
 
 function DefaultNavbar(
   props: DefaultNavbarMetadata & { overleafLogo?: string }
@@ -52,10 +53,8 @@ function DefaultNavbar(
 
   return (
     <>
-      <Navbar
+      <nav
         className="navbar-default navbar-main"
-        expand="lg"
-        onToggle={expanded => setExpanded(expanded)}
         style={
           {
             '--navbar-brand-image-default-url': `url("${overleafWhiteLogo}")`,
@@ -64,7 +63,7 @@ function DefaultNavbar(
         }
         aria-label={t('primary')}
       >
-        <Container className="navbar-container" fluid>
+        <div className="navbar-container">
           <div className="navbar-header">
             <HeaderLogoOrTitle
               title={title}
@@ -72,10 +71,10 @@ function DefaultNavbar(
               customLogo={customLogo}
             />
             {enableUpgradeButton ? (
-              <Button
-                as="a"
+              <ShadcnLinkButton
                 href="/user/subscription/plans"
-                className="me-2 d-md-none"
+                size="sm"
+                className="tw:me-2 tw:md:hidden"
                 onClick={() => {
                   sendMB('upgrade-button-click', {
                     source: 'dashboard-top',
@@ -86,27 +85,33 @@ function DefaultNavbar(
                 }}
               >
                 {t('upgrade')}
-              </Button>
+              </ShadcnLinkButton>
             ) : null}
           </div>
           {suppressNavbarRight ? null : (
             <>
-              <Navbar.Toggle
+              <button
+                type="button"
+                className={cn('navbar-toggler', !expanded && 'collapsed')}
                 aria-controls="navbar-main-collapse"
-                aria-expanded="false"
+                aria-expanded={expanded}
                 aria-label={t('primary')}
+                onClick={() => setExpanded(value => !value)}
               >
                 {showCloseIcon && expanded ? (
                   <X />
                 ) : (
                   <MaterialIcon type="menu" />
                 )}
-              </Navbar.Toggle>
-              <Navbar.Collapse
+              </button>
+              <div
                 id="navbar-main-collapse"
-                className="justify-content-end"
+                className={cn(
+                  'navbar-collapse tw:justify-end',
+                  expanded && 'show'
+                )}
               >
-                <Nav as="ul" className="ms-auto" role="menubar">
+                <ul className="navbar-nav tw:ms-auto" role="menubar">
                   {canDisplayAdminMenu ||
                   canDisplayAdminRedirect ||
                   canDisplaySplitTestMenu ? (
@@ -145,12 +150,12 @@ function DefaultNavbar(
                   ) : (
                     <LoggedOutItems showSignUpLink={showSignUpLink} />
                   )}
-                </Nav>
-              </Navbar.Collapse>
+                </ul>
+              </div>
             </>
           )}
-        </Container>
-      </Navbar>
+        </div>
+      </nav>
       <UserProvider>{contactUsModal}</UserProvider>
     </>
   )

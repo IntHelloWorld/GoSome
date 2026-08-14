@@ -17,7 +17,7 @@ import { Project } from '../../../../../../types/project/dashboard/api'
 import CompileAndDownloadProjectPDFButton from '../table/cells/action-buttons/compile-and-download-project-pdf-button'
 import RenameProjectButton from '../table/cells/action-buttons/rename-project-button'
 import MaterialIcon from '@/shared/components/material-icon'
-import OLSpinner from '@/shared/components/ol/ol-spinner'
+import Spinner from '@/shared/components/shadcn/spinner'
 
 type ActionDropdownProps = {
   project: Project
@@ -89,7 +89,7 @@ function ActionsDropdown({ project }: ActionDropdownProps) {
                 }}
                 leadingIcon={
                   pendingCompile ? (
-                    <OLSpinner
+                    <Spinner
                       size="sm"
                       className="dropdown-item-leading-icon spinner"
                     />

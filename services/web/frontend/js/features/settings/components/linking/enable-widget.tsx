@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { sendMB } from '@/infrastructure/event-tracking'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 
 function trackUpgradeClick() {
   sendMB('settings-upgrade-click')
@@ -30,33 +31,33 @@ export function ActionButton({
   const unlinkingText = unlinkText || t('turn_off')
   if (!hasFeature) {
     return (
-      <OLButton
+      <LinkButton
         variant="primary"
         href="/user/subscription/plans"
         onClick={trackUpgradeClick}
       >
         <span>{t('upgrade')}</span>
-      </OLButton>
+      </LinkButton>
     )
   } else if (linked) {
     return (
-      <OLButton
+      <Button
         variant="danger-ghost"
         onClick={handleUnlinkClick}
         disabled={disabled}
       >
         {unlinkingText}
-      </OLButton>
+      </Button>
     )
   } else {
     return (
-      <OLButton
+      <Button
         variant="secondary"
         disabled={disabled}
         onClick={handleLinkClick}
       >
         {linkingText}
-      </OLButton>
+      </Button>
     )
   }
 }

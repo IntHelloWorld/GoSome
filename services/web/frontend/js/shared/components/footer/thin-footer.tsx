@@ -33,7 +33,7 @@ function FooterItemLi({
 
 function Separator() {
   return (
-    <li role="separator" className="text-muted">
+    <li role="separator" className="tw:text-muted-foreground">
       <strong>|</strong>
     </li>
   )
@@ -48,9 +48,9 @@ function ThinFooter({
 
   return (
     <footer className="site-footer">
-      <div className="site-footer-content d-print-none">
+      <div className="site-footer-content hidden-print">
         <OLRow>
-          <ul className="site-footer-items col-lg-9">
+          <ul className="site-footer-items tw:w-full tw:lg:w-9/12!">
             {showPoweredBy ? (
               <>
                 <li>
@@ -66,7 +66,7 @@ function ThinFooter({
               <FooterItemLi key={item.text} {...item} />
             ))}
           </ul>
-          <ul className="site-footer-items col-lg-3 text-end">
+          <ul className="site-footer-items tw:w-full tw:text-end tw:lg:w-3/12!">
             {rightItems?.map(item => (
               <FooterItemLi key={item.text} {...item} />
             ))}

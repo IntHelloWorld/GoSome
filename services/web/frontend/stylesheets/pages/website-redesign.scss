@@ -30,21 +30,21 @@
 
 .website-redesign {
   &:not(.application-page) {
-    --link-color: var(--link-web);
-    --link-hover-color: var(--link-web-hover);
-    --link-visited-color: var(--link-web-visited);
+    --link-color: var(--link-web-themed);
+    --link-hover-color: var(--link-web-hover-themed);
+    --link-visited-color: var(--link-web-visited-themed);
     --link-hover-text-decoration: underline;
 
     .notification {
-      --link-color: var(--link-ui);
-      --link-hover-color: var(--link-ui-hover);
-      --link-visited-color: var(--link-ui-visited);
+      --link-color: var(--link-ui-themed);
+      --link-hover-color: var(--link-ui-hover-themed);
+      --link-visited-color: var(--link-ui-visited-themed);
     }
   }
 
   // hero section of features, enterprises, and universities will have an image that will overflow the page
 
-  --bs-body-color: var(--neutral-70);
+  --ol-body-color: var(--neutral-70);
 
   overflow-x: hidden;
 
@@ -235,11 +235,11 @@
   }
 
   .card {
-    --bs-card-bg: var(--neutral-10);
-    --bs-card-border-radius: var(--border-radius-large);
+    --ol-card-bg: var(--neutral-10);
+    --ol-card-border-radius: var(--border-radius-large);
 
     &.page-content-card {
-      --bs-card-bg: transparent;
+      --ol-card-bg: transparent;
     }
   }
 
@@ -248,7 +248,7 @@
   }
 
   .content-alt {
-    background-color: var(--bg-light-primary);
+    background-color: var(--muted);
   }
 
   .page-header {
@@ -1052,7 +1052,7 @@
         transform: translateX(calc(50vw - 52px));
       }
 
-      // bootstrap layout changes on 1200px (@screen-lg), add a specific
+      // The legacy layout changes on 1200px (@screen-lg), so add a specific
       // case for this exact width
       @media (width >= 1200px) and (width <= 1200px) {
         width: 600px;

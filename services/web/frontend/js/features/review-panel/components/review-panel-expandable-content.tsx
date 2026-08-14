@@ -66,7 +66,7 @@ export const ExpandableContent = memo<{
           {isExpanded ? (
             <OLButton
               variant="link"
-              className="btn-inline-link"
+              className="tw:h-auto tw:p-0 tw:text-xs tw:leading-none"
               onClick={handleShowLess}
             >
               {t('show_less')}
@@ -75,7 +75,7 @@ export const ExpandableContent = memo<{
             isOverflowing && (
               <OLButton
                 variant="link"
-                className="btn-inline-link"
+                className="tw:h-auto tw:p-0 tw:text-xs tw:leading-none"
                 onClick={handleShowMore}
               >
                 {t('show_more')}

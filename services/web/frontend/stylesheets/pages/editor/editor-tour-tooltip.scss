@@ -1,14 +1,14 @@
 .editor-tour-tooltip {
-  --bs-popover-bg: var(--bg-light-primary);
-  --bs-popover-header-bg: var(--bg-light-primary);
-  --bs-popover-body-color: var(--content-primary);
-  --bs-popover-header-color: var(--content-primary);
+  --ol-popover-bg: var(--bg-light-primary);
+  --ol-popover-header-bg: var(--bg-light-primary);
+  --ol-popover-body-color: var(--content-primary);
+  --ol-popover-header-color: var(--content-primary);
   --editor-tour-tooltip-link-color: var(--link-ui);
   --editor-tour-tooltip-link-hover-color: var(--link-ui-hover);
   --editor-tour-tooltip-link-visited-color: var(--link-ui-visited);
 
   .material-symbols {
-    color: var(--bs-popover-header-color);
+    color: var(--ol-popover-header-color);
   }
 
   a {
@@ -26,10 +26,10 @@
 
 @include theme('light') {
   .editor-tour-tooltip {
-    --bs-popover-bg: var(--bg-dark-primary);
-    --bs-popover-header-bg: var(--bg-dark-primary);
-    --bs-popover-body-color: var(--content-primary-dark);
-    --bs-popover-header-color: var(--content-primary-dark);
+    --ol-popover-bg: var(--bg-dark-primary);
+    --ol-popover-header-bg: var(--bg-dark-primary);
+    --ol-popover-body-color: var(--content-primary-dark);
+    --ol-popover-header-color: var(--content-primary-dark);
     --editor-tour-tooltip-link-color: var(--link-ui-dark);
     --editor-tour-tooltip-link-hover-color: var(--link-ui-hover-dark);
     --editor-tour-tooltip-link-visited-color: var(--link-ui-visited-dark);
@@ -42,6 +42,6 @@
   align-items: center;
 
   .btn-link {
-    color: var(--bs-popover-body-color);
+    color: var(--ol-popover-body-color);
   }
 }

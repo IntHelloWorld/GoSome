@@ -110,7 +110,7 @@ export const HrefTooltipContent: FC = () => {
       <OLButton
         variant="link"
         type="button"
-        className="ol-cm-command-tooltip-link justify-content-start"
+        className="ol-cm-command-tooltip-link tw:justify-start"
         onClick={() => {
           // TODO: unescape content
           openURL(url)
@@ -125,7 +125,7 @@ export const HrefTooltipContent: FC = () => {
         <OLButton
           variant="link"
           type="button"
-          className="ol-cm-command-tooltip-link justify-content-start"
+          className="ol-cm-command-tooltip-link tw:justify-start"
           onClick={() => {
             const spec = removeLink(state)
             if (spec) {

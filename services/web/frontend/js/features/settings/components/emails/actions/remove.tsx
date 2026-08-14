@@ -3,14 +3,14 @@ import { UserEmailData } from '../../../../../../../types/user-email'
 import { useUserEmailsContext } from '../../../context/user-email-context'
 import { postJSON } from '../../../../../infrastructure/fetch-json'
 import { UseAsyncReturnType } from '../../../../../shared/hooks/use-async'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton, {
-  OLIconButtonProps,
-} from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton, {
+  type ShadcnIconButtonProps,
+} from '@/shared/components/shadcn/icon-button'
 import getMeta from '@/utils/meta'
 
 type DeleteButtonProps = Pick<
-  OLIconButtonProps,
+  ShadcnIconButtonProps,
   'disabled' | 'isLoading' | 'onClick'
 >
 
@@ -18,8 +18,8 @@ function DeleteButton({ disabled, isLoading, onClick }: DeleteButtonProps) {
   const { t } = useTranslation()
 
   return (
-    <OLIconButton
-      variant="danger"
+    <ShadcnIconButton
+      variant="danger-ghost"
       disabled={disabled}
       isLoading={isLoading}
       size="sm"
@@ -73,7 +73,7 @@ function Remove({ userEmailData, deleteEmailAsync }: RemoveProps) {
   }
 
   return (
-    <OLTooltip
+    <ShadcnTooltip
       id={userEmailData.email}
       description={getTooltipText()}
       overlayProps={{ placement: userEmailData.default ? 'left' : 'top' }}
@@ -84,7 +84,7 @@ function Remove({ userEmailData, deleteEmailAsync }: RemoveProps) {
           onClick={handleRemoveUserEmail}
         />
       </span>
-    </OLTooltip>
+    </ShadcnTooltip>
   )
 }
 

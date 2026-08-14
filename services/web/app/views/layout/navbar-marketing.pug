@@ -1,13 +1,13 @@
 include ../_mixins/navbar
 include ../_mixins/material_symbol
 
-nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
+nav.navbar-default.navbar-main(
 	class={
 		'website-redesign-navbar': isWebsiteRedesign,
 	}
 	aria-label=translate('primary')
 )
-	.container-fluid.navbar-container
+	.navbar-container
 		.navbar-header
 			a.navbar-brand(href='/' aria-label=settings.appName)
 				if settings.nav.custom_logo
@@ -19,7 +19,7 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 
 			- var enableUpgradeButton = projectDashboardReact && usersBestSubscription && (usersBestSubscription.type === 'free' || usersBestSubscription.type === 'standalone-ai-add-on')
 			if enableUpgradeButton
-				a.btn.btn-primary.me-2.d-md-none(
+				a(class='shadcn-button shadcn-button-primary tw:mr-2 tw:md:hidden'
 					href='/user/subscription/plans'
 					event-tracking='upgrade-button-click'
 					event-tracking-mb='true'
@@ -38,43 +38,43 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 		if typeof suppressNavbarRight === 'undefined'
 			button#navbar-toggle-btn.navbar-toggler.collapsed(
 				type='button'
-				data-bs-toggle='collapse'
-				data-bs-target='#navbar-main-collapse'
+				data-ol-toggle='collapse'
+				data-ol-target='#navbar-main-collapse'
 				aria-controls='navbar-main-collapse'
 				aria-expanded='false'
 				aria-label='Toggle ' + translate('navigation')
 			)
 				+material-symbol('menu')
 
-			#navbar-main-collapse.navbar-collapse.collapse
-				ul.nav.navbar-nav.navbar-right.ms-auto(role='menubar')
+		#navbar-main-collapse.navbar-collapse
+				ul.navbar-nav.navbar-right(class='tw:ml-auto' role='menubar')
 					if canDisplayAdminMenu || canDisplayAdminRedirect || canDisplayProjectUrlLookup || canDisplaySplitTestMenu
 						+nav-item.dropdown.subdued
 							button.dropdown-toggle(
 								aria-haspopup='true'
 								aria-expanded='false'
-								data-bs-toggle='dropdown'
+								data-ol-toggle='dropdown'
 								role='menuitem'
 								event-tracking='menu-expand'
 								event-tracking-mb='true'
 								event-tracking-trigger='click'
 								event-segmentation={item: 'admin', location: 'top-menu'}
 							)
-								| Admin
+								| #{translate('admin_label')}
 							+dropdown-menu.dropdown-menu-end
 								if canDisplayAdminMenu
-									+dropdown-menu-link-item(href='/admin') Manage Site
-									+dropdown-menu-link-item(href='/admin/user') Manage Users
+									+dropdown-menu-link-item(href='/admin') #{translate('admin_manage_site')}
+									+dropdown-menu-link-item(href='/admin/user') #{translate('admin_manage_users')}
 								if canDisplayProjectUrlLookup
-									+dropdown-menu-link-item(href='/admin/project') Project URL Lookup
+									+dropdown-menu-link-item(href='/admin/project') #{translate('admin_project_url_lookup')}
 								if canDisplayAdminRedirect
-									+dropdown-menu-link-item(href=settings.adminUrl) Switch to Admin
+									+dropdown-menu-link-item(href=settings.adminUrl) #{translate('admin_switch_to_admin')}
 								if canDisplaySplitTestMenu
-									+dropdown-menu-link-item(href='/admin/split-test') Manage Feature Flags
+									+dropdown-menu-link-item(href='/admin/split-test') #{translate('admin_manage_feature_flags')}
 								if canDisplaySurveyMenu
-									+dropdown-menu-link-item(href='/admin/survey') Manage Surveys
+									+dropdown-menu-link-item(href='/admin/survey') #{translate('admin_manage_surveys')}
 								if canDisplayScriptLogMenu
-									+dropdown-menu-link-item(href='/admin/script-logs') View Script Logs
+									+dropdown-menu-link-item(href='/admin/script-logs') #{translate('admin_view_script_logs')}
 
 					// loop over header_extras
 					each item in nav.header_extras
@@ -95,7 +95,7 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 									button.dropdown-toggle(
 										aria-haspopup='true'
 										aria-expanded='false'
-										data-bs-toggle='dropdown'
+										data-ol-toggle='dropdown'
 										role='menuitem'
 										event-tracking='menu-expand'
 										event-tracking-mb='true'
@@ -110,9 +110,9 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 											else if child.isContactUs
 												+dropdown-menu-link-item(
 													data-ol-open-contact-form-modal='contact-us'
-													data-bs-target='#contactUsModal'
+													data-ol-toggle='modal'
+													data-ol-target='#contactUsModal'
 													href
-													data-bs-toggle='modal'
 													event-tracking='menu-click'
 													event-tracking-mb='true'
 													event-tracking-trigger='click'
@@ -180,7 +180,7 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 							button.dropdown-toggle(
 								aria-haspopup='true'
 								aria-expanded='false'
-								data-bs-toggle='dropdown'
+								data-ol-toggle='dropdown'
 								role='menuitem'
 								event-tracking='menu-expand'
 								event-tracking-mb='true'
@@ -198,10 +198,10 @@ nav.navbar.navbar-default.navbar-main.navbar-expand-lg(
 								+dropdown-menu-divider
 								+dropdown-menu-item
 									//-
-										The button is outside the form but still belongs to it via the form attribute. The reason to do 
+										The button is outside the form but still belongs to it via the form attribute. The reason to do
 										this is that if the button is inside the form, screen readers will not count it in the total
 										number of menu items.
-									button.btn-link.text-left.dropdown-menu-button.dropdown-item(
+									button.dropdown-menu-button.dropdown-item(class='tw:w-full tw:border-0 tw:bg-transparent tw:text-left'
 										role='menuitem'
 										tabindex='-1'
 										form='logOutForm'

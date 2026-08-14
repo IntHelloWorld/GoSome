@@ -1,4 +1,4 @@
-import OLBadge from '@/shared/components/ol/ol-badge'
+import { Badge } from '@/shared/components/ui/badge'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useTranslation } from 'react-i18next'
 
@@ -28,13 +28,13 @@ export default function IntegrationCard({
             {title}
           </div>
           {showPaywallBadge && (
-            <OLBadge
-              prepend={<MaterialIcon type="star" />}
-              bg="light"
+            <Badge
+              variant="secondary"
               className="integrations-panel-card-premium-badge"
             >
+              <MaterialIcon type="star" />
               {t('premium')}
-            </OLBadge>
+            </Badge>
           )}
         </div>
         <p className="integrations-panel-card-description">{description}</p>

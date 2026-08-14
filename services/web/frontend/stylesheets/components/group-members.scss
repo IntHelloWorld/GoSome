@@ -10,18 +10,6 @@
 .managed-entities-list {
   vertical-align: middle;
 
-  .security-state-invite-pending {
-    color: var(--content-disabled);
-  }
-
-  .security-state-managed {
-    color: var(--content-positive);
-  }
-
-  .security-state-not-managed {
-    color: var(--content-danger);
-  }
-
   .managed-entity-row {
     overflow-wrap: break-word;
   }

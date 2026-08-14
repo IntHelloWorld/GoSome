@@ -80,14 +80,17 @@ export function GroupSettingsButtonWithAdBadge({
     useGroupSettingsButton(subscription)
 
   return (
-    <li className="list-group-item row-link">
+    <li className="ol-list-group-item row-link">
       <div className="row-link-inner">
-        <MaterialIcon type="settings" className="p-2 p-md-3 text-muted" />
-        <div className="flex-grow-1 text-truncate text-muted">
+        <MaterialIcon
+          type="settings"
+          className="tw:p-2 tw:text-muted-foreground tw:md:p-3"
+        />
+        <div className="tw:grow tw:truncate tw:text-muted-foreground">
           <strong>{heading}</strong>
-          <div className="text-truncate">{groupSettingRowSubText}</div>
+          <div className="tw:truncate">{groupSettingRowSubText}</div>
         </div>
-        <span className="p-2 p-md-3">
+        <span className="tw:p-2 tw:md:p-3">
           <AvailableWithGroupProfessionalBadge />
         </span>
       </div>

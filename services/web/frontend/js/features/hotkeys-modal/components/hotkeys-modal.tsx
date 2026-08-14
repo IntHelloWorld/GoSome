@@ -36,7 +36,7 @@ export default memo(function HotkeysModal({
       </OLModalHeader>
 
       <OLModalBody className="hotkeys-modal">
-        <h3>{t('common')}</h3>
+        <HotkeySectionTitle>{t('common')}</HotkeySectionTitle>
 
         <OLRow>
           <OLCol xs={4}>
@@ -63,7 +63,7 @@ export default memo(function HotkeysModal({
           </OLCol>
         </OLRow>
 
-        <h3>{t('navigation')}</h3>
+        <HotkeySectionTitle>{t('navigation')}</HotkeySectionTitle>
 
         <OLRow>
           <OLCol xs={4}>
@@ -86,7 +86,7 @@ export default memo(function HotkeysModal({
           </OLCol>
         </OLRow>
 
-        <h3>{t('editing')}</h3>
+        <HotkeySectionTitle>{t('editing')}</HotkeySectionTitle>
 
         <OLRow>
           <OLCol xs={4}>
@@ -131,7 +131,7 @@ export default memo(function HotkeysModal({
           </OLCol>
         </OLRow>
 
-        <h3>{t('autocomplete')}</h3>
+        <HotkeySectionTitle>{t('autocomplete')}</HotkeySectionTitle>
 
         <OLRow>
           <OLCol xs={4}>
@@ -154,12 +154,12 @@ export default memo(function HotkeysModal({
           </OLCol>
         </OLRow>
 
-        <h3>
+        <HotkeySectionTitle>
           <Trans
             i18nKey="autocomplete_references"
             components={{ code: <code /> }}
           />
-        </h3>
+        </HotkeySectionTitle>
 
         <OLRow>
           <OLCol xs={4}>
@@ -172,7 +172,7 @@ export default memo(function HotkeysModal({
 
         {trackChangesVisible && (
           <>
-            <h3>{t('review')}</h3>
+            <HotkeySectionTitle>{t('review')}</HotkeySectionTitle>
 
             <OLRow>
               <OLCol xs={4}>
@@ -208,6 +208,14 @@ export default memo(function HotkeysModal({
   )
 })
 
+function HotkeySectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="tw:mt-5 tw:text-base tw:font-semibold tw:tracking-tight tw:first:mt-0">
+      {children}
+    </h3>
+  )
+}
+
 function Hotkey({
   combination,
   description,
@@ -216,8 +224,13 @@ function Hotkey({
   description: string
 }) {
   return (
-    <div className="hotkey" data-test-selector="hotkey">
-      <span className="combination">{combination}</span>
+    <div
+      className="hotkey tw:mb-2 tw:flex tw:items-center tw:gap-2"
+      data-test-selector="hotkey"
+    >
+      <kbd className="combination tw:inline-flex tw:shrink-0 tw:rounded-md tw:border tw:border-border tw:bg-muted tw:px-2 tw:py-1 tw:font-mono tw:text-xs tw:font-medium tw:leading-none tw:text-foreground tw:shadow-xs">
+        {combination}
+      </kbd>
       <span className="description">{description}</span>
     </div>
   )

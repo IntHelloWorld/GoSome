@@ -121,17 +121,19 @@ function AccountInfoSection() {
         ) : null}
         {canUpdateEmail || canUpdateNames ? (
           <FormGroup>
-            <Button
-              type="submit"
-              variant="primary"
-              form="account-info-form"
-              disabled={!isFormValid}
-              isLoading={isLoading}
-              loadingLabel={t('saving') + '…'}
-              aria-labelledby={isLoading ? undefined : 'update-account-info'}
-            >
-              {t('update')}
-            </Button>
+            <div className="tw:flex tw:justify-end">
+              <Button
+                type="submit"
+                variant="primary"
+                form="account-info-form"
+                disabled={!isFormValid}
+                isLoading={isLoading}
+                loadingLabel={t('saving') + '…'}
+                aria-labelledby={isLoading ? undefined : 'update-account-info'}
+              >
+                {t('update')}
+              </Button>
+            </div>
           </FormGroup>
         ) : null}
       </form>

@@ -1,35 +1,33 @@
 @mixin light-dropdown-menu {
-  --dropdown-text-color: var(--neutral-90);
-  --dropdown-text-secondary: var(--content-secondary);
-  --dropdown-text-active: var(--green-70);
-  --dropdown-text-danger: var(--content-danger);
-  --dropdown-text-danger-hover: var(--content-danger);
-  --dropdown-header-text-color: var(--content-secondary);
-  --dropdown-background: var(--white);
-  --dropdown-background-active: var(--bg-accent-03);
-  --dropdown-background-hover: var(--bg-light-secondary);
-  --dropdown-background-danger-hover: var(--bg-danger-03);
-  --dropdown-border-divider: var(--border-divider);
-  --dropdown-text-hover: var(--content-primary);
-  --dropdown-border-width: 0;
-  --dropdown-border-color: transparent;
+  --dropdown-text-color: var(--popover-foreground);
+  --dropdown-text-secondary: var(--muted-foreground);
+  --dropdown-text-active: var(--accent-foreground);
+  --dropdown-text-danger: var(--destructive);
+  --dropdown-text-danger-hover: var(--destructive);
+  --dropdown-header-text-color: var(--muted-foreground);
+  --dropdown-background: var(--popover);
+  --dropdown-background-active: var(--accent);
+  --dropdown-background-hover: var(--accent);
+  --dropdown-background-danger-hover: color-mix(
+    in oklab,
+    var(--destructive) 10%,
+    transparent
+  );
+  --dropdown-border-divider: var(--border);
+  --dropdown-text-hover: var(--accent-foreground);
+  --dropdown-border-width: 1px;
+  --dropdown-border-color: var(--border);
 }
 
 @mixin dark-dropdown-menu {
-  --dropdown-background: var(--bg-dark-primary);
-  --dropdown-background-hover: var(--bg-dark-secondary);
-  --dropdown-background-danger-hover: var(--bg-danger-02);
-  --dropdown-text-color: var(--content-primary-dark);
-  --dropdown-text-danger: var(--red-40);
-  --dropdown-text-danger-hover: var(--red-20);
-  --dropdown-text-secondary: var(--content-secondary-dark);
-  --dropdown-header-text-color: var(--content-secondary-dark);
-  --dropdown-text-hover: var(--content-primary-dark);
-  --dropdown-background-active: var(--green-70);
-  --dropdown-text-active: var(--green-10);
-  --dropdown-border-divider: var(--border-divider-dark);
+  @include light-dropdown-menu;
+
+  --dropdown-background-danger-hover: color-mix(
+    in oklab,
+    var(--destructive) 20%,
+    transparent
+  );
   --dropdown-border-width: 1px;
-  --dropdown-border-color: var(--border-primary);
 }
 
 :root {
@@ -37,16 +35,14 @@
 }
 
 @include theme('dark') {
-  .ide-redesign-main,
-  .project-ds-nav-page {
-    @include dark-dropdown-menu;
-  }
+  @include dark-dropdown-menu;
 }
 
 $dropdown-item-min-height: 36px;
 
 .dropdown {
   display: inline-flex;
+  position: relative;
 
   .no-left-border {
     border-left: none;
@@ -85,9 +81,28 @@ $dropdown-item-min-height: 36px;
 .dropdown-menu {
   @include shadow-md;
 
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--spacing-01));
+  left: 0;
+  z-index: 1000;
+  margin: 0;
+  padding: var(--spacing-02);
+  border-radius: var(--radius-md);
+  list-style: none;
+  text-align: left;
   border: var(--dropdown-border-width) solid var(--dropdown-border-color);
   min-width: 240px;
   background-color: var(--dropdown-background);
+
+  &.show {
+    display: block;
+  }
+
+  &.dropdown-menu-end {
+    right: 0;
+    left: auto;
+  }
 
   &.dropdown-menu-sm-width {
     min-width: 160px;
@@ -101,7 +116,7 @@ $dropdown-item-min-height: 36px;
 .dropdown-item {
   @include body-sm;
 
-  --bs-dropdown-item-border-radius: var(--border-radius-base);
+  --ol-dropdown-item-border-radius: var(--border-radius-base);
 
   display: grid;
   grid-auto-flow: column;
@@ -109,6 +124,7 @@ $dropdown-item-min-height: 36px;
   min-height: $dropdown-item-min-height; // a minimum height of 36px to be accessible for touch screens
   position: relative;
   background-color: var(--dropdown-background);
+  border-radius: var(--ol-dropdown-item-border-radius);
 
   &:active {
     background-color: var(--dropdown-background-active);
@@ -259,7 +275,7 @@ $dropdown-item-min-height: 36px;
 .dropdown-item-material-icon-small {
   .material-symbols,
   &.material-symbols {
-    font-size: var(--bs-body-font-size);
+    font-size: var(--font-size-03);
 
     // Centre the symbol in a 20px-by-20px box
     width: 20px;

@@ -1,21 +1,40 @@
 import React from 'react'
 import classnames from 'classnames'
 import type { ConnectionStatus } from './types'
-import { Badge, Button } from 'react-bootstrap'
+import { Badge } from '@/shared/components/ui/badge'
+import Button from '@/shared/components/shadcn/button'
 import OLNotification from '@/shared/components/ol/ol-notification'
 import MaterialIcon from '@/shared/components/material-icon'
+import { useTranslation } from 'react-i18next'
 
-const variants = {
-  connected: 'success',
-  connecting: 'warning',
-  disconnected: 'danger',
+const statusStyles = {
+  connected: {
+    variant: 'secondary' as const,
+    className: 'tw:text-(--content-positive)',
+  },
+  connecting: {
+    variant: 'outline' as const,
+    className: 'tw:text-(--content-warning)',
+  },
+  disconnected: {
+    variant: 'destructive' as const,
+    className: undefined,
+  },
 }
 
-export const ConnectionBadge = ({ state }: { state: ConnectionStatus }) => (
-  <Badge className="px-2 py-1" bg={variants[state]}>
-    {state}
-  </Badge>
-)
+export const ConnectionBadge = ({ state }: { state: ConnectionStatus }) => {
+  const { t } = useTranslation()
+  const statusStyle = statusStyles[state]
+
+  return (
+    <Badge
+      variant={statusStyle.variant}
+      className={classnames('tw:h-6 tw:px-2.5', statusStyle.className)}
+    >
+      {t(`socket_diagnostics_status_${state}`)}
+    </Badge>
+  )
+}
 
 export const DiagnosticItem = ({
   icon,
@@ -30,21 +49,23 @@ export const DiagnosticItem = ({
 }) => (
   <div
     className={classnames(
-      'py-2',
-      type === 'success' && 'text-success',
-      type === 'danger' && 'text-danger'
+      'tw:min-w-0 tw:py-2',
+      type === 'success' && 'tw:text-(--content-positive)',
+      type === 'danger' && 'tw:text-destructive'
     )}
   >
-    <div className="d-flex gap-2 fw-bold align-items-center">
+    <div className="tw:flex tw:items-center tw:gap-2 tw:font-medium">
       <MaterialIcon type={icon} />
       <span>{label}</span>
     </div>
-    <div>{value}</div>
+    <div className="tw:break-words tw:text-sm tw:text-muted-foreground">
+      {value}
+    </div>
   </div>
 )
 
 export function ErrorAlert({ message }: { message: string }) {
-  return <OLNotification type="error" content={message} className="mt-3" />
+  return <OLNotification type="error" content={message} className="tw:mt-3" />
 }
 
 export function ActionButton({
@@ -52,19 +73,22 @@ export function ActionButton({
   icon,
   onClick,
   disabled,
+  variant = 'primary',
 }: {
   label: string
   icon: string
   onClick: () => void
   disabled?: boolean
+  variant?: 'primary' | 'secondary'
 }) {
   return (
     <Button
       onClick={onClick}
       disabled={disabled}
-      className="d-flex align-items-center"
+      variant={variant}
+      className="tw:flex tw:items-center"
     >
-      <MaterialIcon className="me-2" type={icon} />
+      <MaterialIcon className="tw:me-2" type={icon} />
       <span>{label}</span>
     </Button>
   )

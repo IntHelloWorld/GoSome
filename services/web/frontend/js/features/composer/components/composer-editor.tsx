@@ -628,7 +628,7 @@ function ComposerEditor() {
 
   return (
     <div
-      className={classnames('composer-editor h-100 overflow-hidden')}
+      className={classnames('composer-editor tw:h-full tw:overflow-hidden')}
       style={themeStyles}
     >
       {commandError && (
@@ -659,24 +659,24 @@ function ComposerEditor() {
           onCreated={handleCreateAndInsertFile}
         />
       )}
-      <div className="composer-editor__content d-flex h-100">
+      <div className="composer-editor__content tw:flex tw:h-full">
         {schemaPanelEnabled && showSchemaPanel && <SchemaPanel view={view} />}
 
-        <div className="flex-grow-1 d-flex flex-column overflow-hidden">
+        <div className="tw:flex tw:grow tw:flex-col tw:overflow-hidden">
           {loading ? (
-            <div className="flex-grow-1 d-flex flex-column align-items-center justify-content-center gap-3">
+            <div className="tw:flex tw:grow tw:flex-col tw:items-center tw:justify-center tw:gap-3">
               <FullSizeLoadingSpinner />
               <div className="composer-editor__muted-text">
                 {t('composer_editor_loading')}
               </div>
             </div>
           ) : summariesError ? (
-            <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
+            <div className="tw:flex tw:grow tw:items-center tw:justify-center tw:overflow-auto">
               <div style={{ maxWidth: 720, width: '100%' }}>
                 <OLNotification
                   type="error"
                   content={summariesError.message}
-                  className="mb-3"
+                  className="tw:mb-3"
                 />
                 <OLButton variant="secondary" onClick={reloadSummaries}>
                   {t('composer_editor_retry')}
@@ -684,7 +684,7 @@ function ComposerEditor() {
               </div>
             </div>
           ) : composerDocument ? (
-            <div className="flex-grow-1 d-flex flex-column overflow-hidden">
+            <div className="tw:flex tw:grow tw:flex-col tw:overflow-hidden">
               {hasVisibleBlocks ? (
                 <ComposerBlockTree
                   document={composerDocument}
@@ -702,15 +702,15 @@ function ComposerEditor() {
                   onCancelDraftBlock={handleCancelDraftBlock}
                 />
               ) : (
-                <div className="flex-grow-1 d-flex align-items-center justify-content-center overflow-auto">
+                <div className="tw:flex tw:grow tw:items-center tw:justify-center tw:overflow-auto">
                   <div
-                    className="composer-editor__empty-state border rounded-3 p-4 w-100"
+                    className="composer-editor__empty-state tw:w-full tw:rounded-lg tw:border tw:border-solid tw:border-border tw:p-4"
                     style={{ maxWidth: 720 }}
                   >
-                    <h3 className="h5 mb-2">
+                    <h3 className="tw:mb-2 tw:text-lg">
                       {t('composer_editor_no_blocks_title')}
                     </h3>
-                    <p className="composer-editor__muted-text mb-0">
+                    <p className="composer-editor__muted-text tw:mb-0">
                       {t('composer_editor_runtime_empty_description')}
                     </p>
                   </div>

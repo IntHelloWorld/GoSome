@@ -4,6 +4,7 @@ const webpack = require('webpack')
 const CopyPlugin = require('copy-webpack-plugin')
 const WebpackAssetsManifest = require('webpack-assets-manifest')
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
+const postcss = require('postcss')
 const {
   LezerGrammarCompilerPlugin,
 } = require('./webpack-plugins/lezer-grammar-compiler')
@@ -11,12 +12,33 @@ const {
 const PackageVersions = require('./app/src/infrastructure/PackageVersions.js')
 const invalidateBabelCacheIfNeeded = require('./frontend/macros/invalidate-babel-cache-if-needed')
 
+const legacyCascadeLayerPlugin = {
+  postcssPlugin: 'overleaf-legacy-cascade-layer',
+  Once(root) {
+    if (!root.source?.input.file?.endsWith('/main-style.scss')) {
+      return
+    }
+
+    const legacyStyles = root.nodes.slice()
+    root.removeAll()
+    root.append(
+      postcss.atRule({
+        name: 'layer',
+        params: 'theme, reset, legacy, base, components, utilities',
+      })
+    )
+    root.append(
+      postcss.atRule({ name: 'layer', params: 'legacy' }).append(legacyStyles)
+    )
+  },
+}
+
 // Make sure that babel-macros are re-evaluated after changing the modules config
 invalidateBabelCacheIfNeeded()
 
 // Generate a hash of entry points, including modules
 const entryPoints = {
-  bootstrap: './frontend/js/bootstrap.ts',
+  'legacy-ui': './frontend/js/legacy-ui.ts',
   devToolbar: './frontend/js/dev-toolbar.ts',
   'ide-detached': './frontend/js/ide-detached.ts',
   marketing: './frontend/js/marketing.ts',
@@ -201,17 +223,17 @@ module.exports = {
           { loader: MiniCssExtractPlugin.loader },
           // Resolves any CSS dependencies (e.g. url())
           { loader: 'css-loader' },
-          // Resolve relative paths sensibly in SASS
-          { loader: 'resolve-url-loader' },
           {
             // Runs autoprefixer on CSS via postcss
             loader: 'postcss-loader',
             options: {
               postcssOptions: {
-                plugins: ['autoprefixer'],
+                plugins: ['autoprefixer', legacyCascadeLayerPlugin],
               },
             },
           },
+          // Resolve relative paths before PostCSS transforms the Sass source map.
+          { loader: 'resolve-url-loader' },
           // Compile Sass off the main event loop
           {
             loader: 'thread-loader',
@@ -228,7 +250,12 @@ module.exports = {
           // Compiles Sass to CSS
           {
             loader: 'sass-loader',
-            options: { sourceMap: true }, // sourceMap: true is required for resolve-url-loader
+            options: {
+              sourceMap: true, // sourceMap: true is required for resolve-url-loader
+              // A BOM is only valid at the beginning of a stylesheet. The
+              // legacy bundle is wrapped in a cascade layer after Sass runs.
+              sassOptions: { charset: false },
+            },
           },
         ],
       },

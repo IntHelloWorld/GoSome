@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import OLButton, { OLButtonProps } from '@/shared/components/ol/ol-button'
+import Button, {
+  type ShadcnButtonProps,
+} from '@/shared/components/shadcn/button'
 
 const isValidEmail = (email: string) => {
   return Boolean(email)
@@ -7,7 +9,7 @@ const isValidEmail = (email: string) => {
 
 type AddNewEmailColProps = {
   email: string
-} & OLButtonProps
+} & ShadcnButtonProps
 
 function AddNewEmailBtn({
   email,
@@ -18,7 +20,7 @@ function AddNewEmailBtn({
   const { t } = useTranslation()
 
   return (
-    <OLButton
+    <Button
       variant="primary"
       disabled={(disabled && !isLoading) || !isValidEmail(email)}
       isLoading={isLoading}
@@ -26,7 +28,7 @@ function AddNewEmailBtn({
       {...props}
     >
       {t('add_new_email')}
-    </OLButton>
+    </Button>
   )
 }
 

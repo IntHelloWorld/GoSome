@@ -3,133 +3,144 @@ include ../_mixins/bookmarkable_tabset
 
 block content
 	#main-content.content.content-alt
-		.container
-			.row
-				.col-sm-12
-					.card
-						.card-body
-							.page-header
-								h1 Admin Panel
-							.ol-tabs(data-ol-bookmarkable-tabset)
-								.nav-tabs-container
-									ul.nav.nav-tabs.align-left(role='tablist')
-										+bookmarkable-tabset-header('system-messages', 'System Messages', true)
-										+bookmarkable-tabset-header('open-sockets', 'Open Sockets')
-										+bookmarkable-tabset-header('open-close-editor', 'Open/Close Editor')
-										+bookmarkable-tabset-header('privileges-matrix', 'Privileges Matrix')
-										if hasFeature('saas')
-											+bookmarkable-tabset-header('tpds', 'TPDS/Dropbox Management')
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			.shadcn-card
+				.shadcn-card-content
+					div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+						h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate('admin_panel')}
 
-								.tab-content
-									.tab-pane.active(role='tabpanel' id='system-messages')
-										each message in systemMessages
-											ul.system-messages
-												li.system-message.row-spaced #{message.content}
-										hr
-										form(method='post' action='/admin/messages')
+					.ol-tabs(data-ol-bookmarkable-tabset)
+						.nav-tabs-container
+							ul.nav-tabs.align-left(role='tablist')
+								+bookmarkable-tabset-header('system-messages', translate('admin_system_messages'), true)
+								+bookmarkable-tabset-header('open-sockets', translate('admin_open_sockets'))
+								+bookmarkable-tabset-header('open-close-editor', translate('admin_open_close_editor'))
+								+bookmarkable-tabset-header('privileges-matrix', translate('admin_privileges_matrix'))
+								if hasFeature('saas')
+									+bookmarkable-tabset-header('tpds', translate('admin_tpds_management'))
+
+						.tab-content
+							.tab-pane.active(role='tabpanel' id='system-messages')
+								each message in systemMessages
+									ul.system-messages
+										li.system-message(class='tw:py-2') #{message.content}
+
+								hr
+								form(class='tw:max-w-xl tw:space-y-3' method='post' action='/admin/messages')
+									input(name='_csrf' type='hidden' value=csrfToken)
+									.shadcn-form-group
+										label.shadcn-label(for='system-message') #{translate('admin_message')}
+										input#system-message.shadcn-input(
+											name='content'
+											type='text'
+											required
+										)
+									button.shadcn-button.shadcn-button-primary(type='submit') #{translate('admin_post_message')}
+
+								hr
+								form(method='post' action='/admin/messages/clear')
+									input(name='_csrf' type='hidden' value=csrfToken)
+									button.shadcn-button.shadcn-button-destructive(type='submit') #{translate('admin_clear_all_messages')}
+
+							.tab-pane(role='tabpanel' id='open-sockets')
+								ul(class='tw:space-y-3')
+									each agents, url in openSockets
+										li #{url} — #{translate('admin_socket_total', { count: agents.length })}
+											ul(class='tw:mt-1 tw:list-disc tw:pl-5')
+												each agent in agents
+													li #{agent}
+
+							.tab-pane(role='tabpanel' id='open-close-editor')
+								if hasFeature('saas')
+									p #{translate('admin_open_close_editor_unavailable_saas')}
+								else
+									div(class='tw:space-y-3 tw:py-3')
+										div(
+											class='tw:flex tw:items-start tw:justify-between tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:p-4'
+										)
+											div
+												h3(class='tw:m-0 tw:text-base tw:font-semibold') #{translate('admin_close_editor')}
+												p(class='tw:mb-0 tw:mt-1 tw:text-sm tw:text-muted-foreground') #{translate('admin_close_editor_description')}
+											form(method='post' action='/admin/closeEditor')
+												input(name='_csrf' type='hidden' value=csrfToken)
+												button.shadcn-button.shadcn-button-destructive(type='submit') #{translate('admin_close_editor')}
+
+										div(
+											class='tw:flex tw:items-start tw:justify-between tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:p-4'
+										)
+											div
+												h3(class='tw:m-0 tw:text-base tw:font-semibold') #{translate('admin_disconnect_all_users')}
+												p(class='tw:mb-0 tw:mt-1 tw:text-sm tw:text-muted-foreground') #{translate('admin_disconnect_all_users_description')}
+											form(method='post' action='/admin/disconnectAllUsers')
+												input(name='_csrf' type='hidden' value=csrfToken)
+												button.shadcn-button.shadcn-button-destructive(type='submit') #{translate('admin_disconnect_all_users')}
+
+										div(
+											class='tw:flex tw:items-start tw:justify-between tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:p-4'
+										)
+											div
+												h3(class='tw:m-0 tw:text-base tw:font-semibold') #{translate('admin_reopen_editor')}
+												p(class='tw:mb-0 tw:mt-1 tw:text-sm tw:text-muted-foreground') #{translate('admin_reopen_editor_description')}
+											form(method='post' action='/admin/openEditor')
+												input(name='_csrf' type='hidden' value=csrfToken)
+												button.shadcn-button.shadcn-button-primary(type='submit') #{translate('admin_reopen_editor')}
+
+							.tab-pane(role='tabpanel' id='privileges-matrix')
+								p(class='tw:text-muted-foreground') #{translate('admin_privileges_matrix_description')}
+								if hasFeature('saas') && privilegesMatrix
+									.privileges-matrix-container
+										table.shadcn-table.privileges-matrix-table
+											thead
+												tr
+													th #{translate('admin_webpage_and_privilege')}
+													th(colspan=privilegesMatrix.roles.length) #{translate('admin_team_access_level')}
+												tr
+													th
+													each role in privilegesMatrix.roles
+														th= role.displayName
+											tbody
+												- let currentSection = null
+												each row in privilegesMatrix.privileges
+													- const privilege = row.privilege
+													if currentSection !== privilege.section
+														- currentSection = privilege.section
+														tr.section-header
+															td(colspan=privilegesMatrix.roles.length + 1)
+																strong= privilege.section
+													tr
+														td.privilege-label= privilege.label
+														each role in privilegesMatrix.roles
+															- const accessLevel = row.access[role.id]
+															td.access-cell(class=`access-${accessLevel}`)
+																span.access-badge(class=`badge-${accessLevel}`)
+																	if accessLevel === 'yes'
+																		| #{translate('yes_label')}
+																	else
+																		| #{translate('no_label')}
+								else
+									p #{translate('admin_privileges_matrix_unavailable')}
+
+							if hasFeature('saas')
+								.tab-pane(role='tabpanel' id='tpds')
+									div(class='tw:max-w-xl tw:space-y-3')
+										h3(class='tw:text-lg tw:font-semibold tw:tracking-tight') #{translate('admin_flush_project_to_tpds')}
+										form(class='tw:space-y-3' method='post' action='/admin/flushProjectToTpds')
 											input(name='_csrf' type='hidden' value=csrfToken)
-											.form-group
-												label.form-label(for='system-message') Message
-												input#system-message.form-control(
-													name='content'
+											.shadcn-form-group
+												label.shadcn-label(for='project-id') project_id
+												input#project-id.shadcn-input(
+													name='project_id'
 													type='text'
 													required
 												)
-											button.btn.btn-primary(type='submit') Post Message
-										hr
-										form(method='post' action='/admin/messages/clear')
+											button.shadcn-button.shadcn-button-primary(type='submit') #{translate('admin_flush')}
+
+									hr
+									div(class='tw:max-w-xl tw:space-y-3')
+										h3(class='tw:text-lg tw:font-semibold tw:tracking-tight') #{translate('admin_poll_dropbox_for_user')}
+										form(class='tw:space-y-3' method='post' action='/admin/pollDropboxForUser')
 											input(name='_csrf' type='hidden' value=csrfToken)
-											button.btn.btn-danger(type='submit') Clear all messages
-
-									.tab-pane(role='tabpanel' id='open-sockets')
-										.row-spaced
-											ul
-												each agents, url in openSockets
-													li #{url} - total : #{agents.length}
-														ul
-															each agent in agents
-																li #{agent}
-
-									.tab-pane(role='tabpanel' id='open-close-editor')
-										if hasFeature('saas')
-											| The "Open/Close Editor" feature is not available in SAAS.
-										else
-											.row-spaced
-												form(method='post' action='/admin/closeEditor')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													button.btn.btn-danger(type='submit') Close Editor
-												p.small Will stop anyone opening the editor. Will NOT disconnect already connected users.
-
-											.row-spaced
-												form(method='post' action='/admin/disconnectAllUsers')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													button.btn.btn-danger(type='submit') Disconnect all users
-												p.small Will force disconnect all users with the editor open. Make sure to close the editor first to avoid them reconnecting.
-
-											.row-spaced
-												form(method='post' action='/admin/openEditor')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													button.btn.btn-danger(type='submit') Reopen Editor
-												p.small Will reopen the editor after closing.
-
-									.tab-pane(role='tabpanel' id='privileges-matrix')
-										p This matrix shows the access levels for different admin roles across various user management privileges. The matrix is automatically generated from the code-defined roles and capabilities.
-										if hasFeature('saas') && privilegesMatrix
-											.privileges-matrix-container
-												table.table.table-bordered.table-striped.privileges-matrix-table
-													thead
-														tr
-															th Webpage and privilege
-															th(colspan=privilegesMatrix.roles.length) Access Level Needed For Team
-														tr
-															th
-															each role in privilegesMatrix.roles
-																th= role.displayName
-													tbody
-														- let currentSection = null
-														each row in privilegesMatrix.privileges
-															- const privilege = row.privilege
-															if currentSection !== privilege.section
-																- currentSection = privilege.section
-																tr.section-header
-																	td(colspan=privilegesMatrix.roles.length + 1)
-																		strong= privilege.section
-															tr
-																td.privilege-label= privilege.label
-																each role in privilegesMatrix.roles
-																	- const accessLevel = row.access[role.id]
-																	td.access-cell(class=`access-${accessLevel}`)
-																		span.access-badge(class=`badge-${accessLevel}`)
-																			if accessLevel === 'yes'
-																				| Yes
-																			else
-																				| No
-										else
-											p The privileges matrix is not available in this environment.
-
-									if hasFeature('saas')
-										.tab-pane(role='tabpanel' id='tpds')
-											h3 Flush project to TPDS
-											.row
-												form.col-xs-6(method='post' action='/admin/flushProjectToTpds')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													.form-group
-														label.form-label(for='project-id') project_id
-														input.form-control(
-															name='project_id'
-															id='project-id'
-															type='text'
-															required
-														)
-													.form-group
-														button.btn-primary.btn(type='submit') Flush
-											hr
-											h3 Poll Dropbox for user
-											.row
-												form.col-xs-6(method='post' action='/admin/pollDropboxForUser')
-													input(name='_csrf' type='hidden' value=csrfToken)
-													.form-group
-														label.form-label(for='user-id') user_id
-														input.form-control(name='user_id' id='user-id' type='text' required)
-													.form-group
-														button.btn-primary.btn(type='submit') Poll
+											.shadcn-form-group
+												label.shadcn-label(for='user-id') user_id
+												input#user-id.shadcn-input(name='user_id' type='text' required)
+											button.shadcn-button.shadcn-button-primary(type='submit') #{translate('admin_poll')}

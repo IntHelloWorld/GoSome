@@ -48,12 +48,14 @@ export function FileUploadConflicts({
   )
 
   return (
-    <div className="small modal-new-file-body-conflict">
+    <div className="modal-new-file-body-conflict tw:text-sm">
       {conflicts.length > 0 && (
         <>
-          <p className="text-center mb-0">{getConflictText(conflicts, t)}</p>
+          <p className="tw:mb-0 tw:text-center">
+            {getConflictText(conflicts, t)}
+          </p>
 
-          <ul className="text-center list-unstyled row-spaced-small mt-1">
+          <ul className="tw:mt-3 tw:list-none tw:p-0 tw:text-center">
             {conflicts.map((conflict, index) => (
               <li key={index}>
                 <strong>{conflict.entity.name}</strong>
@@ -64,22 +66,21 @@ export function FileUploadConflicts({
       )}
 
       {!hasFolderConflict && (
-        <p className="text-center row-spaced-small">
+        <p className="tw:mt-3 tw:text-center">
           {t('do_you_want_to_overwrite_them')}
         </p>
       )}
 
-      <p className="text-center">
+      <div className="tw:flex tw:justify-center tw:gap-2">
         <OLButton variant="secondary" onClick={cancel}>
           {t('cancel')}
         </OLButton>
-        &nbsp;
         {!hasFolderConflict && (
           <OLButton variant="danger" onClick={handleOverwrite}>
             {t('overwrite')}
           </OLButton>
         )}
-      </p>
+      </div>
     </div>
   )
 }
@@ -118,10 +119,10 @@ export function FolderUploadConflicts({
   }, [setError, conflicts, handleOverwrite, projectId])
 
   return (
-    <div className="small modal-new-file-body-conflict">
-      <p className="text-center mb-0">{getConflictText(conflicts, t)}</p>
+    <div className="modal-new-file-body-conflict tw:text-sm">
+      <p className="tw:mb-0 tw:text-center">{getConflictText(conflicts, t)}</p>
 
-      <ul className="text-center list-unstyled row-spaced-small mt-1">
+      <ul className="tw:mt-3 tw:list-none tw:p-0 tw:text-center">
         {conflicts.map((conflict, index) => (
           <li key={index}>
             <strong>{conflict.entity.name}</strong>
@@ -130,7 +131,7 @@ export function FolderUploadConflicts({
       </ul>
 
       {!hasFileConflict && (
-        <p className="text-center row-spaced-small">
+        <p className="tw:mt-3 tw:text-center">
           {t('overwriting_the_original_folder')}
           <br />
           {t('do_you_want_to_overwrite_it', {
@@ -139,17 +140,16 @@ export function FolderUploadConflicts({
         </p>
       )}
 
-      <p className="text-center">
+      <div className="tw:flex tw:justify-center tw:gap-2">
         <OLButton variant="secondary" onClick={cancel}>
           {t('cancel')}
         </OLButton>
-        &nbsp;
         {!hasFileConflict && (
           <OLButton variant="danger" onClick={deleteAndRetry}>
             {t('overwrite')}
           </OLButton>
         )}
-      </p>
+      </div>
     </div>
   )
 }

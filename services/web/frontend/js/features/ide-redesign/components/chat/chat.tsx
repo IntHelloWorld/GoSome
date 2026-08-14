@@ -22,7 +22,9 @@ export const ChatIndicator = () => {
   return <RailIndicator count={unreadMessageCount} type="info" />
 }
 
-const Loading = () => <FullSizeLoadingSpinner delay={500} className="pt-4" />
+const Loading = () => (
+  <FullSizeLoadingSpinner delay={500} className="tw:pt-4" />
+)
 
 export const ChatPane = () => {
   const { t } = useTranslation()
@@ -72,8 +74,8 @@ export const ChatPane = () => {
             isLoading={status === 'pending'}
             itemCount={messages.length}
           >
-            <div className={classNames({ 'h-100': shouldDisplayPlaceholder })}>
-              <h2 className="visually-hidden">{t('chat')}</h2>
+            <div className={classNames({ 'tw:h-full': shouldDisplayPlaceholder })}>
+              <h2 className="tw:sr-only">{t('chat')}</h2>
               <Suspense fallback={<Loading />}>
                 {status === 'pending' && <Loading />}
                 {shouldDisplayPlaceholder && <Placeholder />}

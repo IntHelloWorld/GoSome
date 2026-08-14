@@ -31,7 +31,7 @@ export function CompromisedPasswordCard() {
         />
       </p>
 
-      <OLButton className="btn-primary" href="/user/settings">
+      <OLButton href="/user/settings">
         {t('change_password_in_account_settings')}
       </OLButton>
     </Interstitial>

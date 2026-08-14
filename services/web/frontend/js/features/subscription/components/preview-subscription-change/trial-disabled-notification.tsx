@@ -12,7 +12,7 @@ export default function TrialDisabledNotification() {
 
   return (
     <OLNotification
-      className="mb-4"
+      className="tw:mb-4"
       aria-live="polite"
       content={t('youre_not_eligible_for_a_free_trial')}
       type="warning"

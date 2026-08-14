@@ -49,7 +49,7 @@ export default function ShareProjectModalContent({
       </OLModalHeader>
 
       <OLModalBody className="modal-body-share modal-link-share">
-        <div className="container-fluid">
+        <div className="tw:w-full">
           <Suspense fallback={<FullSizeLoadingSpinner minHeight="15rem" />}>
             {isRestrictedTokenMember ? (
               <ReadOnlyTokenLink />
@@ -61,14 +61,14 @@ export default function ShareProjectModalContent({
             <OLNotification
               type="error"
               content={<ErrorMessage error={error} />}
-              className="mb-0 mt-3"
+              className="tw:mb-0 tw:mt-3"
             />
           )}
         </div>
       </OLModalBody>
 
       <OLModalFooter>
-        <div className="me-auto">{inFlight && <OLSpinner size="sm" />}</div>
+        <div className="tw:me-auto">{inFlight && <OLSpinner size="sm" />}</div>
 
         <ClickableElementEnhancer
           onClick={cancel}

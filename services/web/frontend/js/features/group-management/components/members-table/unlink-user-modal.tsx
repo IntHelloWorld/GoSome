@@ -89,7 +89,7 @@ export default function UnlinkUserModal({
       </OLModalHeader>
       <OLModalBody>
         {hasError && (
-          <div className="mb-3">
+          <div className="tw:mb-3">
             <NotificationScrolledTo
               type="error"
               content={hasError}

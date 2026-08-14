@@ -14,7 +14,7 @@ import { UserEmailData } from '../../../../../../../../types/user-email'
 import { UseAsyncReturnType } from '../../../../../../shared/hooks/use-async'
 import { ssoAvailableForInstitution } from '../../../../utils/sso'
 import ConfirmationModal from './confirmation-modal'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 
 const getDescription = (
   t: (s: string) => string,
@@ -97,7 +97,7 @@ function MakePrimary({
           {t('processing_uppercase')}&hellip;
         </PrimaryButton>
       ) : (
-        <OLTooltip
+        <ShadcnTooltip
           id={`make-primary-${userEmailData.email}`}
           description={getDescription(t, state, userEmailData)}
         >
@@ -113,7 +113,7 @@ function MakePrimary({
               {t('make_primary')}
             </PrimaryButton>
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
       <ConfirmationModal
         email={userEmailData.email}

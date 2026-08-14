@@ -6,8 +6,12 @@ function HistoryToggleButton({ onClick }: { onClick: () => void }) {
 
   return (
     <div className="toolbar-item">
-      <button type="button" className="btn btn-full-height" onClick={onClick}>
-        <MaterialIcon type="history" className="align-middle" />
+      <button
+        type="button"
+        className="btn-full-height tw:border-0 tw:bg-transparent"
+        onClick={onClick}
+      >
+        <MaterialIcon type="history" className="tw:align-middle" />
         <p className="toolbar-label">{t('history')}</p>
       </button>
       <div id="toolbar-cio-history" className="toolbar-cio-tooltip" />

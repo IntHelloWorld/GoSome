@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { UserEmailData } from '../../../../../../types/user-email'
 import { ssoAvailableForInstitution } from '../../utils/sso'
-import OLBadge from '@/shared/components/ol/ol-badge'
+import { Badge } from '@/shared/components/ui/badge'
 import ResendConfirmationCodeModal from '@/features/settings/components/emails/resend-confirmation-code-modal'
 import { useUserEmailsContext } from '@/features/settings/context/user-email-context'
 
@@ -31,7 +31,7 @@ function Email({ userEmailData }: EmailProps) {
     <>
       {userEmailData.email}
       {!userEmailData.confirmedAt && (
-        <div className="small">
+        <div className="tw:text-sm">
           <strong>{t('unconfirmed')}.</strong>
           <br />
           {!ssoAvailable && (
@@ -49,12 +49,10 @@ function Email({ userEmailData }: EmailProps) {
         <div>
           {isPrimary && (
             <>
-              <OLBadge bg="info">Primary</OLBadge>{' '}
+              <Badge variant="secondary">{t('primary')}</Badge>{' '}
             </>
           )}
-          {isProfessional && (
-            <OLBadge bg="primary">{t('professional')}</OLBadge>
-          )}
+          {isProfessional && <Badge>{t('professional')}</Badge>}
         </div>
       )}
     </>

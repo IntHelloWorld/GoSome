@@ -80,7 +80,7 @@ function PdfCompileButton() {
   )
 
   const buttonClassName = classNames(
-    'align-items-center py-0 no-left-radius px-3',
+    'no-left-radius tw:items-center tw:px-3 tw:py-0',
     'compile-button',
     {
       'btn-striped-animated': hasChanges,
@@ -120,7 +120,7 @@ function PdfCompileButton() {
         className={dropdownToggleClassName}
       />
 
-      <DropdownMenu>
+      <DropdownMenu className="tw:min-w-56">
         <DropdownHeader>{t('auto_compile')}</DropdownHeader>
         <li role="none">
           <DropdownItem

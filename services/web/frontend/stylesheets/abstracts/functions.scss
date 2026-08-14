@@ -1,0 +1,40 @@
+// Sass helpers owned by GoSome. Keep these independent from any UI framework.
+
+$svg-escaped-characters: (
+  ('<', '%3c'),
+  ('>', '%3e'),
+  ('#', '%23'),
+  ('(', '%28'),
+  (')', '%29')
+);
+
+@function string-replace($string, $search, $replace: '') {
+  $index: str-index($string, $search);
+
+  @if $index {
+    @return str-slice($string, 1, $index - 1) + $replace +
+      string-replace(
+        str-slice($string, $index + str-length($search)),
+        $search,
+        $replace
+      );
+  }
+
+  @return $string;
+}
+
+@function escape-svg($string) {
+  @if str-index($string, 'data:image/svg+xml') {
+    @each $character, $encoded in $svg-escaped-characters {
+      @if str-index($string, 'url(') == 1 {
+        $string: url(
+          '#{string-replace(str-slice($string, 6, -3), $character, $encoded)}'
+        );
+      } @else {
+        $string: string-replace($string, $character, $encoded);
+      }
+    }
+  }
+
+  @return $string;
+}

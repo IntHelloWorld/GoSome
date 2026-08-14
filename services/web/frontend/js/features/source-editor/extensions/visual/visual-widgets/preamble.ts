@@ -22,7 +22,7 @@ function createIcon({
 
   if (accessibilityLabel) {
     const accessibilityLabelEl = document.createElement('span')
-    accessibilityLabelEl.className = 'visually-hidden'
+    accessibilityLabelEl.className = 'tw:sr-only'
     accessibilityLabelEl.textContent = accessibilityLabel
     docFragment.append(accessibilityLabelEl)
   }

@@ -1,8 +1,13 @@
-import { Form, FormSelectProps } from 'react-bootstrap'
+import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import FormGroup from '@/shared/components/form/form-group'
 import FormText from '@/shared/components/form/form-text'
 import { figmaDesignUrl } from '../../../../.storybook/utils/figma-design-url'
+import OLFormLabel from '@/shared/components/ol/ol-form-label'
+import OLFormSelect from '@/shared/components/ol/ol-form-select'
+
+type FormSelectProps = ComponentProps<typeof OLFormSelect>
+const Form = { Label: OLFormLabel, Select: OLFormSelect }
 
 const meta: Meta<FormSelectProps> = {
   title: 'Shared / Components / Form / Select',

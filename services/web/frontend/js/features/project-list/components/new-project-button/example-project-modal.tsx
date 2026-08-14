@@ -1,21 +1,25 @@
-import { OLModal } from '@/shared/components/ol/ol-modal'
+import { ShadcnModal } from '@/shared/components/shadcn/modal'
 import ModalContentNewProjectForm from './modal-content-new-project-form'
 
 type ExampleProjectModalProps = {
   onHide: () => void
+  returnFocusElementId: string
 }
 
-function ExampleProjectModal({ onHide }: ExampleProjectModalProps) {
+function ExampleProjectModal({
+  onHide,
+  returnFocusElementId,
+}: ExampleProjectModalProps) {
   return (
-    <OLModal
+    <ShadcnModal
       show
-      animation
       onHide={onHide}
       id="example-project-modal"
-      backdrop="static"
+      closeOnInteractOutside={false}
+      returnFocusElementId={returnFocusElementId}
     >
       <ModalContentNewProjectForm onCancel={onHide} template="example" />
-    </OLModal>
+    </ShadcnModal>
   )
 }
 

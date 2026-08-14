@@ -16,7 +16,7 @@ function SubtotalLimitExceeded() {
             ]}
           />
         }
-        className="m-0"
+        className="tw:m-0"
       />
     </Card>
   )

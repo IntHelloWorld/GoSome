@@ -1,4 +1,3 @@
-import { Form } from 'react-bootstrap'
 import type { Meta, StoryObj } from '@storybook/react'
 import FormGroup from '@/shared/components/form/form-group'
 import FormText from '@/shared/components/form/form-text'
@@ -6,6 +5,7 @@ import FormControl from '@/shared/components/form/form-control'
 import MaterialIcon from '@/shared/components/material-icon'
 import FormFeedback from '@/shared/components/form/form-feedback'
 import { figmaDesignUrl } from '../../../../.storybook/utils/figma-design-url'
+import OLFormLabel from '@/shared/components/ol/ol-form-label'
 
 const meta: Meta<React.ComponentProps<typeof FormControl>> = {
   title: 'Shared / Components / Form / Input',
@@ -25,19 +25,19 @@ export const Default: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl defaultValue="Large input" size="lg" {...args} />
           <FormText>Helper</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl defaultValue="Regular input" {...args} />
           <FormText>Helper</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl defaultValue="Small input" size="sm" {...args} />
           <FormText>Helper</FormText>
         </FormGroup>
@@ -57,7 +57,7 @@ export const Info: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             placeholder="Placeholder"
             defaultValue="Large input"
@@ -68,7 +68,7 @@ export const Info: Story = {
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             placeholder="Placeholder"
             defaultValue="Regular input"
@@ -78,7 +78,7 @@ export const Info: Story = {
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             placeholder="Placeholder"
             defaultValue="Small input"
@@ -103,19 +103,19 @@ export const Error: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Large input label</Form.Label>
+          <OLFormLabel>Large input label</OLFormLabel>
           <FormControl size="lg" isInvalid {...args} />
           <FormFeedback type="invalid">Error</FormFeedback>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Regular input label</Form.Label>
+          <OLFormLabel>Regular input label</OLFormLabel>
           <FormControl isInvalid {...args} />
           <FormFeedback type="invalid">Error</FormFeedback>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Small input label</Form.Label>
+          <OLFormLabel>Small input label</OLFormLabel>
           <FormControl size="sm" isInvalid {...args} />
           <FormFeedback type="invalid">Error</FormFeedback>
         </FormGroup>
@@ -135,19 +135,19 @@ export const Warning: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Large input label</Form.Label>
+          <OLFormLabel>Large input label</OLFormLabel>
           <FormControl size="lg" {...args} />
           <FormText type="warning">Warning</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Regular input label</Form.Label>
+          <OLFormLabel>Regular input label</OLFormLabel>
           <FormControl {...args} />
           <FormText type="warning">Warning</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Small input label</Form.Label>
+          <OLFormLabel>Small input label</OLFormLabel>
           <FormControl size="sm" {...args} />
           <FormText type="warning">Warning</FormText>
         </FormGroup>
@@ -167,19 +167,19 @@ export const Success: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Large input label</Form.Label>
+          <OLFormLabel>Large input label</OLFormLabel>
           <FormControl size="lg" {...args} />
           <FormText type="success">Success</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Regular input label</Form.Label>
+          <OLFormLabel>Regular input label</OLFormLabel>
           <FormControl {...args} />
           <FormText type="success">Success</FormText>
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Small input label</Form.Label>
+          <OLFormLabel>Small input label</OLFormLabel>
           <FormControl size="sm" {...args} />
           <FormText type="success">Success</FormText>
         </FormGroup>
@@ -203,7 +203,7 @@ export const WithIcons: Story = {
     return (
       <>
         <FormGroup controlId="id-1">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             type="text"
             placeholder="Search"
@@ -223,7 +223,7 @@ export const WithIcons: Story = {
         </FormGroup>
         <hr />
         <FormGroup controlId="id-2">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             type="text"
             placeholder="Search"
@@ -242,7 +242,7 @@ export const WithIcons: Story = {
         </FormGroup>
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Label</Form.Label>
+          <OLFormLabel>Label</OLFormLabel>
           <FormControl
             type="text"
             placeholder="Search"
@@ -263,7 +263,7 @@ export const WithIcons: Story = {
         <br />
         <hr />
         <FormGroup controlId="id-3">
-          <Form.Label>Disabled state</Form.Label>
+          <OLFormLabel>Disabled state</OLFormLabel>
           <FormControl
             type="text"
             placeholder="Search"

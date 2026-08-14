@@ -1,37 +1,64 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import { XIcon } from 'lucide-react'
 import {
   Dialog,
-  DialogBody,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/ui/dialog'
+import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/lib/utils'
 
-type ShadcnModalProps = React.PropsWithChildren<{
-  backdropClassName?: string
-  className?: string
-  onHide: () => void
-  show?: boolean
-  size?: 'sm' | 'lg'
-}>
+type ShadcnModalProps = React.PropsWithChildren<
+  Omit<
+    React.ComponentPropsWithoutRef<typeof DialogContent>,
+    | 'children'
+    | 'onCloseAutoFocus'
+    | 'onEscapeKeyDown'
+    | 'onInteractOutside'
+    | 'onOpenAutoFocus'
+    | 'overlayClassName'
+    | 'showOverlay'
+  > & {
+    backdropClassName?: string
+    closeOnEscape?: boolean
+    closeOnInteractOutside?: boolean
+    initialFocusElementId?: string
+    modal?: boolean
+    onHide: () => void
+    preventAutoFocus?: boolean
+    restoreFocus?: boolean
+    returnFocusElementId?: string
+    show?: boolean
+    showBackdrop?: boolean
+    size?: 'sm' | 'lg'
+  }
+>
 
 const sizeClassNames = {
-  sm: 'tw-max-w-[300px]',
-  lg: 'tw-max-w-[800px]',
+  sm: 'tw:sm:max-w-[300px]',
+  lg: 'tw:sm:max-w-[800px]',
 } as const
 
 export function ShadcnModal({
   backdropClassName,
   children,
   className,
+  closeOnEscape = true,
+  closeOnInteractOutside = true,
+  initialFocusElementId,
+  modal = true,
   onHide,
+  preventAutoFocus = false,
+  restoreFocus: shouldRestoreFocus = true,
+  returnFocusElementId,
   show = false,
+  showBackdrop = true,
   size,
+  ...contentProps
 }: ShadcnModalProps) {
   const returnFocusElement = useRef<HTMLElement | null>(null)
   const wasShown = useRef(false)
@@ -44,8 +71,20 @@ export function ShadcnModal({
     wasShown.current = show
   }, [show])
 
+  const restoreFocus = () => {
+    const focusTarget = returnFocusElementId
+      ? document.getElementById(returnFocusElementId)
+      : returnFocusElement.current
+
+    window.requestAnimationFrame(() => {
+      focusTarget?.focus()
+      returnFocusElement.current = null
+    })
+  }
+
   return (
     <Dialog
+      modal={modal}
       open={show}
       onOpenChange={open => {
         if (!open) {
@@ -54,15 +93,35 @@ export function ShadcnModal({
       }}
     >
       <DialogContent
-        className={cn(
-          size ? sizeClassNames[size] : 'tw-max-w-[500px]',
-          className
-        )}
+        className={cn(size && sizeClassNames[size], className)}
+        {...contentProps}
+        showCloseButton={false}
+        onOpenAutoFocus={event => {
+          if (preventAutoFocus || initialFocusElementId) {
+            event.preventDefault()
+            if (initialFocusElementId) {
+              document.getElementById(initialFocusElementId)?.focus()
+            }
+          }
+        }}
         onCloseAutoFocus={event => {
           event.preventDefault()
-          returnFocusElement.current?.focus()
+          if (shouldRestoreFocus) {
+            restoreFocus()
+          }
+        }}
+        onEscapeKeyDown={event => {
+          if (!closeOnEscape) {
+            event.preventDefault()
+          }
+        }}
+        onInteractOutside={event => {
+          if (!closeOnInteractOutside) {
+            event.preventDefault()
+          }
         }}
         overlayClassName={backdropClassName}
+        showOverlay={showBackdrop}
       >
         {children}
       </DialogContent>
@@ -86,13 +145,14 @@ export function ShadcnModalHeader({
       {children}
       {closeButton ? (
         <DialogClose asChild>
-          <button
-            type="button"
+          <Button
             aria-label={t('close_dialog')}
-            className="tw-inline-flex tw-size-8 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-sm tw-border-0 tw-bg-transparent tw-text-foreground hover:tw-bg-muted focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-ring"
+            className="tw:absolute tw:top-4 tw:right-4"
+            size="icon-sm"
+            variant="ghost"
           >
-            <MaterialIcon type="close" />
-          </button>
+            <XIcon />
+          </Button>
         </DialogClose>
       ) : null}
     </DialogHeader>
@@ -105,10 +165,8 @@ export function ShadcnModalTitle(
   return <DialogTitle {...props} />
 }
 
-export function ShadcnModalBody(
-  props: React.ComponentProps<typeof DialogBody>
-) {
-  return <DialogBody {...props} />
+export function ShadcnModalBody(props: React.ComponentProps<'div'>) {
+  return <div data-slot="dialog-body" {...props} />
 }
 
 export function ShadcnModalFooter(

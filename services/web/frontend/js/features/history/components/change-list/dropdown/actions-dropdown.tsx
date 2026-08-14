@@ -21,7 +21,7 @@ function ActionsDropdown(props: ActionDropdownProps) {
   return (
     <Dropdown
       align="end"
-      className="float-end"
+      className="tw:float-end"
       show={isOpened}
       onToggle={open => setIsOpened(open)}
     >

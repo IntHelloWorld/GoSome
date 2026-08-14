@@ -33,7 +33,7 @@ export default function FileTreeModalCreateFileBody() {
 
   if (typeof fileCount !== 'number' && fileCount.status === 'error') {
     return (
-      <div className="p-4">
+      <div className="tw:p-4">
         <OLNotification
           type="error"
           content={t('project_has_too_many_files_limit', {
@@ -98,7 +98,7 @@ export default function FileTreeModalCreateFileBody() {
               fileCount.status === 'warning' && (
                 <OLNotification
                   type="warning"
-                  className={`mb-3 ${newFileCreateMode === 'upload' ? 'mt-0' : 'mt-3'}`}
+                  className={`tw:mb-3 ${newFileCreateMode === 'upload' ? 'tw:mt-0' : 'tw:mt-3'}`}
                   content={
                     <>
                       {t('project_approaching_file_limit')} ({fileCount.value}/

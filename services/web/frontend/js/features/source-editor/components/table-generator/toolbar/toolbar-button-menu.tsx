@@ -69,7 +69,7 @@ export const ToolbarButtonMenu: FC<
           onClick={() => {
             onToggle(false)
           }}
-          className="d-block"
+          className="tw:block"
         >
           {children}
         </OLListGroup>

@@ -4,10 +4,10 @@ import { postJSON, FetchError } from '../../../../infrastructure/fetch-json'
 import getMeta from '../../../../utils/meta'
 import LeaveModalFormError from './modal-form-error'
 import { useLocation } from '../../../../shared/hooks/use-location'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
-import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import FormControl from '@/shared/components/shadcn/form-control'
+import { Checkbox } from '@/shared/components/ui/checkbox'
 
 export type LeaveModalFormProps = {
   setInFlight: Dispatch<SetStateAction<boolean>>
@@ -35,10 +35,6 @@ function LeaveModalForm({
 
   const handlePasswordChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setPassword(event.target.value)
-  }
-
-  const handleConfirmationChange = () => {
-    setConfirmation(prev => !prev)
   }
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -73,30 +69,39 @@ function LeaveModalForm({
 
   return (
     <form id="leave-form" onSubmit={handleSubmit}>
-      <OLFormGroup controlId="email-input">
-        <OLFormLabel>{t('email')}</OLFormLabel>
-        <OLFormControl
+      <FormGroup controlId="email-input">
+        <FormLabel>{t('email')}</FormLabel>
+        <FormControl
           type="text"
           required
           value={email}
           onChange={handleEmailChange}
         />
-      </OLFormGroup>
-      <OLFormGroup controlId="password-input">
-        <OLFormLabel>{t('password')}</OLFormLabel>
-        <OLFormControl
+      </FormGroup>
+      <FormGroup controlId="password-input">
+        <FormLabel>{t('password')}</FormLabel>
+        <FormControl
           type="password"
           required
           value={password}
           onChange={handlePasswordChange}
         />
-      </OLFormGroup>
-      <OLFormCheckbox
-        id="confirm-account-deletion"
-        required
-        checked={confirmation}
-        onChange={handleConfirmationChange}
-        label={
+      </FormGroup>
+      <div className="tw:mb-4 tw:flex tw:items-start tw:gap-2">
+        <Checkbox
+          id="confirm-account-deletion"
+          required
+          checked={confirmation}
+          onCheckedChange={checked => {
+            if (typeof checked === 'boolean') {
+              setConfirmation(checked)
+            }
+          }}
+        />
+        <label
+          htmlFor="confirm-account-deletion"
+          className="tw:text-sm tw:leading-5"
+        >
           <Trans
             i18nKey="delete_account_confirmation_label"
             components={[<i />]} // eslint-disable-line react/jsx-key
@@ -106,8 +111,8 @@ function LeaveModalForm({
             shouldUnescape
             tOptions={{ interpolation: { escapeValue: true } }}
           />
-        }
-      />
+        </label>
+      </div>
       {error ? <LeaveModalFormError error={error} /> : null}
     </form>
   )

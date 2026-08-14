@@ -1,0 +1,2 @@
+@import '@uppy/core/dist/style.css' layer(reset);
+@import '@uppy/dashboard/dist/style.css' layer(reset);

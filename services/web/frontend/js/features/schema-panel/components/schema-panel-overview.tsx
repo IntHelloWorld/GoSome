@@ -5,6 +5,7 @@ import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
 import { SchemaPanelEmptyState } from './schema-panel-empty-state'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
+import Button from '@/shared/components/shadcn/button'
 
 export const SchemaPanelOverview: React.FC = () => {
   const { t } = useTranslation()
@@ -74,9 +75,9 @@ export const SchemaPanelOverview: React.FC = () => {
       <div className="schema-panel-overview" id="schema-panel-overview">
         <div className="schema-panel-overview-error">
           <p>{t('something_went_wrong')}</p>
-          <button className="btn btn-sm btn-default" onClick={reloadSummaries}>
+          <Button size="sm" variant="secondary" onClick={reloadSummaries}>
             {t('retry')}
-          </button>
+          </Button>
         </div>
       </div>
     )

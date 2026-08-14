@@ -18,10 +18,12 @@ function GroupInvites() {
   }, [teamInvites, location])
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3">
       <OLRow>
         <OLCol lg={{ span: 8, offset: 2 }}>
-          <h1>{t('group_invitations')}</h1>
+          <h1 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {t('group_invitations')}
+          </h1>
         </OLCol>
       </OLRow>
       {teamInvites.map(teamInvite => (

@@ -93,12 +93,36 @@ html(
 
 	body(
 		class={
-			'thin-footer': showThinFooter,
+			'thin-footer': showThinFooter && typeof suppressFooter === 'undefined',
 			'website-redesign': isWebsiteRedesign === true || websiteRedesignOverride,
 			'application-page': isApplicationPage,
 		}
-		data-theme='dark'
+		data-theme='light'
 	)
+		script(nonce=scriptNonce).
+			(() => {
+				const cookieName = 'ol-overall-theme='
+				const preference = document.cookie
+					.split('; ')
+					.find(value => value.startsWith(cookieName))
+					?.slice(cookieName.length)
+				const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
+				const usesSystemTheme = preference !== 'dark' && preference !== 'light'
+				const applyTheme = () => {
+					document.body.dataset.theme =
+						usesSystemTheme
+							? mediaQuery?.matches
+								? 'dark'
+								: 'light'
+							: preference
+				}
+
+				applyTheme()
+				if (usesSystemTheme) {
+					mediaQuery?.addEventListener?.('change', applyTheme)
+				}
+			})()
+
 		if settings.recaptcha && settings.recaptcha.siteKeyV3
 			script(
 				type='text/javascript'

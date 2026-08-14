@@ -21,11 +21,11 @@
     align-self: flex-end;
   }
 
-  .form-group {
+  :is(.form-group, .ol-form-group) {
     margin-bottom: 0;
   }
 
-  .form-check {
+  :is(.form-check, .ol-form-check) {
     display: flex;
     flex-direction: column-reverse;
     align-items: center;
@@ -33,7 +33,7 @@
     gap: 2px;
   }
 
-  .form-check-input {
+  :is(.form-check-input, .ol-form-check-input) {
     margin: 4px;
   }
 }
@@ -44,7 +44,7 @@
   align-items: center;
 
   .btn-ghost {
-    --bs-btn-bg: transparent;
+    --ol-btn-bg: transparent;
 
     margin-left: 8px;
   }

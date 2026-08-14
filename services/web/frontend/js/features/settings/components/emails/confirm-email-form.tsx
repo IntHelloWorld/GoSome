@@ -1,6 +1,6 @@
 import { postJSON } from '@/infrastructure/fetch-json'
 import useWaitForI18n from '@/shared/hooks/use-wait-for-i18n'
-import Notification from '@/shared/components/notification'
+import Notification from '@/shared/components/shadcn/notification'
 import getMeta from '@/utils/meta'
 import {
   ChangeEventHandler,
@@ -12,13 +12,14 @@ import {
 import { Trans, useTranslation } from 'react-i18next'
 import LoadingSpinner from '@/shared/components/loading-spinner'
 import { sendMB } from '@/infrastructure/event-tracking'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLButton from '@/shared/components/ol/ol-button'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import Button from '@/shared/components/shadcn/button'
+import FormControl from '@/shared/components/shadcn/form-control'
+import FormText from '@/shared/components/shadcn/form-text'
 import { useLocation } from '@/shared/hooks/use-location'
 import DSFormLabel from '@/shared/components/ds/ds-form-label'
 import DSButton from '@/shared/components/ds/ds-button'
 import CIAMSixDigitsInput from '@/features/settings/components/emails/ciam-six-digits-input'
-import OLFormText from '@/shared/components/ol/ol-form-text'
 import DSFormText from '@/shared/components/ds/ds-form-text'
 import { CaretRight } from '@phosphor-icons/react'
 import DSNotification from '@/shared/components/ds/ds-notification'
@@ -45,10 +46,9 @@ type ConfirmEmailFormProps = {
 }
 
 const OLSixDigitsInput = (props: ComponentProps<'input'>) => (
-  <input
+  <FormControl
     inputMode="numeric"
     maxLength={6}
-    className="form-control"
     {...props}
   />
 )
@@ -199,12 +199,10 @@ export function ConfirmEmailForm({
     />
   )
 
-  const Button = isCiam ? DSButton : OLButton
+  const SubmitButton = isCiam ? DSButton : Button
   const buttonSize = isCiam ? 'lg' : undefined
 
   const SixDigits = isCiam ? CIAMSixDigitsInput : OLSixDigitsInput
-  const FormText = isCiam ? DSFormText : OLFormText
-
   const NotificationComponent = isCiam ? DSNotification : Notification
 
   const outerErrorEl = (feedback?.type === 'alert' || outerErrorDisplay) && (
@@ -242,7 +240,7 @@ export function ConfirmEmailForm({
             {t('verification_code')}
           </DSFormLabel>
         ) : (
-          <OLFormLabel htmlFor="one-time-code">{longLabel}</OLFormLabel>
+          <FormLabel htmlFor="one-time-code">{longLabel}</FormLabel>
         )}
 
         <SixDigits
@@ -257,14 +255,20 @@ export function ConfirmEmailForm({
         />
         <div aria-live="polite">
           {feedback?.type === 'input' && (
-            <FormText type="error" marginless>
-              <ErrorMessage error={feedback.message} />
-            </FormText>
+            isCiam ? (
+              <DSFormText type="error" marginless>
+                <ErrorMessage error={feedback.message} />
+              </DSFormText>
+            ) : (
+              <FormText type="error" className="tw:mt-0">
+                <ErrorMessage error={feedback.message} />
+              </FormText>
+            )
           )}
         </div>
 
         <div className="form-actions">
-          <Button
+          <SubmitButton
             size={buttonSize}
             disabled={isResending || !!outerErrorDisplay}
             type="submit"
@@ -272,8 +276,8 @@ export function ConfirmEmailForm({
             loadingLabel={t('confirming')}
           >
             {t('confirm')}
-          </Button>
-          <Button
+          </SubmitButton>
+          <SubmitButton
             variant="secondary"
             size={buttonSize}
             disabled={isConfirming}
@@ -282,19 +286,19 @@ export function ConfirmEmailForm({
             loadingLabel={t('resending_confirmation_code')}
           >
             {t('resend_confirmation_code')}
-          </Button>
+          </SubmitButton>
           {onCancel && (
-            <OLButton
+            <Button
               variant="danger-ghost"
               disabled={isConfirming || isResending}
               onClick={onCancel}
             >
               {t('cancel')}
-            </OLButton>
+            </Button>
           )}
         </div>
         {isCiam && flow === 'registration' && (
-          <div className="mt-4 mb-2 text-center ">
+          <div className="tw:mb-2 tw:mt-4 tw:text-center">
             <Trans
               i18nKey="use_a_different_email"
               components={[
@@ -332,7 +336,7 @@ function Title({
   if (isCiam) return <h1>{t('verify_your_email_address')}</h1>
   if (isModal)
     return outerErrorDisplay ? (
-      <div className="mt-4" />
+      <div className="tw:mt-4" />
     ) : (
       <h3 className="h5">{outerErrorDisplay ? null : t('we_sent_code')}</h3>
     )
@@ -362,15 +366,15 @@ function ConfirmEmailSuccessfulForm({
       type="submit"
       variant="primary"
       size="lg"
-      className="w-100"
+      className="tw:w-full"
       trailingIcon={<CaretRight size={24} />}
     >
       {successButtonText}
     </DSButton>
   ) : (
-    <OLButton type="submit" variant="primary">
+    <Button type="submit" variant="primary">
       {successButtonText}
-    </OLButton>
+    </Button>
   )
 
   return (

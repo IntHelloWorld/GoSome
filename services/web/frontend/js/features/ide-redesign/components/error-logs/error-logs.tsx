@@ -8,7 +8,6 @@ import PdfLogsEntries from '@/features/pdf-preview/components/pdf-logs-entries'
 import PdfPreviewErrorBoundaryFallback from '@/features/pdf-preview/components/pdf-preview-error-boundary-fallback'
 import withErrorBoundary from '@/infrastructure/error-boundary'
 import { useDetachCompileContext as useCompileContext } from '@/shared/context/detach-compile-context'
-import { Nav, NavLink, TabContainer, TabContent } from 'react-bootstrap'
 import { LogEntry as LogEntryData } from '@/features/pdf-preview/util/types'
 import LogEntry from './log-entry'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
@@ -17,6 +16,12 @@ import getMeta from '@/utils/meta'
 import PdfClearCacheButton from '@/features/pdf-preview/components/pdf-clear-cache-button'
 import PdfDownloadFilesButton from '@/features/pdf-preview/components/pdf-download-files-button'
 import RollingBuildSelectedReminder from './rolling-build-selected-reminder'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/shared/components/shadcn/tabs'
 
 const logsComponents: Array<{
   import: { default: ElementType }
@@ -71,18 +76,34 @@ function ErrorLogs({
 
   const includeErrors = activeTab === 'all' || activeTab === 'errors'
   const includeWarnings = activeTab === 'all' || activeTab === 'warnings'
+  const hasSupplementalEntries =
+    loadingError ||
+    error ||
+    (stoppedOnFirstError && includeErrors) ||
+    (includeErrors &&
+      validationIssues &&
+      Object.keys(validationIssues).length > 0)
+  const showEmptyState =
+    activeTab !== 'all' && entries.length === 0 && !hasSupplementalEntries
 
   return (
-    <TabContainer onSelect={changeTab} defaultActiveKey={activeTab ?? 'all'}>
-      <Nav defaultActiveKey="all" className="error-logs-tabs">
+    <Tabs
+      id="error-logs-tabs"
+      value={activeTab ?? 'all'}
+      onValueChange={changeTab}
+    >
+      <TabsList className="error-logs-tabs">
         {tabs.map(tab => (
-          <TabHeader key={tab.key} tab={tab} active={activeTab === tab.key} />
+          <TabHeader key={tab.key} tab={tab} />
         ))}
-      </Nav>
+      </TabsList>
       {logsComponents.map(({ import: { default: Component }, path }) => (
         <Component key={path} />
       ))}
-      <TabContent className="error-logs new-error-logs">
+      <TabsContent
+        value={activeTab ?? 'all'}
+        className="error-logs new-error-logs"
+      >
         <div className="logs-pane-content">
           <RollingBuildSelectedReminder />
           {stoppedOnFirstError && includeErrors && <StopOnFirstErrorPrompt />}
@@ -118,6 +139,12 @@ function ErrorLogs({
             />
           )}
 
+          {showEmptyState && (
+            <p className="tw:my-8 tw:text-center tw:text-sm tw:text-muted-foreground">
+              {t('no_log_entries')}
+            </p>
+          )}
+
           {rawLog && activeTab === 'all' && (
             <LogEntry
               headerTitle={t('raw_logs')}
@@ -136,8 +163,8 @@ function ErrorLogs({
             </div>
           )}
         </div>
-      </TabContent>
-    </TabContainer>
+      </TabsContent>
+    </Tabs>
   )
 }
 
@@ -153,19 +180,18 @@ function formatErrorNumber(num: number | undefined) {
   return Math.floor(num).toString()
 }
 
-const TabHeader = ({ tab, active }: { tab: ErrorLogTab; active: boolean }) => {
+const TabHeader = ({ tab }: { tab: ErrorLogTab }) => {
   return (
-    <NavLink
-      eventKey={tab.key}
+    <TabsTrigger
+      value={tab.key}
       className="error-logs-tab-header"
-      active={active}
     >
       {tab.label}
       <div className="error-logs-tab-count">
         {/* TODO: it would be nice if this number included custom errors */}
         {formatErrorNumber(tab.entries?.length)}
       </div>
-    </NavLink>
+    </TabsTrigger>
   )
 }
 

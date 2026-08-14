@@ -188,7 +188,7 @@ function createNotificationFromMessage(
   message: MessageBagItem
 ): HTMLDivElement {
   const messageEl = document.createElement('div')
-  messageEl.className = classNames('mb-3 notification', {
+  messageEl.className = classNames('tw:mb-3 notification', {
     'notification-type-error': message.type === 'error',
     'notification-type-success': message.type === 'success',
     'notification-type-warning': message.type === 'warning',
@@ -329,7 +329,7 @@ function showMessagesNewStyle(
       const messageEl = document.createElement('div')
 
       // create the message text
-      messageEl.className = 'notification-content text-left'
+      messageEl.className = 'notification-content tw:text-left'
       messageEl.textContent = message.text || `Error: ${message.key}`
       messageEl.setAttribute('aria-live', 'assertive')
       messageEl.setAttribute(

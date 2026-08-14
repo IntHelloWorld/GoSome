@@ -163,7 +163,7 @@ $editor-toggler-bg-dark-color: color.adjust(
   overflow-y: hidden;
   pointer-events: none;
 
-  .modal-dialog {
+  :is(.modal-dialog, .ol-modal-dialog) {
     top: 25px;
   }
 }
@@ -335,8 +335,8 @@ $editor-toggler-bg-dark-color: color.adjust(
 }
 
 .teaser-video-container {
-  margin: calc(var(--bs-modal-padding) * -1) calc(var(--bs-modal-padding) * -1)
-    var(--spacing-02) calc(var(--bs-modal-padding) * -1);
+  margin: calc(var(--spacing-06) * -1) calc(var(--spacing-06) * -1)
+    var(--spacing-02) calc(var(--spacing-06) * -1);
   overflow: hidden;
 }
 

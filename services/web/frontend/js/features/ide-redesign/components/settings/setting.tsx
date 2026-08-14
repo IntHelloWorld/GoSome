@@ -1,4 +1,5 @@
 import React from 'react'
+import { Label } from '@/shared/components/ui/label'
 
 export default function Setting({
   label,
@@ -14,9 +15,9 @@ export default function Setting({
   return (
     <div id={`setting-${controlId}`} className="ide-setting">
       <div>
-        <label htmlFor={controlId} className="ide-setting-title">
+        <Label htmlFor={controlId} className="ide-setting-title">
           {label}
-        </label>
+        </Label>
         {description && (
           <div className="ide-setting-description">{description}</div>
         )}

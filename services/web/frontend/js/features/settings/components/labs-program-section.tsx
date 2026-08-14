@@ -16,7 +16,7 @@ function LabsProgramSection() {
     <>
       <h3>{t('overleaf_labs')}</h3>
 
-      <p className="small">{labsStatusText}</p>
+      <p className="tw:text-sm">{labsStatusText}</p>
 
       <a href="/labs/participate">{labsRedirectText}</a>
       <hr />

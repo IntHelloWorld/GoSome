@@ -13,6 +13,7 @@ import { sendMB } from '@/infrastructure/event-tracking'
 import LeaveProjectModal from './leave-project-modal'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useLocation } from '@/shared/hooks/use-location'
+import OLCard from '@/shared/components/ol/ol-card'
 
 function SharingUpdatesRoot() {
   const [showModal, setShowModal] = useState(false)
@@ -63,100 +64,75 @@ function SharingUpdatesRoot() {
   }
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3">
       <LeaveProjectModal
         handleLeaveAction={leaveProject}
         showModal={showModal}
         handleCloseModal={() => setShowModal(false)}
       />
-      <div className="row">
-        <div className="col-md-6 col-md-offset-3 offset-md-3">
-          <div className="card sharing-updates">
-            <div className="card-body">
-              <div className="row">
-                <div className="col-md-12">
-                  <h1 className="sharing-updates-h1">
-                    {t('updates_to_project_sharing')}
-                  </h1>
-                </div>
-              </div>
-
-              <div className="row row-spaced">
-                <div className="col-md-12">
-                  <p>
-                    <Trans
-                      i18nKey="were_making_some_changes_to_project_sharing_this_means_you_will_be_visible"
-                      components={[
-                        // eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key
-                        <a
-                          href="/blog/changes-to-project-sharing"
-                          rel="noopener noreferrer"
-                          target="_blank"
-                          onClick={() => {
-                            sendMB('notification-click', {
-                              name: 'link-sharing-collaborator',
-                              button: 'learn',
-                            })
-                          }}
-                        />,
-                      ]}
-                    />
-                  </p>
-                </div>
-              </div>
-
-              <div className="row row-spaced">
-                <div className="col-md-12">
-                  <OLButton
-                    variant="primary"
-                    onClick={joinProject}
-                    disabled={isLoading}
-                  >
-                    {t('ok_continue_to_project')}
-                  </OLButton>
-                </div>
-              </div>
-
-              {isError && (
-                <div className="row row-spaced">
-                  <div className="col-md-12">
-                    <Notification
-                      type="error"
-                      content={t('generic_something_went_wrong')}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="row row-spaced">
-                <div className="col-md-12">
-                  <p>
-                    <small>
-                      <Trans
-                        i18nKey="you_can_also_choose_to_view_anonymously_or_leave_the_project"
-                        components={[
-                          // eslint-disable-next-line react/jsx-key
-                          <button
-                            className="btn btn-inline-link"
-                            onClick={() => viewProject()}
-                            disabled={isLoading || isSuccess}
-                          />,
-                          // eslint-disable-next-line react/jsx-key
-                          <button
-                            className="btn btn-inline-link"
-                            onClick={() => setShowModal(true)}
-                            disabled={isLoading || isSuccess}
-                          />,
-                        ]}
-                      />
-                    </small>
-                  </p>
-                </div>
-              </div>
-            </div>
+      <OLCard className="tw:mx-auto tw:max-w-2xl">
+        <div className="tw:space-y-6">
+          <div className="tw:space-y-3">
+            <h1 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+              {t('updates_to_project_sharing')}
+            </h1>
+            <p className="tw:text-muted-foreground">
+              <Trans
+                i18nKey="were_making_some_changes_to_project_sharing_this_means_you_will_be_visible"
+                components={[
+                  // eslint-disable-next-line jsx-a11y/anchor-has-content, react/jsx-key
+                  <a
+                    href="/blog/changes-to-project-sharing"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    onClick={() => {
+                      sendMB('notification-click', {
+                        name: 'link-sharing-collaborator',
+                        button: 'learn',
+                      })
+                    }}
+                  />,
+                ]}
+              />
+            </p>
           </div>
+
+          <OLButton
+            variant="primary"
+            onClick={joinProject}
+            disabled={isLoading}
+          >
+            {t('ok_continue_to_project')}
+          </OLButton>
+
+          {isError && (
+            <Notification
+              type="error"
+              content={t('generic_something_went_wrong')}
+            />
+          )}
+
+          <p className="tw:text-sm tw:text-muted-foreground">
+            <Trans
+              i18nKey="you_can_also_choose_to_view_anonymously_or_leave_the_project"
+              components={[
+                // eslint-disable-next-line react/jsx-key
+                <OLButton
+                  variant="link"
+                  onClick={() => viewProject()}
+                  disabled={isLoading || isSuccess}
+                />,
+                // eslint-disable-next-line react/jsx-key
+                <OLButton
+                  variant="link"
+                  onClick={() => setShowModal(true)}
+                  disabled={isLoading || isSuccess}
+                />,
+              ]}
+            />
+          </p>
         </div>
-      </div>
+      </OLCard>
     </div>
   )
 }

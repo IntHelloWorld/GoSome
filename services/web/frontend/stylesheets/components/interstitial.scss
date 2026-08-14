@@ -2,7 +2,11 @@
   max-width: 400px;
   padding: var(--spacing-08);
   margin: 0 auto;
-  background: var(--bg-light-primary);
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
 

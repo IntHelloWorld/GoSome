@@ -1,4 +1,6 @@
-import OLButton, { OLButtonProps } from '@/shared/components/ol/ol-button'
+import Button, {
+  type ShadcnButtonProps,
+} from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 
 function PrimaryButton({
@@ -6,10 +8,10 @@ function PrimaryButton({
   disabled,
   isLoading,
   onClick,
-}: OLButtonProps) {
+}: ShadcnButtonProps) {
   const { t } = useTranslation()
   return (
-    <OLButton
+    <Button
       size="sm"
       disabled={disabled && !isLoading}
       isLoading={isLoading}
@@ -18,7 +20,7 @@ function PrimaryButton({
       variant="secondary"
     >
       {children}
-    </OLButton>
+    </Button>
   )
 }
 

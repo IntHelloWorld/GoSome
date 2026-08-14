@@ -1,14 +1,14 @@
-import { Card, CardBody } from 'react-bootstrap'
 import { FC } from 'react'
-import classNames from 'classnames'
+import PageContentCard from '@/shared/components/shadcn/page-content-card'
+import { cn } from '@/lib/utils'
 
 const OLPageContentCard: FC<
   React.PropsWithChildren<{ className?: string }>
 > = ({ children, className }) => {
   return (
-    <Card className={classNames('page-content-card', className)}>
-      <CardBody>{children}</CardBody>
-    </Card>
+    <PageContentCard className={cn('page-content-card', className)}>
+      {children}
+    </PageContentCard>
   )
 }
 

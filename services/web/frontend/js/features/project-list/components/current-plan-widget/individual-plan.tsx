@@ -1,6 +1,6 @@
 import { useTranslation, Trans } from 'react-i18next'
 import { IndividualPlanSubscription } from '../../../../../../types/project/dashboard/subscription'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
 
 type IndividualPlanProps = Pick<
@@ -37,20 +37,20 @@ function IndividualPlan({
 
   return (
     <>
-      <span className="current-plan-label d-md-none">{currentPlanLabel}</span>
-      <OLTooltip
+      <span className="current-plan-label tw:md:hidden!">{currentPlanLabel}</span>
+      <ShadcnTooltip
         description={t('plan_tooltip', { plan: plan.name })}
         id="individual-plan"
         overlayProps={{ placement: 'bottom' }}
       >
         <a
           href={featuresPageURL}
-          className="current-plan-label d-none d-md-inline-block"
+          className="current-plan-label tw:hidden! tw:md:inline-block!"
         >
           {currentPlanLabel}&nbsp;
           <MaterialIcon type="info" className="current-plan-label-icon" />
         </a>
-      </OLTooltip>
+      </ShadcnTooltip>
     </>
   )
 }

@@ -7,8 +7,8 @@ export default function DownloadMenu() {
 
   return (
     <>
-      <h4 className="mt-0">{t('download')}</h4>
-      <ul className="list-unstyled nav nav-downloads text-center">
+      <h4 className="tw:mt-0">{t('download')}</h4>
+      <ul className="nav-downloads tw:list-none tw:p-0 tw:text-center">
         <li>
           <DownloadSource />
         </li>

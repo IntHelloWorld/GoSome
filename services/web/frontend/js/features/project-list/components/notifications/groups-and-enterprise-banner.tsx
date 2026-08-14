@@ -9,7 +9,7 @@ import {
   GroupsAndEnterpriseBannerVariant,
   GroupsAndEnterpriseBannerVariants,
 } from '../../../../../../types/project/dashboard/notification'
-import OLButton from '@/shared/components/ol/ol-button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 import { postJSON } from '@/infrastructure/fetch-json'
 import moment from 'moment'
 import { debugConsole } from '@/utils/debugging'
@@ -105,7 +105,7 @@ export default function GroupsAndEnterpriseBanner() {
       onDismiss={handleClose}
       content={<BannerContent variant={groupsAndEnterpriseBannerVariant} />}
       action={
-        <OLButton
+        <LinkButton
           variant="secondary"
           href={contactSalesUrl}
           target="_blank"
@@ -113,7 +113,7 @@ export default function GroupsAndEnterpriseBanner() {
           onClick={handleClickContact}
         >
           {t('contact_sales')}
-        </OLButton>
+        </LinkButton>
       }
     />
   )

@@ -6,7 +6,7 @@ import {
   DropdownDivider,
   DropdownItem,
   DropdownMenu,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 
 export default function RailHelpDropdown() {
   const showSupport = getMeta('ol-showSupport')

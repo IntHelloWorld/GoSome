@@ -55,11 +55,11 @@ function setupSearch(formEl) {
       for (const hit of hits) {
         const { url, pageName, content } = formatWikiHit(hit)
         const linkEl = document.createElement('a')
-        linkEl.className = 'search-result card'
+        linkEl.className = 'search-result shadcn-card'
         linkEl.href = url
 
         const cardBodyEl = document.createElement('div')
-        cardBodyEl.className = 'card-body'
+        cardBodyEl.className = 'shadcn-card-content'
 
         const headerEl = document.createElement('span')
         headerEl.className = 'search-result-header'

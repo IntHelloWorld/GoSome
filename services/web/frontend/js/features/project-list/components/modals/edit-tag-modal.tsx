@@ -10,18 +10,17 @@ import { getTagColor, MAX_TAG_LENGTH } from '../../util/tag'
 import { ColorPicker } from '../color-picker/color-picker'
 import { debugConsole } from '@/utils/debugging'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLForm from '@/shared/components/ol/ol-form'
-import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import OLFormLabel from '@/shared/components/ol/ol-form-label'
-import OLButton from '@/shared/components/ol/ol-button'
-import Notification from '@/shared/components/notification'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import FormGroup from '@/shared/components/shadcn/form-group'
+import FormLabel from '@/shared/components/shadcn/form-label'
+import Button from '@/shared/components/shadcn/button'
+import Notification from '@/shared/components/shadcn/notification'
+import FormControl from '@/shared/components/shadcn/form-control'
 
 type EditTagModalProps = {
   id: string
@@ -33,7 +32,7 @@ type EditTagModalProps = {
 export function EditTagModal({ id, tag, onEdit, onClose }: EditTagModalProps) {
   const { tags } = useProjectListContext()
   const { t } = useTranslation()
-  const { isLoading, isError, runAsync, status } = useAsync()
+  const { isLoading, isError, reset, runAsync, status } = useAsync()
   const { autoFocusedRef } = useRefWithAutoFocus<HTMLInputElement>()
 
   const [newTagName, setNewTagName] = useState<string | undefined>()
@@ -43,7 +42,11 @@ export function EditTagModal({ id, tag, onEdit, onClose }: EditTagModalProps) {
 
   useEffect(() => {
     setNewTagName(tag?.name)
-  }, [tag])
+    if (!tag) {
+      setValidationError(undefined)
+      reset()
+    }
+  }, [reset, tag])
 
   const runEditTag = useCallback(
     (tagId: string) => {
@@ -88,48 +91,48 @@ export function EditTagModal({ id, tag, onEdit, onClose }: EditTagModalProps) {
   }
 
   return (
-    <OLModal show animation onHide={onClose} id={id} backdrop="static">
-      <OLModalHeader>
-        <OLModalTitle>{t('edit_tag')}</OLModalTitle>
-      </OLModalHeader>
+    <ShadcnModal show onHide={onClose} id={id} closeOnInteractOutside={false}>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('edit_tag')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
-        <OLForm onSubmit={handleSubmit}>
-          <OLFormGroup controlId="edit-tag-modal">
-            <OLFormLabel>{t('edit_tag_name')}</OLFormLabel>
-            <OLFormControl
+      <ShadcnModalBody>
+        <form onSubmit={handleSubmit}>
+          <FormGroup controlId="edit-tag-modal">
+            <FormLabel>{t('edit_tag_name')}</FormLabel>
+            <FormControl
               ref={autoFocusedRef}
-              className="form-control"
               type="text"
               name="new-tag-name"
               value={newTagName === undefined ? (tag.name ?? '') : newTagName}
               required
               onChange={e => setNewTagName(e.target.value)}
             />
-          </OLFormGroup>
-          <OLFormGroup aria-hidden="true">
-            <OLFormLabel>{t('tag_color')}</OLFormLabel>:{' '}
+          </FormGroup>
+          <FormGroup aria-hidden="true" className="tw:mb-0">
+            <FormLabel>{t('tag_color')}</FormLabel>
             <div>
-              <ColorPicker />
+              <ColorPicker selectRandomColorWhenEmpty={false} />
             </div>
-          </OLFormGroup>
-        </OLForm>
+          </FormGroup>
+        </form>
         {validationError && (
-          <Notification content={validationError} type="error" />
+          <Notification className="tw:mt-4" content={validationError} type="error" />
         )}
         {isError && (
           <Notification
+            className="tw:mt-4"
             content={t('generic_something_went_wrong')}
             type="error"
           />
         )}
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={onClose} disabled={isLoading}>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={onClose} disabled={isLoading}>
           {t('cancel')}
-        </OLButton>
-        <OLButton
+        </Button>
+        <Button
           onClick={() => runEditTag(tag._id)}
           variant="primary"
           disabled={
@@ -143,8 +146,8 @@ export function EditTagModal({ id, tag, onEdit, onClose }: EditTagModalProps) {
           loadingLabel={t('saving')}
         >
           {t('save')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

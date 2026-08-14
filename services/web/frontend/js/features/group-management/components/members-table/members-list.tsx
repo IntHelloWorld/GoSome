@@ -21,6 +21,7 @@ import OLCol from '@/shared/components/ol/ol-col'
 import MaterialIcon from '@/shared/components/material-icon'
 import OLRow from '@/shared/components/ol/ol-row'
 import { isNonEmptyString, NonEmptyString } from '@ol-types/helpers/string'
+import { Button } from '@/shared/components/ui/button'
 
 const USERS_DISPLAY_LIMIT = 50
 
@@ -125,14 +126,15 @@ export default function MembersList({
                 prepend={<MaterialIcon type="search" />}
                 append={
                   userSearchString.length > 0 && (
-                    <button
+                    <Button
                       type="button"
-                      className="form-control-search-clear-btn"
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={t('clear_search')}
                       onClick={handleClearUserSearchString}
                     >
                       <MaterialIcon type="clear" />
-                    </button>
+                    </Button>
                   )
                 }
                 value={userSearchString}
@@ -189,7 +191,7 @@ export default function MembersList({
           {filteredUsers.length === 0 && (
             <tr>
               <td
-                className="text-center"
+                className="tw:text-center"
                 colSpan={
                   tHeadRowRef.current?.querySelectorAll('th').length ?? 0
                 }
@@ -212,8 +214,8 @@ export default function MembersList({
           ))}
         </tbody>
       </OLTable>
-      <div className="mt-3">
-        <div className="text-center">
+      <div className="tw:mt-3">
+        <div className="tw:text-center">
           <p>
             <span aria-live="polite" data-testid="x-of-n-users">
               {t('showing_x_out_of_n_users', {
@@ -226,7 +228,7 @@ export default function MembersList({
       </div>
 
       {pagination.totalPages > 1 && (
-        <div className="d-flex justify-content-center">
+        <div className="tw:flex tw:justify-center">
           <Pagination
             handlePageClick={handlePageClick}
             currentPage={pagination.currPage}

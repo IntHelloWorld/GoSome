@@ -6,7 +6,7 @@
     font-size: var(--font-size-03);
   }
 
-  .project-member.form-group {
+  .project-member:is(.form-group, .ol-form-group) {
     margin-bottom: 0;
   }
 
@@ -87,7 +87,7 @@
 
       .dropdown-menu {
         li:last-child .dropdown-item {
-          color: var(--bs-danger);
+          color: var(--content-danger);
         }
       }
     }
@@ -124,7 +124,7 @@
     margin-top: calc(var(--line-height-03) / 2);
 
     form {
-      .form-group {
+      :is(.form-group, .ol-form-group) {
         margin-bottom: calc(var(--line-height-03) / 2);
 
         &:last-child {

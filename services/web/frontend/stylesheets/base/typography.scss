@@ -21,7 +21,7 @@ h6,
 .h6 {
   // Apply margin above the heading only when it has a preceding sibling or is inside a row with a preceding sibling
   * > * + &,
-  * + .row & {
+  * + :is(.row, .ol-row) & {
     margin-top: $spacing-08;
   }
 }

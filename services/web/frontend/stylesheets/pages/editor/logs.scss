@@ -41,7 +41,7 @@
     }
 
     .log-entry-content {
-      --bs-code-color: var(--content-secondary-themed);
+      --ol-code-color: var(--content-secondary-themed);
 
       color: var(--content-primary-themed);
       background-color: var(--bg-primary-themed);
@@ -459,8 +459,7 @@
     padding: var(--spacing-06);
     color: var(--neutral-70);
 
-    a,
-    .btn-inline-link {
+    a {
       color: var(--blue-50);
     }
   }

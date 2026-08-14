@@ -2,11 +2,11 @@
 @import '../abstracts/mixins';
 
 .compile-time-paywall-modal {
-  .modal-dialog {
+  :is(.modal-dialog, .ol-modal-dialog) {
     max-width: 600px;
   }
 
-  .modal-header .modal-title {
+  :is(.modal-header, .ol-modal-header) :is(.modal-title, .ol-modal-title) {
     margin: var(--spacing-09) 0 var(--spacing-06);
     font-weight: 600;
     font-size: var(--font-size-08);

@@ -19,7 +19,11 @@ export function Interstitial({
   return (
     <div className={classNames('interstitial', className)}>
       {showLogo && <img className="logo" src={overleafLogo} alt="Overleaf" />}
-      {title && <h1 className="h3 interstitial-header">{title}</h1>}
+      {title && (
+        <h1 className="interstitial-header tw:text-xl tw:font-semibold tw:tracking-tight">
+          {title}
+        </h1>
+      )}
       <div className={classNames(contentClassName)}>{children}</div>
     </div>
   )

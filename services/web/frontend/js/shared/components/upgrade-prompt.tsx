@@ -5,7 +5,6 @@ import OLCol from '@/shared/components/ol/ol-col'
 import OLRow from '@/shared/components/ol/ol-row'
 import MaterialIcon from '@/shared/components/material-icon'
 import { PropsWithChildren } from 'react'
-import { Container } from 'react-bootstrap'
 import { Trans, useTranslation } from 'react-i18next'
 
 type IconListItemProps = PropsWithChildren<{
@@ -14,11 +13,11 @@ type IconListItemProps = PropsWithChildren<{
 
 function IconListItem({ icon, children }: IconListItemProps) {
   return (
-    <li className="d-flex align-items-center">
-      <div className="flex-shrink-0">
+    <li className="tw:flex tw:items-center">
+      <div className="tw:shrink-0">
         <MaterialIcon type={icon} />
       </div>
-      <div className="flex-grow-1 ms-2">{children}</div>
+      <div className="tw:ms-2 tw:grow">{children}</div>
     </li>
   )
 }
@@ -74,18 +73,18 @@ export function UpgradePrompt({
     : 'collaborator_free_trial_7_days'
 
   return (
-    <Container className="upgrade-prompt">
-      <OLRow className="justify-content-end">
+    <div className="upgrade-prompt tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl)">
+      <OLRow className="tw:justify-end">
         <OLCloseButton onClick={() => onClose()} />
       </OLRow>
-      <OLRow className="text-center">
-        <h2 className="my-0 upgrade-prompt-title">{title}</h2>
+      <OLRow className="tw:text-center">
+        <h2 className="upgrade-prompt-title tw:my-0">{title}</h2>
         <p className="upgrade-prompt-summary">{summary}</p>
       </OLRow>
-      <OLRow className="g-3">
+      <OLRow className="tw:gap-y-3">
         <OLCol md={6} className="upgrade-prompt-card-container">
-          <div className="g-0 upgrade-prompt-card upgrade-prompt-card-premium">
-            <OLRow className="justify-content-between">
+          <div className="upgrade-prompt-card upgrade-prompt-card-premium">
+            <OLRow className="tw:justify-between">
               <OLCol>
                 <h3>{isStudent ? t('student') : t('standard')}</h3>
               </OLCol>
@@ -114,28 +113,28 @@ export function UpgradePrompt({
                 </IconListItem>
               </ul>
             </OLRow>
-            <OLRow className="mt-auto">
-              <a
-                className="btn btn-premium"
+            <OLRow className="tw:mt-auto">
+              <OLButton
+                variant="premium"
                 href={`/user/subscription/new?planCode=${planCode}&itm-campaign=${itmCampaign}`}
                 onClick={onClickPaywall}
                 target="_blank"
                 rel="noreferrer"
               >
                 {t('try_for_free')}
-              </a>
+              </OLButton>
             </OLRow>
           </div>
         </OLCol>
         <OLCol md={6} className="upgrade-prompt-card-container">
-          <div className="g-0 upgrade-prompt-card upgrade-prompt-card-free">
+          <div className="upgrade-prompt-card upgrade-prompt-card-free">
             <OLRow>
               <h3>{t('free')}</h3>
             </OLRow>
             <OLRow>
               <p className="upgrade-prompt-price">
                 {/* Invisible span here to hold the correct height to match a card with a price */}
-                <span className="upgrade-prompt-price-number invisible" />
+                <span className="upgrade-prompt-price-number tw:invisible" />
                 {t('your_current_plan')}
               </p>
             </OLRow>
@@ -152,7 +151,7 @@ export function UpgradePrompt({
                 </IconListItem>
               </ul>
             </OLRow>
-            <OLRow className="mt-auto">
+            <OLRow className="tw:mt-auto">
               <OLButton variant="secondary" onClick={() => onClose()}>
                 {t('continue_with_free_plan')}
               </OLButton>
@@ -160,7 +159,7 @@ export function UpgradePrompt({
           </div>
         </OLCol>
       </OLRow>
-      <OLRow className="text-center">
+      <OLRow className="tw:text-center">
         <p className="upgrade-prompt-all-plans">
           {/* eslint-disable react/jsx-key */}
           <Trans
@@ -172,6 +171,6 @@ export function UpgradePrompt({
           {/* eslint-disable react/jsx-key */}
         </p>
       </OLRow>
-    </Container>
+    </div>
   )
 }

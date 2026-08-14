@@ -20,7 +20,7 @@ export const ChangeAction = memo<{
       <OLTooltip id={id} description={label} {...changeActionTooltipProps}>
         <button
           type="button"
-          className="btn"
+          className="review-panel-action-button"
           onClick={handleClick}
           tabIndex={0}
         >

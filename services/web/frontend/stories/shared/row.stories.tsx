@@ -1,29 +1,30 @@
-import { Container, Row, Col } from 'react-bootstrap'
 import { Meta } from '@storybook/react'
+import OLRow from '@/shared/components/ol/ol-row'
+import OLCol from '@/shared/components/ol/ol-col'
 
-type Args = React.ComponentProps<typeof Row>
+type Args = React.ComponentProps<typeof OLRow>
 
 export const ColumnRowCell = (args: Args) => {
   return (
-    <Container style={{ border: '3px solid green' }}>
-      <Row {...args} style={{ border: '1px solid black' }}>
-        <Col sm={6} style={{ border: '1px solid red' }}>
+    <div className="container" style={{ border: '3px solid green' }}>
+      <OLRow {...args} style={{ border: '1px solid black' }}>
+        <OLCol sm={6} style={{ border: '1px solid red' }}>
           <div style={{ backgroundColor: '#ddd' }}>Col 1</div>
-        </Col>
-        <Col sm={6} style={{ border: '1px solid red' }}>
+        </OLCol>
+        <OLCol sm={6} style={{ border: '1px solid red' }}>
           <div style={{ backgroundColor: '#ddd' }}>Col 2</div>
-        </Col>
-        <Col sm={{ span: 10, offset: 2 }} style={{ border: '1px solid red' }}>
+        </OLCol>
+        <OLCol sm={{ span: 10, offset: 2 }} style={{ border: '1px solid red' }}>
           <div style={{ backgroundColor: '#ddd' }}>Col 3</div>
-        </Col>
-      </Row>
-    </Container>
+        </OLCol>
+      </OLRow>
+    </div>
   )
 }
 
-const meta: Meta<typeof Row> = {
+const meta: Meta<typeof OLRow> = {
   title: 'Shared / Components / Column-Row-Cell',
-  component: Row,
+  component: OLRow,
 }
 
 export default meta

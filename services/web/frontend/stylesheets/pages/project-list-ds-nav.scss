@@ -295,6 +295,7 @@ body {
 
       .project-ds-nav-content {
         flex-grow: 1;
+        overflow-x: hidden;
         overflow-y: auto;
         position: relative;
         background-color: var(--ds-nav-content-bg-secondary);

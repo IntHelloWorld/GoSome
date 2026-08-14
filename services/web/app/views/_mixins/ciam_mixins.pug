@@ -4,7 +4,7 @@ include recaptcha
 mixin ciamLogo
 	header.ciam-logo
 		a.brand.overleaf-ds-logo.ciam-image-link(href='/')
-			span.visually-hidden Overleaf
+			span(class='tw:sr-only') Overleaf
 
 mixin ciamCardSeparator
 	hr.ciam-card-separator
@@ -89,14 +89,14 @@ mixin ciamCustomFormDangerMessage(key)
 	)
 		.notification-icon
 			ph-warning-circle(aria-hidden='true')
-		.notification-content.text-left
+		.notification-content(class='tw:text-left')
 			block
 
 mixin ciamFooter
 	footer
 		.footer-links
-			a(href='https://www.overleaf.com/legal#Privacy') Privacy
-			a(href='https://www.overleaf.com/legal#Terms') Terms
+			a(href='https://www.overleaf.com/legal#Privacy')= translate('privacy')
+			a(href='https://www.overleaf.com/legal#Terms')= translate('terms')
 
 mixin ciamErrorNotification
 	.notification.notification-ds.notification-type-error(
@@ -128,5 +128,5 @@ mixin ciamButtonContentLoading(loadingLabel)
 		span(data-ol-inflight='idle')
 			block
 		span.spinner-container(hidden data-ol-inflight='pending')
-			.loading-spinner-large.spinner-border.spinner-border-sm(aria-hidden='true')
-				span.visually-hidden= loadingLabel
+			.loading-spinner-large(class='tw:inline-block tw:animate-spin tw:rounded-full tw:border-2 tw:border-solid tw:border-current tw:border-r-transparent' aria-hidden='true')
+				span(class='tw:sr-only')= loadingLabel

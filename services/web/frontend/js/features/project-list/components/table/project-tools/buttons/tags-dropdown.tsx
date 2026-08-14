@@ -84,7 +84,7 @@ function TagsDropdown() {
           variant="secondary"
           aria-label={t('tags')}
         >
-          <MaterialIcon type="label" className="align-text-top" />
+          <MaterialIcon type="label" className="tw:align-text-top" />
         </DropdownToggle>
         <DropdownMenu
           flip={false}
@@ -116,11 +116,11 @@ function TagsDropdown() {
                 <div className="badge-tag-content">
                   <span className="badge-prepend">
                     <i
-                      className="badge-tag-circle align-self-center ms-0"
+                      className="badge-tag-circle tw:self-center tw:ms-0"
                       style={{ backgroundColor: getTagColor(tag) }}
                     />
                   </span>
-                  <span className="text-truncate">{tag.name}</span>
+                  <span className="tw:truncate">{tag.name}</span>
                 </div>
               </DropdownItem>
             </li>

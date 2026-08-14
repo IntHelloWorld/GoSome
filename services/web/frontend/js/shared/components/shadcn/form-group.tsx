@@ -1,19 +1,15 @@
 import type { HTMLAttributes } from 'react'
-import { cn } from '@/lib/utils'
 import { FormControlIdProvider } from './form-context'
+import { Field } from '@/shared/components/ui/field'
 
 export type ShadcnFormGroupProps = HTMLAttributes<HTMLDivElement> & {
   controlId?: string
 }
 
-function ShadcnFormGroup({
-  controlId,
-  className,
-  ...props
-}: ShadcnFormGroupProps) {
+function ShadcnFormGroup({ controlId, ...props }: ShadcnFormGroupProps) {
   return (
     <FormControlIdProvider value={controlId}>
-      <div className={cn('tw-mb-4', className)} {...props} />
+      <Field {...props} />
     </FormControlIdProvider>
   )
 }

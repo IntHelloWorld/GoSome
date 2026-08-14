@@ -1,5 +1,5 @@
 import ShareProjectModal from '@/features/share-project-modal/components/share-project-modal'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import MaterialIcon from '@/shared/components/material-icon'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,14 +23,14 @@ export default function ShareProjectButton() {
   return (
     <>
       <div className="ide-redesign-toolbar-button-container">
-        <OLButton
+        <Button
           size="sm"
           variant="primary"
           leadingIcon={<MaterialIcon type="person_add" />}
           onClick={handleOpenShareModal}
         >
           {t('share')}
-        </OLButton>
+        </Button>
       </div>
       <ShareProjectModal
         show={showShareModal}

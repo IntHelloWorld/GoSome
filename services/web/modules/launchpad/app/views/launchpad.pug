@@ -4,28 +4,26 @@ include ../../../../app/views/_mixins/notification
 
 mixin launchpad-check(section)
 	div(data-ol-launchpad-check=section)
-		span(
-			data-ol-inflight='pending'
-			style='display: inline-flex; align-items: center'
-		)
+		span(class='tw:inline-flex tw:items-center tw:gap-1.5' data-ol-inflight='pending')
 			+material-symbol('sync')
-			span &nbsp;#{translate('checking')}
+			span #{translate('checking')}
 
 		span(hidden data-ol-inflight='idle')
-			div(
-				data-ol-result='success'
-				style='display: inline-flex; align-items: center'
-			)
+			div(class='tw:inline-flex tw:items-center tw:gap-1.5' data-ol-result='success')
 				+material-symbol('check')
-				span &nbsp;#{translate('ok')}
-				button.btn.btn-inline-link
-					span.text-danger &nbsp;#{translate('retry')}
+				span #{translate('ok')}
+				button.shadcn-button.shadcn-button-ghost(
+					class='tw:h-auto tw:p-0 tw:text-destructive'
+					type='button'
+				) #{translate('retry')}
 			div(hidden data-ol-result='error')
-				span(style='display: inline-flex; align-items: center')
+				span(class='tw:inline-flex tw:items-center tw:gap-1.5')
 					+material-symbol('warning')
-					span &nbsp;#{translate('error')}
-					button.btn.btn-inline-link
-						span.text-danger &nbsp;#{translate('retry')}
+					span #{translate('error')}
+					button.shadcn-button.shadcn-button-ghost(
+						class='tw:h-auto tw:p-0 tw:text-destructive'
+						type='button'
+					) #{translate('retry')}
 				+notification({ariaLive: 'assertive', type: 'error', content: '<span data-ol-error></span>'})
 
 block entrypointVar
@@ -46,169 +44,116 @@ block content
 	)
 
 	#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-8.offset-lg-2
-					.card
-						.card-body
-							.row
-								.col-lg-12
-									.text-center
-										h1 #{translate('welcome_to_sl')}
-										p
-											img(src=buildImgPath('/ol-brand/overleaf-o.svg'))
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:lg:w-2/3')
+					.shadcn-card
+						.shadcn-card-content(class='tw:p-8')
+							div(
+								class='tw:mb-6 tw:flex tw:items-center tw:justify-center tw:gap-4 tw:border-b tw:border-border tw:pb-6 tw:text-center'
+							)
+								img(
+									class='tw:size-16 tw:shrink-0'
+									src=buildImgPath('/ol-brand/overleaf-o.svg')
+									alt=''
+								)
+								h1(class='tw:m-0 tw:text-3xl tw:font-semibold tw:tracking-tight') #{translate('welcome_to_sl')}
 
-							<!-- wrapper -->
-							.row
-								.col-lg-8.offset-lg-2
-									<!-- create first admin form -->
-									if !adminUserExists
-										.row(data-ol-not-sent)
-											.col-lg-12
-												h2 #{translate('create_first_admin_account')}
+							div(class='tw:mx-auto tw:w-full tw:space-y-5 tw:lg:w-2/3')
+								if !adminUserExists
+									div(class='tw:w-full tw:space-y-4' data-ol-not-sent)
+										h2(class='tw:m-0 tw:text-xl tw:font-semibold tw:tracking-tight') #{translate('create_first_admin_account')}
 
-												// Local Auth Form
-												if authMethod === 'local'
-													form(
-														data-ol-async-form
-														data-ol-register-admin
-														action='/launchpad/register_admin'
-														method='POST'
+										if authMethod === 'local'
+											form(
+												data-ol-async-form
+												data-ol-register-admin
+												action='/launchpad/register_admin'
+												method='POST'
+											)
+												input(name='_csrf' type='hidden' value=csrfToken)
+												+formMessages
+												.shadcn-form-group
+													label.shadcn-label(for='email') #{translate("email")}
+													input#email.shadcn-input(
+														name='email'
+														type='email'
+														autocomplete='username'
+														required
+														autofocus='true'
 													)
-														input(name='_csrf' type='hidden' value=csrfToken)
-														+formMessages
-														.form-group
-															label.form-label(for='email') #{translate("email")}
-															input.form-control(
-																name='email'
-																type='email'
-																id='email'
-																autocomplete='username'
-																required
-																autofocus='true'
-															)
-														.form-group
-															label.form-label(for='passwordField') #{translate("password")}
-															input#passwordField.form-control(
-																name='password'
-																type='password'
-																autocomplete='new-password'
-																required
-															)
-														.actions
-															button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
-																span(data-ol-inflight='idle') #{translate("register")}
-																span(hidden data-ol-inflight='pending') #{translate("registering")}…
-
-												// Ldap Form
-												if authMethod === 'ldap'
-													h3 #{translate('ldap')}
-													p
-														| #{translate('ldap_create_admin_instructions')}
-
-													form(
-														data-ol-async-form
-														data-ol-register-admin
-														action='/launchpad/register_ldap_admin'
-														method='POST'
+												.shadcn-form-group
+													label.shadcn-label(for='passwordField') #{translate("password")}
+													input#passwordField.shadcn-input(
+														name='password'
+														type='password'
+														autocomplete='new-password'
+														required
 													)
-														input(name='_csrf' type='hidden' value=csrfToken)
-														+formMessages
-														.form-group
-															label.form-label(for='email') #{translate("email")}
-															input.form-control(
-																name='email'
-																id='email'
-																type='email'
-																autocomplete='username'
-																required
-																autofocus='true'
-															)
-														.actions
-															button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
-																span(data-ol-inflight='idle') #{translate("register")}
-																span(hidden data-ol-inflight='pending') #{translate("registering")}…
-
-												// Saml Form
-												if authMethod === 'saml'
-													h3 #{translate('saml')}
-													p
-														| #{translate('saml_create_admin_instructions')}
-
-													form(
-														data-ol-async-form
-														data-ol-register-admin
-														action='/launchpad/register_saml_admin'
-														method='POST'
-													)
-														input(name='_csrf' type='hidden' value=csrfToken)
-														+formMessages
-														.form-group
-															label.form-label(for='email') #{translate("email")}
-															input.form-control(
-																name='email'
-																type='email'
-																id='email'
-																autocomplete='username'
-																required
-																autofocus='true'
-															)
-														.actions
-															button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
-																span(data-ol-inflight='idle') #{translate("register")}
-																span(hidden data-ol-inflight='pending') #{translate("registering")}…
-
-										br
-
-									<!-- status indicators -->
-									if adminUserExists
-										.row
-											.col-lg-12.status-indicators
-												h2 #{translate('status_checks')}
-
-												<!-- websocket -->
-												.row.row-spaced-small
-													.col-sm-5
-														| #{translate('websockets')}
-													.col-sm-7
-														+launchpad-check('websocket')
-
-										<!-- break -->
-										hr.thin
-
-										<!-- other actions -->
-										.row
-											.col-lg-12
-												h2 #{translate('other_actions')}
-
-												h3 #{translate('send_test_email')}
-												form.form(
-													data-ol-async-form
-													action='/launchpad/send_test_email'
-													method='POST'
+												button.shadcn-button.shadcn-button-primary(
+													type='submit'
+													data-ol-disabled-inflight
 												)
-													.form-group
-														label.form-label(for='email') Email
-														input.form-control(name='email' type='text' id='email' required)
-													button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
-														span(data-ol-inflight='idle') #{translate("send")}
-														span(hidden data-ol-inflight='pending') #{translate("sending")}…
+													span(data-ol-inflight='idle') #{translate("register")}
+													span(hidden data-ol-inflight='pending') #{translate("registering")}…
 
-													p
-														+formMessages
+										if authMethod === 'ldap' || authMethod === 'saml'
+											h3 #{translate(authMethod)}
+											p #{translate(`${authMethod}_create_admin_instructions`)}
+											form(
+												data-ol-async-form
+												data-ol-register-admin
+												action=authMethod === 'ldap' ? '/launchpad/register_ldap_admin' : '/launchpad/register_saml_admin'
+												method='POST'
+											)
+												input(name='_csrf' type='hidden' value=csrfToken)
+												+formMessages
+												.shadcn-form-group
+													label.shadcn-label(for='email') #{translate("email")}
+													input#email.shadcn-input(
+														name='email'
+														type='email'
+														autocomplete='username'
+														required
+														autofocus='true'
+													)
+												button.shadcn-button.shadcn-button-primary(
+													type='submit'
+													data-ol-disabled-inflight
+												)
+													span(data-ol-inflight='idle') #{translate("register")}
+													span(hidden data-ol-inflight='pending') #{translate("registering")}…
 
-										<!-- break -->
-										hr.thin
+								if adminUserExists
+									.status-indicators
+										h2(class='tw:m-0 tw:text-xl tw:font-semibold tw:tracking-tight') #{translate('status_checks')}
+										div(
+											class='tw:mt-3 tw:grid tw:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] tw:items-center tw:gap-3 tw:rounded-lg tw:border tw:border-border tw:p-4'
+										)
+											div(class='tw:font-medium') #{translate('websockets')}
+											div
+												+launchpad-check('websocket')
 
-										<!-- Go to app -->
-										.row
-											.col-lg-12
-												.text-center
-													br
-													p
-														a.btn.btn-secondary(href='/admin')
-															| Go To Admin Panel
-														| &nbsp;
-														a.btn.btn-primary(href='/project')
-															| Start Using #{settings.appName}
-													br
+								hr(class='tw:my-5')
+								h2(class='tw:m-0 tw:text-xl tw:font-semibold tw:tracking-tight') #{translate('send_test_email')}
+								form(
+									class='tw:space-y-3'
+									data-ol-async-form
+									action='/launchpad/send_test_email'
+									method='POST'
+								)
+									.shadcn-form-group
+										label.shadcn-label(for='test-email') #{translate('email')}
+										input#test-email.shadcn-input(name='email' type='email' required)
+									button.shadcn-button.shadcn-button-primary(
+										type='submit'
+										data-ol-disabled-inflight
+									)
+										span(data-ol-inflight='idle') #{translate("send")}
+										span(hidden data-ol-inflight='pending') #{translate("sending")}…
+									+formMessages
+
+								hr(class='tw:my-5')
+								div(class='tw:flex tw:flex-wrap tw:justify-center tw:gap-3')
+									a.shadcn-button.shadcn-button-secondary(href='/admin') #{translate('admin_panel')}
+									a.shadcn-button.shadcn-button-primary(href='/project') #{translate('projects')}

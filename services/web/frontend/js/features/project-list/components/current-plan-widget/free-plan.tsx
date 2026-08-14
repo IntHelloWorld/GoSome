@@ -1,6 +1,6 @@
 import { useTranslation, Trans } from 'react-i18next'
-import OLButton from '@/shared/components/ol/ol-button'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import LinkButton from '@/shared/components/shadcn/link-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import MaterialIcon from '@/shared/components/material-icon'
 import { FreePlanSubscription } from '../../../../../../types/project/dashboard/subscription'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
@@ -27,28 +27,28 @@ function FreePlan({ featuresPageURL }: FreePlanProps) {
 
   return (
     <>
-      <span className="current-plan-label d-md-none">{currentPlanLabel}</span>
-      <OLTooltip
+      <span className="current-plan-label tw:md:hidden!">{currentPlanLabel}</span>
+      <ShadcnTooltip
         description={t('free_plan_tooltip')}
         id="free-plan"
         overlayProps={{ placement: 'bottom' }}
       >
         <a
           href={featuresPageURL}
-          className="current-plan-label d-none d-md-inline-block"
+          className="current-plan-label tw:hidden! tw:md:inline-block!"
         >
           {currentPlanLabel}&nbsp;
           <MaterialIcon type="info" className="current-plan-label-icon" />
         </a>
-      </OLTooltip>{' '}
-      <span className="d-none d-md-inline-block">
-        <OLButton
+      </ShadcnTooltip>{' '}
+      <span className="tw:hidden! tw:md:inline-block!">
+        <LinkButton
           variant="primary"
           href="/user/subscription/plans"
           onClick={handleClick}
         >
           {t('upgrade')}
-        </OLButton>
+        </LinkButton>
       </span>
     </>
   )

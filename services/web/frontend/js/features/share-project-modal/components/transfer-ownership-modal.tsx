@@ -64,12 +64,12 @@ export default function TransferOwnershipModal({
           <OLNotification
             type="error"
             content={t('generic_something_went_wrong')}
-            className="mb-0 mt-3"
+            className="tw:mb-0 tw:mt-3"
           />
         )}
       </OLModalBody>
       <OLModalFooter>
-        <div className="me-auto">{inflight && <OLSpinner size="sm" />}</div>
+        <div className="tw:me-auto">{inflight && <OLSpinner size="sm" />}</div>
         <OLButton variant="secondary" onClick={cancel} disabled={inflight}>
           {t('cancel')}
         </OLButton>

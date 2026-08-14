@@ -2,17 +2,12 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.row
-				.col-lg-6.offset-lg-3.col-xl-4.offset-xl-4
-					.card
-						.card-body
-							.page-header
-								h1 We're back!
-							p Overleaf is now running normally.
-							p
-								| Please
-								|
-								a(href='/login') log in
-								|
-								| to continue working on your projects.
+		div(class='tw:mx-auto tw:w-full tw:max-w-screen-xl tw:px-4')
+			div(class='tw:flex tw:flex-wrap')
+				div(class='tw:mx-auto tw:w-full tw:lg:w-1/2 tw:xl:w-1/3')
+					div(class='shadcn-card tw:mt-2')
+						.shadcn-card-content
+							div(class='tw:mb-6 tw:border-b tw:border-border tw:pb-4')
+								h1(class='tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate('one_time_login_back')}
+							p #{translate('one_time_login_running_normally')}
+							p !{translate('one_time_login_continue', {}, [{ name: 'a', attrs: { href: '/login' } }])}

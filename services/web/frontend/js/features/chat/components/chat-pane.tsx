@@ -14,7 +14,9 @@ import MaterialIcon from '@/shared/components/material-icon'
 
 const MessageList = lazy(() => import('./message-list'))
 
-const Loading = () => <FullSizeLoadingSpinner delay={500} className="pt-4" />
+const Loading = () => (
+  <FullSizeLoadingSpinner delay={500} className="tw:pt-4" />
+)
 
 const ChatPane = React.memo(function ChatPane() {
   const { t } = useTranslation()
@@ -78,7 +80,7 @@ const ChatPane = React.memo(function ChatPane() {
         itemCount={messageContentCount}
       >
         <div>
-          <h2 className="visually-hidden">{t('chat')}</h2>
+          <h2 className="tw:sr-only">{t('chat')}</h2>
           <Suspense fallback={<Loading />}>
             {status === 'pending' && <Loading />}
             {shouldDisplayPlaceholder && <Placeholder />}
@@ -101,8 +103,10 @@ function Placeholder() {
   const { t } = useTranslation()
   return (
     <>
-      <div className="no-messages text-center small">{t('no_messages')}</div>
-      <div className="first-message text-center">
+      <div className="no-messages tw:text-center tw:text-sm">
+        {t('no_messages')}
+      </div>
+      <div className="first-message tw:text-center">
         {t('send_first_message')}
         <br />
         <MaterialIcon type="arrow_downward" />

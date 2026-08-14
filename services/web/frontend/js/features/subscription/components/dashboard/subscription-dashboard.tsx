@@ -33,12 +33,12 @@ function SubscriptionDashboard() {
   )
 
   return (
-    <div className="container">
+    <div className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3">
       <OLRow>
         <OLCol lg={{ span: 8, offset: 2 }}>
           {fromPlansPage && (
             <OLNotification
-              className="mb-4"
+              className="tw:mb-4"
               aria-live="polite"
               content={t('you_already_have_a_subscription')}
               type="warning"
@@ -46,7 +46,7 @@ function SubscriptionDashboard() {
           )}
           {hasRedirectedPaymentError && (
             <OLNotification
-              className="mb-4"
+              className="tw:mb-4"
               aria-live="polite"
               content={
                 <Trans
@@ -62,8 +62,10 @@ function SubscriptionDashboard() {
           )}
           <RedirectAlerts />
           <OLPageContentCard>
-            <div className="page-header">
-              <h1>{t('your_subscriptions')}</h1>
+            <div className="tw:mb-8 tw:border-b tw:border-border tw:pb-4">
+              <h1 className="tw:m-0 tw:text-2xl tw:font-semibold tw:tracking-tight">
+                {t('your_subscriptions')}
+              </h1>
             </div>
 
             <div>
@@ -74,8 +76,10 @@ function SubscriptionDashboard() {
               <GroupSubscriptionMemberships />
               <InstitutionMemberships />
               {!personalSubscription && hasAiAssistViaWritefull && (
-                <div className="mb-4">
-                  <h2 className="h3 fw-bold">{t('add_ons')}</h2>
+                <div className="tw:mb-4">
+                  <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+                    {t('add_ons')}
+                  </h2>
                   <WritefullManagedBundleAddOn />
                 </div>
               )}

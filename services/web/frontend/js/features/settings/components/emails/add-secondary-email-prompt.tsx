@@ -1,6 +1,7 @@
 import { Interstitial } from '@/shared/components/interstitial'
 import useWaitForI18n from '@/shared/hooks/use-wait-for-i18n'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
+import LinkButton from '@/shared/components/shadcn/link-button'
 import { Trans, useTranslation } from 'react-i18next'
 import EmailInput from './add-email/input'
 import { useState } from 'react'
@@ -100,12 +101,19 @@ export function AddSecondaryEmailPrompt() {
             {error && <ErrorMessage error={error} />}
           </div>
 
-          <OLButton disabled={isSubmitting} variant="primary" type="submit">
+          <Button disabled={isSubmitting} variant="primary" type="submit">
             {isSubmitting ? <>{t('adding')}&hellip;</> : t('add_email_address')}
-          </OLButton>
-          <OLButton disabled={isSubmitting} variant="secondary" href="/project">
+          </Button>
+          <LinkButton
+            aria-disabled={isSubmitting}
+            className={
+              isSubmitting ? 'tw:pointer-events-none tw:opacity-50' : undefined
+            }
+            variant="secondary"
+            href="/project"
+          >
             {t('not_now')}
-          </OLButton>
+          </LinkButton>
           <p className="add-secondary-email-learn-more">
             <Trans
               i18nKey="learn_more_about_account"
@@ -118,7 +126,7 @@ export function AddSecondaryEmailPrompt() {
         </form>
       </Interstitial>
       {!getMeta('ol-ExposedSettings').recaptchaDisabled?.addEmail && (
-        <div className="mt-5">
+        <div className="tw:mt-5">
           <RecaptchaConditions />
         </div>
       )}
@@ -152,11 +160,10 @@ function ErrorMessage({ error }: { error: AddSecondaryEmailError }) {
       break
     case 'email_already_registered_under_verified_domain':
       errorText = (
-        <>
-          Your company email address has been registered under a verified
-          domain, and cannot be added as a secondary email. Please create a new{' '}
-          <strong>Overleaf</strong> account linked to this email address.
-        </>
+        <Trans
+          i18nKey="company_email_registered_under_verified_domain"
+          components={[<strong />]}
+        />
       )
       break
     case 'cannot_verify_user_not_robot':
@@ -167,7 +174,7 @@ function ErrorMessage({ error }: { error: AddSecondaryEmailError }) {
   }
 
   return (
-    <div className="add-secondary-email-error small text-danger">
+    <div className="add-secondary-email-error tw:text-sm tw:text-destructive">
       <MaterialIcon className="icon" type="error" />
       <div>{errorText}</div>
     </div>

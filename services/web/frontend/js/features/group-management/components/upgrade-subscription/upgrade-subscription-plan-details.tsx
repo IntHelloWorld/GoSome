@@ -1,7 +1,7 @@
 import getMeta from '@/utils/meta'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, Row, Col } from 'react-bootstrap'
+import { Card, CardContent } from '@/shared/components/ui/card'
 import MaterialIcon from '@/shared/components/material-icon'
 import { formatCurrency } from '@/shared/utils/currency'
 
@@ -28,14 +28,11 @@ function UpgradeSubscriptionPlanDetails() {
   ])
 
   return (
-    <Card
-      className="group-subscription-upgrade-features card-description-secondary border-1"
-      border="light"
-    >
-      <Card.Body className="d-grid gap-3 p-3">
+    <Card className="group-subscription-upgrade-features tw:border tw:text-muted-foreground">
+      <CardContent className="tw:grid tw:gap-3 tw:p-3">
         <b>{preview.nextInvoice.plan.name}</b>
-        <Row xs="auto" className="gx-2">
-          <Col>
+        <div className="tw:flex tw:gap-2">
+          <div>
             <span className="per-user-price" data-testid="per-user-price">
               <b>
                 {formatCurrency(
@@ -46,28 +43,28 @@ function UpgradeSubscriptionPlanDetails() {
                 )}
               </b>
             </span>
-          </Col>
-          <Col className="d-flex flex-column justify-content-center">
+          </div>
+          <div className="tw:flex tw:flex-col tw:justify-center">
             <div className="per-user-price-text">{t('per_license')}</div>
             <div className="per-user-price-text">{t('billed_yearly')}</div>
-          </Col>
-        </Row>
+          </div>
+        </div>
         <div className="feature-list-item">
           <b>{t('all_features_in_group_standard_plus')}</b>
         </div>
-        <div className="ps-2 feature-list-item">
-          <MaterialIcon type="check" className="me-1" />
+        <div className="feature-list-item tw:ps-2">
+          <MaterialIcon type="check" className="tw:me-1" />
           {t('unlimited_collaborators_per_project')}
         </div>
-        <div className="ps-2 feature-list-item">
-          <MaterialIcon type="check" className="me-1" />
+        <div className="feature-list-item tw:ps-2">
+          <MaterialIcon type="check" className="tw:me-1" />
           {t('sso')}
         </div>
-        <div className="ps-2 feature-list-item">
-          <MaterialIcon type="check" className="me-1" />
+        <div className="feature-list-item tw:ps-2">
+          <MaterialIcon type="check" className="tw:me-1" />
           {t('managed_user_accounts')}
         </div>
-      </Card.Body>
+      </CardContent>
     </Card>
   )
 }

@@ -165,14 +165,14 @@ export default function SelectCollaborators({
   return (
     <div className="tags-input tags-new">
       {/* eslint-disable-next-line jsx-a11y/label-has-for */}
-      <OLFormLabel className="small" {...getLabelProps()}>
+      <OLFormLabel className="tw:text-sm" {...getLabelProps()}>
         {t('add_email_address')}
-        {loading && <OLSpinner size="sm" className="ms-2" />}
+        {loading && <OLSpinner size="sm" className="tw:ms-2" />}
       </OLFormLabel>
 
       <div className="host">
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events,jsx-a11y/no-static-element-interactions */}
-        <div className="tags form-control" onClick={focusInput}>
+        <div className="tags shadcn-input tw:h-auto!" onClick={focusInput}>
           {selectedItems.map((selectedItem, index) => (
             <SelectedItem
               key={`selected-item-${index}`}

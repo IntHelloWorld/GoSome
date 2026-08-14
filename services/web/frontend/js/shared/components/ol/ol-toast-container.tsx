@@ -1,5 +1,5 @@
 import { CSSProperties, FC } from 'react'
-import { ToastContainer as BS5ToastContainer } from 'react-bootstrap'
+import { cn } from '@/lib/utils'
 
 type OLToastContainerProps = {
   style?: CSSProperties
@@ -10,8 +10,8 @@ export const OLToastContainer: FC<
   React.PropsWithChildren<OLToastContainerProps>
 > = ({ children, className, style }) => {
   return (
-    <BS5ToastContainer className={className} style={style}>
+    <div className={cn('toast-container', className)} style={style}>
       {children}
-    </BS5ToastContainer>
+    </div>
   )
 }

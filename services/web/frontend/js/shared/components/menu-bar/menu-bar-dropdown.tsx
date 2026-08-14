@@ -2,14 +2,16 @@ import {
   Dropdown,
   DropdownMenu,
   DropdownToggle,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 import { FC, forwardRef, useCallback } from 'react'
 import classNames from 'classnames'
 import { useNestableDropdown } from '@/shared/hooks/use-nestable-dropdown'
 import { NestableDropdownContextProvider } from '@/shared/context/nestable-dropdown-context'
-import { AnchorProps } from 'react-bootstrap'
 import MaterialIcon from '../material-icon'
-import { DropdownMenuProps } from '@/shared/components/types/dropdown-menu-props'
+
+type DropdownMenuProps = React.HTMLAttributes<HTMLDivElement> & {
+  renderOnMount?: boolean
+}
 
 type MenuBarDropdownProps = {
   title: string
@@ -41,7 +43,7 @@ export const MenuBarDropdown: FC<
 
   const active = selected === id
   return (
-    <Dropdown show={active} align={align} onToggle={onToggle} autoClose>
+    <Dropdown show={active} align={align} onToggle={onToggle}>
       <DropdownToggle
         id={`${menuId}-${id}`}
         variant="secondary"
@@ -61,9 +63,12 @@ export const MenuBarDropdown: FC<
 
 const NestableDropdownMenu: FC<
   React.PropsWithChildren<DropdownMenuProps & { id: string }>
-> = ({ children, id, ...props }) => {
+> = ({ children, className, id, ...props }) => {
   return (
-    <DropdownMenu {...props}>
+    <DropdownMenu
+      className={classNames('tw:w-max tw:min-w-32', className)}
+      {...props}
+    >
       <NestableDropdownContextProvider id={id}>
         {children}
       </NestableDropdownContextProvider>
@@ -72,29 +77,29 @@ const NestableDropdownMenu: FC<
 }
 
 const NestedDropdownToggle: FC<React.PropsWithChildren> = forwardRef<
-  HTMLAnchorElement,
-  AnchorProps
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement>
 >(function NestedDropdownToggle(
-  { children, className, onMouseEnter, id },
+  { children, className, id, ...props },
   ref
 ) {
   return (
-    // eslint-disable-next-line jsx-a11y/anchor-is-valid
-    <a
+    <button
+      type="button"
       id={id}
-      href="#"
+      role="menuitem"
+      tabIndex={-1}
       ref={ref}
-      onMouseEnter={onMouseEnter}
-      onClick={onMouseEnter}
       className={classNames(
         className,
         'nested-dropdown-toggle',
-        'dropdown-item'
+        'tw:w-full tw:justify-between'
       )}
+      {...props}
     >
       {children}
       <MaterialIcon type="chevron_right" />
-    </a>
+    </button>
   )
 })
 
@@ -120,7 +125,6 @@ export const NestedMenuBarDropdown: FC<
       align="start"
       drop="end"
       show={active}
-      autoClose
       onToggle={onToggle}
     >
       <DropdownToggle

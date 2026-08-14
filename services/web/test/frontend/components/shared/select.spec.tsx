@@ -213,7 +213,7 @@ describe('<Select />', function () {
     })
   })
 
-  describe('with react-bootstrap forms', function () {
+  describe('with form controls', function () {
     type FormWithSelectProps = {
       onSubmit: (formData: object) => void
     }

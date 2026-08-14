@@ -46,6 +46,8 @@ const sourceEditorToolbarEndButtons = importOverleafModules(
   'sourceEditorToolbarEndButtons'
 ) as { import: { default: ElementType }; path: string }[]
 
+const OVERFLOWED_GROUP_CLASS = 'ol-cm-toolbar-button-group-overflowed'
+
 export const CodeMirrorToolbar = () => {
   const view = useCodeMirrorViewContext()
   const panel = getPanel(view, createToolbarPanel)
@@ -107,7 +109,7 @@ const Toolbar = memo(function Toolbar() {
 
       // restore all the overflowed items
       for (const buttonGroup of buttonGroups) {
-        buttonGroup.classList.remove('overflow-hidden')
+        buttonGroup.classList.remove(OVERFLOWED_GROUP_CLASS)
       }
 
       // find all the available items
@@ -117,7 +119,7 @@ const Toolbar = memo(function Toolbar() {
         }
         // add this item to the overflow
         overflowedItemsRef.current.add(buttonGroup.dataset.overflow!)
-        buttonGroup.classList.add('overflow-hidden')
+        buttonGroup.classList.add(OVERFLOWED_GROUP_CLASS)
       }
 
       setOverflowed(overflowedItemsRef.current.size > 0)

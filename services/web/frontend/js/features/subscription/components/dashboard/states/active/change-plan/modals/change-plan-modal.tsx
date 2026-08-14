@@ -26,7 +26,7 @@ function ChangePlanOptions() {
   } else {
     return (
       <>
-        <div className="border rounded px-2 pt-1 table-outlined-container">
+        <div className="table-outlined-container tw:rounded-md tw:border tw:border-solid tw:border-border tw:px-2 tw:pt-1">
           <IndividualPlansTable plans={plans} />
         </div>
         <ChangeToGroupPlan />

@@ -6,16 +6,16 @@ import { useLocation } from '../../../../../../shared/hooks/use-location'
 import useAbortController from '../../../../../../shared/hooks/use-abort-controller'
 import { postJSON } from '../../../../../../infrastructure/fetch-json'
 import { isSmallDevice } from '../../../../../../infrastructure/event-tracking'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLButton from '@/shared/components/ol/ol-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
+import { Button } from '@/shared/components/ui/button'
 
 type CompileAndDownloadProjectPDFButtonProps = {
   project: Project
@@ -120,19 +120,21 @@ function CompileErrorModal({
   const { t } = useTranslation()
   return (
     <>
-      <OLModal show onHide={handleClose}>
-        <OLModalHeader>
-          <OLModalTitle>
+      <ShadcnModal show onHide={handleClose}>
+        <ShadcnModalHeader>
+          <ShadcnModalTitle>
             {project.name}: {t('pdf_unavailable_for_download')}
-          </OLModalTitle>
-        </OLModalHeader>
-        <OLModalBody>{t('generic_linked_file_compile_error')}</OLModalBody>
-        <OLModalFooter>
-          <OLButton variant="primary" href={`/project/${project.id}`}>
-            {t('open_project')}
-          </OLButton>
-        </OLModalFooter>
-      </OLModal>
+          </ShadcnModalTitle>
+        </ShadcnModalHeader>
+        <ShadcnModalBody>
+          {t('generic_linked_file_compile_error')}
+        </ShadcnModalBody>
+        <ShadcnModalFooter>
+          <Button asChild variant="default">
+            <a href={`/project/${project.id}`}>{t('open_project')}</a>
+          </Button>
+        </ShadcnModalFooter>
+      </ShadcnModal>
     </>
   )
 }
@@ -144,14 +146,14 @@ const CompileAndDownloadProjectPDFButtonTooltip = memo(
     return (
       <CompileAndDownloadProjectPDFButton project={project}>
         {(text, pendingCompile, compileAndDownloadProject) => (
-          <OLTooltip
+          <ShadcnTooltip
             key={`tooltip-compile-and-download-project-${project.id}`}
             id={`compile-and-download-project-${project.id}`}
             description={text}
             overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
           >
             <span>
-              <OLIconButton
+              <ShadcnIconButton
                 onClick={compileAndDownloadProject}
                 variant="link"
                 accessibilityLabel={text}
@@ -161,7 +163,7 @@ const CompileAndDownloadProjectPDFButtonTooltip = memo(
                 icon="picture_as_pdf"
               />
             </span>
-          </OLTooltip>
+          </ShadcnTooltip>
         )}
       </CompileAndDownloadProjectPDFButton>
     )

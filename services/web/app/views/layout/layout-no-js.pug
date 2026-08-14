@@ -1,5 +1,5 @@
 doctype html
-html(lang='en')
+html(lang=currentLngCode || 'en' data-theme='light')
 	- metadata = metadata || {}
 	block vars
 
@@ -16,6 +16,28 @@ html(lang='en')
 
 		if buildCssPath
 			link(rel='stylesheet' href=buildCssPath())
+
+		script(nonce=scriptNonce).
+			(function () {
+				var cookieName = 'ol-overall-theme='
+				var cookies = document.cookie.split('; ')
+				var preference
+				for (var index = 0; index < cookies.length; index += 1) {
+					if (cookies[index].indexOf(cookieName) === 0) {
+						preference = cookies[index].slice(cookieName.length)
+						break
+					}
+				}
+
+				var prefersDark =
+					window.matchMedia &&
+					window.matchMedia('(prefers-color-scheme: dark)').matches
+				var theme =
+					preference === 'dark' || (preference !== 'light' && prefersDark)
+						? 'dark'
+						: 'light'
+				document.documentElement.setAttribute('data-theme', theme)
+			})()
 
 		block meta
 

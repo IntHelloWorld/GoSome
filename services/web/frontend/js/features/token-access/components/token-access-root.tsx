@@ -13,6 +13,8 @@ import {
 } from '@/features/token-access/components/require-accept-screen'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 import MaterialIcon from '@/shared/components/material-icon'
+import OLButton from '@/shared/components/ol/ol-button'
+import { useTranslation } from 'react-i18next'
 
 type Mode = 'access-attempt' | 'v1Import' | 'requireAccept'
 
@@ -30,6 +32,7 @@ export type V1ImportData = {
 }
 
 function TokenAccessRoot() {
+  const { t } = useTranslation()
   const [mode, setMode] = useState<Mode>('access-attempt')
   const [inflight, setInflight] = useState(false)
   const [accessError, setAccessError] = useState<string | boolean>(false)
@@ -70,8 +73,12 @@ function TokenAccessRoot() {
           }
         })
         .catch(error => {
-          debugConsole.warn('error response from server', error)
-          setAccessError(error.response?.status === 404 ? 'not_found' : 'error')
+          if (error.response?.status === 404) {
+            setAccessError('not_found')
+          } else {
+            debugConsole.warn('error response from server', error)
+            setAccessError('error')
+          }
         })
         .finally(() => {
           setInflight(false)
@@ -97,10 +104,6 @@ function TokenAccessRoot() {
     return null
   }
 
-  // We don't want the full-size div and back link(?) on
-  // the new page, but we do this so the original page
-  // doesn't change.
-  // TODO: clean up the DOM in the main return
   if (mode === 'requireAccept' && requireAcceptData) {
     return (
       <RequireAcceptScreen
@@ -112,14 +115,14 @@ function TokenAccessRoot() {
 
   return (
     <div>
-      <div>
-        <a
+      <div className="tw:p-4">
+        <OLButton
           href="/project"
-          // TODO: class name
-          style={{ fontSize: '2rem', marginLeft: '1rem', color: '#ddd' }}
+          variant="ghost"
         >
-          <MaterialIcon type="arrow_left_alt" style={{ fontSize: 'inherit' }} />
-        </a>
+          <MaterialIcon type="arrow_left_alt" />
+          {t('back_to_your_projects')}
+        </OLButton>
       </div>
 
       {mode === 'access-attempt' && (

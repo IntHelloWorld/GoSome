@@ -114,10 +114,10 @@ const CompileTimeout = memo(function CompileTimeout({
             )}
 
             {isProjectOwner && (
-              <p className="text-center">
+              <p className="tw:text-center">
                 <StartFreeTrialButton
                   source="compile-timeout"
-                  buttonProps={{ variant: 'primary', className: 'w-100' }}
+                  buttonProps={{ variant: 'primary', className: 'tw:w-full' }}
                   segmentation={segmentation}
                   extraSearchParams={extraSearchParams}
                   handleClick={handleFreeTrialClick}

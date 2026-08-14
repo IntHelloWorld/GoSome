@@ -36,7 +36,7 @@ export const Toolbar = () => {
   if (view === 'history') {
     return (
       <nav className="ide-redesign-toolbar" aria-label={t('project_actions')}>
-        <div className="d-flex align-items-center">
+        <div className="tw:flex tw:items-center">
           <BackToEditorButton onClick={handleBackToEditorClick} />
         </div>
         <ToolbarProjectTitle />

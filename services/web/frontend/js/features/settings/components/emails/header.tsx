@@ -1,28 +1,25 @@
 import { useTranslation } from 'react-i18next'
 import EmailCell from './cell'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLRow from '@/shared/components/ol/ol-row'
-import classnames from 'classnames'
 
 function Header() {
   const { t } = useTranslation()
 
   return (
     <>
-      <OLRow>
-        <OLCol lg={4} className="d-none d-sm-block">
+      <div className="tw:hidden tw:grid-cols-12 tw:sm:grid">
+        <div className="tw:col-span-4">
           <EmailCell>
             <strong>{t('email')}</strong>
           </EmailCell>
-        </OLCol>
-        <OLCol lg={8} className="d-none d-sm-block">
+        </div>
+        <div className="tw:col-span-8">
           <EmailCell>
             <strong>{t('institution_and_role')}</strong>
           </EmailCell>
-        </OLCol>
-      </OLRow>
-      <div className={classnames('d-none d-sm-block', 'horizontal-divider')} />
-      <div className={classnames('d-none d-sm-block', 'horizontal-divider')} />
+        </div>
+      </div>
+      <div className="horizontal-divider tw:hidden tw:sm:block" />
+      <div className="horizontal-divider tw:hidden tw:sm:block" />
     </>
   )
 }

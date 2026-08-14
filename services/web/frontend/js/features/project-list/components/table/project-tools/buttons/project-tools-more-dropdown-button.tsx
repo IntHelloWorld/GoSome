@@ -16,7 +16,11 @@ function ProjectToolsMoreDropdownButton() {
       <DropdownToggle id="project-tools-more-dropdown" variant="secondary">
         {t('more')}
       </DropdownToggle>
-      <DropdownMenu flip={false} data-testid="project-tools-more-dropdown-menu">
+      <DropdownMenu
+        flip={false}
+        renderOnMount
+        data-testid="project-tools-more-dropdown-menu"
+      >
         <RenameProjectMenuItem />
         <CopyProjectMenuItem />
       </DropdownMenu>

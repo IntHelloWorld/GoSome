@@ -1,8 +1,8 @@
 @import '../mixins';
 
 .btn.btn-ds {
-  --bs-btn-font-family: var(--ds-font-family-sans);
-  --bs-btn-border-radius: var(--ds-border-radius-200);
+  --ol-btn-font-family: var(--ds-font-family-sans);
+  --ol-btn-border-radius: var(--ds-border-radius-200);
 
   &:focus-visible {
     @include ds-focus-outline;
@@ -100,8 +100,8 @@
       .spinner-border {
         border-right-color: color-mix(
           in srgb,
-          var(--bs-btn-color) 32%,
-          var(--bs-btn-bg)
+          var(--ol-btn-color) 32%,
+          var(--ol-btn-bg)
         );
       }
     }

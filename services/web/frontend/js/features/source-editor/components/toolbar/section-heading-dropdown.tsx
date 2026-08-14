@@ -18,12 +18,12 @@ import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 
 const levels = new Map([
-  ['text', 'Normal text'],
-  ['section', 'Section'],
-  ['subsection', 'Subsection'],
-  ['subsubsection', 'Subsubsection'],
-  ['paragraph', 'Paragraph'],
-  ['subparagraph', 'Subparagraph'],
+  ['text', 'toolbar_style_normal_text'],
+  ['section', 'toolbar_style_section'],
+  ['subsection', 'toolbar_style_subsection'],
+  ['subsubsection', 'toolbar_style_subsubsection'],
+  ['paragraph', 'toolbar_style_paragraph'],
+  ['subparagraph', 'toolbar_style_subparagraph'],
 ])
 
 const levelsEntries = [...levels.entries()]
@@ -50,7 +50,7 @@ export const SectionHeadingDropdown = () => {
   )
 
   const currentLabel = currentLevel
-    ? (levels.get(currentLevel.level) ?? currentLevel.level)
+    ? t(levels.get(currentLevel.level) ?? currentLevel.level)
     : '---'
 
   return (
@@ -107,7 +107,7 @@ export const SectionHeadingDropdown = () => {
               role="menu"
               aria-labelledby="section-heading-menu-button"
             >
-              {levelsEntries.map(([level, label]) => (
+              {levelsEntries.map(([level, labelKey]) => (
                 <button
                   type="button"
                   role="menuitem"
@@ -127,7 +127,7 @@ export const SectionHeadingDropdown = () => {
                     }
                   )}
                 >
-                  {label}
+                  {t(labelKey)}
                 </button>
               ))}
             </div>

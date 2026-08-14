@@ -1,0 +1,122 @@
+// Compatibility layout for server-rendered CMS content. React and first-party
+// Pug views use Tailwind utilities; these classes remain for dynamic content
+// whose column markup is stored outside the application bundle.
+
+$ui-container-widths: (
+  sm: 640px,
+  md: 768px,
+  lg: 1024px,
+  xl: 1280px,
+  xxl: 1536px,
+);
+$ui-grid-columns: 12;
+$ui-grid-gutter: 1.5rem;
+
+.container,
+.container-fluid,
+.container-sm,
+.container-md,
+.container-lg,
+.container-xl,
+.container-xxl {
+  width: 100%;
+  padding-right: calc($ui-grid-gutter / 2);
+  padding-left: calc($ui-grid-gutter / 2);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+@each $breakpoint, $maximum in $ui-container-widths {
+  @include media-breakpoint-up($breakpoint) {
+    .container,
+    .container-#{$breakpoint} {
+      max-width: $maximum;
+    }
+  }
+}
+
+.row {
+  --ui-gutter-x: #{$ui-grid-gutter};
+  --ui-gutter-y: 0;
+
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: calc(-1 * var(--ui-gutter-y));
+  margin-right: calc(-0.5 * var(--ui-gutter-x));
+  margin-left: calc(-0.5 * var(--ui-gutter-x));
+
+  > * {
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100%;
+    padding-right: calc(var(--ui-gutter-x) * 0.5);
+    padding-left: calc(var(--ui-gutter-x) * 0.5);
+    margin-top: var(--ui-gutter-y);
+  }
+}
+
+@mixin ui-grid-columns($infix: '') {
+  .col#{$infix} {
+    flex: 1 0 0%;
+  }
+
+  .col#{$infix}-auto {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  @for $column from 1 through $ui-grid-columns {
+    .col#{$infix}-#{$column} {
+      flex: 0 0 auto;
+      width: percentage(calc($column / $ui-grid-columns));
+    }
+  }
+
+  @for $column from 0 through ($ui-grid-columns - 1) {
+    .offset#{$infix}-#{$column} {
+      margin-left: if(
+        $column == 0,
+        0,
+        percentage(calc($column / $ui-grid-columns))
+      );
+    }
+  }
+
+  @for $count from 1 through 6 {
+    .row-cols#{$infix}-#{$count} > * {
+      flex: 0 0 auto;
+      width: percentage(calc(1 / $count));
+    }
+  }
+}
+
+@include ui-grid-columns;
+
+@each $breakpoint, $minimum in $ui-breakpoints {
+  @if $minimum != 0 {
+    @include media-breakpoint-up($breakpoint) {
+      @include ui-grid-columns('-#{$breakpoint}');
+    }
+  }
+}
+
+$ui-gutters: (
+  0: 0,
+  1: 0.25rem,
+  2: 0.5rem,
+  3: 1rem,
+  4: 1.5rem,
+  5: 3rem,
+);
+
+@each $size, $value in $ui-gutters {
+  .g-#{$size},
+  .gx-#{$size} {
+    --ui-gutter-x: #{$value};
+  }
+
+  .g-#{$size},
+  .gy-#{$size} {
+    --ui-gutter-y: #{$value};
+  }
+}

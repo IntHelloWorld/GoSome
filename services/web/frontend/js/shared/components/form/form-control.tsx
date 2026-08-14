@@ -1,43 +1,80 @@
-import React, { forwardRef } from 'react'
-import { Form, FormControlProps as BS5FormControlProps } from 'react-bootstrap'
-import classnames from 'classnames'
+import { forwardRef } from 'react'
+import { useFormGroupControlId } from '@/shared/components/form/form-group'
+import { Input } from '@/shared/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/shared/components/ui/input-group'
+import { Textarea } from '@/shared/components/ui/textarea'
 
-export type OLBS5FormControlProps = BS5FormControlProps & {
-  prepend?: React.ReactNode
+export type OLBS5FormControlProps = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'size'
+> & {
+  as?: React.ElementType
   append?: React.ReactNode
+  bsPrefix?: string
+  htmlSize?: number
+  isInvalid?: boolean
+  isValid?: boolean
+  plaintext?: boolean
+  prepend?: React.ReactNode
   rows?: number
+  size?: 'sm' | 'lg'
 }
 
 const FormControl = forwardRef<HTMLInputElement, OLBS5FormControlProps>(
-  ({ prepend, append, className, ...props }, ref) => {
-    if (prepend || append) {
-      const wrapperClassNames = classnames('form-control-wrapper', {
-        'form-control-wrapper-sm': props.size === 'sm',
-        'form-control-wrapper-lg': props.size === 'lg',
-        'form-control-wrapper-disabled': props.disabled,
-      })
+  (
+    {
+      append,
+      as: Component = 'input',
+      bsPrefix: _bsPrefix,
+      htmlSize,
+      id,
+      isInvalid,
+      isValid,
+      plaintext: _plaintext,
+      prepend,
+      rows,
+      size: _size,
+      ...props
+    },
+    ref
+  ) => {
+    const controlId = useFormGroupControlId()
+    const commonProps = {
+      ...props,
+      'aria-invalid': isInvalid || props['aria-invalid'] || undefined,
+      'data-valid': isValid || undefined,
+      id: id ?? controlId,
+    }
 
-      const formControlClassNames = classnames(className, {
-        'form-control-offset-start': prepend,
-        'form-control-offset-end': append,
-      })
+    if (Component === 'textarea') {
+      return <Textarea {...commonProps} ref={ref as never} rows={rows} />
+    }
 
+    if (Component !== 'input') {
       return (
-        <div className={wrapperClassNames}>
-          {prepend && (
-            <span className="form-control-start-icon">{prepend}</span>
-          )}
-          <Form.Control
-            {...props}
-            className={formControlClassNames}
-            ref={ref}
-          />
-          {append && <span className="form-control-end-icon">{append}</span>}
-        </div>
+        <Component {...commonProps} ref={ref} rows={rows} size={htmlSize} />
       )
     }
 
-    return <Form.Control ref={ref} className={className} {...props} />
+    if (!prepend && !append) {
+      return <Input {...commonProps} ref={ref} size={htmlSize} />
+    }
+
+    return (
+      <InputGroup data-disabled={props.disabled || undefined}>
+        {prepend ? (
+          <InputGroupAddon align="inline-start">{prepend}</InputGroupAddon>
+        ) : null}
+        <InputGroupInput {...commonProps} ref={ref} size={htmlSize} />
+        {append ? (
+          <InputGroupAddon align="inline-end">{append}</InputGroupAddon>
+        ) : null}
+      </InputGroup>
+    )
   }
 )
 FormControl.displayName = 'FormControl'

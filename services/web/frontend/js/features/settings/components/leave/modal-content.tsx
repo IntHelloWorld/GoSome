@@ -2,13 +2,13 @@ import { useState, Dispatch, SetStateAction } from 'react'
 import { useTranslation, Trans } from 'react-i18next'
 import getMeta from '../../../../utils/meta'
 import LeaveModalForm, { LeaveModalFormProps } from './modal-form'
-import OLButton from '@/shared/components/ol/ol-button'
+import Button from '@/shared/components/shadcn/button'
 import {
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
 
 type LeaveModalContentProps = {
   handleHide: () => void
@@ -71,11 +71,11 @@ function LeaveModalContent({
 
   return (
     <>
-      <OLModalHeader>
-        <OLModalTitle>{t('delete_account')}</OLModalTitle>
-      </OLModalHeader>
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('delete_account')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
 
-      <OLModalBody>
+      <ShadcnModalBody>
         <p>
           <Trans
             i18nKey="delete_account_warning_message_3"
@@ -87,22 +87,22 @@ function LeaveModalContent({
           isFormValid={isFormValid}
           setIsFormValid={setIsFormValid}
         />
-      </OLModalBody>
+      </ShadcnModalBody>
 
-      <OLModalFooter>
-        <OLButton disabled={inFlight} onClick={handleHide} variant="secondary">
+      <ShadcnModalFooter>
+        <Button disabled={inFlight} onClick={handleHide} variant="secondary">
           {t('cancel')}
-        </OLButton>
+        </Button>
 
-        <OLButton
+        <Button
           form="leave-form"
           type="submit"
           variant="danger"
           disabled={inFlight || !isFormValid}
         >
           {inFlight ? <>{t('deleting')}…</> : t('delete')}
-        </OLButton>
-      </OLModalFooter>
+        </Button>
+      </ShadcnModalFooter>
     </>
   )
 }

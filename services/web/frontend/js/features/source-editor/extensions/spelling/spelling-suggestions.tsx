@@ -15,7 +15,12 @@ import { SpellingSuggestionsLanguage } from './spelling-suggestions-language'
 import { captureException } from '@/infrastructure/error-reporter'
 import { debugConsole } from '@/utils/debugging'
 import { SpellCheckLanguage } from '../../../../../../types/project-settings'
-import { Dropdown } from 'react-bootstrap'
+import {
+  Dropdown,
+  DropdownDivider,
+  DropdownItem,
+  DropdownMenu,
+} from '@/shared/components/dropdown/dropdown-menu'
 
 const ITEMS_TO_SHOW = 8
 
@@ -103,12 +108,17 @@ const B5SpellingSuggestions: FC<SpellingSuggestionsInnerProps> = ({
 }) => {
   const { t } = useTranslation()
   return (
-    <Dropdown>
-      <Dropdown.Menu
+    <Dropdown
+      show={!waiting}
+      unpositioned
+      onToggle={show => {
+        if (!show) handleClose(false)
+      }}
+    >
+      <DropdownMenu
         className={classnames('dropdown-menu', 'dropdown-menu-unpositioned', {
           hidden: waiting,
         })}
-        show={!waiting}
         tabIndex={0}
         role="menu"
         onKeyDown={event => {
@@ -134,7 +144,7 @@ const B5SpellingSuggestions: FC<SpellingSuggestionsInnerProps> = ({
               autoFocus={index === 0}
             />
           ))}
-        {suggestions?.length > 0 && <Dropdown.Divider />}
+        {suggestions?.length > 0 && <DropdownDivider />}
         <BS5ListItem
           content={t('add_to_dictionary')}
           handleClick={event => {
@@ -145,12 +155,12 @@ const B5SpellingSuggestions: FC<SpellingSuggestionsInnerProps> = ({
           autoFocus={suggestions?.length === 0}
         />
 
-        <Dropdown.Divider />
+        <DropdownDivider />
         <SpellingSuggestionsLanguage
           language={language}
           handleClose={handleClose}
         />
-      </Dropdown.Menu>
+      </DropdownMenu>
     </Dropdown>
   )
 }
@@ -167,13 +177,13 @@ const BS5ListItem: FC<{
     [autoFocus]
   )
   return (
-    <Dropdown.Item
+    <DropdownItem
       role="menuitem"
-      className="btn-link text-left dropdown-menu-button"
+      className="btn-link dropdown-menu-button tw:text-left"
       onClick={handleClick}
       ref={handleListItem}
     >
       {content}
-    </Dropdown.Item>
+    </DropdownItem>
   )
 }

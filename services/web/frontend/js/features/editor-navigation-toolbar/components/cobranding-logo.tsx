@@ -9,7 +9,7 @@ function CobrandingLogo({
 }) {
   return (
     <a
-      className="btn btn-full-height header-cobranding-logo-container"
+      className="btn-full-height header-cobranding-logo-container"
       href={brandVariationHomeUrl}
       target="_blank"
       rel="noreferrer noopener"

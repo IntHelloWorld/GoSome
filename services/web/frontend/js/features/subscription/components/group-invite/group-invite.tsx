@@ -63,7 +63,10 @@ export default function GroupInvite() {
   }
 
   return (
-    <div className="container" id="main-content">
+    <div
+      className="tw:mx-auto tw:w-full tw:max-w-(--tw-breakpoint-xl) tw:px-3"
+      id="main-content"
+    >
       {expired && (
         <OLRow>
           <OLCol lg={{ span: 8, offset: 2 }}>
@@ -72,11 +75,11 @@ export default function GroupInvite() {
         </OLRow>
       )}
 
-      <OLRow className="row row-spaced">
+      <OLRow className="tw:mt-5">
         <OLCol lg={{ span: 8, offset: 2 }}>
           <OLPageContentCard>
-            <div className="page-header">
-              <h1 className="text-center">
+            <div className="tw:mb-6 tw:border-b tw:border-border tw:pb-4">
+              <h1 className="tw:m-0 tw:text-center tw:text-2xl tw:font-semibold tw:tracking-tight">
                 <Trans
                   i18nKey="invited_to_group"
                   values={{ inviterName }}

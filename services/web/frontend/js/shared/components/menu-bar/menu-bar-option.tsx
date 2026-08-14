@@ -1,5 +1,4 @@
-import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
-import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
+import { DropdownItem } from '@/shared/components/shadcn/dropdown-menu'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
 import { useNestableDropdown } from '@/shared/hooks/use-nestable-dropdown'
 import { MouseEventHandler, ReactNode, useCallback } from 'react'
@@ -39,19 +38,17 @@ export const MenuBarOption = ({
     [clickHandler, eventKey, sendEvent]
   )
   return (
-    <DropdownListItem>
-      <DropdownItem
-        onMouseEnter={() => setSelected(null)}
-        onClick={onClick}
-        disabled={disabled}
-        leadingIcon={leadingIcon}
-        trailingIcon={trailingIcon}
-        href={href}
-        rel={rel}
-        target={target}
-      >
-        {title}
-      </DropdownItem>
-    </DropdownListItem>
+    <DropdownItem
+      onMouseEnter={() => setSelected(null)}
+      onClick={onClick}
+      disabled={disabled}
+      leadingIcon={leadingIcon}
+      trailingIcon={trailingIcon}
+      href={href}
+      rel={rel}
+      target={target}
+    >
+      {title}
+    </DropdownItem>
   )
 }

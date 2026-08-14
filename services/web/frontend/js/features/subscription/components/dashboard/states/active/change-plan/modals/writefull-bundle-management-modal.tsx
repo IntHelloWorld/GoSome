@@ -10,11 +10,16 @@ import {
 } from '@/shared/components/ol/ol-modal'
 import OLButton from '@/shared/components/ol/ol-button'
 import sparkle from '@/shared/svgs/sparkle.svg'
-import { Dropdown, DropdownMenu, DropdownToggle } from 'react-bootstrap'
+import {
+  Dropdown,
+  DropdownMenu,
+  DropdownToggle,
+} from '@/shared/components/dropdown/dropdown-menu'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
 import MaterialIcon from '@/shared/components/material-icon'
 import { ADD_ON_NAME } from '@/features/subscription/data/add-on-codes'
 import getMeta from '@/utils/meta'
+import { Card, CardDescription, CardTitle } from '@/shared/components/ui/card'
 
 function WritefullBundleManagementModal() {
   const modalId: SubscriptionDashModalIds = 'manage-on-writefull'
@@ -73,27 +78,23 @@ function WritefullGrantedAddOn({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="add-on-card">
-      <div>
-        <img
-          alt="sparkle"
-          className="add-on-card-icon"
-          src={sparkle}
-          aria-hidden="true"
-        />
-      </div>
-      <div className="add-on-card-content">
-        <div className="heading">{ADD_ON_NAME}</div>
-        <div className="description small mt-1">
+    <Card
+      size="sm"
+      className="tw:flex-row tw:items-center tw:gap-4 tw:px-4 tw:py-4"
+    >
+      <img alt="" className="tw:size-10" src={sparkle} aria-hidden="true" />
+      <div className="tw:min-w-0 tw:flex-1">
+        <CardTitle>{ADD_ON_NAME}</CardTitle>
+        <CardDescription className="tw:mt-1">
           {t('included_as_part_of_your_writefull_subscription')}
-        </div>
+        </CardDescription>
       </div>
 
-      <div className="ms-auto">
+      <div className="tw:shrink-0">
         <Dropdown align="end">
           <DropdownToggle
             id="add-on-dropdown-toggle"
-            className="add-on-options-toggle"
+            className="tw:size-8 tw:rounded-full tw:p-0"
             variant="secondary"
           >
             <MaterialIcon
@@ -108,7 +109,7 @@ function WritefullGrantedAddOn({
           </DropdownMenu>
         </Dropdown>
       </div>
-    </div>
+    </Card>
   )
 }
 

@@ -1,5 +1,5 @@
 import EditorCloneProjectModalWrapper from '@/features/clone-project-modal/components/editor-clone-project-modal-wrapper'
-import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
+import { DropdownItem } from '@/shared/components/shadcn/dropdown-menu'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
 import useOpenProject from '@/shared/hooks/use-open-project'
 import getMeta from '@/utils/meta'
@@ -24,9 +24,9 @@ export const DuplicateProject = () => {
 
   return (
     <>
-      <OLDropdownMenuItem onClick={handleShowModal}>
+      <DropdownItem onClick={handleShowModal}>
         {t('make_a_copy')}
-      </OLDropdownMenuItem>
+      </DropdownItem>
       <EditorCloneProjectModalWrapper
         show={showModal}
         handleHide={() => setShowModal(false)}

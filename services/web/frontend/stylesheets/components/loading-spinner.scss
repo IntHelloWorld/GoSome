@@ -8,10 +8,10 @@
     margin-right: var(--spacing-02);
   }
 
-  // Adjust the small spinner to be 25% larger than Bootstrap's default in each dimension
+  // Keep the compact spinner legible at small sizes.
   .spinner-border-sm {
-    --bs-spinner-width: 1.25rem;
-    --bs-spinner-height: 1.25rem;
+    --ol-spinner-width: 1.25rem;
+    --ol-spinner-height: 1.25rem;
   }
 }
 

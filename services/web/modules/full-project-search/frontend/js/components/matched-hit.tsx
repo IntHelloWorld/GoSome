@@ -28,7 +28,7 @@ export const MatchedHit: FC<{
 
   return (
     <button
-      className={classnames('list-group-item matched-file-hit', {
+      className={classnames('matched-file-hit', {
         'matched-file-hit-selected': selected,
       })}
       ref={containerRef}

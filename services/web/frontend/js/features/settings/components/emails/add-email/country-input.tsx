@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useCombobox } from 'downshift'
 import classnames from 'classnames'
 import countries, { CountryCode } from '../../../data/countries-list'
-import OLFormControl from '@/shared/components/ol/ol-form-control'
+import FormControl from '@/shared/components/shadcn/form-control'
 import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
 
 type CountryInputProps = {
@@ -47,19 +47,25 @@ function Downshift({ setValue, inputRef }: CountryInputProps) {
   const shouldOpen = isOpen && inputItems.length
 
   return (
-    <div className={classnames('dropdown', 'd-block')}>
+    <div className={classnames('dropdown', 'tw:block')}>
       <div>
         {/* eslint-disable-next-line jsx-a11y/label-has-for */}
         <label {...getLabelProps()}>{t('country')}</label>
-        <OLFormControl
-          {...getInputProps({
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-              setInputValue(event.target.value)
-            },
-            ref: inputRef,
-          })}
-          append={<i className="caret" aria-hidden />}
-        />
+        <div className="tw:relative">
+          <FormControl
+            {...getInputProps({
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                setInputValue(event.target.value)
+              },
+              ref: inputRef,
+            })}
+            className="tw:pr-8"
+          />
+          <i
+            className="caret tw:pointer-events-none tw:absolute tw:right-3 tw:top-1/2 tw:-translate-y-1/2"
+            aria-hidden
+          />
+        </div>
       </div>
       <ul
         {...getMenuProps()}

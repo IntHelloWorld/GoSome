@@ -1,6 +1,5 @@
 import _ from 'lodash'
 import { ComponentType } from 'react'
-import { Navbar } from 'react-bootstrap'
 import OLPageContentCard from '@/shared/components/ol/ol-page-content-card'
 import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
@@ -23,7 +22,7 @@ const lorem = (n: number) => {
   return result
 }
 
-const Nav = () => <Navbar className="navbar-default navbar-main" />
+const Nav = () => <nav className="navbar navbar-default navbar-main" />
 
 export const UnsuportedBrowser = () => (
   <main className="content content-alt full-height" id="main-content">

@@ -74,7 +74,7 @@ function PdfZoomDropdown({
       <DropdownToggle
         id="pdf-zoom-dropdown"
         variant="link"
-        className="pdf-toolbar-btn pdfjs-zoom-dropdown-button small"
+        className="pdf-toolbar-btn pdfjs-zoom-dropdown-button tw:text-sm"
         aria-label={t('pdf_zoom_level')}
       >
         {rawScaleToPercentage(rawScale)}

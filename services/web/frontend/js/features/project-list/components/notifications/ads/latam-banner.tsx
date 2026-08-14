@@ -6,13 +6,13 @@ import penBannerImage from '../../../images/pen-banner.png'
 import usePersistedState from '../../../../../shared/hooks/use-persisted-state'
 import * as eventTracking from '../../../../../infrastructure/event-tracking'
 import {
-  OLModal,
-  OLModalBody,
-  OLModalFooter,
-  OLModalHeader,
-  OLModalTitle,
-} from '@/shared/components/ol/ol-modal'
-import OLButton from '@/shared/components/ol/ol-button'
+  ShadcnModal,
+  ShadcnModalBody,
+  ShadcnModalFooter,
+  ShadcnModalHeader,
+  ShadcnModalTitle,
+} from '@/shared/components/shadcn/modal'
+import Button from '@/shared/components/shadcn/button'
 import { useTranslation } from 'react-i18next'
 import getMeta from '@/utils/meta'
 
@@ -133,11 +133,15 @@ export default function LATAMBanner() {
   }
 
   return (
-    <OLModal show={showModal} onHide={handleHide} backdrop="static">
-      <OLModalHeader>
-        <OLModalTitle>{t('latam_discount_modal_title')}</OLModalTitle>
-      </OLModalHeader>
-      <OLModalBody>
+    <ShadcnModal
+      show={showModal}
+      onHide={handleHide}
+      closeOnInteractOutside={false}
+    >
+      <ShadcnModalHeader>
+        <ShadcnModalTitle>{t('latam_discount_modal_title')}</ShadcnModalTitle>
+      </ShadcnModalHeader>
+      <ShadcnModalBody>
         <p>
           <img
             alt={t('latam_discount_modal_title')}
@@ -153,15 +157,15 @@ export default function LATAMBanner() {
             currencyName,
           })}
         </p>
-      </OLModalBody>
-      <OLModalFooter>
-        <OLButton variant="secondary" onClick={handleMaybeLater}>
+      </ShadcnModalBody>
+      <ShadcnModalFooter>
+        <Button variant="secondary" onClick={handleMaybeLater}>
           {t('maybe_later')}
-        </OLButton>
-        <OLButton variant="primary" onClick={handleClick}>
+        </Button>
+        <Button variant="primary" onClick={handleClick}>
           {t('get_discounted_plan')}
-        </OLButton>
-      </OLModalFooter>
-    </OLModal>
+        </Button>
+      </ShadcnModalFooter>
+    </ShadcnModal>
   )
 }

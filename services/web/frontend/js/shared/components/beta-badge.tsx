@@ -39,7 +39,7 @@ const BetaBadge: FC<{
       href={href || defaultHref}
       {...linkProps}
     >
-      <span className="visually-hidden">{description || tooltip?.text}</span>
+      <span className="tw:sr-only">{description || tooltip?.text}</span>
       <BetaBadgeIcon phase={phase} />
     </a>
   )

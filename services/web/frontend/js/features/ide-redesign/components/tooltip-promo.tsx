@@ -4,7 +4,12 @@ import useTutorial from '@/shared/hooks/promotions/use-tutorial'
 import { isSplitTestEnabled } from '@/utils/splitTestUtils'
 import classNames from 'classnames'
 import { useCallback, useEffect } from 'react'
-import { Overlay, OverlayProps, Popover } from 'react-bootstrap'
+import {
+  AnchoredPopover,
+  AnchoredPopoverBody,
+  AnchoredPopoverHeader,
+  type PopoverPlacement,
+} from '@/shared/components/shadcn/anchored-popover'
 
 /** @knipignore keep this file around even when there is no current promo using it */
 export default function TooltipPromotion({
@@ -23,7 +28,7 @@ export default function TooltipPromotion({
   className?: string
   content: string
   header?: string
-  placement?: OverlayProps['placement']
+  placement?: PopoverPlacement
   splitTestName?: string
 }) {
   const { inactiveTutorials } = useEditorContext()
@@ -53,26 +58,25 @@ export default function TooltipPromotion({
   }
 
   return (
-    <Overlay
+    <AnchoredPopover
       placement={placement}
-      show={showPopup}
+      open={showPopup}
       target={target}
-      rootClose
-      onHide={onHide}
+      onOpenChange={open => {
+        if (!open) onHide()
+      }}
     >
-      <Popover>
         {header && (
-          <Popover.Header>
+          <AnchoredPopoverHeader>
             {header}
             <Close variant="dark" onDismiss={onDismiss} />
-          </Popover.Header>
+          </AnchoredPopoverHeader>
         )}
 
-        <Popover.Body className={classNames(className)}>
+        <AnchoredPopoverBody className={classNames(className)}>
           {content}
           {!header && <Close variant="dark" onDismiss={onDismiss} />}
-        </Popover.Body>
-      </Popover>
-    </Overlay>
+        </AnchoredPopoverBody>
+    </AnchoredPopover>
   )
 }

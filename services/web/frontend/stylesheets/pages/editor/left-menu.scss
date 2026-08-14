@@ -156,7 +156,7 @@
       }
     }
 
-    .form-select {
+    :is(.form-select, .ol-form-select) {
       border: 1px solid var(--left-menu-form-select-border);
     }
   }

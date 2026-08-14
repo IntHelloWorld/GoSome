@@ -7,13 +7,15 @@ import { ProjectMember } from '@/shared/context/types/project-metadata'
 export default function ViewMember({ member }: { member: ProjectMember }) {
   return (
     <OLRow className="project-member">
-      <OLCol xs={8}>
+      <OLCol xs={12} sm={8}>
         <div className="project-member-email-icon">
           <MaterialIcon type="person" />
-          <div className="email-warning">{member.email}</div>
+          <div className="email-warning tw:min-w-0 tw:wrap-break-word">
+            {member.email}
+          </div>
         </div>
       </OLCol>
-      <OLCol xs={4} className="text-end">
+      <OLCol xs={12} sm={4} className="tw:mt-1 tw:sm:mt-0 tw:sm:text-end">
         <MemberPrivileges privileges={member.privileges} />
       </OLCol>
     </OLRow>

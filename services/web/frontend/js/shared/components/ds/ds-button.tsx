@@ -1,87 +1,104 @@
-import { forwardRef, ReactNode } from 'react'
-import { Button, ButtonProps, Spinner } from 'react-bootstrap'
+import { forwardRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import classNames from 'classnames'
+import { Button } from '@/shared/components/ui/button'
+import { Spinner } from '@/shared/components/ui/spinner'
 
-type DSButtonProps = Pick<
-  ButtonProps,
-  | 'children'
-  | 'className'
-  | 'disabled'
-  | 'href'
-  | 'id'
-  | 'target'
-  | 'rel'
-  | 'onClick'
-  | 'onMouseDown'
-  | 'onMouseOver'
-  | 'onMouseOut'
-  | 'onFocus'
-  | 'onBlur'
-  | 'size'
-  | 'active'
-  | 'type'
+type DSButtonProps = Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'children'
 > & {
+  active?: boolean
+  children?: ReactNode
+  href?: string
+  isLoading?: boolean
   leadingIcon?: ReactNode
+  loadingLabel?: string
+  size?: 'sm' | 'lg'
+  target?: string
+  rel?: string
   trailingIcon?: ReactNode
   variant?: 'primary' | 'secondary' | 'tertiary' | 'danger'
-  isLoading?: boolean
-  loadingLabel?: string
 }
+
+const variantMap = {
+  primary: 'default',
+  secondary: 'outline',
+  tertiary: 'ghost',
+  danger: 'destructive',
+} as const
 
 const DSButton = forwardRef<HTMLButtonElement, DSButtonProps>(
   (
     {
+      active,
       children,
-      className,
-      leadingIcon,
+      disabled,
+      href,
       isLoading = false,
+      leadingIcon,
       loadingLabel,
+      onClick,
+      rel,
+      target,
       trailingIcon,
       variant = 'primary',
-      size,
       ...props
     },
     ref
   ) => {
     const { t } = useTranslation()
+    const isDisabled = isLoading || disabled
+    const content = isLoading ? (
+      <>
+        <Spinner />
+        {loadingLabel ?? t('loading')}
+      </>
+    ) : (
+      <>
+        {leadingIcon}
+        {children}
+        {trailingIcon}
+      </>
+    )
 
-    const buttonClassName = classNames('d-inline-grid btn-ds', className, {
-      'button-loading': isLoading,
-    })
-
-    const loadingSpinnerClassName =
-      size === 'lg' ? 'loading-spinner-large' : 'loading-spinner-small'
+    if (href) {
+      return (
+        <Button
+          asChild
+          aria-disabled={isDisabled || undefined}
+          data-ol-loading={isLoading}
+          variant={variantMap[variant]}
+          {...props}
+        >
+          <a
+            href={href}
+            rel={rel}
+            target={target}
+            onClick={event => {
+              if (isDisabled) {
+                event.preventDefault()
+                return
+              }
+              onClick?.(event as unknown as React.MouseEvent<HTMLButtonElement>)
+            }}
+          >
+            {content}
+          </a>
+        </Button>
+      )
+    }
 
     return (
       <Button
-        className={buttonClassName}
-        variant={variant}
-        size={size}
-        {...props}
         ref={ref}
-        disabled={isLoading || props.disabled}
+        aria-pressed={props['aria-pressed'] ?? active ?? undefined}
         data-ol-loading={isLoading}
-        role={undefined}
+        disabled={isDisabled}
+        onClick={onClick}
+        variant={variantMap[variant]}
+        {...props}
       >
-        {isLoading && (
-          <span className="spinner-container">
-            <Spinner
-              size="sm"
-              animation="border"
-              aria-hidden="true"
-              className={loadingSpinnerClassName}
-            />
-            <span className="visually-hidden">
-              {loadingLabel ?? t('loading')}
-            </span>
-          </span>
-        )}
-        <span className="button-content" aria-hidden={isLoading}>
-          {leadingIcon}
-          {children}
-          {trailingIcon}
-        </span>
+        {content}
       </Button>
     )
   }

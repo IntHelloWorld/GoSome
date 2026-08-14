@@ -14,7 +14,7 @@ function BackToProjectsButton() {
     >
       <div className="toolbar-item">
         <a
-          className="btn btn-full-height"
+          className="btn-full-height"
           draggable="false"
           href="/project"
           onClick={() => {
@@ -23,7 +23,7 @@ function BackToProjectsButton() {
         >
           <MaterialIcon
             type="home"
-            className="align-text-bottom"
+            className="tw:align-text-bottom"
             accessibilityLabel={t('back_to_your_projects')}
           />
         </a>

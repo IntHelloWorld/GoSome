@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation, Trans } from 'react-i18next'
 import getMeta from '../../../../utils/meta'
-import OLNotification from '@/shared/components/ol/ol-notification'
+import Notification from '@/shared/components/shadcn/notification'
 
 export function SSOAlert() {
   const { t } = useTranslation()
@@ -22,7 +22,7 @@ export function SSOAlert() {
 
   if (samlError) {
     return !errorClosed ? (
-      <OLNotification
+      <Notification
         type="error"
         content={
           <>
@@ -45,7 +45,7 @@ export function SSOAlert() {
   return (
     <>
       {!infoClosed && (
-        <OLNotification
+        <Notification
           type="info"
           content={
             <>
@@ -76,7 +76,7 @@ export function SSOAlert() {
         />
       )}
       {!warningClosed && institutionEmailNonCanonical && (
-        <OLNotification
+        <Notification
           type="warning"
           content={
             <Trans

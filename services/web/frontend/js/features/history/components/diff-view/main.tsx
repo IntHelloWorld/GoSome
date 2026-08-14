@@ -18,7 +18,7 @@ function Main({ diff, isLoading }: MainProps) {
   }
 
   if (!diff) {
-    return <div className="history-content">No document</div>
+    return <div className="history-content">{t('no_preview_available')}</div>
   }
 
   if (diff.binary) {

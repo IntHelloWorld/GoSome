@@ -1,4 +1,4 @@
-import classNames from 'classnames'
+import { FieldGroup, FieldLegend, FieldSet } from '@/shared/components/ui/field'
 
 export default function DSSelectionGroup({
   legend,
@@ -10,11 +10,9 @@ export default function DSSelectionGroup({
   children: React.ReactNode
 }) {
   return (
-    <fieldset className={classNames('selection-group-ds', className)}>
-      {legend ? (
-        <legend className="selection-group-ds-legend">{legend}</legend>
-      ) : null}
-      <ul className="selection-group-ds-list">{children}</ul>
-    </fieldset>
+    <FieldSet className={className}>
+      {legend ? <FieldLegend>{legend}</FieldLegend> : null}
+      <FieldGroup>{children}</FieldGroup>
+    </FieldSet>
   )
 }

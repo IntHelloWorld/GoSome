@@ -10,8 +10,6 @@ import SortByDropdown from './dropdown/sort-by-dropdown'
 import ProjectTools from './table/project-tools/project-tools'
 import ProjectListTitle from './title/project-list-title'
 import LoadMore from './load-more'
-import OLCol from '@/shared/components/ol/ol-col'
-import OLRow from '@/shared/components/ol/ol-row'
 import { TableContainer } from '@/shared/components/table'
 import DashApiError from '@/features/project-list/components/dash-api-error'
 import getMeta from '@/utils/meta'
@@ -37,12 +35,12 @@ export function ProjectListDsNav() {
     tags,
     selectedTagId,
   } = useProjectListContext()
-  const activeOverallTheme = useActiveOverallTheme('themed-project-dashboard')
+  const activeOverallTheme = useActiveOverallTheme()
 
   const selectedTag = tags.find(tag => tag._id === selectedTagId)
 
   const tableTopArea = (
-    <div className="pt-2 pb-3 d-md-none d-flex gap-2">
+    <div className="tw:flex! tw:gap-2 tw:pb-3 tw:pt-2 tw:md:hidden!">
       <NewProjectButton
         id="new-project-button-projects-table"
         showAddAffiliationWidget
@@ -52,7 +50,7 @@ export function ProjectListDsNav() {
         setInputValue={setSearchText}
         filter={filter}
         selectedTag={selectedTag}
-        className="overflow-hidden flex-grow-1"
+        className="tw:grow tw:overflow-hidden"
       />
     </div>
   )
@@ -80,36 +78,34 @@ export function ProjectListDsNav() {
                     filter={filter}
                     selectedTag={selectedTag}
                     selectedTagId={selectedTagId}
-                    className="text-truncate d-none d-md-block"
+                    className="tw:hidden! tw:truncate tw:md:block!"
                   />
                   <div className="project-tools">
-                    <div className="d-none d-md-block">
+                    <div className="tw:hidden! tw:md:block!">
                       {selectedProjects.length === 0 ? (
                         <CurrentPlanWidget />
                       ) : (
                         <ProjectTools />
                       )}
                     </div>
-                    <div className="d-md-none">
+                    <div className="tw:md:hidden!">
                       <CurrentPlanWidget />
                     </div>
                   </div>
                 </div>
                 <div className="project-ds-nav-project-list">
-                  <OLRow className="d-none d-md-block">
-                    <OLCol lg={7}>
-                      <SearchForm
-                        inputValue={searchText}
-                        setInputValue={setSearchText}
-                        filter={filter}
-                        selectedTag={selectedTag}
-                      />
-                    </OLCol>
-                  </OLRow>
-                  <div className="project-list-sidebar-survey-wrapper d-md-none">
+                  <div className="tw:hidden tw:md:block tw:lg:w-7/12">
+                    <SearchForm
+                      inputValue={searchText}
+                      setInputValue={setSearchText}
+                      filter={filter}
+                      selectedTag={selectedTag}
+                    />
+                  </div>
+                  <div className="project-list-sidebar-survey-wrapper tw:md:hidden!">
                     {/* Omit the survey card in mobile view for now */}
                   </div>
-                  <div className="mt-1 d-md-none">
+                  <div className="tw:mt-1 tw:md:hidden!">
                     <div
                       role="toolbar"
                       className="projects-toolbar"
@@ -119,13 +115,13 @@ export function ProjectListDsNav() {
                       <SortByDropdown />
                     </div>
                   </div>
-                  <div className="mt-3">
+                  <div className="tw:mt-3">
                     <TableContainer bordered>
                       {tableTopArea}
                       <ProjectListTable />
                     </TableContainer>
                   </div>
-                  <div className="mt-3">
+                  <div className="tw:mt-3">
                     <LoadMore />
                   </div>
                 </div>

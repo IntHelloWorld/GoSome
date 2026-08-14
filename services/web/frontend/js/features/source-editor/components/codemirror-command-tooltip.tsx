@@ -7,7 +7,7 @@ import {
   closeCommandTooltip,
   commandTooltipState,
 } from '../extensions/command-tooltip'
-import ReactDOM from 'react-dom'
+import { createPortal } from 'react-dom'
 import { HrefTooltipContent } from './command-tooltip/href-tooltip'
 import { UrlTooltipContent } from './command-tooltip/url-tooltip'
 import { RefTooltipContent } from './command-tooltip/ref-tooltip'
@@ -67,7 +67,7 @@ export const CodeMirrorCommandTooltip = memo(function CodeMirrorLinkTooltip() {
     return null
   }
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <CodeMirrorCommandTooltipContent command={tooltipState.command} />,
     tooltipView.dom
   )

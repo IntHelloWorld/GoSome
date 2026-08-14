@@ -84,7 +84,7 @@ export default function FileViewHeader({ file }: FileViewHeaderProps) {
           download={file.name}
           href={`/project/${projectId}/blob/${file.hash}`}
         >
-          <MaterialIcon type="download" className="align-middle" />{' '}
+          <MaterialIcon type="download" className="tw:align-middle" />{' '}
           <span>{t('download')}</span>
         </OLButton>
       </div>
@@ -105,7 +105,7 @@ export default function FileViewHeader({ file }: FileViewHeaderProps) {
       <textarea
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
-        aria-label="Invisible element to manage focus and prevent unintended behavior"
+        aria-label={t('editor_focus_guard')}
         tabIndex={-1}
         style={{ position: 'absolute', left: '-9999px' }}
       />

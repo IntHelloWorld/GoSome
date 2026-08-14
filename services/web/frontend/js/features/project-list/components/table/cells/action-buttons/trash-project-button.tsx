@@ -5,8 +5,8 @@ import TrashProjectModal from '../../../modals/trash-project-modal'
 import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import { trashProject } from '../../../../util/api'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 
 type TrashProjectButtonProps = {
   project: Project
@@ -62,14 +62,14 @@ const TrashProjectButtonTooltip = memo(function TrashProjectButtonTooltip({
   return (
     <TrashProjectButton project={project}>
       {(text, handleOpenModal) => (
-        <OLTooltip
+        <ShadcnTooltip
           key={`tooltip-trash-project-${project.id}`}
           id={`trash-project-${project.id}`}
           description={text}
           overlayProps={{ placement: 'top', trigger: ['hover', 'focus'] }}
         >
           <span>
-            <OLIconButton
+            <ShadcnIconButton
               onClick={handleOpenModal}
               variant="link"
               accessibilityLabel={text}
@@ -77,7 +77,7 @@ const TrashProjectButtonTooltip = memo(function TrashProjectButtonTooltip({
               icon="delete"
             />
           </span>
-        </OLTooltip>
+        </ShadcnTooltip>
       )}
     </TrashProjectButton>
   )

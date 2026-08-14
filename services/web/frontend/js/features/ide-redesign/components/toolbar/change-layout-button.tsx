@@ -4,10 +4,10 @@ import {
   Dropdown,
   DropdownMenu,
   DropdownToggle,
-} from '@/shared/components/dropdown/dropdown-menu'
+} from '@/shared/components/shadcn/dropdown-menu'
 import ChangeLayoutOptions from './change-layout-options'
 import MaterialIcon from '@/shared/components/material-icon'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 
 export default function ChangeLayoutButton() {
   const { t } = useTranslation()
@@ -20,7 +20,7 @@ export default function ChangeLayoutButton() {
   return (
     <div className="ide-redesign-toolbar-button-container">
       <Dropdown className="toolbar-item layout-dropdown" align="end">
-        <OLTooltip
+        <Tooltip
           id="tooltip-open-layout-options"
           description={t('layout_options')}
           overlayProps={{ delay: 0, placement: 'bottom' }}
@@ -34,8 +34,8 @@ export default function ChangeLayoutButton() {
               <MaterialIcon type="space_dashboard" unfilled />
             </DropdownToggle>
           </span>
-        </OLTooltip>
-        <DropdownMenu>
+        </Tooltip>
+        <DropdownMenu className="tw:w-max tw:min-w-52">
           <ChangeLayoutOptions />
         </DropdownMenu>
       </Dropdown>

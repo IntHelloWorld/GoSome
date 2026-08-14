@@ -32,7 +32,7 @@ export default function MessageDropdown({ message }: { message: Message }) {
   }, [message.id, startedEditingMessage])
 
   return (
-    <Dropdown align="end" className="message-dropdown float-end">
+    <Dropdown align="end" className="message-dropdown tw:float-end">
       <DropdownToggle bsPrefix="message-dropdown-menu-btn">
         <MaterialIcon type="more_vert" accessibilityLabel={t('actions')} />
       </DropdownToggle>

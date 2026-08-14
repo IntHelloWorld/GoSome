@@ -173,7 +173,7 @@ export const FigureModalOtherProjectSource: FC = () => {
             <OLButton
               variant="link"
               onClick={() => setUsingOutputFiles(value => !value)}
-              className="p-0 select-from-files-btn"
+              className="select-from-files-btn tw:p-0"
             >
               {usingOutputFiles
                 ? t('select_from_project_files')

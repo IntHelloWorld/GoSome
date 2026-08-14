@@ -6,12 +6,13 @@ import { useLocation } from '@/shared/hooks/use-location'
 import {
   OLModal,
   OLModalBody,
+  OLModalFooter,
   OLModalHeader,
+  OLModalTitle,
 } from '@/shared/components/ol/ol-modal'
 import { Select } from '@/shared/components/select'
 import OLFormGroup from '@/shared/components/ol/ol-form-group'
-import Button from '@/shared/components/button/button'
-import { Stack } from 'react-bootstrap'
+import Button from '@/shared/components/shadcn/button'
 import { debugConsole } from '@/utils/debugging'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
 import PauseDuck from '../../images/pause-duck.svg'
@@ -88,19 +89,20 @@ export default function PauseSubscriptionModal() {
       onHide={handleCloseModal}
       backdrop="static"
     >
-      <OLModalBody>
-        <OLModalHeader style={{ border: 0 }} />
+      <OLModalHeader>
+        <OLModalTitle>{t('why_not_pause_instead')}</OLModalTitle>
+      </OLModalHeader>
+      <OLModalBody className="tw:space-y-4">
         <img
           src={PauseDuck}
-          alt="Need to duck out for a while?"
-          style={{ display: 'block', margin: '-32px auto 0 auto' }}
+          alt=""
+          className="tw:mx-auto tw:block tw:h-auto tw:w-full tw:max-w-44"
         />
         {pauseError && <GenericErrorAlert />}
 
-        <h4>{t('why_not_pause_instead')}</h4>
         <p>{t('your_current_plan_gives_you')}</p>
         <span>{t('dont_forget_you_currently_have')}</span>
-        <ul>
+        <ul className="tw:space-y-1 tw:pl-5">
           {personalSubscription?.plan?.features?.collaborators !== 1 && (
             <li>{t('more_collabs_per_project')}</li>
           )}
@@ -118,22 +120,22 @@ export default function PauseSubscriptionModal() {
             onSelectedItemChanged={item => setSelectedDuration(item?.key || 0)}
           />
         </OLFormGroup>
-        <Stack gap={2}>
-          <Button
-            onClick={handleConfirmPauseSubscriptionClick}
-            disabled={inflight}
-          >
-            {t('pause_subscription')}
-          </Button>
-          <Button
-            onClick={handleCancelSubscriptionClick}
-            disabled={inflight}
-            variant="danger-ghost"
-          >
-            {t('cancel_subscription')}
-          </Button>
-        </Stack>
       </OLModalBody>
+      <OLModalFooter>
+        <Button
+          onClick={handleCancelSubscriptionClick}
+          disabled={inflight}
+          variant="danger-ghost"
+        >
+          {t('cancel_subscription')}
+        </Button>
+        <Button
+          onClick={handleConfirmPauseSubscriptionClick}
+          disabled={inflight}
+        >
+          {t('pause_subscription')}
+        </Button>
+      </OLModalFooter>
     </OLModal>
   )
 }

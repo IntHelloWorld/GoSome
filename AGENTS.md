@@ -20,9 +20,9 @@ Run the above commands in the host terminal, then restart the services to apply 
 
 ## Test
 
-- Do not run static type checking or linting
+- Do not run static type checking, linting, or any test file
 
-- Do not run any test file, give user instructions on how to run manual test in the browser
+- UI automation tests must use the Codex in-app browser. Do not use Playwright CLI, standalone browser binaries, Chrome extensions, Cypress, or repository test files. If the Codex in-app browser is unavailable, report the blocker instead of switching to another browser automation surface.
 
 ## Tips for docker commands
 

@@ -2,10 +2,9 @@ extends ../layout-marketing
 
 block content
 	main#main-content.content.content-alt
-		.container
-			.error-container
-				.error-details
-					h1.error-status #{translate("not_found")}
-					p.error-description #{translate("cant_find_page")}
-					p.error-actions
-						a.error-btn(href='/') Home
+		div(class='tw:mx-auto tw:w-full tw:max-w-lg tw:px-4')
+			.shadcn-card
+				.shadcn-card-content
+					h1(class='tw:mt-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate("not_found")}
+					p(class='tw:text-muted-foreground') #{translate("cant_find_page")}
+					a.shadcn-button.shadcn-button-primary(href='/') #{translate('home')}

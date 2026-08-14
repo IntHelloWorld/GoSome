@@ -49,19 +49,19 @@
 
 .contact-suggestions-dropdown {
   margin-top: $spacing-02;
-  width: calc(100% - 2 * var(--bs-modal-padding));
+  width: calc(100% - 2 * var(--spacing-06));
 
   .dropdown-header {
     @include body-sm;
 
-    padding: var(--bs-dropdown-item-padding-y) var(--bs-dropdown-item-padding-x);
+    padding: var(--spacing-02) var(--spacing-04);
   }
 
   .dropdown-item {
     white-space: normal;
   }
 
-  .form-group + & {
+  :is(.form-group, .ol-form-group) + & {
     margin-top: $spacing-02 - $form-group-margin-bottom;
   }
 }

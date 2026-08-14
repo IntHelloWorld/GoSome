@@ -1,7 +1,7 @@
 import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
+import ShadcnIconButton from '@/shared/components/shadcn/icon-button'
 import ArchiveProjectModal from '../../../modals/archive-project-modal'
 import useIsMounted from '../../../../../../shared/hooks/use-is-mounted'
 import { useProjectListContext } from '../../../../context/project-list-context'
@@ -40,18 +40,18 @@ function ArchiveProjectsButton() {
 
   return (
     <>
-      <OLTooltip
+      <ShadcnTooltip
         id="tooltip-archive-projects"
         description={text}
         overlayProps={{ placement: 'bottom', trigger: ['hover', 'focus'] }}
       >
-        <OLIconButton
+        <ShadcnIconButton
           onClick={handleOpenModal}
           variant="secondary"
           accessibilityLabel={text}
           icon="inbox"
         />
-      </OLTooltip>
+      </ShadcnTooltip>
       <ArchiveProjectModal
         projects={selectedProjects}
         actionHandler={handleArchiveProject}

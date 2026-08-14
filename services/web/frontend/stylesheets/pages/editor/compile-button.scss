@@ -22,8 +22,8 @@ $stripe-width: 20px;
 .detach-compile-button {
   &[disabled],
   &[disabled]:active {
-    background-color: var(--bs-btn-bg);
-    color: var(--bs-btn-color);
+    background-color: var(--ol-btn-bg);
+    color: var(--ol-btn-color);
     opacity: 1;
     pointer-events: auto;
     cursor: not-allowed;

@@ -47,7 +47,7 @@ function MaterialIcon({
         {type}
       </span>
       {accessibilityLabel && (
-        <span className="visually-hidden">{accessibilityLabel}</span>
+        <span className="tw:sr-only">{accessibilityLabel}</span>
       )}
     </>
   )

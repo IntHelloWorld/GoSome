@@ -1,6 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import WritefullManagedBundleAddOn from '@/features/subscription/components/dashboard/states/active/change-plan/modals/writefull-bundle-management-modal'
 import getMeta from '@/utils/meta'
+import OLButton from '@/shared/components/ol/ol-button'
 
 function FreePlan() {
   const { t } = useTranslation()
@@ -26,12 +27,14 @@ function FreePlan() {
         <li>{t('github_integration_lowercase')}</li>
         <li>{t('priority_support')}</li>
       </ul>
-      <a className="btn btn-primary me-1" href="/user/subscription/plans">
+      <OLButton className="tw:me-1" href="/user/subscription/plans">
         {t('upgrade_now')}
-      </a>
+      </OLButton>
       {hasAiAssistViaWritefull && (
         <>
-          <h2 className="h3 fw-bold">{t('add_ons')}</h2>
+          <h2 className="tw:text-2xl tw:font-semibold tw:tracking-tight">
+            {t('add_ons')}
+          </h2>
           <WritefullManagedBundleAddOn />
         </>
       )}

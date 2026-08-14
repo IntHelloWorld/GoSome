@@ -1,9 +1,11 @@
-import { Form } from 'react-bootstrap'
 import type { Meta, StoryObj } from '@storybook/react'
 import FormGroup from '@/shared/components/form/form-group'
 import FormText from '@/shared/components/form/form-text'
 import FormControl from '@/shared/components/form/form-control'
 import { figmaDesignUrl } from '../../../../.storybook/utils/figma-design-url'
+import OLFormLabel from '@/shared/components/ol/ol-form-label'
+
+const Form = { Label: OLFormLabel }
 
 const meta: Meta<React.ComponentProps<typeof FormControl>> = {
   title: 'Shared / Components / Form / Textarea',

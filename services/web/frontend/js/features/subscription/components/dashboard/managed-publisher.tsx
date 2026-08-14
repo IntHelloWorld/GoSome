@@ -22,7 +22,7 @@ export default function ManagedPublisher({ publisher }: ManagedPublisherProps) {
           tOptions={{ interpolation: { escapeValue: true } }}
         />
       </p>
-      <ul className="list-group p-0">
+      <ul className="ol-list-group tw:p-0">
         <RowLink
           href={`/publishers/${publisher.slug}/hub`}
           heading={t('view_hub')}

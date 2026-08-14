@@ -1,28 +1,23 @@
 extends ../layout/layout-no-js
 
 block vars
-	- metadata = {title: 'Something went wrong'}
+	- metadata = {title: translate('something_went_wrong')}
 
 block body
 	body.full-height
 		main#main-content.content.content-alt.full-height
-			.container.full-height
-				.error-container.full-height
-					.error-details
-						p.error-status Something went wrong, sorry.
-						p.error-description
-							| There was a problem with your request.
-							if message
-								|
-								| The error is:
+			div(class='tw:mx-auto tw:w-full tw:max-w-lg tw:px-4')
+				.shadcn-card
+					.shadcn-card-content
+						h1(class='tw:mt-0 tw:text-2xl tw:font-semibold tw:tracking-tight') #{translate('something_went_wrong')}
 						if message
-							p.error-box
+							p(class='tw:rounded-md tw:bg-muted tw:p-3 tw:font-mono tw:text-sm')
 								| #{message}
-						p.error-description
-							| Please go back and try again.
-							| If the problem persists, please contact us at
-							|
-							a(href='mailto:' + settings.adminEmail target='_blank') #{settings.adminEmail}
-							| .
-						p.error-actions
-							a.btn.btn-primary(href='/') Home
+						else
+							p(class='tw:text-muted-foreground') #{translate('generic_something_went_wrong')}
+						p(class='tw:text-muted-foreground') #{translate('try_again')}
+						div(class='tw:mt-6 tw:flex tw:flex-wrap tw:gap-3')
+							a.shadcn-button.shadcn-button-primary(href='/') #{translate('home')}
+							a.shadcn-button.shadcn-button-secondary(
+								href='mailto:' + settings.adminEmail
+							) #{translate('contact_support')}

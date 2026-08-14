@@ -25,7 +25,7 @@ function TrackChangesToggleButton({
         className={classes}
         onMouseDown={onMouseDown}
       >
-        <MaterialIcon type="rate_review" className="align-middle" />
+        <MaterialIcon type="rate_review" className="tw:align-middle" />
         <p className="toolbar-label">{t('review')}</p>
       </button>
       <div id="toolbar-cio-review" className="toolbar-cio-tooltip" />
