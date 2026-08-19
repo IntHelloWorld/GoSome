@@ -34,6 +34,7 @@ import { EditorSelectionProvider } from '@/shared/context/editor-selection-conte
 import { ProjectStructureProvider } from '@/features/block-structure'
 import { ProjectBlocksProvider } from '@/features/composer/context/project-blocks-context'
 import { ComposerCommandsProvider } from '@/features/composer/context/composer-commands-context'
+import { EditorWorkspaceProvider } from '@/features/ide-redesign/contexts/editor-workspace-context'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 
 const rootContextProviders = importOverleafModules('rootContextProviders') as {
@@ -82,6 +83,7 @@ export const ReactContextRoot: FC<
     ProjectStructureProvider,
     ProjectBlocksProvider,
     ComposerCommandsProvider,
+    EditorWorkspaceProvider,
     ...providers,
   }
 
@@ -117,7 +119,8 @@ export const ReactContextRoot: FC<
                                     <Providers.PermissionsProvider>
                                       <Providers.RailProvider>
                                         <Providers.LayoutProvider>
-                                          <Providers.NewEditorTourProvider>
+                                          <Providers.EditorWorkspaceProvider>
+                                            <Providers.NewEditorTourProvider>
                                             <Providers.ProjectSettingsProvider>
                                               <Providers.EditorManagerProvider>
                                                 <Providers.ProjectStructureProvider>
@@ -151,7 +154,8 @@ export const ReactContextRoot: FC<
                                                 </Providers.ProjectStructureProvider>
                                               </Providers.EditorManagerProvider>
                                             </Providers.ProjectSettingsProvider>
-                                          </Providers.NewEditorTourProvider>
+                                            </Providers.NewEditorTourProvider>
+                                          </Providers.EditorWorkspaceProvider>
                                         </Providers.LayoutProvider>
                                       </Providers.RailProvider>
                                     </Providers.PermissionsProvider>

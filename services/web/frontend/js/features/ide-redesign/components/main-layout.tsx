@@ -1,18 +1,13 @@
+import { ElementType, useState } from 'react'
 import { Panel, PanelGroup } from 'react-resizable-panels'
 import classNames from 'classnames'
 import { HorizontalResizeHandle } from '@/features/ide-react/components/resize/horizontal-resize-handle'
-import PdfPreview from '@/features/pdf-preview/components/pdf-preview'
+import AgentPanelRoot from '@/features/agent/components/agent-panel-root'
+import { useTranslation } from 'react-i18next'
 import { RailLayout } from './rail/rail'
 import { Toolbar } from './toolbar/toolbar'
-import { HorizontalToggler } from '@/features/ide-react/components/resize/horizontal-toggler'
-import { useTranslation } from 'react-i18next'
-import { usePdfPane } from '@/features/ide-react/hooks/use-pdf-pane'
-import { useLayoutContext } from '@/shared/context/layout-context'
-import { ElementType, useState } from 'react'
-import EditorPanel from './editor-panel'
+import EditorWorkspace from './workspace/editor-workspace'
 import { useRailContext } from '../contexts/rail-context'
-import HistoryContainer from '@/features/ide-react/components/history-container'
-import { DefaultSynctexControl } from '@/features/pdf-preview/components/detach-synctex-control'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 
 const mainEditorLayoutPanels: Array<{
@@ -28,19 +23,6 @@ const mainEditorLayoutModalsModules: Array<{
 export default function MainLayout() {
   const [resizing, setResizing] = useState(false)
   const { resizing: railResizing } = useRailContext()
-  const {
-    togglePdfPane,
-    handlePdfPaneExpand,
-    handlePdfPaneCollapse,
-    setPdfIsOpen: setIsPdfOpen,
-    pdfIsOpen: isPdfOpen,
-    pdfPanelRef,
-  } = usePdfPane()
-  const { view, pdfLayout } = useLayoutContext()
-
-  const editorIsOpen =
-    view === 'editor' || view === 'file' || pdfLayout === 'sideBySide'
-
   const { t } = useTranslation()
 
   return (
@@ -48,88 +30,43 @@ export default function MainLayout() {
       <Toolbar />
       <div className="ide-redesign-body">
         <PanelGroup
-          autoSaveId="ide-redesign-outer-layout"
+          autoSaveId="ide-redesign-agent-editor-layout"
           direction="horizontal"
-          className={classNames('ide-redesign-inner', {
+          className={classNames('ide-redesign-inner editor-workspace-shell', {
             'ide-panel-group-resizing': resizing || railResizing,
           })}
         >
-          <RailLayout />
-          <Panel id="ide-redesign-editor-and-pdf-panel" order={2}>
-            <HistoryContainer />
-            <PanelGroup
-              autoSaveId="ide-redesign-editor-and-pdf-panel-group"
-              direction="horizontal"
-              className={classNames({
-                hidden: view === 'history',
-              })}
-            >
-              <Panel
-                id="ide-redesign-editor-panel"
-                order={1}
-                className={classNames({
-                  hidden: !editorIsOpen || view === 'history',
-                })}
-                minSize={5}
-                defaultSize={50}
-                tagName="section"
-                aria-label={t('editor_interface')}
-              >
-                <div className="ide-redesign-editor-container">
-                  <EditorPanel />
-                </div>
-              </Panel>
-              <HorizontalResizeHandle
-                resizable={pdfLayout === 'sideBySide'}
-                onDragging={setResizing}
-                onDoubleClick={togglePdfPane}
-                hitAreaMargins={{ coarse: 0, fine: 0 }}
-                className={classNames({
-                  hidden: !editorIsOpen,
-                })}
-              >
-                <HorizontalToggler
-                  id="ide-redesign-pdf-panel"
-                  togglerType="east"
-                  isOpen={isPdfOpen}
-                  setIsOpen={setIsPdfOpen}
-                  tooltipWhenOpen={t('tooltip_hide_pdf')}
-                  tooltipWhenClosed={t('tooltip_show_pdf')}
-                />
-                {pdfLayout === 'sideBySide' && (
-                  <div className="synctex-controls">
-                    <DefaultSynctexControl />
-                  </div>
-                )}
-              </HorizontalResizeHandle>
-              <Panel
-                collapsible
-                className={classNames('ide-redesign-pdf-container', {
-                  hidden: view === 'history',
-                })}
-                id="ide-redesign-pdf-panel"
-                order={2}
-                defaultSize={50}
-                minSize={5}
-                ref={pdfPanelRef}
-                onExpand={handlePdfPaneExpand}
-                onCollapse={handlePdfPaneCollapse}
-                tagName="section"
-                aria-label={t('pdf_preview')}
-              >
-                <PdfPreview />
-                {pdfLayout === 'flat' && view === 'pdf' && (
-                  <div className="synctex-controls" hidden>
-                    <DefaultSynctexControl />
-                  </div>
-                )}
-              </Panel>
-            </PanelGroup>
+          <Panel
+            id="editor-agent-panel"
+            order={1}
+            defaultSize={22}
+            minSize={18}
+            maxSize={32}
+            className="editor-agent-panel"
+            tagName="aside"
+            aria-label={t('agent')}
+          >
+            <AgentPanelRoot />
           </Panel>
+          <HorizontalResizeHandle
+            resizable
+            onDragging={setResizing}
+            className="editor-agent-resize-handle"
+          />
+          <Panel
+            id="editor-workspace-center"
+            order={2}
+            minSize={30}
+            tagName="main"
+            aria-label={t('editor_interface')}
+          >
+            <EditorWorkspace />
+          </Panel>
+          <RailLayout />
           {mainEditorLayoutPanels.map(
-            ({ import: { default: Component }, path }, i) => {
-              return <Component key={path} order={i + 3} />
-            }
+            ({ import: { default: Component }, path }, index) => (
+              <Component key={path} order={index + 4} />
+            )
           )}
         </PanelGroup>
       </div>

@@ -1,7 +1,27 @@
-import RailPanelHeader from '@/features/ide-redesign/components/rail/rail-panel-header'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import {
+  Bot,
+  ChevronLeft,
+  GitFork,
+  Plus,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-react'
+import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/shared/components/ui/card'
+import { Textarea } from '@/shared/components/ui/textarea'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/shared/components/ui/tooltip'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import {
   useEffect,
@@ -64,10 +84,18 @@ function getSessionDisplayTitle(title: string, t: TFunction) {
 }
 
 function AgentEmptyThread() {
+  const { t } = useTranslation()
+
   return (
-    <div className="agent-panel__empty-icon" aria-hidden="true">
-      <MaterialIcon type="smart_toy" unfilled />
-    </div>
+    <Card className="agent-panel__empty" size="sm">
+      <CardHeader>
+        <div className="agent-panel__empty-icon" aria-hidden="true">
+          <Sparkles />
+        </div>
+        <CardTitle>{t('agent_empty_title')}</CardTitle>
+        <CardDescription>{t('agent_empty_description')}</CardDescription>
+      </CardHeader>
+    </Card>
   )
 }
 
@@ -93,7 +121,7 @@ function AgentSessionList({
   }
 
   return (
-    <div className="agent-history-list">
+    <div className="agent-history-list" role="list">
       {sessions.map(session => {
         const locked = lockedSessionIds.has(session.id)
         const running = activeRunSessionId === session.id
@@ -101,12 +129,14 @@ function AgentSessionList({
           statusBySession[session.id],
           t
         )
-        const itemClassName = locked
-          ? 'agent-history-list__item agent-history-list__item--locked'
-          : 'agent-history-list__item'
-
         return (
-          <div className={itemClassName} key={session.id}>
+          <Card
+            className="agent-history-list__item"
+            data-locked={locked || undefined}
+            key={session.id}
+            size="sm"
+            role="listitem"
+          >
             <button
               className="agent-history-list__open"
               type="button"
@@ -122,23 +152,29 @@ function AgentSessionList({
                 </span>
               )}
               <span className="agent-history-list__meta">
-                {locked
-                  ? t('agent_open_in_another_tab')
-                  : [statusLabel, formatSessionMeta(session, t)]
-                      .filter(Boolean)
-                      .join(' · ')}
+                {formatSessionMeta(session, t)}
               </span>
+              {(locked || statusLabel) && (
+                <Badge
+                  variant={statusLabel ? 'secondary' : 'outline'}
+                  className="agent-history-list__status"
+                >
+                  {locked ? t('agent_open_in_another_tab') : statusLabel}
+                </Badge>
+              )}
             </button>
-            <button
+            <Button
               className="agent-history-list__delete"
               type="button"
+              variant="ghost"
+              size="icon-xs"
               aria-label={t('agent_delete_session')}
               disabled={locked || running}
               onClick={() => onDeleteSession(session.id)}
             >
-              <MaterialIcon type="delete" />
-            </button>
-          </div>
+              <Trash2 />
+            </Button>
+          </Card>
         )
       })}
     </div>
@@ -156,14 +192,16 @@ function AgentThreadHeader({
 
   return (
     <div className="agent-thread-header">
-      <button
+      <Button
         className="agent-thread-header__back"
         type="button"
+        variant="ghost"
+        size="icon-xs"
         aria-label={t('agent_back_to_sessions')}
         onClick={onBack}
       >
-        <MaterialIcon type="chevron_left" />
-      </button>
+        <ChevronLeft />
+      </Button>
       <div className="agent-thread-header__main">
         <span
           className="agent-thread-header__title"
@@ -285,7 +323,7 @@ function AgentEditMessageForm({
 
   return (
     <form className="agent-message-edit" onSubmit={handleSubmit}>
-      <textarea
+      <Textarea
         ref={textareaRef}
         className="agent-message-edit__textarea"
         value={value}
@@ -295,21 +333,24 @@ function AgentEditMessageForm({
         rows={1}
       />
       <div className="agent-message-edit__actions">
-        <button
+        <Button
           className="agent-message-edit__button agent-message-edit__button--cancel"
           type="button"
+          variant="outline"
+          size="sm"
           onClick={onCancel}
           disabled={disabled}
         >
           {t('cancel')}
-        </button>
-        <button
+        </Button>
+        <Button
           className="agent-message-edit__button agent-message-edit__button--send"
           type="submit"
+          size="sm"
           disabled={disabled || !value.trim()}
         >
           {t('send')}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -419,37 +460,41 @@ function AgentMessageRun({
             tooltipId={`agent-copy-turn-${messages[messages.length - 1].id}`}
           />
         )}
-        <OLTooltip
-          id={`agent-fork-turn-${messages[messages.length - 1].id}`}
-          description={t('agent_fork_session')}
-          overlayProps={{ delay: 250 }}
-        >
-          <OLIconButton
-            onClick={() => onFork(messages[messages.length - 1].id)}
-            variant="link"
-            size="sm"
-            accessibilityLabel={t('agent_fork_session')}
-            className="agent-copy-button"
-            icon="call_split"
-            unfilled
-          />
-        </OLTooltip>
+        <TooltipProvider delayDuration={250}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                onClick={() => onFork(messages[messages.length - 1].id)}
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('agent_fork_session')}
+                className="agent-copy-button"
+              >
+                <GitFork />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('agent_fork_session')}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
         {canRollback && (
-          <OLTooltip
-            id={`agent-rollback-turn-${messages[messages.length - 1].id}`}
-            description={t('agent_rollback_turn')}
-            overlayProps={{ delay: 250 }}
-          >
-            <OLIconButton
-              onClick={onRollback}
-              variant="link"
-              size="sm"
-              accessibilityLabel={t('agent_rollback_turn')}
-              className="agent-copy-button"
-              icon="turn_left"
-              unfilled
-            />
-          </OLTooltip>
+          <TooltipProvider delayDuration={250}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  onClick={onRollback}
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('agent_rollback_turn')}
+                  className="agent-copy-button"
+                >
+                  <Undo2 />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('agent_rollback_turn')}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
       </div>
     </div>
@@ -538,29 +583,38 @@ export default function AgentPanel() {
 
   return (
     <div className="agent-panel">
-      <RailPanelHeader
-        title={t('agent')}
-        actions={[
-          <OLTooltip
-            id="agent-new-session"
-            description={t('agent_new_session')}
-            overlayProps={{ placement: 'bottom' }}
-            key="new-session"
-          >
-            <OLIconButton
-              className="rail-panel-header-button-subdued"
-              icon="add"
-              accessibilityLabel={t('agent_new_session')}
-              size="sm"
-              type="button"
-              disabled={activeRunSessionId !== null}
-              onClick={() => {
-                void createNewSession()
-              }}
-            />
-          </OLTooltip>,
-        ]}
-      />
+      <header className="agent-panel__header">
+        <div className="agent-panel__identity">
+          <span className="agent-panel__avatar" aria-hidden="true">
+            <Bot />
+          </span>
+          <div className="agent-panel__heading">
+            <h2>{t('agent')}</h2>
+            <span>{t('agent_workspace_assistant')}</span>
+          </div>
+        </div>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t('agent_new_session')}
+                disabled={activeRunSessionId !== null}
+                onClick={() => {
+                  void createNewSession()
+                }}
+              >
+                <Plus />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {t('agent_new_session')}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </header>
       <div className="agent-panel__body">
         {!currentSessionId ? (
           <div className="agent-panel__scroll">
@@ -672,10 +726,10 @@ export default function AgentPanel() {
           backgroundRunSessionId
             ? t('agent_running_in_another_session')
             : currentSessionLocked
-            ? t('agent_open_in_another_tab')
-            : currentSessionId && runtimeSession?.isOwner === false
-              ? t('agent_active_in_another_tab')
-              : undefined
+              ? t('agent_open_in_another_tab')
+              : currentSessionId && runtimeSession?.isOwner === false
+                ? t('agent_active_in_another_tab')
+                : undefined
         }
         isRunning={status === 'running' || status === 'cancelling'}
         isWaitingForReview={status === 'waiting_confirmation'}

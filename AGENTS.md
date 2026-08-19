@@ -22,7 +22,11 @@ Run the above commands in the host terminal, then restart the services to apply 
 
 - Do not run static type checking, linting, or any test file
 
-- UI automation tests must use the Codex in-app browser. Do not use Playwright CLI, standalone browser binaries, Chrome extensions, Cypress, or repository test files. If the Codex in-app browser is unavailable, report the blocker instead of switching to another browser automation surface.
+- UI automation tests must use Google Chrome through the ChatGPT Chrome extension. Do not use the Codex in-app browser, Playwright CLI, standalone browser binaries, Cypress, or repository test files. If Chrome or the extension connection is unavailable, report the blocker instead of switching to another browser automation surface.
+
+- Chrome must be maximized before visual debugging or UI automation begins. When Chrome needs to be opened, open it maximized and verify the maximized state before inspecting the page; if supported controls cannot maximize or verify it, ask the user to maximize Chrome before continuing.
+
+- At the start of every visual-debugging or UI-automation run, explicitly set the Chrome viewport to **1920 × 1080 CSS pixels** and verify `window.innerWidth === 1920` and `window.innerHeight === 1080` before collecting evidence. Use other viewport sizes only when validating responsive breakpoints, then restore and re-verify the 1920 × 1080 baseline.
 
 ## Tips for docker commands
 

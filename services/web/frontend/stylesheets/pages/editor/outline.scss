@@ -27,7 +27,7 @@
 
   .ide-redesign-main {
     --outline-item-highlight-bg: var(--bg-accent-03);
-    --outline-item-highlight-color: var(--green-70);
+    --outline-item-highlight-color: var(--brand-70);
     --outline-item-highlight-font-weight: bold;
     --outline-line-guide-color: color-mix(
       in srgb,
@@ -46,8 +46,8 @@
   --outline-line-guide-color: var(--border-primary);
   --outline-container-color-bg: var(--bg-primary-themed);
   --outline-content-color: var(--content-primary-themed);
-  --outline-item-highlight-bg: var(--green-70);
-  --outline-item-highlight-color: var(--green-10);
+  --outline-item-highlight-bg: var(--brand-70);
+  --outline-item-highlight-color: var(--brand-10);
   --outline-item-highlight-font-weight: bold;
   --outline-item-carat-color: var(--content-primary-themed);
 

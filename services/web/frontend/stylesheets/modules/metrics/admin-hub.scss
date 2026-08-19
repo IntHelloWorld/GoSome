@@ -27,7 +27,7 @@
 
 .hub-circle {
   display: inline-block;
-  background-color: var(--green-70);
+  background-color: var(--brand-70);
   border-radius: 50%;
   width: 160px;
   height: 160px;
@@ -48,7 +48,7 @@
   font-size: 32px;
   font-weight: 900;
   line-height: 40px;
-  color: var(--green-70);
+  color: var(--brand-70);
 }
 
 .hub-big-number,
@@ -76,7 +76,7 @@
     font-family: $font-family-sans-serif;
     font-size: 40px;
     font-weight: bold;
-    fill: var(--green-70);
+    fill: var(--brand-70);
     text-anchor: middle;
   }
 

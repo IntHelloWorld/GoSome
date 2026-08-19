@@ -1,7 +1,5 @@
 import { EditorLoadingPane } from '@/features/ide-react/components/editor/editor-loading-pane'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
-import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
-import classNames from 'classnames'
 import SourceEditor from '@/features/source-editor/components/source-editor'
 import { Panel, PanelGroup } from 'react-resizable-panels'
 import { VerticalResizeHandle } from '@/features/ide-react/components/resize/vertical-resize-handle'
@@ -13,7 +11,6 @@ import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-
 export const Editor = () => {
   const { opening, errorState, showSymbolPalette } =
     useEditorPropertiesContext()
-  const { selectedEntityCount, openEntity } = useFileTreeOpenContext()
   const { currentDocumentId, currentDocument } = useEditorOpenDocContext()
 
   if (!currentDocumentId) {
@@ -25,11 +22,7 @@ export const Editor = () => {
   )
 
   return (
-    <div
-      className={classNames('ide-redesign-editor-content', {
-        hidden: openEntity?.type !== 'doc' || selectedEntityCount !== 1,
-      })}
-    >
+    <div className="ide-redesign-editor-content">
       <PanelGroup
         autoSaveId="ide-redesign-editor-symbol-palette"
         direction="vertical"

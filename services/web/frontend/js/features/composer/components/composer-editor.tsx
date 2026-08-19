@@ -11,10 +11,7 @@ import {
   type FigureModalInsertData,
   FigureModalSource,
 } from '@/features/source-editor/components/figure-modal/figure-modal-context'
-import { SchemaPanel } from '@/features/schema-panel/components/schema-panel'
-import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
-import { useProjectContext } from '@/shared/context/project-context'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
@@ -92,11 +89,9 @@ function isAgentOrigin(origin: ComposerHistoryOrigin | undefined) {
 function ComposerEditor() {
   const { t } = useTranslation()
   const view = useCodeMirrorViewContext()
-  const { features } = useProjectContext()
   const activeOverallTheme = useActiveOverallTheme()
   const { currentDocumentId } = useEditorOpenDocContext()
   const { showGenericConfirmModal } = useModalsContext()
-  const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
   const { setComposerSyncAvailable } = useComposerOverviewSync()
   const {
     document: composerDocument,
@@ -142,8 +137,6 @@ function ComposerEditor() {
       .map(block => block.docId)
       .filter((docId): docId is string => Boolean(docId))
   }, [composerDocument])
-
-  const schemaPanelEnabled = Boolean(features.schemaPanelVisible)
 
   useEffect(() => {
     composerDocumentRef.current = composerDocument
@@ -660,8 +653,6 @@ function ComposerEditor() {
         />
       )}
       <div className="composer-editor__content tw:flex tw:h-full">
-        {schemaPanelEnabled && showSchemaPanel && <SchemaPanel view={view} />}
-
         <div className="tw:flex tw:grow tw:flex-col tw:overflow-hidden">
           {loading ? (
             <div className="tw:flex tw:grow tw:flex-col tw:items-center tw:justify-center tw:gap-3">

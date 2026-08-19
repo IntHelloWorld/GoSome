@@ -1,13 +1,13 @@
 :root {
   --ds-nav-active-bg: var(--bg-accent-03);
-  --ds-nav-active-color: var(--green-60);
-  --theme-toggle-selected-background: var(--green-20);
+  --ds-nav-active-color: var(--brand-60);
+  --theme-toggle-selected-background: var(--brand-20);
   --ds-nav-content-bg-secondary: var(--bg-light-secondary);
 
   @include theme('dark') {
-    --ds-nav-active-bg: var(--green-70);
-    --ds-nav-active-color: var(--green-10);
-    --theme-toggle-selected-background: var(--green-70);
+    --ds-nav-active-bg: var(--brand-70);
+    --ds-nav-active-color: var(--brand-10);
+    --theme-toggle-selected-background: var(--brand-70);
     --ds-nav-content-bg-secondary: var(--bg-dark-secondary);
   }
 }

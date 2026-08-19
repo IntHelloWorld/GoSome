@@ -24,6 +24,7 @@ import { convertFileRefToBinaryFile } from '@/features/ide-react/util/file-view'
 import { sendMB } from '@/infrastructure/event-tracking'
 import { FileRef } from '../../../../../types/file-ref'
 import { useLayoutContext } from '@/shared/context/layout-context'
+import { useEditorWorkspaceContext } from '@/features/ide-redesign/contexts/editor-workspace-context'
 
 const FileTreeOpenContext = createContext<
   | {
@@ -51,6 +52,8 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
   const { currentDocumentId } = useEditorOpenDocContext()
   const { fileTreeData } = useFileTreeData()
   const { setOpenFile } = useLayoutContext()
+  const { openTab: openWorkspaceTab, closeTab: closeWorkspaceTab } =
+    useEditorWorkspaceContext()
   const [selectedEntityType, setSelectedEntityType] = useState<
     FileTreeFindResult['type'] | null
   >(null)
@@ -99,7 +102,11 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
 
       if (selected.type === 'doc' && fileTreeReady) {
         setSelectedOpenEntity(null)
-        openDocWithId(selected.entity._id, { keepCurrentView: true })
+        openWorkspaceTab({
+          kind: 'source',
+          docId: selected.entity._id,
+          title: selected.entity.name,
+        })
         if (selected.entity.name.endsWith('.bib')) {
           sendMB('open-bib-file', {
             projectOwner,
@@ -116,6 +123,11 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
       setSelectedOpenEntity(selected.type === 'fileRef' ? selected : null)
       setOpenFile(openFile)
       if (openFile) {
+        openWorkspaceTab({
+          kind: 'asset',
+          fileId: selected.entity._id,
+          title: selected.entity.name,
+        })
         if (selected?.entity?.name?.endsWith('.bib')) {
           sendMB('open-bib-file', {
             projectOwner,
@@ -127,7 +139,12 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
         window.dispatchEvent(new CustomEvent('file-view:file-opened'))
       }
     },
-    [fileTreeReady, setOpenFile, openDocWithId, projectOwner]
+    [
+      fileTreeReady,
+      setOpenFile,
+      openWorkspaceTab,
+      projectOwner,
+    ]
   )
 
   const openEntity = useMemo<
@@ -166,12 +183,25 @@ export const FileTreeOpenProvider: FC<React.PropsWithChildren> = ({
   const handleFileTreeDelete = useCallback(
     (entity: FileTreeFindResult, isFileRestore?: boolean) => {
       eventEmitter.emit('entity:deleted', entity)
+      closeWorkspaceTab(
+        entity.type === 'doc'
+          ? `source:${entity.entity._id}`
+          : entity.type === 'fileRef'
+            ? `asset:${entity.entity._id}`
+            : ''
+      )
       // Select the root document if the current document was deleted and delete is not part of a file restore
       if (!isFileRestore && entity.entity._id === currentDocumentId) {
         openDocWithId(rootDocId!)
       }
     },
-    [eventEmitter, currentDocumentId, openDocWithId, rootDocId]
+    [
+      closeWorkspaceTab,
+      eventEmitter,
+      currentDocumentId,
+      openDocWithId,
+      rootDocId,
+    ]
   )
 
   // Open a document once the file tree and project are ready

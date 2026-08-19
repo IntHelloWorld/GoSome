@@ -7,12 +7,12 @@ body {
   --ide-rail-border-colour: var(--border-divider-themed);
   --ide-rail-header-subdued-button-color: var(--content-primary-themed);
   --ide-rail-header-subdued-button-hover-background: var(--bg-tertiary-themed);
-  --ide-rail-link-active-color: var(--green-10);
-  --ide-rail-link-active-background: var(--green-70);
+  --ide-rail-link-active-color: var(--brand-10);
+  --ide-rail-link-active-background: var(--brand-70);
 }
 
 @include theme('light') {
-  --ide-rail-link-active-color: var(--green-70);
+  --ide-rail-link-active-color: var(--brand-70);
   --ide-rail-link-active-background: var(--bg-accent-03);
 }
 

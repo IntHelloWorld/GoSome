@@ -1,9 +1,9 @@
 @use 'sass:color';
 
 .template-page {
-  --link-color: var(--green-60);
-  --link-hover-color: var(--green-70);
-  --link-visited-color: var(--green-60);
+  --link-color: var(--brand-60);
+  --link-hover-color: var(--brand-70);
+  --link-visited-color: var(--brand-60);
   --link-text-decoration: none;
   --link-hover-text-decoration: underline;
 }

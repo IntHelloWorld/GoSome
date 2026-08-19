@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import classNames from 'classnames'
 import useIsMounted from '../../../shared/hooks/use-is-mounted'
 import { EditorView } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -19,11 +18,8 @@ import importOverleafModules from '../../../../macros/import-overleaf-module.mac
 import { FigureModal } from './figure-modal/figure-modal'
 import { ReviewPanelProviders } from '@/features/review-panel/context/review-panel-providers'
 import { ReviewPanelRoot } from '@/features/review-panel/components/review-panel-root'
-import ReviewPanelHeader from '@/features/review-panel/components/review-panel-header'
-import useReviewPanelLayout from '@/features/review-panel/hooks/use-review-panel-layout'
 import { SchemaPanelProviders } from '@/features/schema-panel/context/schema-panel-providers'
 import { SchemaPanelRoot } from '@/features/schema-panel/components/schema-panel-root'
-import SchemaPanelHeader from '@/features/schema-panel/components/schema-panel-header'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import ReviewTooltipMenu from '@/features/review-panel/components/review-tooltip-menu'
 import {
@@ -36,13 +32,11 @@ import ComposerEditor, {
   ComposerEditorTopBar,
 } from '@/features/composer/components/composer-editor'
 import EditorContextMenu from './editor-context-menu'
-import EditorSwitch from './editor-switch'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useToolbarMenuBarEditorCommands } from '@/features/ide-redesign/hooks/use-toolbar-menu-editor-commands'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
-import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useEditorViewContext } from '@/features/ide-react/context/editor-view-context'
 import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import { useSchemaPanelView } from '@/features/schema-panel/context/schema-panel-view-context'
@@ -170,13 +164,10 @@ function CodeMirrorEditorContent() {
   const { showVisual } = useEditorPropertiesContext()
   const view = useCodeMirrorViewContext()
   const { setView } = useEditorViewContext()
-  const newEditor = useIsNewEditorEnabled()
   const { selectedTab, isOpen, openTab, setIsOpen } = useRailContext()
   const { setView: setSchemaPanelView } = useSchemaPanelView()
   const openFigurePreview = useFigurePreviewOpener()
-  const { showHeader: showReviewPanelHeader } = useReviewPanelLayout()
-  const { showHeader: showSchemaPanelHeader, showPanel: showSchemaPanel } =
-    useSchemaPanelLayout()
+  const { showPanel: showSchemaPanel } = useSchemaPanelLayout()
   const previousShowVisualRef = useRef(showVisual)
 
   useCodeMirrorScope(view)
@@ -273,17 +264,8 @@ function CodeMirrorEditorContent() {
       <div className="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
         {showComposer && (
           <div className="ol-cm-toolbar-portal composer-mode-toolbar-portal">
-            {newEditor && showReviewPanelHeader && <ReviewPanelHeader />}
-            {newEditor && showSchemaPanelHeader && <SchemaPanelHeader />}
-            <div
-              className={classNames('composer-mode-toolbar-stack', {
-                'ol-cm-toolbar-wrapper-indented':
-                  newEditor &&
-                  (showReviewPanelHeader || showSchemaPanelHeader),
-              })}
-            >
+            <div className="composer-mode-toolbar-stack">
               <div className="composer-mode-toolbar">
-                <EditorSwitch />
                 <div className="composer-mode-toolbar__actions">
                   <ProjectInitializationButton />
                 </div>
@@ -304,7 +286,7 @@ function CodeMirrorEditorContent() {
           <ReviewTooltipMenu />
         )}
         {features.trackChangesVisible && <ReviewPanelRoot />}
-        {features.schemaPanelVisible && !showComposer && <SchemaPanelRoot />}
+        {features.schemaPanelVisible && <SchemaPanelRoot />}
         {sourceEditorComponents.map(
           ({ import: { default: Component }, path }) => (
             <Component key={path} />

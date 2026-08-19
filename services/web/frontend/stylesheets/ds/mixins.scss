@@ -123,6 +123,6 @@
 // Focus outline
 @mixin ds-focus-outline() {
   box-shadow: none;
-  outline: 2px solid var(--ds-color-yellow-500);
+  outline: 2px solid var(--brand-40);
   outline-offset: 2px;
 }

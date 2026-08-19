@@ -9,34 +9,31 @@ import { shouldIncludeElement } from '../../utils/rail-utils'
 import { TabsContent } from '@/shared/components/shadcn/tabs'
 
 export default function RailPanel({
-  isPanelOpen,
   isHistoryView,
   railTabs,
 }: {
-  isPanelOpen: boolean
   isHistoryView: boolean
   railTabs: RailElement[]
 }) {
-  const { selectedTab, panelRef, handlePaneExpand, handlePaneCollapse } =
-    useRailContext()
+  const {
+    selectedTab,
+    isOpen,
+    panelRef,
+    handlePaneExpand,
+    handlePaneCollapse,
+  } = useRailContext()
 
   const prevTab = usePreviousValue(selectedTab)
 
   const minimumPanelSize = useMemo(() => {
     if (
-      selectedTab === 'agent' ||
-      selectedTab === 'chat' ||
+      selectedTab === 'review-panel' ||
+      selectedTab === 'full-project-search' ||
       selectedTab === 'schema-panel' ||
+      selectedTab === 'chat' ||
       selectedTab === 'integrations'
     ) {
-      return 24
-    }
-
-    if (
-      selectedTab === 'review-panel' ||
-      selectedTab === 'full-project-search'
-    ) {
-      return 20
+      return 18
     }
 
     return 5
@@ -55,20 +52,21 @@ export default function RailPanel({
   return (
     <Panel
       id={`ide-redesign-sidebar-panel-${isHistoryView ? 'file-tree' : selectedTab}`}
-      className={classNames({ hidden: isPanelOpen })}
-      order={1}
-      defaultSize={selectedTab === 'workbench' ? 20 : Math.max(15, minimumPanelSize)}
+      className={classNames('editor-right-tools-panel')}
+      order={3}
+      defaultSize={selectedTab === 'workbench' ? 20 : 18}
       minSize={minimumPanelSize}
       maxSize={80}
       ref={panelRef}
       collapsible
       onCollapse={onCollapse}
       onExpand={handlePaneExpand}
+      data-open={isOpen}
     >
-      {isHistoryView && <HistorySidebar />}
+      {isHistoryView && selectedTab === 'file-tree' && <HistorySidebar />}
       <div
         className={classNames('ide-rail-content', {
-          hidden: isHistoryView,
+          hidden: isHistoryView && selectedTab === 'file-tree',
         })}
       >
         <div className="ide-rail-tab-content">

@@ -213,7 +213,7 @@
     height: 2px;
     z-index: 1;
     border-radius: var(--border-radius-full);
-    background-color: var(--schema-panel-highlight-color, #098842);
+    background-color: var(--schema-panel-highlight-color, var(--brand-50));
   }
 
   &--drop-before-sibling::after {
@@ -746,6 +746,6 @@
   }
 
   &:hover {
-    color: var(--schema-panel-highlight-color, #098842);
+    color: var(--schema-panel-highlight-color, var(--brand-50));
   }
 }

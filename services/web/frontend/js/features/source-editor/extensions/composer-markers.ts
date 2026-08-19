@@ -1081,11 +1081,13 @@ const composerMarkerTheme = EditorView.baseTheme({
     color: '#d78a8a',
   },
   '.ol-cm-composer-controls-button--preview': {
-    color: 'color-mix(in srgb, var(--schema-panel-highlight-color, #098842) 72%, white)',
+    color:
+      'color-mix(in srgb, var(--schema-panel-highlight-color, var(--brand-50)) 72%, white)',
   },
   '.ol-cm-composer-controls-button--preview:hover, .ol-cm-composer-controls-button--preview:focus-visible':
     {
-      color: 'color-mix(in srgb, var(--schema-panel-highlight-color, #098842) 86%, white)',
+      color:
+        'color-mix(in srgb, var(--schema-panel-highlight-color, var(--brand-50)) 86%, white)',
     },
   '.ol-cm-composer-controls-button--unlink': {
     color: '#b78c6a',

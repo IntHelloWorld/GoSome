@@ -37,6 +37,7 @@ import { useDebugDiffTracker } from '../hooks/use-debug-diff-tracker'
 import { convertFileRefToBinaryFile } from '@/features/ide-react/util/file-view'
 import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
+import { useEditorWorkspaceContext } from '@/features/ide-redesign/contexts/editor-workspace-context'
 
 export interface GotoOffsetOptions {
   gotoOffset: number
@@ -106,6 +107,7 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
     currentDocument,
     setCurrentDocument,
   } = useEditorOpenDocContext()
+  const { openTab: openWorkspaceTab } = useEditorWorkspaceContext()
 
   const wantTrackChangesRef = useRef(wantTrackChanges)
   useEffect(() => {
@@ -518,6 +520,11 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
       if (!fileRef) {
         return
       }
+      openWorkspaceTab({
+        kind: 'asset',
+        fileId: fileRef._id,
+        title: fileRef.name,
+      })
       setOpenFile(convertFileRefToBinaryFile(fileRef))
       window.dispatchEvent(
         new CustomEvent('entity:opened', {
@@ -525,7 +532,7 @@ export const EditorManagerProvider: FC<React.PropsWithChildren> = ({
         })
       )
     },
-    [fileTreeData, setOpenFile]
+    [fileTreeData, openWorkspaceTab, setOpenFile]
   )
 
   const openInitialDoc = useCallback(

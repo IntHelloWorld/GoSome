@@ -1,20 +1,15 @@
 import { HorizontalResizeHandle } from '@/features/ide-react/components/resize/horizontal-resize-handle'
 import { HorizontalToggler } from '@/features/ide-react/components/resize/horizontal-toggler'
-import classNames from 'classnames'
 import { useRailContext } from '../../contexts/rail-context'
 import { useTranslation } from 'react-i18next'
 
-export default function RailResizeHandle({
-  isPanelOpen,
-}: {
-  isPanelOpen: boolean
-}) {
+export default function RailResizeHandle() {
   const { isOpen, setIsOpen, togglePane, setResizing } = useRailContext()
   const { t } = useTranslation()
 
   return (
     <HorizontalResizeHandle
-      className={classNames({ hidden: isPanelOpen })}
+      className="editor-right-tools-resize-handle"
       resizable
       hitAreaMargins={{ coarse: 0, fine: 0 }}
       onDoubleClick={togglePane}

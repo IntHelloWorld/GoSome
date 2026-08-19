@@ -25,11 +25,11 @@
   .ide-redesign-main {
     --file-tree-item-hover-bg: var(--bg-light-secondary);
     --file-tree-item-selected-bg: var(--bg-accent-03);
-    --file-tree-item-selected-color: var(--green-70);
+    --file-tree-item-selected-color: var(--brand-70);
     --file-tree-item-color: var(--content-primary);
     --file-tree-bg: var(--white);
     --file-tree-icon-colour: var(--content-primary);
-    --file-tree-item-dragging-bg: var(--green-60);
+    --file-tree-item-dragging-bg: var(--brand-60);
     --file-tree-item-dragging-color: var(--white);
     --file-tree-item-icon-dragging-color: var(--file-tree-item-dragging-color);
     --file-tree-item-dragging-preview-bg: #{rgb($bg-light-secondary, 0.6)};
@@ -41,12 +41,12 @@
 // TODO ide-redesign-cleanup: Replace the existing styling with these overrides.
 .ide-redesign-main {
   --file-tree-item-hover-bg: var(--bg-dark-secondary);
-  --file-tree-item-selected-bg: var(--green-70);
-  --file-tree-item-selected-color: var(--green-10);
+  --file-tree-item-selected-bg: var(--brand-70);
+  --file-tree-item-selected-color: var(--brand-10);
   --file-tree-item-color: var(--content-primary-dark);
   --file-tree-bg: var(--bg-dark-primary);
   --file-tree-icon-colour: var(--content-primary-dark);
-  --file-tree-item-dragging-bg: var(--green-40);
+  --file-tree-item-dragging-bg: var(--brand-40);
   --file-tree-item-dragging-color: var(--content-primary-dark);
   --file-tree-item-icon-dragging-color: var(--file-tree-item-dragging-color);
   --file-tree-item-dragging-preview-bg: #{rgb($bg-dark-secondary, 0.6)};

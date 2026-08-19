@@ -85,6 +85,41 @@
       "$value": "#195936",
       "$primitive": null
     },
+    "brand-10": {
+      "$type": "color",
+      "$value": "#fff8ed",
+      "$primitive": null
+    },
+    "brand-20": {
+      "$type": "color",
+      "$value": "#fde8c8",
+      "$primitive": null
+    },
+    "brand-30": {
+      "$type": "color",
+      "$value": "#f3c47c",
+      "$primitive": null
+    },
+    "brand-40": {
+      "$type": "color",
+      "$value": "#eea449",
+      "$primitive": null
+    },
+    "brand-50": {
+      "$type": "color",
+      "$value": "#a65b24",
+      "$primitive": null
+    },
+    "brand-60": {
+      "$type": "color",
+      "$value": "#7f3f14",
+      "$primitive": null
+    },
+    "brand-70": {
+      "$type": "color",
+      "$value": "#4a210b",
+      "$primitive": null
+    },
     "blue-10": {
       "$type": "color",
       "$value": "#f1f4f9",
@@ -278,18 +313,18 @@
   },
   "bg-accent-01": {
     "$type": "color",
-    "$value": "#098842",
-    "$primitive": "green-50"
+    "$value": "#a65b24",
+    "$primitive": "brand-50"
   },
   "bg-accent-02": {
     "$type": "color",
-    "$value": "#1e6b41",
-    "$primitive": "green-60"
+    "$value": "#7f3f14",
+    "$primitive": "brand-60"
   },
   "bg-accent-03": {
     "$type": "color",
-    "$value": "#eaf6ef",
-    "$primitive": "green-10"
+    "$value": "#fff8ed",
+    "$primitive": "brand-10"
   },
   "bg-danger-01": {
     "$type": "color",
@@ -403,38 +438,38 @@
   },
   "border-active": {
     "$type": "color",
-    "$value": "#366cbf",
-    "$primitive": "blue-50"
+    "$value": "#a65b24",
+    "$primitive": "brand-50"
   },
   "link-web": {
     "$type": "color",
-    "$value": "#1e6b41",
-    "$primitive": "green-60"
+    "$value": "#7f3f14",
+    "$primitive": "brand-60"
   },
   "link-web-hover": {
     "$type": "color",
-    "$value": "#195936",
-    "$primitive": "green-70"
+    "$value": "#4a210b",
+    "$primitive": "brand-70"
   },
   "link-web-visited": {
     "$type": "color",
-    "$value": "#1e6b41",
-    "$primitive": "green-60"
+    "$value": "#7f3f14",
+    "$primitive": "brand-60"
   },
   "link-ui": {
     "$type": "color",
-    "$value": "#366cbf",
-    "$primitive": "blue-50"
+    "$value": "#7f3f14",
+    "$primitive": "brand-60"
   },
   "link-ui-hover": {
     "$type": "color",
-    "$value": "#28518f",
-    "$primitive": "blue-60"
+    "$value": "#4a210b",
+    "$primitive": "brand-70"
   },
   "link-ui-visited": {
     "$type": "color",
-    "$value": "#28518f",
-    "$primitive": "blue-60"
+    "$value": "#7f3f14",
+    "$primitive": "brand-60"
   },
   "hover-interaction": {
     "$type": "color",

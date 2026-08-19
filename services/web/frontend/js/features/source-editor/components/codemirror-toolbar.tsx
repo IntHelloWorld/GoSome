@@ -17,7 +17,6 @@ import { ToolbarOverflow } from './toolbar/overflow'
 import useDropdown from '../../../shared/hooks/use-dropdown'
 import { getPanel } from '@codemirror/view'
 import { createToolbarPanel } from '../extensions/toolbar/toolbar-panel'
-import EditorSwitch from './editor-switch'
 import SwitchToPDFButton from './switch-to-pdf-button'
 import { DetacherSynctexControl } from '../../pdf-preview/components/detach-synctex-control'
 import DetachCompileButtonWrapper from '../../pdf-preview/components/detach-compile-button-wrapper'
@@ -27,15 +26,9 @@ import { minimumListDepthForSelection } from '../utils/tree-operations/ancestors
 import { debugConsole } from '@/utils/debugging'
 import { useTranslation } from 'react-i18next'
 import { ToggleSearchButton } from '@/features/source-editor/components/toolbar/toggle-search-button'
-import ReviewPanelHeader from '@/features/review-panel/components/review-panel-header'
-import useReviewPanelLayout from '@/features/review-panel/hooks/use-review-panel-layout'
-import SchemaPanelHeader from '@/features/schema-panel/components/schema-panel-header'
-import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import Breadcrumbs from '@/features/ide-redesign/components/breadcrumbs'
-import classNames from 'classnames'
 import { useUserSettingsContext } from '@/shared/context/user-settings-context'
-import { useFeatureFlag } from '@/shared/context/split-test-context'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 
 const sourceEditorToolbarComponents = importOverleafModules(
@@ -73,7 +66,6 @@ const Toolbar = memo(function Toolbar() {
   const {
     userSettings: { breadcrumbs },
   } = useUserSettingsContext()
-  const visualPreviewEnabled = useFeatureFlag('visual-preview')
 
   const [overflowed, setOverflowed] = useState(false)
 
@@ -85,8 +77,6 @@ const Toolbar = memo(function Toolbar() {
   const listDepth = minimumListDepthForSelection(state)
 
   const newEditor = useIsNewEditorEnabled()
-  const { showHeader: showReviewPanelHeader } = useReviewPanelLayout()
-  const { showHeader: showSchemaPanelHeader } = useSchemaPanelLayout()
 
   const {
     open: overflowOpen,
@@ -175,21 +165,13 @@ const Toolbar = memo(function Toolbar() {
 
   return (
     <>
-      {newEditor && showReviewPanelHeader && <ReviewPanelHeader />}
-      {newEditor && showSchemaPanelHeader && <SchemaPanelHeader />}
-      <div
-        id="ol-cm-toolbar-wrapper"
-        className={classNames('ol-cm-toolbar-wrapper', {
-          'ol-cm-toolbar-wrapper-indented': newEditor && (showReviewPanelHeader || showSchemaPanelHeader),
-        })}
-      >
+      <div id="ol-cm-toolbar-wrapper" className="ol-cm-toolbar-wrapper">
         <div
           role="toolbar"
           aria-label={t('toolbar_editor')}
           className="ol-cm-toolbar toolbar-editor"
           ref={elementRef}
         >
-          {!visualPreviewEnabled && <EditorSwitch />}
           {showComposerToolbarActions && showActions && (
             <ToolbarItems
               state={state}
@@ -243,7 +225,9 @@ const Toolbar = memo(function Toolbar() {
               <Component key={path} />
             )
           )}
-        {newEditor && breadcrumbs && showComposerToolbarActions && <Breadcrumbs />}
+        {newEditor && breadcrumbs && showComposerToolbarActions && (
+          <Breadcrumbs />
+        )}
       </div>
     </>
   )

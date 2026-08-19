@@ -15,12 +15,14 @@ import importOverleafModules from '../../../../../macros/import-overleaf-module.
 import UpgradeButton from './upgrade-button'
 import getMeta from '@/utils/meta'
 import { useIdeReactContext } from '@/features/ide-react/context/ide-react-context'
+import { useEditorWorkspaceContext } from '../../contexts/editor-workspace-context'
 
 const [publishModalModules] = importOverleafModules('publishModal')
 const SubmitProjectButton = publishModalModules?.import.NewPublishToolbarButton
 
 export const Toolbar = () => {
-  const { view, restoreView } = useLayoutContext()
+  const { view } = useLayoutContext()
+  const { closeTab } = useEditorWorkspaceContext()
   const { cobranding, isRestrictedTokenMember } = useEditorContext()
   const { permissionsLevel } = useIdeReactContext()
   const { t } = useTranslation()
@@ -30,8 +32,8 @@ export const Toolbar = () => {
 
   const handleBackToEditorClick = useCallback(() => {
     eventTracking.sendMB('navigation-clicked-history', { action: 'close' })
-    restoreView()
-  }, [restoreView])
+    closeTab('history')
+  }, [closeTab])
 
   if (view === 'history') {
     return (

@@ -9,7 +9,6 @@ import { MenuBarOption } from '@/shared/components/menu-bar/menu-bar-option'
 import { useTranslation } from 'react-i18next'
 import ChangeLayoutOptions from './change-layout-options'
 import { ElementType, useCallback, useMemo, useState } from 'react'
-import { useLayoutContext } from '@/shared/context/layout-context'
 import { useCommandProvider } from '@/features/ide-react/hooks/use-command-provider'
 import CommandDropdown, {
   CommandSection,
@@ -25,6 +24,7 @@ import getMeta from '@/utils/meta'
 import EditorCloneProjectModalWrapper from '@/features/clone-project-modal/components/editor-clone-project-modal-wrapper'
 import useOpenProject from '@/shared/hooks/use-open-project'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
+import { useEditorWorkspaceContext } from '../../contexts/editor-workspace-context'
 
 const menubarExtraComponents = importOverleafModules(
   'menubarExtraComponents'
@@ -35,7 +35,7 @@ const menubarExtraComponents = importOverleafModules(
 export const ToolbarMenuBar = () => {
   const { t } = useTranslation()
 
-  const { setView, view } = useLayoutContext()
+  const { activePrimaryTab, openTab, closeTab } = useEditorWorkspaceContext()
   const { pdfUrl } = useCompileContext()
   const wordCountEnabled = pdfUrl || isSplitTestEnabled('word-count-client')
   const [showWordCountModal, setShowWordCountModal] = useState(false)
@@ -51,7 +51,11 @@ export const ToolbarMenuBar = () => {
         type: 'command',
         label: t('show_version_history'),
         handler: () => {
-          setView(view === 'history' ? 'editor' : 'history')
+          if (activePrimaryTab?.kind === 'history') {
+            closeTab('history')
+          } else {
+            openTab({ kind: 'history', title: t('history') })
+          }
         },
         id: 'show_version_history',
       },
@@ -74,7 +78,14 @@ export const ToolbarMenuBar = () => {
         id: 'copy_project',
       },
     ],
-    [t, setView, view, wordCountEnabled, anonymous]
+    [
+      t,
+      activePrimaryTab?.kind,
+      closeTab,
+      openTab,
+      wordCountEnabled,
+      anonymous,
+    ]
   )
   const fileMenuStructure: MenuStructure = useMemo(
     () => [

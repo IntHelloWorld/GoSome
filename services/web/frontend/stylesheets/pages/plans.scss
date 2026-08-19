@@ -161,8 +161,8 @@ $z-index-group-member-picker-list: 1;
 
         .group-discount-bubble {
           padding: var(--spacing-01) var(--spacing-04);
-          background-color: var(--green-10);
-          color: var(--green-50);
+          background-color: var(--brand-10);
+          color: var(--brand-50);
           border-radius: var(--border-radius-full);
           font-family: 'DM Mono', monospace;
           font-feature-settings: 'ss05';
@@ -187,7 +187,7 @@ $z-index-group-member-picker-list: 1;
         .plans-new-tab-link {
           border: 1px solid white;
           position: relative;
-          color: var(--green-50);
+          color: var(--brand-50);
 
           // remove the border on tab focus
           &:focus-visible {
@@ -235,8 +235,8 @@ $z-index-group-member-picker-list: 1;
         }
 
         .plans-new-discount-badge {
-          background-color: var(--green-10);
-          color: var(--green-60);
+          background-color: var(--brand-10);
+          color: var(--brand-60);
         }
       }
     }
@@ -289,14 +289,14 @@ $z-index-group-member-picker-list: 1;
     }
 
     input[type='radio']:checked + label {
-      background-color: var(--green-50);
+      background-color: var(--brand-50);
       color: white;
       /* stylelint-disable-next-line length-zero-no-unit, color-function-notation, alpha-value-notation */
       box-shadow: 0px 2px 4px 0px rgba(30, 37, 48, 0.16);
 
       .plans-new-discount-badge {
-        background-color: var(--green-10);
-        color: var(--green-60);
+        background-color: var(--brand-10);
+        color: var(--brand-60);
       }
     }
 
@@ -642,8 +642,8 @@ $z-index-group-member-picker-list: 1;
         }
 
         input[type='radio']:checked + p {
-          background-color: var(--green-10);
-          color: var(--green-70);
+          background-color: var(--brand-10);
+          color: var(--brand-70);
           position: relative;
           word-wrap: break-word;
 
@@ -685,7 +685,7 @@ $z-index-group-member-picker-list: 1;
 
         input[type='checkbox'] {
           margin: var(--spacing-02);
-          accent-color: var(--green-50);
+          accent-color: var(--brand-50);
 
           &:focus-visible {
             @include box-shadow-button-input;
@@ -714,7 +714,7 @@ $z-index-group-member-picker-list: 1;
   .plans-new-table-body:last-of-type {
     .plans-new-table-feature-row:last-of-type {
       .plans-new-table-feature-td.plans-new-table-highlighted-cell {
-        border-bottom: var(--border-width-base) solid var(--green-50);
+        border-bottom: var(--border-width-base) solid var(--brand-50);
       }
     }
   }
@@ -805,14 +805,14 @@ $z-index-group-member-picker-list: 1;
     font-weight: 600;
     text-align: center;
     line-height: $highlighted-heading-line-height;
-    background-color: var(--green-50);
+    background-color: var(--brand-50);
     color: var(--white);
     font-size: var(--font-size-03);
   }
 
   .plans-new-table-highlighted-cell {
-    border-right: var(--border-width-base) solid var(--green-50);
-    border-left: var(--border-width-base) solid var(--green-50);
+    border-right: var(--border-width-base) solid var(--brand-50);
+    border-left: var(--border-width-base) solid var(--brand-50);
   }
 
   .ai-assist {
@@ -1090,7 +1090,7 @@ $z-index-group-member-picker-list: 1;
     }
 
     .highlighted-plans-card {
-      border: 2px solid var(--green-50) !important;
+      border: 2px solid var(--brand-50) !important;
     }
 
     .plans-card-mobile {
@@ -1492,7 +1492,7 @@ $z-index-group-member-picker-list: 1;
       font-family: 'DM Mono', monospace;
       font-weight: 500;
       text-decoration: none;
-      color: var(--green-50);
+      color: var(--brand-50);
       line-height: var(--line-height-03);
       font-size: var(--font-size-04);
       background-color: var(--white);

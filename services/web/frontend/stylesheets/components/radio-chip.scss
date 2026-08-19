@@ -21,11 +21,11 @@
   }
 
   &:focus-within {
-    box-shadow: 0 0 0 2px var(--blue-30);
+    box-shadow: 0 0 0 2px var(--brand-30);
   }
 
   input[type='radio'] {
-    accent-color: var(--green-50);
+    accent-color: var(--brand-50);
     cursor: pointer;
     height: 16px;
     margin: var(--spacing-02);

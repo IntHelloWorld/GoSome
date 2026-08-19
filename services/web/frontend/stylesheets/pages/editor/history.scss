@@ -10,12 +10,12 @@
   --history-change-entry-hover-bg: var(--bg-light-secondary);
   --history-loading-bg: var(--bg-light-secondary);
   --history-change-entry-dropdown-button-bg: rgb(var(--bg-dark-primary) 0.08);
-  --history-change-entry-border-color: var(--green-50);
+  --history-change-entry-border-color: var(--brand-50);
   --history-change-entry-within-selected-bg: var(--bg-light-secondary);
   --history-change-entry-within-selected-hover-bg: rgb($neutral-90, 8%);
   --history-change-list-gradient: linear-gradient(black 35%, transparent);
   --history-change-entry-selected-bg: var(--bg-accent-03);
-  --history-change-entry-selected-hover-bg: rgb($green-70, 16%);
+  --history-change-entry-selected-hover-bg: rgb($brand-70, 16%);
 }
 
 @include theme('light') {
@@ -27,7 +27,7 @@
     --history-change-entry-within-selected-bg: var(--bg-light-secondary);
     --history-change-entry-within-selected-hover-bg: rgb(var(--neutral-90) 8%);
     --history-change-entry-selected-bg: var(--bg-accent-03);
-    --history-change-entry-selected-hover-bg: rgb(var(--green-70 0.16));
+    --history-change-entry-selected-hover-bg: rgb($brand-70, 16%);
   }
 }
 
@@ -42,14 +42,14 @@
   --history-change-entry-metadata-color: var(--content-secondary-themed);
   --history-change-entry-color: var(--content-primary-themed);
   --history-change-entry-hover-bg: var(--bg-secondary-themed);
-  --history-change-entry-border-color: var(--green-50);
+  --history-change-entry-border-color: var(--brand-50);
   --history-change-entry-dropdown-button-bg: rgb(var(--bg-dark-primary) 0.08);
 
   // Dark mode specific variables
   --history-change-entry-within-selected-bg: var(--neutral-80);
   --history-change-entry-within-selected-hover-bg: rgb(var(--white) 0.08);
-  --history-change-entry-selected-bg: var(--green-70);
-  --history-change-entry-selected-hover-bg: rgb(var(--green-60) 0.08);
+  --history-change-entry-selected-bg: var(--brand-70);
+  --history-change-entry-selected-hover-bg: rgb($brand-60, 8%);
 
   .history-file-tree {
     ul.history-file-tree-list {

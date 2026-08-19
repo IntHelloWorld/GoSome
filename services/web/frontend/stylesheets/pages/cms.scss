@@ -283,7 +283,7 @@
   .features-table {
     .fa-check-square,
     .fa-check {
-      color: var(--green-50);
+      color: var(--brand-50);
     }
   }
 
@@ -530,7 +530,7 @@
     h2 {
       @include heading-xs;
 
-      color: var(--green-60);
+      color: var(--brand-60);
       margin: 0;
       margin-bottom: var(--spacing-06);
     }
@@ -570,7 +570,7 @@
   }
 
   .icon-container {
-    background-color: var(--green-10);
+    background-color: var(--brand-10);
     padding: 7.5px;
     height: 56px;
     width: 56px;
@@ -579,7 +579,7 @@
 
     .icon-inner-container {
       align-items: center;
-      border: var(--green-30) 3.5px solid;
+      border: var(--brand-30) 3.5px solid;
       border-radius: 50%;
       display: flex;
       justify-content: center;
@@ -588,7 +588,7 @@
     }
 
     i {
-      color: var(--green-50);
+      color: var(--brand-50);
       font-size: 21px;
     }
   }

@@ -48,7 +48,7 @@
   .circle {
     font-size: var(--font-size-06);
     border-radius: 50%;
-    background-color: var(--green-70);
+    background-color: var(--brand-70);
     color: white;
     white-space: nowrap;
     height: 180px;
@@ -88,7 +88,7 @@
 
     .applied {
       background-color: rgba($green-70, 0.1);
-      color: var(--green-70);
+      color: var(--brand-70);
     }
 
     .ineligible {
@@ -214,7 +214,7 @@
           margin-top: var(--spacing-06);
 
           .price-summary-due {
-            color: var(--green-50);
+            color: var(--brand-50);
           }
         }
       }
@@ -323,11 +323,11 @@
 
           &:focus {
             outline: none;
-            border-color: #046530; // brand primary color
+            border-color: var(--brand-50);
             box-shadow:
               0 1px 1px rgb(0 0 0 / 3%),
               0 3px 6px rgb(0 0 0 / 2%),
-              0 0 0 3px rgb(11 107 39 / 25%),
+              0 0 0 3px color-mix(in srgb, var(--brand-50) 25%, transparent),
               0 1px 1px 0 rgb(0 0 0 / 8%);
           }
 

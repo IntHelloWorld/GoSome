@@ -18,17 +18,17 @@
   &.card-dark-green-bg {
     background: var(--dark-jungle-green);
     border-radius: var(--border-radius-large);
-    color: var(--green-10);
+    color: var(--brand-10);
 
     :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-09);
     }
 
     a:not(.btn) {
-      color: var(--green-30);
+      color: var(--brand-30);
 
       &:hover {
-        color: var(--green-30);
+        color: var(--brand-30);
       }
     }
 
@@ -38,7 +38,7 @@
     h4,
     h5,
     p {
-      color: var(--green-10);
+      color: var(--brand-10);
     }
   }
 
@@ -187,7 +187,7 @@
   &.card-green-border {
     background-color: white;
     border-radius: var(--border-radius-medium);
-    border: 2px solid var(--green-50);
+    border: 2px solid var(--brand-50);
 
     :is(.card-body, .shadcn-card-content) {
       padding: var(--spacing-09);

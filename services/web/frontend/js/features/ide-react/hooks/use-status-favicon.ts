@@ -6,10 +6,10 @@ import getMeta from '@/utils/meta'
 const RESET_AFTER_MS = 5_000
 
 const COMPILE_ICONS = {
-  ERROR: 'favicon-error.svg',
-  COMPILING: 'favicon-compiling.svg',
-  COMPILED: 'favicon-compiled.svg',
-  UNCOMPILED: 'favicon.svg',
+  ERROR: 'favicon-error.png',
+  COMPILING: 'favicon-compiling.png',
+  COMPILED: 'favicon-compiled.png',
+  UNCOMPILED: 'favicon-32x32.png',
 } as const
 
 type CompileStatus = keyof typeof COMPILE_ICONS
@@ -27,7 +27,9 @@ const removeFavicon = () => {
     "link[rel='icon']"
   ) as NodeListOf<HTMLLinkElement>
   existingFavicons.forEach(favicon => {
-    if (favicon.href.endsWith('.svg')) favicon.parentNode?.removeChild(favicon)
+    if (favicon.dataset.compileStatus === 'true') {
+      favicon.parentNode?.removeChild(favicon)
+    }
   })
 }
 
@@ -36,7 +38,7 @@ const updateFavicon = (status: CompileStatus = 'UNCOMPILED') => {
   const linkElement = document.createElement('link')
   linkElement.rel = 'icon'
   linkElement.href = getMeta('ol-baseAssetPath') + COMPILE_ICONS[status]
-  linkElement.type = 'image/svg+xml'
+  linkElement.type = 'image/png'
   linkElement.setAttribute('data-compile-status', 'true')
   document.head.appendChild(linkElement)
 }

@@ -1,24 +1,25 @@
 import { useTranslation } from 'react-i18next'
 import IconButton from '@/shared/components/shadcn/icon-button'
 import Tooltip from '@/shared/components/shadcn/tooltip'
-import { useLayoutContext } from '@/shared/context/layout-context'
 import { useCallback } from 'react'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
+import { useEditorWorkspaceContext } from '../../contexts/editor-workspace-context'
 
 export default function ShowHistoryButton() {
   const { t } = useTranslation()
-  const { view, setView, restoreView } = useLayoutContext()
+  const { activePrimaryTab, openTab, closeTab } = useEditorWorkspaceContext()
   const { sendEvent } = useEditorAnalytics()
 
   const toggleHistoryOpen = useCallback(() => {
-    const action = view === 'history' ? 'close' : 'open'
+    const historyOpen = activePrimaryTab?.kind === 'history'
+    const action = historyOpen ? 'close' : 'open'
     sendEvent('navigation-clicked-history', { action })
-    if (view === 'history') {
-      restoreView()
+    if (historyOpen) {
+      closeTab('history')
     } else {
-      setView('history')
+      openTab({ kind: 'history', title: t('history') })
     }
-  }, [view, setView, sendEvent, restoreView])
+  }, [activePrimaryTab?.kind, closeTab, openTab, sendEvent, t])
 
   return (
     <div className="ide-redesign-toolbar-button-container">

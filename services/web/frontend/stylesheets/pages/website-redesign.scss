@@ -324,7 +324,7 @@
   .green-round-background {
     @extend .round-background;
 
-    background: var(--green-30);
+    background: var(--brand-30);
   }
 
   .why-latex {
@@ -571,7 +571,7 @@
           @include heading-xs;
 
           font-weight: 600;
-          color: var(--green-60);
+          color: var(--brand-60);
         }
 
         li {
@@ -655,7 +655,7 @@
     }
 
     .customer-quote {
-      border-left: 2px solid var(--green-60);
+      border-left: 2px solid var(--brand-60);
       padding-left: var(--spacing-06);
 
       blockquote {

@@ -14,6 +14,7 @@ import Spinner from '@/shared/components/shadcn/spinner'
 import { isMac } from '@/shared/utils/os'
 import { Shortcut } from '@/shared/components/shortcut'
 import classNames from 'classnames'
+import { useEditorWorkspaceContext } from '../../contexts/editor-workspace-context'
 
 type LayoutOption = 'sideBySide' | 'editorOnly' | 'pdfOnly' | 'detachedPdf'
 
@@ -112,6 +113,13 @@ export default function ChangeLayoutOptions() {
   } = useLayoutContext()
 
   const { t } = useTranslation()
+  const {
+    secondary,
+    activePrimaryTab,
+    openTab,
+    openToSide,
+    closeSecondaryGroup,
+  } = useEditorWorkspaceContext()
 
   const detachable = 'BroadcastChannel' in window
 
@@ -127,8 +135,15 @@ export default function ChangeLayoutOptions() {
     <>
       <DropdownHeader>{t('layout_options')}</DropdownHeader>
       <LayoutDropdownItem
-        onClick={() => handleChangeLayout('sideBySide')}
-        active={activeLayoutOption === 'sideBySide'}
+        onClick={() => {
+          const tabId = openTab({
+            kind: 'output-pdf',
+            title: t('pdf_preview'),
+          })
+          openToSide(tabId)
+          handleChangeLayout('sideBySide')
+        }}
+        active={Boolean(secondary)}
         leadingIcon="splitscreen_right"
         trailingIcon={
           shortcuts.sideBySide && <Shortcut keys={shortcuts.sideBySide} />
@@ -137,8 +152,11 @@ export default function ChangeLayoutOptions() {
         {t('split_view')}
       </LayoutDropdownItem>
       <LayoutDropdownItem
-        onClick={() => handleChangeLayout('flat', 'editor')}
-        active={activeLayoutOption === 'editorOnly'}
+        onClick={() => {
+          closeSecondaryGroup()
+          handleChangeLayout('flat', 'editor')
+        }}
+        active={!secondary && activePrimaryTab?.kind !== 'output-pdf'}
         leadingIcon="edit"
         trailingIcon={
           shortcuts.editorOnly && <Shortcut keys={shortcuts.editorOnly} />
@@ -147,8 +165,12 @@ export default function ChangeLayoutOptions() {
         {t('editor_only')}
       </LayoutDropdownItem>
       <LayoutDropdownItem
-        onClick={() => handleChangeLayout('flat', 'pdf')}
-        active={activeLayoutOption === 'pdfOnly'}
+        onClick={() => {
+          closeSecondaryGroup()
+          openTab({ kind: 'output-pdf', title: t('pdf_preview') })
+          handleChangeLayout('flat', 'pdf')
+        }}
+        active={!secondary && activePrimaryTab?.kind === 'output-pdf'}
         leadingIcon="picture_as_pdf"
         trailingIcon={
           shortcuts.pdfOnly && <Shortcut keys={shortcuts.pdfOnly} />

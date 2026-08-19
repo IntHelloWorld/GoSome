@@ -2,7 +2,7 @@
 $panel-width: 320px;
 $schema-panel-header-height: 36px;
 $footer-height: 60px;
-$highlight-color: #098842;
+$highlight-color: var(--brand-50);
 
 :root {
   --schema-panel-width: #{$panel-width};
@@ -16,7 +16,11 @@ $highlight-color: #098842;
   --schema-panel-button-hover-bg-color: var(--accent);
   --schema-panel-empty-state-bg-color: var(--card);
   --schema-panel-highlight-color: #{$highlight-color};
-  --schema-panel-highlight-bg: rgba(9, 136, 66, 0.15);
+  --schema-panel-highlight-bg: color-mix(
+    in srgb,
+    var(--brand-50) 15%,
+    transparent
+  );
   --schema-panel-header-height: #{$schema-panel-header-height};
   --schema-panel-footer-height: #{$footer-height};
   --schema-panel-top: 0;
@@ -35,7 +39,11 @@ $highlight-color: #098842;
       --schema-panel-entry-bg-color: var(--card);
       --schema-panel-button-hover-bg-color: var(--accent);
       --schema-panel-empty-state-bg-color: var(--card);
-      --schema-panel-highlight-bg: rgba(9, 136, 66, 0.25);
+      --schema-panel-highlight-bg: color-mix(
+        in srgb,
+        var(--brand-40) 25%,
+        transparent
+      );
       --schema-panel-color-scheme: dark;
     }
   }

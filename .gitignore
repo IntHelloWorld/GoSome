@@ -13,4 +13,5 @@ deploy/.previous-release
 .playwright-cli
 
 agents
+output/
 node_modules

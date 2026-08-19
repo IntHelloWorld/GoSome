@@ -38,9 +38,9 @@
   &.btn-primary {
     @include ol-button-variant(
       $color: var(--ds-color-white),
-      $background: var(--ds-color-neutral-950),
-      $hover-background: var(--ds-color-neutral-900),
-      $active-background: var(--ds-color-neutral-800),
+      $background: var(--brand-50),
+      $hover-background: var(--brand-60),
+      $active-background: var(--brand-70),
       $disabled-color: var(--ds-color-neutral-700),
       $disabled-background: var(--ds-color-neutral-100)
     );

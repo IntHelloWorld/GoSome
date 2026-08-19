@@ -5,7 +5,6 @@ import { RailTabKey, useRailContext } from '../../contexts/rail-context'
 import FileTreeOutlinePanel from '../file-tree/file-tree-outline-panel'
 import { ChatIndicator, ChatPane } from '../chat/chat'
 import getMeta from '@/utils/meta'
-import classNames from 'classnames'
 import IntegrationsPanel from '../integrations-panel/integrations-panel'
 import { useChatContext } from '@/features/chat/context/chat-context'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
@@ -16,7 +15,6 @@ import {
 import { sendSearchEvent } from '@/features/event-tracking/search-events'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useCommandProvider } from '@/features/ide-react/hooks/use-command-provider'
-import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import RailHelpDropdown from './rail-help-dropdown'
 import RailTab from './rail-tab'
 import RailActionElement, { RailAction } from './rail-action-element'
@@ -24,15 +22,12 @@ import { RailElement } from '../../utils/rail-types'
 import RailPanel from './rail-panel'
 import RailResizeHandle from './rail-resize-handle'
 import RailModals from './rail-modals'
-import RailOverflowDropdown from './rail-overflow-dropdown'
-import useRailOverflow from '../../hooks/use-rail-overflow'
 import EditorTourRailTooltip from '../editor-tour/editor-tour-rail-tooltip'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
 import EditorTourThemeTooltip from '../editor-tour/editor-tour-theme-tooltip'
 import EditorTourGotQuestionsTooltip from '../editor-tour/editor-tour-got-questions'
 import { shouldIncludeElement } from '../../utils/rail-utils'
 import { useEditorContext } from '@/shared/context/editor-context'
-import AgentPanelRoot from '@/features/agent/components/agent-panel-root'
 import { Tabs, TabsList } from '@/shared/components/shadcn/tabs'
 
 const moduleRailEntries = (
@@ -63,7 +58,6 @@ export const RailLayout = () => {
   const { isRestrictedTokenMember } = useEditorContext()
   const gitBridgeEnabled = getMeta('ol-gitBridgeEnabled')
   const { isOverleaf } = getMeta('ol-ExposedSettings')
-  const { showVisual } = useEditorPropertiesContext()
 
   const { view, setLeftMenuShown } = useLayoutContext()
 
@@ -104,24 +98,27 @@ export const RailLayout = () => {
         key: 'review-panel',
         icon: 'rate_review',
         title: t('review_panel'),
-        component: null,
+        component: (
+          <div
+            id="editor-right-review-panel"
+            className="editor-right-docked-panel"
+          />
+        ),
+        mountOnFirstLoad: true,
         hide: !features.trackChangesVisible,
-        disabled: view !== 'editor' || showVisual,
       },
       {
         key: 'schema-panel',
         icon: 'summarize',
         title: t('schema_panel'),
-        component: null,
+        component: (
+          <div
+            id="editor-right-schema-panel"
+            className="editor-right-docked-panel"
+          />
+        ),
+        mountOnFirstLoad: true,
         hide: !features.schemaPanelVisible,
-        disabled: view !== 'editor',
-      },
-      {
-        key: 'agent',
-        icon: 'smart_toy',
-        title: t('agent'),
-        component: <AgentPanelRoot />,
-        disabled: view !== 'editor',
       },
       {
         key: 'chat',
@@ -140,7 +137,6 @@ export const RailLayout = () => {
       features.trackChangesVisible,
       features.schemaPanelVisible,
       view,
-      showVisual,
       isRestrictedTokenMember,
       isOverleaf,
       gitBridgeEnabled,
@@ -183,42 +179,33 @@ export const RailLayout = () => {
     [t, setLeftMenuShown]
   )
 
-  const onTabSelect = useCallback(
+  const openRailTab = useCallback(
     (key: string | null) => {
-      if (key === selectedTab) {
-        togglePane()
-        sendEvent('rail-click', { tab: key, type: 'toggle' })
-      } else {
-        // HACK: Apparently the onSelect event is triggered with href attributes
-        // from DropdownItems
-        if (
-          !railTabs.some(tab =>
-            typeof tab.hide === 'function'
-              ? !tab.hide()
-              : !tab.hide && tab.key === key
-          )
-        ) {
-          // Attempting to open a non-existent tab
-          return
-        }
-        const keyOrDefault = (key ?? 'file-tree') as RailTabKey
-        // Change the selected tab and make sure it's open
-        openTab(keyOrDefault)
-        sendEvent('rail-click', { tab: keyOrDefault })
-        if (keyOrDefault === 'full-project-search') {
-          sendSearchEvent('search-open', {
-            searchType: 'full-project',
-            method: 'button',
-            location: 'rail',
-          })
-        }
+      const tab = railTabs.find(tab => tab.key === key)
+      const hidden =
+        !tab ||
+        (typeof tab.hide === 'function' ? tab.hide() : Boolean(tab.hide))
 
-        if (key === 'chat') {
-          markMessagesAsRead()
-        }
+      if (hidden) {
+        return
+      }
+
+      const keyOrDefault = (key ?? 'file-tree') as RailTabKey
+      openTab(keyOrDefault)
+      sendEvent('rail-click', { tab: keyOrDefault })
+      if (keyOrDefault === 'full-project-search') {
+        sendSearchEvent('search-open', {
+          searchType: 'full-project',
+          method: 'button',
+          location: 'rail',
+        })
+      }
+
+      if (keyOrDefault === 'chat') {
+        markMessagesAsRead()
       }
     },
-    [openTab, togglePane, selectedTab, railTabs, sendEvent, markMessagesAsRead]
+    [openTab, railTabs, sendEvent, markMessagesAsRead]
   )
 
   useEffect(() => {
@@ -232,51 +219,26 @@ export const RailLayout = () => {
     }
   }, [railTabs, selectedTab, openTab, isOpen])
 
-  const isReviewPanelOpen =
-    selectedTab === 'review-panel' && isOpen && !isHistoryView
-
-  const isSchemaPanelOpen =
-    selectedTab === 'schema-panel' && isOpen && !isHistoryView
-
-  const isAnyPanelOpen = isReviewPanelOpen || isSchemaPanelOpen
-
-  const { tabsInRail, tabsInOverflow, tabWrapperRef } =
-    useRailOverflow(railTabs)
-
-  const moreOptionsAction: RailAction = useMemo(() => {
-    return {
-      key: 'more-options',
-      icon: 'more_vert',
-      title: t('more_options'),
-      hide: tabsInOverflow.length === 0,
-      dropdown: (
-        <RailOverflowDropdown
-          tabs={tabsInOverflow}
-          isOpen={isOpen}
-          selectedTab={selectedTab}
-        />
-      ),
-    }
-  }, [t, isOpen, selectedTab, tabsInOverflow])
-
   return (
     <Tabs
       orientation="vertical"
       value={selectedTab}
-      onValueChange={onTabSelect}
+      onValueChange={() => undefined}
       id="ide-rail-tabs"
       className="tw:contents"
     >
       {/* The <Nav> element is a "div" and has a "role="tablist"".
           But it should be identified as a navigation landmark.
           Therefore, we nest them: the parent <nav> is the landmark, and its child gets the "role="tablist"". */}
+      <RailResizeHandle />
+      <RailPanel isHistoryView={isHistoryView} railTabs={railTabs} />
       <nav
-        className={classNames('ide-rail', { hidden: isHistoryView })}
+        className="ide-rail editor-right-tools-rail"
         aria-label={t('sidebar')}
       >
         <TabsList className="ide-rail-tabs-nav">
-          <div className="ide-rail-tabs-wrapper" ref={tabWrapperRef}>
-            {tabsInRail
+          <div className="ide-rail-tabs-wrapper">
+            {railTabs
               .filter(shouldIncludeElement)
               .map(({ icon, key, indicator, title, disabled, ref }) => (
                 <RailTab
@@ -288,9 +250,16 @@ export const RailLayout = () => {
                   title={title}
                   disabled={disabled}
                   ref={ref}
+                  onClick={() => {
+                    if (key === selectedTab && isOpen) {
+                      togglePane()
+                      sendEvent('rail-click', { tab: key, type: 'toggle' })
+                    } else {
+                      openRailTab(key)
+                    }
+                  }}
                 />
               ))}
-            <RailActionElement key="more-options" action={moreOptionsAction} />
           </div>
           <nav aria-label={t('help_editor_settings')}>
             {railActions.map(action => (
@@ -311,12 +280,6 @@ export const RailLayout = () => {
         .map(({ key, Component, ref }) => (
           <Component key={key} ref={ref} />
         ))}
-      <RailPanel
-        isPanelOpen={isAnyPanelOpen}
-        isHistoryView={isHistoryView}
-        railTabs={railTabs}
-      />
-      <RailResizeHandle isPanelOpen={isAnyPanelOpen} />
       <RailModals />
     </Tabs>
   )
