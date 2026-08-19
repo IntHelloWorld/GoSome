@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type DownloadProps = {
   projectId: string
@@ -22,7 +22,7 @@ function Download({
       download={`${projectId}_v${version}.zip`}
       rel="noreferrer"
       onClick={closeDropdown}
-      leadingIcon={<MaterialIcon type="download" />}
+      leadingIcon={<AppIcon name="download" />}
       {...props}
     >
       {t('history_download_this_version')}

@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view'
 import { GraphicsWidget } from './graphics'
 import { editFigureDataEffect } from '../../figure-modal'
 import { emitToolbarEvent } from '../../toolbar/utils/analytics'
-import { materialIcon } from '@/features/utils/material-icon'
+import { createAppIcon } from '@/features/utils/app-icon'
 
 export class EditableGraphicsWidget extends GraphicsWidget {
   setEditDispatcher(button: HTMLButtonElement, view: EditorView) {
@@ -61,7 +61,7 @@ export class EditableGraphicsWidget extends GraphicsWidget {
     const buttonContent = button.appendChild(document.createElement('span'))
     buttonContent.className = 'button-content'
 
-    buttonContent.appendChild(materialIcon('edit'))
+    buttonContent.appendChild(createAppIcon('edit'))
 
     return button
   }

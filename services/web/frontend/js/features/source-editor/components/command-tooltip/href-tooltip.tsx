@@ -21,7 +21,7 @@ import OLFormLabel from '@/shared/components/ol/ol-form-label'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLForm from '@/shared/components/ol/ol-form'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const HrefTooltipContent: FC = () => {
   const state = useCodeMirrorStateContext()
@@ -116,7 +116,7 @@ export const HrefTooltipContent: FC = () => {
           openURL(url)
         }}
       >
-        <MaterialIcon type="open_in_new" />
+        <AppIcon name="open_in_new" />
 
         {t('open_link')}
       </OLButton>
@@ -134,7 +134,7 @@ export const HrefTooltipContent: FC = () => {
             }
           }}
         >
-          <MaterialIcon type="link_off" />
+          <AppIcon name="link_off" />
 
           {t('remove_link')}
         </OLButton>

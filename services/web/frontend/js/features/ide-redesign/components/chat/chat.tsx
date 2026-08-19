@@ -4,7 +4,7 @@ import MessageInput from '@/features/chat/components/message-input'
 import { useChatContext } from '@/features/chat/context/chat-context'
 import { FetchError } from '@/infrastructure/fetch-json'
 import { FullSizeLoadingSpinner } from '@/shared/components/loading-spinner'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useUserContext } from '@/shared/context/user-context'
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -103,7 +103,7 @@ function Placeholder() {
     <div className="chat-empty-state-placeholder">
       <div>
         <span className="chat-empty-state-icon">
-          <MaterialIcon type="forum" />
+          <AppIcon name="forum" />
         </span>
       </div>
       <div>

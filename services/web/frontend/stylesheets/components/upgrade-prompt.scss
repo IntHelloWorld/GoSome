@@ -62,7 +62,7 @@
   .upgrade-prompt-list {
     margin-bottom: var(--spacing-08);
 
-    & .material-symbols {
+    & .app-icon {
       vertical-align: bottom;
     }
 
@@ -77,7 +77,7 @@
     margin-top: var(--spacing-07);
     margin-bottom: 0;
 
-    & .material-symbols {
+    & .app-icon {
       vertical-align: bottom;
       font-size: var(--font-size-02);
     }

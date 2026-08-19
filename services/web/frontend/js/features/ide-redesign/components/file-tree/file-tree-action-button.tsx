@@ -1,7 +1,7 @@
 import Tooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon, {
-  AvailableUnfilledIcon,
-} from '@/shared/components/material-icon'
+import AppIcon, {
+  AppIconName,
+} from '@/shared/components/app-icon'
 import React from 'react'
 
 export default function FileTreeActionButton({
@@ -13,7 +13,7 @@ export default function FileTreeActionButton({
   id: string
   description: string
   onClick: () => void
-  iconType: AvailableUnfilledIcon
+  iconType: AppIconName
 }) {
   return (
     <Tooltip
@@ -25,9 +25,8 @@ export default function FileTreeActionButton({
         className="file-tree-toolbar-action-button tw:border-0 tw:bg-transparent"
         onClick={onClick}
       >
-        <MaterialIcon
-          unfilled
-          type={iconType}
+        <AppIcon
+          name={iconType}
           accessibilityLabel={description}
         />
       </button>

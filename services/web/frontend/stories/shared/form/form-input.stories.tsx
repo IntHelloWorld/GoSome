@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import FormGroup from '@/shared/components/form/form-group'
 import FormText from '@/shared/components/form/form-text'
 import FormControl from '@/shared/components/form/form-control'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import FormFeedback from '@/shared/components/form/form-feedback'
 import { figmaDesignUrl } from '../../../../.storybook/utils/figma-design-url'
 import OLFormLabel from '@/shared/components/ol/ol-form-label'
@@ -207,14 +207,14 @@ export const WithIcons: Story = {
           <FormControl
             type="text"
             placeholder="Search"
-            prepend={<MaterialIcon type="search" />}
+            prepend={<AppIcon name="search" />}
             append={
               <button
                 type="button"
                 className="form-control-search-clear-btn"
                 onClick={handleClear}
               >
-                <MaterialIcon type="clear" />
+                <AppIcon name="clear" />
               </button>
             }
             size="lg"
@@ -227,14 +227,14 @@ export const WithIcons: Story = {
           <FormControl
             type="text"
             placeholder="Search"
-            prepend={<MaterialIcon type="search" />}
+            prepend={<AppIcon name="search" />}
             append={
               <button
                 type="button"
                 className="form-control-search-clear-btn"
                 onClick={handleClear}
               >
-                <MaterialIcon type="clear" />
+                <AppIcon name="clear" />
               </button>
             }
             {...args}
@@ -246,14 +246,14 @@ export const WithIcons: Story = {
           <FormControl
             type="text"
             placeholder="Search"
-            prepend={<MaterialIcon type="search" />}
+            prepend={<AppIcon name="search" />}
             append={
               <button
                 type="button"
                 className="form-control-search-clear-btn"
                 onClick={handleClear}
               >
-                <MaterialIcon type="clear" />
+                <AppIcon name="clear" />
               </button>
             }
             size="sm"
@@ -267,7 +267,7 @@ export const WithIcons: Story = {
           <FormControl
             type="text"
             placeholder="Search"
-            prepend={<MaterialIcon type="search" />}
+            prepend={<AppIcon name="search" />}
             append={
               <button
                 type="button"
@@ -275,7 +275,7 @@ export const WithIcons: Story = {
                 onClick={handleClear}
                 disabled
               >
-                <MaterialIcon type="clear" />
+                <AppIcon name="clear" />
               </button>
             }
             disabled

@@ -18,7 +18,7 @@ import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLForm from '@/shared/components/ol/ol-form'
 import OLFormGroup from '@/shared/components/ol/ol-form-group'
 import OLCol from '@/shared/components/ol/ol-col'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLRow from '@/shared/components/ol/ol-row'
 import { isNonEmptyString, NonEmptyString } from '@ol-types/helpers/string'
 import { Button } from '@/shared/components/ui/button'
@@ -123,7 +123,7 @@ export default function MembersList({
                 ref={userSearchRef}
                 placeholder={t('search_members')}
                 aria-label={t('search_members')}
-                prepend={<MaterialIcon type="search" />}
+                prepend={<AppIcon name="search" />}
                 append={
                   userSearchString.length > 0 && (
                     <Button
@@ -133,7 +133,7 @@ export default function MembersList({
                       aria-label={t('clear_search')}
                       onClick={handleClearUserSearchString}
                     >
-                      <MaterialIcon type="clear" />
+                      <AppIcon name="clear" />
                     </Button>
                   )
                 }

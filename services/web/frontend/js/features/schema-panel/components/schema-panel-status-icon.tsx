@@ -1,6 +1,6 @@
 import React, { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import type { ComposerSummarySyncStatus as SyncStatus } from '@/features/composer/types/composer-summary'
 import { useTranslation } from 'react-i18next'
 
@@ -21,7 +21,7 @@ interface SchemaPanelStatusIconProps {
   allowedStatuses?: SyncStatusValue[]
 }
 
-const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; descriptionKey: string }> = {
+const STATUS_CONFIG: Record<DisplayStatus, { icon: AppIconName; colorClass: string; descriptionKey: string }> = {
   empty: { icon: 'radio_button_unchecked', colorClass: 'schema-panel-status-icon--empty', descriptionKey: 'schema_panel_status_empty_description' },
   synced: { icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced', descriptionKey: 'schema_panel_status_synced_description' },
   summary_stale: { icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale', descriptionKey: 'schema_panel_status_summary_stale_description' },
@@ -30,7 +30,7 @@ const STATUS_CONFIG: Record<DisplayStatus, { icon: string; colorClass: string; d
   error: { icon: 'error', colorClass: 'schema-panel-status-icon--error', descriptionKey: 'schema_panel_status_error_description' },
 }
 
-const CHANGEABLE_STATUSES: { value: SyncStatusValue; icon: string; colorClass: string }[] = [
+const CHANGEABLE_STATUSES: { value: SyncStatusValue; icon: AppIconName; colorClass: string }[] = [
   { value: 'synced', icon: 'check_circle', colorClass: 'schema-panel-status-icon--synced' },
   { value: 'source_stale', icon: 'arrow_forward', colorClass: 'schema-panel-status-icon--source-stale' },
   { value: 'summary_stale', icon: 'arrow_back', colorClass: 'schema-panel-status-icon--summary-stale' },
@@ -110,7 +110,7 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
         position: 'relative',
       }}
     >
-      <MaterialIcon type={config.icon} />
+      <AppIcon name={config.icon} />
       {dropdownOpen && (
         <span
           className="schema-panel-status-dropdown"
@@ -129,7 +129,7 @@ const SchemaPanelStatusIcon: React.FC<SchemaPanelStatusIconProps> = ({
               }}
               title={t(`schema_panel_status_${opt.value.replace('_', '-')}`)}
             >
-              <MaterialIcon type={opt.icon} />
+              <AppIcon name={opt.icon} />
             </button>
           ))}
         </span>

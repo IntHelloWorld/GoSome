@@ -5,7 +5,7 @@ import HistoryFileTreeItem from './history-file-tree-item'
 import HistoryFileTreeFolderList from './history-file-tree-folder-list'
 
 import type { HistoryDoc, HistoryFileTree } from '../../utils/file-tree'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 
 type HistoryFileTreeFolderProps = {
@@ -49,14 +49,14 @@ function HistoryFileTreeFolder({
         aria-label={expanded ? t('collapse') : t('expand')}
         className="history-file-tree-folder-button"
       >
-        <MaterialIcon
-          type={expanded ? 'expand_more' : 'chevron_right'}
+        <AppIcon
+          name={expanded ? 'expand_more' : 'chevron_right'}
           className="file-tree-expand-icon"
         />
       </button>
       {!newEditor && (
-        <MaterialIcon
-          type={expanded ? 'folder_open' : 'folder'}
+        <AppIcon
+          name={expanded ? 'folder_open' : 'folder'}
           className="file-tree-folder-icon"
         />
       )}

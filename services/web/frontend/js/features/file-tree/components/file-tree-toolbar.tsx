@@ -3,7 +3,7 @@ import * as eventTracking from '../../../infrastructure/event-tracking'
 import { useFileTreeActionable } from '../contexts/file-tree-actionable'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButtonToolbar from '@/shared/components/ol/ol-button-toolbar'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
 import React, { ElementType } from 'react'
@@ -61,7 +61,7 @@ function FileTreeToolbarLeft() {
           className="file-tree-toolbar-button tw:border-0 tw:bg-transparent"
           onClick={createWithAnalytics}
         >
-          <MaterialIcon type="description" accessibilityLabel={t('new_file')} />
+          <AppIcon name="description" accessibilityLabel={t('new_file')} />
         </button>
       </OLTooltip>
       <OLTooltip
@@ -74,7 +74,7 @@ function FileTreeToolbarLeft() {
           onClick={startCreatingFolder}
           tabIndex={-1}
         >
-          <MaterialIcon type="folder" accessibilityLabel={t('new_folder')} />
+          <AppIcon name="folder" accessibilityLabel={t('new_folder')} />
         </button>
       </OLTooltip>
       <OLTooltip
@@ -87,7 +87,7 @@ function FileTreeToolbarLeft() {
           onClick={uploadWithAnalytics}
           tabIndex={-1}
         >
-          <MaterialIcon type="upload" accessibilityLabel={t('upload')} />
+          <AppIcon name="upload" accessibilityLabel={t('upload')} />
         </button>
       </OLTooltip>
     </div>
@@ -118,7 +118,7 @@ function FileTreeToolbarRight() {
             onClick={startRenaming}
             tabIndex={-1}
           >
-            <MaterialIcon type="edit" accessibilityLabel={t('rename')} />
+            <AppIcon name="edit" accessibilityLabel={t('rename')} />
           </button>
         </OLTooltip>
       ) : null}
@@ -134,7 +134,7 @@ function FileTreeToolbarRight() {
             onClick={startDeleting}
             tabIndex={-1}
           >
-            <MaterialIcon type="delete" accessibilityLabel={t('delete')} />
+            <AppIcon name="delete" accessibilityLabel={t('delete')} />
           </button>
         </OLTooltip>
       ) : null}

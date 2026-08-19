@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import Button from '@/shared/components/button/button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import getMeta from '@/utils/meta'
 import IconButton from '@/shared/components/button/icon-button'
 import classnames from 'classnames'
 
 type RequestStatusProps = {
-  icon: string
+  icon: AppIconName
   title: string
   content?: React.ReactNode
   variant?: 'primary' | 'danger'
@@ -39,7 +39,7 @@ function RequestStatus({ icon, title, content, variant }: RequestStatusProps) {
           <CardContent className="tw:grid tw:gap-3">
             <div
               className={classnames(
-                'tw:mx-auto tw:flex tw:size-16 tw:items-center tw:justify-center tw:rounded-full tw:bg-muted tw:[&_.material-symbols]:text-3xl',
+                'tw:mx-auto tw:flex tw:size-16 tw:items-center tw:justify-center tw:rounded-full tw:bg-muted tw:[&_.app-icon]:text-3xl',
                 {
                   'tw:bg-primary/10 tw:text-primary': variant === 'primary',
                   'tw:bg-destructive/10 tw:text-destructive':
@@ -47,7 +47,7 @@ function RequestStatus({ icon, title, content, variant }: RequestStatusProps) {
                 }
               )}
             >
-              <MaterialIcon type={icon} />
+              <AppIcon name={icon} />
             </div>
             <div className="tw:grid tw:gap-2 tw:text-center">
               <h2

@@ -9,7 +9,7 @@ import {
 import { EditorState } from '@codemirror/state'
 import { openURL } from '@/features/source-editor/utils/url'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const UrlTooltipContent: FC = () => {
   const { t } = useTranslation()
@@ -28,7 +28,7 @@ export const UrlTooltipContent: FC = () => {
           }
         }}
       >
-        <MaterialIcon type="open_in_new" />
+        <AppIcon name="open_in_new" />
         {t('open_link')}
       </OLButton>
     </div>

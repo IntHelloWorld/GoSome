@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import LabsExperimentWidget from '../../shared/components/labs/labs-experiments-widget'
 import { isInExperiment } from '@/utils/labs-utils'
 import { useTranslation, Trans } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { isSplitTestEnabled } from '@/utils/splitTestUtils'
 import { postJSON } from '@/infrastructure/fetch-json'
 import { debugConsole } from '@/utils/debugging'
@@ -37,8 +37,8 @@ const MonthlyTexliveLabsWidget = ({
   }
 
   const logo = (
-    <MaterialIcon
-      type="construction"
+    <AppIcon
+      name="construction"
       size="2x"
       className="tw:rounded tw:bg-accent tw:text-accent-foreground"
     />

@@ -4,7 +4,7 @@ import { useCallback } from 'react'
 import Button from '@/shared/components/shadcn/button'
 import LinkButton from '@/shared/components/shadcn/link-button'
 import { useTranslation } from 'react-i18next'
-import { X } from '@phosphor-icons/react'
+import { X } from 'lucide-react'
 
 export function SurveyWidgetDsNav() {
   const { t } = useTranslation()

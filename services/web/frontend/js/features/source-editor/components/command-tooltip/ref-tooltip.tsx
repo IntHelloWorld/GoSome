@@ -20,7 +20,7 @@ import {
 } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const RefTooltipContent: FC = () => {
   const { t } = useTranslation()
@@ -45,7 +45,7 @@ export const RefTooltipContent: FC = () => {
           }
         }}
       >
-        <MaterialIcon type="link" />
+        <AppIcon name="link" />
         {t('open_target')}
       </OLButton>
     </div>

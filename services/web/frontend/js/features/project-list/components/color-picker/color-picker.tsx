@@ -2,7 +2,7 @@ import useSelectColor from '../../hooks/use-select-color'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 const PRESET_COLORS: ReadonlyArray<{ color: string; name: string }> = [
   { color: '#A7B1C2', name: 'Grey' },
@@ -47,7 +47,7 @@ function ColorPickerItem({ color, name }: ColorPickerItemProps) {
         {t('select_color', { name })}
       </span>
       {!pickingCustomColor && color === selectedColor && (
-        <MaterialIcon type="check" className="color-picker-item-icon" />
+        <AppIcon name="check" className="color-picker-item-icon" />
       )}
     </div>
   )
@@ -125,14 +125,14 @@ function MoreButton() {
         >
           <div>
             {isCustomColorSelected ? (
-              <MaterialIcon type="check" className="color-picker-item-icon" />
+              <AppIcon name="check" className="color-picker-item-icon" />
             ) : showCustomPicker ? (
-              <MaterialIcon
-                type="expand_more"
+              <AppIcon
+                name="expand_more"
                 className="color-picker-more-open"
               />
             ) : (
-              <MaterialIcon type="add" className="color-picker-more" />
+              <AppIcon name="add" className="color-picker-more" />
             )}
           </div>
         </ShadcnTooltip>

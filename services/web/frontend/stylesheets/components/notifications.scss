@@ -148,8 +148,7 @@
 
   &.notification-type-error {
     background-color: var(--destructive-muted);
-    border: 1px solid
-      color-mix(in oklab, var(--destructive) 28%, transparent);
+    border: 1px solid color-mix(in oklab, var(--destructive) 28%, transparent);
 
     .notification-icon {
       color: var(--destructive);
@@ -202,7 +201,7 @@
   display: flex;
   width: 100%;
 
-  .fa-warning {
+  .app-icon {
     margin-right: $spacing-05;
   }
 
@@ -239,7 +238,7 @@
           background-color: var(--neutral-10);
           border-radius: $border-radius-base;
 
-          .fa-warning {
+          .app-icon {
             color: var(--yellow-40);
           }
         }

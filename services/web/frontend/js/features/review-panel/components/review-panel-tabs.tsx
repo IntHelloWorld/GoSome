@@ -1,6 +1,6 @@
 import { FC, memo, useEffect } from 'react'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import {
   useReviewPanelViewActionsContext,
@@ -34,7 +34,7 @@ const ReviewPanelTabs: FC = () => {
         })}
         onClick={() => setSubView('cur_file')}
       >
-        <MaterialIcon type="description" />
+        <AppIcon name="description" />
         {t('current_file')}
       </button>
       <button
@@ -47,7 +47,7 @@ const ReviewPanelTabs: FC = () => {
         })}
         onClick={() => setSubView('overview')}
       >
-        <MaterialIcon type="list" />
+        <AppIcon name="list" />
         {t('overview')}
       </button>
     </>

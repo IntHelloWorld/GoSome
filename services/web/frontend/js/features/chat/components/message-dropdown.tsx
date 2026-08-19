@@ -4,7 +4,7 @@ import {
   DropdownMenu,
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
 import { Message, useChatContext } from '@/features/chat/context/chat-context'
@@ -34,7 +34,7 @@ export default function MessageDropdown({ message }: { message: Message }) {
   return (
     <Dropdown align="end" className="message-dropdown tw:float-end">
       <DropdownToggle bsPrefix="message-dropdown-menu-btn">
-        <MaterialIcon type="more_vert" accessibilityLabel={t('actions')} />
+        <AppIcon name="more_vert" accessibilityLabel={t('actions')} />
       </DropdownToggle>
       <DropdownMenu
         className="message-dropdown-menu"

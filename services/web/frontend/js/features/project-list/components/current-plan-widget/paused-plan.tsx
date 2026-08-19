@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type PausedPlanProps = {
   subscriptionPageUrl: string
@@ -31,7 +31,7 @@ function PausedPlan({ subscriptionPageUrl }: PausedPlanProps) {
           className="current-plan-label tw:hidden! tw:md:inline-block!"
         >
           {currentPlanLabel}&nbsp;
-          <MaterialIcon type="info" className="current-plan-label-icon" />
+          <AppIcon name="info" className="current-plan-label-icon" />
         </a>
       </ShadcnTooltip>
     </>

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Sort } from '../../../../../../types/project/dashboard/api'
+import type { AppIconName } from '@/shared/components/app-icon'
 
 type SortBtnOwnProps = {
   column: string
@@ -9,7 +10,7 @@ type SortBtnOwnProps = {
 }
 
 type WithContentProps = {
-  iconType?: string
+  iconType?: AppIconName
   screenReaderText: string
 }
 
@@ -21,7 +22,7 @@ function withContent<T extends SortBtnOwnProps>(
   function WithContent(hocProps: T) {
     const { t } = useTranslation()
     const { column, text, sort } = hocProps
-    let iconType
+    let iconType: AppIconName | undefined
 
     let screenReaderText = t('sort_by_x', { x: text })
 

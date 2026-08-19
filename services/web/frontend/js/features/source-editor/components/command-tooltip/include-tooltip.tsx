@@ -1,7 +1,7 @@
 import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIncludedFile } from '@/features/source-editor/hooks/use-included-file'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 
 export const IncludeTooltipContent: FC = () => {
@@ -16,7 +16,7 @@ export const IncludeTooltipContent: FC = () => {
         className="ol-cm-command-tooltip-link"
         onClick={openIncludedFile}
       >
-        <MaterialIcon type="edit" />
+        <AppIcon name="edit" />
         {t('open_file')}
       </OLButton>
     </div>

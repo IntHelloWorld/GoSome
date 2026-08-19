@@ -88,7 +88,7 @@ mixin ciamCustomFormDangerMessage(key)
 		aria-live='polite'
 	)
 		.notification-icon
-			ph-warning-circle(aria-hidden='true')
+			i(data-lucide='triangle-alert' aria-hidden='true')
 		.notification-content(class='tw:text-left')
 			block
 
@@ -104,7 +104,7 @@ mixin ciamErrorNotification
 		aria-live='polite'
 	)
 		.notification-icon
-			ph-warning-circle(aria-hidden='true')
+			i(data-lucide='triangle-alert' aria-hidden='true')
 		.notification-content-and-cta
 			.notification-content
 				block
@@ -115,7 +115,7 @@ mixin ciamInfoNotification
 		aria-live='polite'
 	)
 		.notification-icon
-			ph-info(aria-hidden='true')
+			i(data-lucide='info' aria-hidden='true')
 		.notification-content-and-cta
 			.notification-content
 				block

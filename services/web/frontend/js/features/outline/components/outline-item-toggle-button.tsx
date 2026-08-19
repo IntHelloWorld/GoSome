@@ -1,6 +1,6 @@
 import { memo, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const OutlineItemToggleButton = memo<{
   expanded: boolean
@@ -14,8 +14,8 @@ export const OutlineItemToggleButton = memo<{
       onClick={() => setExpanded(value => !value)}
       aria-label={expanded ? t('collapse') : t('expand')}
     >
-      <MaterialIcon
-        type={expanded ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
+      <AppIcon
+        name={expanded ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
         className="outline-caret-icon"
       />
     </button>

@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import PdfPageNumberControl from './pdf-page-number-control'
 import PdfZoomButtons from './pdf-zoom-buttons'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import useDropdown from '@/shared/hooks/use-dropdown'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
@@ -51,7 +51,7 @@ export default function PdfViewerControlsMenuButton({
           aria-expanded={popoverOpen}
           aria-controls="pdf-toolbar-popover-menu"
         >
-          <MaterialIcon type="more_horiz" />
+          <AppIcon name="more_horiz" />
         </OLButton>
       </OLTooltip>
 

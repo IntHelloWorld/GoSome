@@ -9,7 +9,7 @@ import {
 } from '@/shared/components/dropdown/dropdown-menu'
 import { getBackgroundColorForUserId } from '@/shared/utils/colors'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { OnlineUser } from '@/features/ide-react/context/online-users-context'
 import { Doc } from '@ol-types/doc'
 
@@ -120,7 +120,7 @@ const DropDownToggleButton = React.forwardRef<
         ref={ref}
       >
         <strong>{props.onlineUserCount}</strong>&nbsp;
-        <MaterialIcon type="groups" />
+        <AppIcon name="groups" />
       </button>
     </OLTooltip>
   )

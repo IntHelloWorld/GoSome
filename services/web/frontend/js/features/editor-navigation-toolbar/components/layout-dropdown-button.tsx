@@ -14,7 +14,7 @@ import {
 } from '../../../shared/context/layout-context'
 import * as eventTracking from '../../../infrastructure/event-tracking'
 import { DetachRole } from '@/shared/context/detach-context'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
 
@@ -154,7 +154,7 @@ export const LayoutDropdownButtonUi = ({
           {processing ? (
             <OLSpinner size="sm" />
           ) : (
-            <MaterialIcon type="dock_to_right" className="tw:align-middle" />
+            <AppIcon name="dock_to_right" className="tw:align-middle" />
           )}
           <span className="toolbar-label">{t('layout')}</span>
         </DropdownToggle>

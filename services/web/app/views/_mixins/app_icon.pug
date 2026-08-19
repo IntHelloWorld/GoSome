@@ -1,0 +1,23 @@
+mixin app-icon(icon, extraClass = null)
+	-
+		const iconNames = {
+			arrow_left_alt: 'arrow-left',
+			arrow_right_alt: 'arrow-right',
+			check: 'check',
+			check_circle: 'circle-check',
+			clear: 'x',
+			close: 'x',
+			error: 'circle-alert',
+			info: 'info',
+			keyboard_arrow_down: 'chevron-down',
+			menu: 'menu',
+			progress_activity: 'loader-circle',
+			print: 'printer',
+			search: 'search',
+			sync: 'refresh-cw',
+			warning: 'triangle-alert',
+		}
+	- const name = iconNames[icon]
+	- if (!name) throw new Error(`Unknown app icon: ${icon}`)
+	- const classes = extraClass ? `app-icon ${extraClass}` : 'app-icon'
+	i(data-lucide=name aria-hidden='true' class=classes)&attributes(attributes)

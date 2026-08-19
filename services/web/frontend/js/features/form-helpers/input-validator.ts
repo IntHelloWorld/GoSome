@@ -1,7 +1,5 @@
-import { materialIcon } from '@/features/utils/material-icon'
+import { createAppIcon } from '@/features/utils/app-icon'
 import classNames from 'classnames'
-import '@phosphor-icons/webcomponents/PhWarningCircle'
-import { ciamIcon } from '@/features/utils/ciam-icon'
 
 export default function inputValidator(
   inputEl: HTMLInputElement | HTMLTextAreaElement
@@ -24,9 +22,10 @@ export default function inputValidator(
 
   const messageTextNode = document.createTextNode('')
 
-  const iconEl = isDsBranded
-    ? ciamIcon('error', 'ciam-form-text-icon')
-    : materialIcon('error')
+  const iconEl = createAppIcon('error')
+  if (isDsBranded) {
+    iconEl.classList.add('ciam-form-text-icon')
+  }
   messageInnerEl.append(iconEl)
   messageInnerEl.append(messageTextNode)
 

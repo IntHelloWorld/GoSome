@@ -6,7 +6,7 @@ import {
   DropdownToggle,
 } from '@/shared/components/shadcn/dropdown-menu'
 import ChangeLayoutOptions from './change-layout-options'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import Tooltip from '@/shared/components/shadcn/tooltip'
 
 export default function ChangeLayoutButton() {
@@ -31,7 +31,7 @@ export default function ChangeLayoutButton() {
               className={toggleButtonClassName}
               aria-label={t('layout_options')}
             >
-              <MaterialIcon type="space_dashboard" unfilled />
+              <AppIcon name="space_dashboard" />
             </DropdownToggle>
           </span>
         </Tooltip>

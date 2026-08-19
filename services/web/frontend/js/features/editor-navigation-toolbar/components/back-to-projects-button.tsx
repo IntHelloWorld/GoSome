@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import * as eventTracking from '../../../infrastructure/event-tracking'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function BackToProjectsButton() {
   const { t } = useTranslation()
@@ -21,8 +21,8 @@ function BackToProjectsButton() {
             eventTracking.sendMB('navigation-clicked-home')
           }}
         >
-          <MaterialIcon
-            type="home"
+          <AppIcon
+            name="home"
             className="tw:align-text-bottom"
             accessibilityLabel={t('back_to_your_projects')}
           />

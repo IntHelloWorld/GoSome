@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { BadgeProps } from '@/shared/components/badge/badge'
 import { badgeVariants } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import classnames from 'classnames'
 import { forwardRef } from 'react'
 
@@ -75,7 +75,7 @@ const Tag = forwardRef<HTMLElement, TagProps>(
             aria-label={t('remove_tag', { tagName: children })}
             {...closeBtnProps}
           >
-            <MaterialIcon className="badge-close-icon" type="close" />
+            <AppIcon className="badge-close-icon" name="close" />
           </button>
         ) : null}
       </span>

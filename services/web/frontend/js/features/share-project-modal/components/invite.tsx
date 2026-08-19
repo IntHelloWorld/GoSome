@@ -9,7 +9,7 @@ import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { ProjectMember } from '@/shared/context/types/project-metadata'
 
 export default function Invite({
@@ -121,7 +121,7 @@ function RevokeInvite({ invite }: { invite: ProjectMember }) {
         aria-label={t('revoke')}
         className="tw:size-7 tw:p-0 tw:no-underline tw:hover:no-underline"
       >
-        <MaterialIcon type="clear" />
+        <AppIcon name="clear" />
       </OLButton>
     </OLTooltip>
   )

@@ -1,7 +1,7 @@
 import React from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import type { ExtractedParagraph } from '@/features/block-structure'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
@@ -74,14 +74,14 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
             onClick={onClick}
         >
             {isFigure && (
-                <MaterialIcon
-                    type="image"
+                <AppIcon
+                    name="image"
                     className="schema-panel-overview-entry-type-icon"
                 />
             )}
             {isTable && (
-                <MaterialIcon
-                    type="table_chart"
+                <AppIcon
+                    name="table_chart"
                     className="schema-panel-overview-entry-type-icon"
                 />
             )}
@@ -113,7 +113,7 @@ export const SchemaPanelOverviewEntry: React.FC<SchemaPanelOverviewEntryProps> =
                     className="schema-panel-overview-entry-warning"
                     title={t('schema_panel_section_command_warning')}
                 >
-                    <MaterialIcon type="warning" />
+                    <AppIcon name="warning" />
                 </span>
             )}
         </button>

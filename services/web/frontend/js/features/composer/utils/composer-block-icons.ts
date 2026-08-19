@@ -1,4 +1,6 @@
-export const COMPOSER_BLOCK_ICON: Record<string, string> = {
+import type { AppIconName } from '@/shared/components/app-icon'
+
+export const COMPOSER_BLOCK_ICON: Record<string, AppIconName> = {
   file: 'description',
   include: 'account_tree',
   'create-file': 'note_add',

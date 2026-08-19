@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import getMeta from '@/utils/meta'
 import { User } from '../../../../../../types/group-management/user'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { Badge } from '@/shared/components/ui/badge'
 
 type SSOStatusProps = {
@@ -24,8 +24,8 @@ function PendingInvite() {
   const { t } = useTranslation()
   return (
     <Badge variant="outline" className="tw:text-muted-foreground">
-      <MaterialIcon
-        type="schedule"
+      <AppIcon
+        name="schedule"
         className="tw:text-sm"
         accessibilityLabel={t('pending_invite')}
       />
@@ -38,8 +38,8 @@ function SSOLinked() {
   const { t } = useTranslation()
   return (
     <Badge variant="secondary" className="tw:text-(--content-positive)">
-      <MaterialIcon
-        type="check"
+      <AppIcon
+        name="check"
         className="tw:text-sm"
         accessibilityLabel={t('sso_active')}
       />
@@ -52,8 +52,8 @@ function SSOUnlinked() {
   const { t } = useTranslation()
   return (
     <Badge variant="destructive">
-      <MaterialIcon
-        type="close"
+      <AppIcon
+        name="close"
         className="tw:text-sm"
         accessibilityLabel={t('sso_not_active')}
       />

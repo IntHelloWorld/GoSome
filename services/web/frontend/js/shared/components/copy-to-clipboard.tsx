@@ -8,9 +8,8 @@ export const CopyToClipboard = memo<{
   content: string
   tooltipId: string
   kind?: 'text' | 'icon'
-  unfilled?: boolean
   onClick?: () => void
-}>(({ content, tooltipId, kind = 'icon', unfilled = false, onClick }) => {
+}>(({ content, tooltipId, kind = 'icon', onClick }) => {
   const { t } = useTranslation()
 
   const [copied, setCopied] = useState(false)
@@ -54,7 +53,6 @@ export const CopyToClipboard = memo<{
           accessibilityLabel={t('copy')}
           className="copy-button"
           icon={copied ? 'check' : 'content_copy'}
-          unfilled={unfilled}
         />
       )}
     </OLTooltip>

@@ -55,7 +55,7 @@ const pastedContentTheme = EditorView.baseTheme({
     '&:hover': {
       opacity: '1',
     },
-    '& .material-symbols': {
+    '& .app-icon': {
       verticalAlign: 'text-bottom',
     },
   },
@@ -100,7 +100,7 @@ const pastedContentTheme = EditorView.baseTheme({
     '&:hover': {
       backgroundColor: 'rgba(125, 125, 125, 0.2)',
     },
-    '& .material-symbols': {
+    '& .app-icon': {
       verticalAlign: 'middle',
     },
   },

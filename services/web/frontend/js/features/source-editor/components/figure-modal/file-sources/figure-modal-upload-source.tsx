@@ -17,7 +17,7 @@ import { waitForFileTreeUpdate } from '../../../extensions/figure-modal'
 import getMeta from '@/utils/meta'
 import OLFormGroup from '@/shared/components/ol/ol-form-group'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
 
 /* eslint-disable no-unused-vars */
@@ -296,7 +296,7 @@ export const FileContainer: FC<{
           {status === FileUploadStatus.UPLOADING ? (
             <OLSpinner size="sm" />
           ) : (
-            <MaterialIcon type={icon} className="tw:align-text-bottom" />
+            <AppIcon name={icon} className="tw:align-text-bottom" />
           )}
         </span>
         <div className="file-info">
@@ -311,7 +311,7 @@ export const FileContainer: FC<{
           aria-label={t('remove_or_replace_figure')}
           onClick={() => onDelete && onDelete()}
         >
-          <MaterialIcon type="cancel" />
+          <AppIcon name="cancel" />
         </OLButton>
       </div>
     </div>

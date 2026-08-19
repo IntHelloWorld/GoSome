@@ -10,7 +10,7 @@ import { postJSON } from '@/infrastructure/fetch-json'
 import { debugConsole } from '@/utils/debugging'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useLocation } from '@/shared/hooks/use-location'
 import {
   ADD_ON_NAME,
@@ -113,8 +113,8 @@ function AddOn({
               className="tw:size-8 tw:rounded-full tw:p-0"
               variant="secondary"
             >
-              <MaterialIcon
-                type="more_vert"
+              <AppIcon
+                name="more_vert"
                 accessibilityLabel={t('more_options')}
               />
             </DropdownToggle>

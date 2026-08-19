@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFileTreeMainContext } from '../../contexts/file-tree-main'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function FileTreeItemMenu({ id, name }: { id: string; name: string }) {
   const { t } = useTranslation()
@@ -34,7 +34,7 @@ function FileTreeItemMenu({ id, name }: { id: string; name: string }) {
         aria-expanded={isMenuOpen}
         aria-label={t('open_action_menu', { name })}
       >
-        <MaterialIcon type="more_vert" accessibilityLabel={t('menu')} />
+        <AppIcon name="more_vert" accessibilityLabel={t('menu')} />
       </button>
     </div>
   )

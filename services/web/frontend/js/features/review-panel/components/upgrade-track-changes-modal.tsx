@@ -15,7 +15,7 @@ import {
 import OLButton from '@/shared/components/ol/ol-button'
 import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type UpgradeTrackChangesModalProps = {
   show: boolean
@@ -56,7 +56,7 @@ function UpgradeTrackChangesModal({
                 t('access_all_premium_features'),
               ].map(translation => (
                 <li key={translation}>
-                  <MaterialIcon type="check" className="check-icon" />
+                  <AppIcon name="check" className="check-icon" />
                   <span>{translation}</span>
                 </li>
               ))}

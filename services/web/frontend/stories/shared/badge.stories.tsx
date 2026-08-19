@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import classnames from 'classnames'
 import { figmaDesignUrl } from '../../../.storybook/utils/figma-design-url'
 import Badge from '@/shared/components/badge/badge'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 const meta: Meta<typeof Badge> = {
   title: 'Shared / Components / Badge',
@@ -57,7 +57,7 @@ export const BadgePrepend: Story = {
     return (
       <Badge
         className={classnames({ 'text-dark': args.bg === 'light' })}
-        prepend={<MaterialIcon type="star" />}
+        prepend={<AppIcon name="star" />}
         {...args}
       />
     )

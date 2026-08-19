@@ -1,4 +1,4 @@
-include ./material_symbol.pug
+include ./app_icon.pug
 
 mixin faq_search-marketing(headerText, headerClass)
 	if typeof settings.algolia != 'undefined' && typeof settings.algolia.indexes != 'undefined' && typeof settings.algolia.indexes.wiki != 'undefined'
@@ -11,7 +11,7 @@ mixin faq_search-marketing(headerText, headerClass)
 						.form-control-wrapper
 							label(class='tw:sr-only' for='search-help-library') #{translate('search_help_library')}
 							span.form-control-start-icon
-								+material-symbol('search').form-control-feedback-left(
+								+app-icon('search').form-control-feedback-left(
 									aria-hidden='true'
 								)
 							input.shadcn-input.form-control-offset-start.form-control-offset-end(
@@ -28,7 +28,7 @@ mixin faq_search-marketing(headerText, headerClass)
 									data-ol-clear-search
 									aria-label=translate('clear_search')
 								)
-									+material-symbol('clear')
+									+app-icon('clear')
 
 				div(class='tw:flex' role='region' aria-label='search results')
 					div(class='tw:w-full')

@@ -17,7 +17,7 @@ import { useProjectBlocks } from '@/features/composer/context/project-blocks-con
 import SchemaPanelStatusIcon from './schema-panel-status-icon'
 import { SchemaPanelAiButtons } from './schema-panel-ai-buttons'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import type { SummaryView } from '../utils/project-block-views'
 import { useFigurePreviewOpener } from '../hooks/use-figure-preview-opener'
@@ -431,7 +431,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     return (
       <div className="schema-panel-summary__activity">
         <span className="schema-panel-summary__activity-icon">
-          <span className="material-symbols">progress_activity</span>
+          <AppIcon name="progress_activity" />
         </span>
         <span className="schema-panel-summary__activity-text">
           {summary.activityText}
@@ -444,7 +444,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     <>
       <div className="schema-panel-summary__meta">
         <span className="schema-panel-summary__type-icon">
-          <MaterialIcon type={paragraphIcon} />
+          <AppIcon name={paragraphIcon} />
         </span>
         {paragraph.sectionTitle && (
           <span
@@ -469,7 +469,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             aria-label={t('preview')}
             onClick={handleFigurePreview}
           >
-            <MaterialIcon type="visibility" />
+            <AppIcon name="visibility" />
           </button>
         )}
         <SchemaPanelStatusIcon
@@ -500,7 +500,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             className="schema-panel-summary__section-warning"
             title={t('schema_panel_section_command_warning')}
           >
-            <span className="material-symbols">warning</span>
+            <AppIcon name="warning" />
           </span>
         )}
         {onDeleteEntry && (
@@ -520,7 +520,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
               })
             }}
           >
-            <span className="material-symbols">close</span>
+            <AppIcon name="close" />
           </button>
         )}
       </div>

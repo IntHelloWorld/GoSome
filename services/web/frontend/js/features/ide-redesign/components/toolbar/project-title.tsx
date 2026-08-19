@@ -5,7 +5,7 @@ import {
   DropdownToggle,
   DropdownItem,
 } from '@/shared/components/shadcn/dropdown-menu'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useTranslation } from 'react-i18next'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
@@ -64,8 +64,8 @@ export const ToolbarProjectTitle = () => {
         <span className="ide-redesign-toolbar-project-name" translate="no">
           {name}
         </span>
-        <MaterialIcon
-          type="keyboard_arrow_down"
+        <AppIcon
+          name="keyboard_arrow_down"
           accessibilityLabel={t('project_title_options')}
         />
       </DropdownToggle>

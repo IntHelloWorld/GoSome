@@ -16,7 +16,7 @@ import {
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { ADD_ON_NAME } from '@/features/subscription/data/add-on-codes'
 import getMeta from '@/utils/meta'
 import { Card, CardDescription, CardTitle } from '@/shared/components/ui/card'
@@ -97,8 +97,8 @@ function WritefullGrantedAddOn({
             className="tw:size-8 tw:rounded-full tw:p-0"
             variant="secondary"
           >
-            <MaterialIcon
-              type="more_vert"
+            <AppIcon
+              name="more_vert"
               accessibilityLabel={t('more_options')}
             />
           </DropdownToggle>

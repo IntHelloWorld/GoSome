@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plan } from '../../../../../../../../../types/subscription/plan'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useSubscriptionDashboardContext } from '../../../../../context/subscription-dashboard-context'
 import OLButton from '@/shared/components/ol/ol-button'
 
@@ -47,7 +47,7 @@ function ChangePlanButton({ plan }: { plan: Plan }) {
   } else if (isCurrentPlanForUser && !personalSubscription.pendingPlan) {
     return (
       <b className="tw:inline-flex tw:items-center">
-        <MaterialIcon type="check" />
+        <AppIcon name="check" />
         &nbsp;{t('your_plan')}
       </b>
     )
@@ -56,7 +56,7 @@ function ChangePlanButton({ plan }: { plan: Plan }) {
   ) {
     return (
       <b className="tw:inline-flex tw:items-center">
-        <MaterialIcon type="check" />
+        <AppIcon name="check" />
         &nbsp;{t('your_new_plan')}
       </b>
     )

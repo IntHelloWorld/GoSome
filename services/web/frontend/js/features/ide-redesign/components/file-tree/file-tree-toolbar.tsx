@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import React from 'react'
 import useCollapsibleFileTree from '../../hooks/use-collapsible-file-tree'
 import FileTreeActionButtons from './file-tree-action-buttons'
@@ -17,8 +17,8 @@ function FileTreeToolbar() {
           fileTreeExpanded ? t('hide_file_tree') : t('show_file_tree')
         }
       >
-        <MaterialIcon
-          type={
+        <AppIcon
+          name={
             fileTreeExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_right'
           }
         />

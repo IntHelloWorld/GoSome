@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { Trans, useTranslation } from 'react-i18next'
 import { GroupSSOLinkingStatus } from '../../../../../types/subscription/sso'
 import getMeta from '../../../utils/meta'
@@ -23,7 +23,7 @@ function SecuritySection() {
             }: GroupSSOLinkingStatus) => (
               <div key={groupId} className="security-row">
                 <span className="icon">
-                  <MaterialIcon type="key" />
+                  <AppIcon name="key" />
                 </span>
                 <div className="text">
                   <span className="line-header">

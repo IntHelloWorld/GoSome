@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu as UiDropdownMenu,
@@ -109,7 +109,10 @@ export function Dropdown({
       }}
     >
       <UiDropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-        <Component ref={unpositioned ? unpositionedRootRef : undefined} {...props}>
+        <Component
+          ref={unpositioned ? unpositionedRootRef : undefined}
+          {...props}
+        >
           {children}
         </Component>
       </UiDropdownMenu>
@@ -206,8 +209,7 @@ export const DropdownMenu = forwardRef<HTMLElement, DropdownMenuProps>(
     },
     ref
   ) => {
-    const { align, autoClose, drop, open, unpositioned } =
-      useDropdownContext()
+    const { align, autoClose, drop, open, unpositioned } = useDropdownContext()
     const configuredOffset = popperConfig?.modifiers?.find(
       modifier => modifier.name === 'offset'
     )?.options?.offset
@@ -272,14 +274,14 @@ type DropdownItemProps = React.PropsWithChildren<{
   eventKey?: string | number
   form?: string
   href?: string
-  leadingIcon?: string | React.ReactNode
+  leadingIcon?: AppIconName | React.ReactElement
   onClick?: React.MouseEventHandler
   onMouseEnter?: React.MouseEventHandler
   rel?: string
   role?: string
   tabIndex?: number
   target?: string
-  trailingIcon?: string | React.ReactNode
+  trailingIcon?: AppIconName | React.ReactElement
   translate?: React.HTMLAttributes<HTMLElement>['translate']
   type?: 'button' | 'submit' | 'reset'
   variant?: 'default' | 'danger'
@@ -307,13 +309,13 @@ function DropdownItemComponent(
   const ItemComponent = Component ?? (props.href ? 'a' : 'button')
   const leading =
     typeof leadingIcon === 'string' ? (
-      <MaterialIcon type={leadingIcon} />
+      <AppIcon name={leadingIcon} />
     ) : (
       leadingIcon
     )
   const trailing =
     typeof trailingIcon === 'string' ? (
-      <MaterialIcon type={active ? 'check' : trailingIcon} />
+      <AppIcon name={active ? 'check' : trailingIcon} />
     ) : (
       trailingIcon
     )

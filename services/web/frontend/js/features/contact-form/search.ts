@@ -2,7 +2,7 @@ import _ from 'lodash'
 import DOMPurify from 'dompurify'
 import { formatWikiHit, searchWiki } from '../algolia-search/search-wiki'
 import { sendMB } from '../../infrastructure/event-tracking'
-import { materialIcon } from '@/features/utils/material-icon'
+import { createAppIcon } from '@/features/utils/app-icon'
 
 export function setupSearch(formEl: Element) {
   const inputEl = formEl.querySelector('[name="subject"]') as HTMLInputElement
@@ -72,7 +72,7 @@ export function setupSearch(formEl: Element) {
         pageNameEl.innerHTML = DOMPurify.sanitize(rawPageName)
         contentWrapperEl.append(pageNameEl)
 
-        const iconEl = materialIcon('open_in_new')
+        const iconEl = createAppIcon('open_in_new')
         iconEl.classList.add('dropdown-item-trailing-icon')
         iconEl.setAttribute('aria-hidden', 'true')
         contentWrapperEl.append(iconEl)

@@ -1,6 +1,6 @@
 import classNames from 'classnames'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLBadge from '@/shared/components/ol/ol-badge'
 
 function ChatToggleButton({
@@ -20,8 +20,8 @@ function ChatToggleButton({
   return (
     <div className="toolbar-item">
       <button type="button" className={classes} onClick={onClick}>
-        <MaterialIcon
-          type="chat"
+        <AppIcon
+          name="chat"
           className={classNames('tw:align-middle', {
             bounce: hasUnreadMessages,
           })}

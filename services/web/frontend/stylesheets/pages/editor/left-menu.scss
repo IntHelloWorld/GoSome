@@ -48,7 +48,7 @@
       border: none;
       text-decoration: none;
 
-      .material-symbols {
+      .app-icon {
         margin-right: var(--spacing-04);
         color: var(--neutral-70);
       }
@@ -58,7 +58,7 @@
         background-color: var(--bg-info-01);
         color: var(--white);
 
-        .material-symbols {
+        .app-icon {
           color: var(--white);
         }
       }
@@ -73,12 +73,12 @@
         background-color: var(--bg-info-01);
         color: var(--white);
 
-        .material-symbols {
+        .app-icon {
           color: var(--white);
         }
       }
 
-      .material-symbols {
+      .app-icon {
         color: var(--neutral-70);
       }
 
@@ -106,7 +106,7 @@
         text-decoration: none;
       }
 
-      .material-symbols {
+      .app-icon {
         margin: var(--spacing-03) 0;
       }
     }

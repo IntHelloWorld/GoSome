@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import PropTypes from 'prop-types'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/shared/components/ui/button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function Pagination({ currentPage, totalPages, handlePageClick }) {
   const { t } = useTranslation()
@@ -66,7 +66,7 @@ function Pagination({ currentPage, totalPages, handlePageClick }) {
               onClick={event => handlePageClick(event, currentPage - 1)}
               aria-label={t('go_prev_page')}
             >
-              <MaterialIcon type="chevron_left" />
+              <AppIcon name="chevron_left" />
             </Button>
           </li>
         )}
@@ -105,7 +105,7 @@ function Pagination({ currentPage, totalPages, handlePageClick }) {
               onClick={event => handlePageClick(event, currentPage + 1)}
               aria-label={t('go_next_page')}
             >
-              <MaterialIcon type="chevron_right" />
+              <AppIcon name="chevron_right" />
             </Button>
           </li>
         )}

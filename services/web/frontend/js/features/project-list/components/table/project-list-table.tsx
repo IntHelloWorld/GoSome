@@ -5,7 +5,7 @@ import { useProjectListContext } from '../../context/project-list-context'
 import useSort from '../../hooks/use-sort'
 import withContent, { SortBtnProps } from '../sort/with-content'
 import { Checkbox } from '@/shared/components/ui/checkbox'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import {
   Table,
   TableBody,
@@ -23,7 +23,7 @@ function SortBtn({ onClick, text, iconType, screenReaderText }: SortBtnProps) {
       aria-label={screenReaderText}
     >
       <span>{text}</span>
-      {iconType && <MaterialIcon type={iconType} />}
+      {iconType && <AppIcon name={iconType} />}
     </button>
   )
 }

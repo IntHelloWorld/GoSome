@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view'
 import classNames from 'classnames'
 import { memo, useCallback } from 'react'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '../../../../../shared/components/material-icon'
+import AppIcon, { type AppIconName } from '../../../../../shared/components/app-icon'
 import { useCodeMirrorViewContext } from '../../codemirror-context'
 import { emitTableGeneratorEvent } from '../analytics'
 
@@ -14,7 +14,7 @@ export const ToolbarButton = memo<{
   active?: boolean
   disabled?: boolean
   disabledLabel?: string
-  icon: string
+  icon: AppIconName
   hidden?: boolean
 }>(function ToolbarButton({
   id,
@@ -56,7 +56,7 @@ export const ToolbarButton = memo<{
       aria-disabled={disabled}
       type="button"
     >
-      <MaterialIcon type={icon} />
+      <AppIcon name={icon} />
     </button>
   )
 

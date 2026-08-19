@@ -1,6 +1,6 @@
 import React, { memo, useEffect } from 'react'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { useSchemaPanelView } from '../context/schema-panel-view-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
@@ -30,7 +30,7 @@ const SchemaPanelTabs: React.FC = () => {
         })}
         onClick={() => setView('cur_file')}
       >
-        <MaterialIcon type="description" />
+        <AppIcon name="description" />
         {t('current_file')}
       </button>
       <button
@@ -43,7 +43,7 @@ const SchemaPanelTabs: React.FC = () => {
         })}
         onClick={() => setView('overview')}
       >
-        <MaterialIcon type="list" />
+        <AppIcon name="list" />
         {t('overview')}
       </button>
     </>

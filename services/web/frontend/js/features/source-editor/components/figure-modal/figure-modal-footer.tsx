@@ -6,7 +6,7 @@ import { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sendMB } from '../../../../infrastructure/event-tracking'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const FigureModalFooter: FC<{
   onInsert: () => void
@@ -37,7 +37,7 @@ const HelpToggle = () => {
         onClick={() => dispatch({ helpShown: false })}
       >
         <span>
-          <MaterialIcon type="arrow_left_alt" className="tw:align-text-bottom" />
+          <AppIcon name="arrow_left_alt" className="tw:align-text-bottom" />
         </span>{' '}
         {t('back')}
       </OLButton>
@@ -50,7 +50,7 @@ const HelpToggle = () => {
       onClick={() => dispatch({ helpShown: true })}
     >
       <span>
-        <MaterialIcon type="help" className="tw:align-text-bottom" />
+        <AppIcon name="help" className="tw:align-text-bottom" />
       </span>{' '}
       {t('help')}
     </OLButton>

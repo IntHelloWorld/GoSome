@@ -5,7 +5,7 @@ import { RestoreProjectModal } from '../../../diff-view/modals/restore-project-m
 import { useRestoreProject } from '@/features/history/context/hooks/use-restore-project'
 import withErrorBoundary from '@/infrastructure/error-boundary'
 import { RestoreProjectErrorModal } from '../../../diff-view/modals/restore-project-error-modal'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type RestoreProjectProps = {
   projectId: string
@@ -37,7 +37,7 @@ const RestoreProject = ({
     <>
       <OLDropdownMenuItem
         as="button"
-        leadingIcon={<MaterialIcon type="undo" />}
+        leadingIcon={<AppIcon name="undo" />}
         onClick={handleClick}
       >
         {t('restore_project_to_this_version')}

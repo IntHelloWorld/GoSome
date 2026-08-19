@@ -1,5 +1,5 @@
 extends ../layout-marketing
-include ../_mixins/material_symbol
+include ../_mixins/app_icon
 
 block content
 	main#main-content.content.content-alt
@@ -7,6 +7,6 @@ block content
 			.shadcn-card
 				.shadcn-card-content(class='tw:text-center')
 					h1(class='tw:text-2xl tw:font-semibold') #{translate("restricted_no_permission")}
-					a.shadcn-button.shadcn-button-primary.inline-material-symbols(href="/")
-						+material-symbol("arrow_left_alt")
+					a.shadcn-button.shadcn-button-primary.inline-app-icon(href="/")
+						+app-icon("arrow_left_alt")
 						| #{translate("take_me_home")}

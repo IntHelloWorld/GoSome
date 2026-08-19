@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function ShareProjectButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation()
@@ -11,7 +11,7 @@ function ShareProjectButton({ onClick }: { onClick: () => void }) {
         className="btn-full-height tw:border-0 tw:bg-transparent"
         onClick={onClick}
       >
-        <MaterialIcon type="group_add" className="tw:align-middle" />
+        <AppIcon name="group_add" className="tw:align-middle" />
         <p className="toolbar-label">{t('share')}</p>
       </button>
       <div id="toolbar-cio-share" className="toolbar-cio-tooltip" />

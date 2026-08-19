@@ -184,7 +184,7 @@ export const LeadingIcon = (args: Args) => {
         eventKey="6"
         href="#/action-6"
         leadingIcon="align_space_even"
-        className="dropdown-item-material-icon-small"
+        className="dropdown-item-app-icon-small"
       >
         Small icon
       </OLDropdownMenuItem>

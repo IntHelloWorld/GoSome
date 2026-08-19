@@ -275,9 +275,7 @@ describe('filestore migration', function () {
       name: 'Stop on first error',
     }).then(el => {
       // NOTE: THIS IS BAD, but the selected option is otherwise not accessible :/
-      if (
-        el.get()[0]?.querySelector('.material-symbol')?.textContent !== 'check'
-      ) {
+      if (!el.get()[0]?.querySelector('.app-icon[data-lucide="check"]')) {
         cy.findByRole('menuitem', {
           name: 'Stop on first error',
         }).click()
@@ -288,7 +286,7 @@ describe('filestore migration', function () {
     cy.findByRole('menuitem', {
       name: 'Stop on first error',
     }).within(() => {
-      cy.findByText('check').should('be.visible')
+      cy.get('.app-icon[data-lucide="check"]').should('be.visible')
     })
     cy.findByRole('button', { name: 'Toggle compile options menu' }).click()
   }

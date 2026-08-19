@@ -4,7 +4,7 @@ import { matchSorter } from 'match-sorter'
 import { useCombobox, UseMultipleSelectionReturnValue } from 'downshift'
 import classnames from 'classnames'
 
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import Tag from '@/shared/components/tag'
 import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
 import { Contact } from '../utils/types'
@@ -335,7 +335,7 @@ function SelectedItem({
 
   return (
     <Tag
-      prepend={<MaterialIcon type="person" />}
+      prepend={<AppIcon name="person" />}
       closeBtnProps={{
         onClick: handleClick,
       }}

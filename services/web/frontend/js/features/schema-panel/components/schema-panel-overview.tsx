@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { SchemaPanelOverviewFile } from './schema-panel-overview-file'
 import { SchemaPanelEmptyState } from './schema-panel-empty-state'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
@@ -64,7 +64,8 @@ export const SchemaPanelOverview: React.FC = () => {
     return (
       <div className="schema-panel-overview" id="schema-panel-overview">
         <div className="schema-panel-overview-loading">
-          <i className="fa fa-spinner fa-spin" /> {t('loading')}...
+          <AppIcon name="progress_activity" className="tw:animate-spin" />{' '}
+          {t('loading')}...
         </div>
       </div>
     )
@@ -102,9 +103,9 @@ export const SchemaPanelOverview: React.FC = () => {
             className={`schema-panel-overview-stat schema-panel-overview-stat--${key}${count === 0 ? ' schema-panel-overview-stat--zero' : ''}`}
             title={t(`schema_panel_status_${key}`)}
           >
-            <MaterialIcon
-              type={icon}
-              className={`schema-panel-overview-stat-icon${key === 'generating' && count > 0 ? ' fa-spin' : ''}`}
+            <AppIcon
+              name={icon}
+              className={`schema-panel-overview-stat-icon${key === 'generating' && count > 0 ? ' app-icon-spin' : ''}`}
             />
             <span className="schema-panel-overview-stat-count">{count}</span>
           </div>

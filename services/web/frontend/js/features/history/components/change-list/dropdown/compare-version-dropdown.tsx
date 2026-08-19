@@ -1,5 +1,5 @@
 import ActionsDropdown from './actions-dropdown'
-import MaterialIcon from '../../../../../shared/components/material-icon'
+import AppIcon from '../../../../../shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 
 type CompareVersionDropdownProps = {
@@ -23,8 +23,8 @@ function CompareVersionDropdown({
       setIsOpened={setIsOpened}
       tooltipDescription={t('compare')}
       iconTag={
-        <MaterialIcon
-          type="align_space_even"
+        <AppIcon
+          name="align_space_even"
           className="history-dropdown-icon"
           accessibilityLabel={t('compare')}
         />

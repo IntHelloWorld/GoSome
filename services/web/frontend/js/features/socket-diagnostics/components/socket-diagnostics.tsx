@@ -8,7 +8,7 @@ import {
   ErrorAlert,
 } from './diagnostic-component'
 import { Card, CardContent } from '@/shared/components/ui/card'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 import { CopyToClipboard } from '@/shared/components/copy-to-clipboard'
 import { useTranslation, type TFunction } from 'react-i18next'
@@ -59,7 +59,7 @@ const useCurrentTime = () => {
 }
 
 type DiagnosticProps = {
-  icon: string
+  icon: AppIconName
   label: string
   text: string[]
   type?: 'success' | 'danger'
@@ -264,7 +264,7 @@ export const SocketDiagnostics = () => {
         <CardContent className="tw:p-4">
           <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-1">
             <h2 className="tw:flex tw:items-center tw:gap-2 tw:text-lg tw:font-medium">
-              <MaterialIcon type="speed" />
+              <AppIcon name="speed" />
               {t('socket_diagnostics_connection_stats')}
             </h2>
             <div className="tw:ms-auto">

@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { User } from '../../../../../types/group-management/user'
 import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type GroupMemberRowProps = {
   user: User
@@ -57,13 +57,13 @@ export default function UserRow({
       </td>
       <td className="cell-accepted-invite">
         {user.invite ? (
-          <MaterialIcon
-            type="clear"
+          <AppIcon
+            name="clear"
             accessibilityLabel={t('invite_not_accepted')}
           />
         ) : (
-          <MaterialIcon
-            type="check"
+          <AppIcon
+            name="check"
             className="tw:text-success"
             accessibilityLabel={t('accepted_invite')}
           />

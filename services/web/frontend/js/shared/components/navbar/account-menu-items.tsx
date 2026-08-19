@@ -4,7 +4,7 @@ import type { NavbarSessionUser } from '@/shared/components/types/navbar'
 import NavDropdownDivider from './nav-dropdown-divider'
 import NavDropdownLinkItem from './nav-dropdown-link-item'
 import { useDsNavStyle } from '@/features/project-list/components/use-is-ds-nav'
-import { SignOut } from '@phosphor-icons/react'
+import { LogOut } from 'lucide-react'
 import ThemeToggle from '@/features/project-list/components/sidebar/theme-toggle'
 import {
   DropdownHeader,
@@ -57,7 +57,7 @@ export function AccountMenuItems({
         as="button"
         type="submit"
         form={logOutFormId}
-        trailingIcon={dsNavStyle ? <SignOut size={16} /> : undefined}
+        trailingIcon={dsNavStyle ? <LogOut size={16} /> : undefined}
       >
         {t('log_out')}
       </DropdownItem>

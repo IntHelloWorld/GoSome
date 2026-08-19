@@ -4,14 +4,14 @@ import OLListGroup from '@/shared/components/ol/ol-list-group'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import OLPopover from '@/shared/components/ol/ol-popover'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '../../../../../shared/components/material-icon'
+import AppIcon, { type AppIconName } from '../../../../../shared/components/app-icon'
 import { useTabularContext } from '../contexts/tabular-context'
 
 export const ToolbarButtonMenu: FC<
   React.PropsWithChildren<{
     id: string
     label: string
-    icon: string
+    icon: AppIconName
     disabled?: boolean
     disabledLabel?: string
   }>
@@ -43,8 +43,8 @@ export const ToolbarButtonMenu: FC<
       aria-disabled={disabled}
       ref={target}
     >
-      <MaterialIcon type={icon} />
-      <MaterialIcon type="expand_more" />
+      <AppIcon name={icon} />
+      <AppIcon name="expand_more" />
     </button>
   )
 

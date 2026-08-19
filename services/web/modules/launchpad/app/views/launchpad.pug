@@ -1,16 +1,16 @@
 extends ../../../../app/views/layout-marketing
-include ../../../../app/views/_mixins/material_symbol
+include ../../../../app/views/_mixins/app_icon
 include ../../../../app/views/_mixins/notification
 
 mixin launchpad-check(section)
 	div(data-ol-launchpad-check=section)
 		span(class='tw:inline-flex tw:items-center tw:gap-1.5' data-ol-inflight='pending')
-			+material-symbol('sync')
+			+app-icon('sync')
 			span #{translate('checking')}
 
 		span(hidden data-ol-inflight='idle')
 			div(class='tw:inline-flex tw:items-center tw:gap-1.5' data-ol-result='success')
-				+material-symbol('check')
+				+app-icon('check')
 				span #{translate('ok')}
 				button.shadcn-button.shadcn-button-ghost(
 					class='tw:h-auto tw:p-0 tw:text-destructive'
@@ -18,7 +18,7 @@ mixin launchpad-check(section)
 				) #{translate('retry')}
 			div(hidden data-ol-result='error')
 				span(class='tw:inline-flex tw:items-center tw:gap-1.5')
-					+material-symbol('warning')
+					+app-icon('warning')
 					span #{translate('error')}
 					button.shadcn-button.shadcn-button-ghost(
 						class='tw:h-auto tw:p-0 tw:text-destructive'

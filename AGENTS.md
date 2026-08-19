@@ -16,6 +16,7 @@ When uploading zip files, the contents are extracted to `/var/lib/docker/volumes
 sudo chown -R 1000:1000 /var/lib/docker/volumes/develop_web-data/_data`
 sudo chmod -R 755 /var/lib/docker/volumes/develop_web-data/_data
 ```
+
 Run the above commands in the host terminal, then restart the services to apply the changes.
 
 ## Test
@@ -23,8 +24,6 @@ Run the above commands in the host terminal, then restart the services to apply 
 - Do not run static type checking, linting, or any test file
 
 - UI automation tests must use Google Chrome through the ChatGPT Chrome extension. Do not use the Codex in-app browser, Playwright CLI, standalone browser binaries, Cypress, or repository test files. If Chrome or the extension connection is unavailable, report the blocker instead of switching to another browser automation surface.
-
-- Chrome must be maximized before visual debugging or UI automation begins. When Chrome needs to be opened, open it maximized and verify the maximized state before inspecting the page; if supported controls cannot maximize or verify it, ask the user to maximize Chrome before continuing.
 
 - At the start of every visual-debugging or UI-automation run, explicitly set the Chrome viewport to **1920 × 1080 CSS pixels** and verify `window.innerWidth === 1920` and `window.innerHeight === 1080` before collecting evidence. Use other viewport sizes only when validating responsive breakpoints, then restore and re-verify the 1920 × 1080 baseline.
 
@@ -103,6 +102,7 @@ services/web/
 ### Modules
 
 Features are organized as modules within the web service:
+
 ```
 services/web/modules/
 ├── account-recovery/
@@ -124,6 +124,7 @@ services/web/modules/
 ```
 
 Each module may contain:
+
 - `app/` - Backend controllers/routes
 - `frontend/js/` - React components
 - `test/unit/` - Unit tests
@@ -161,12 +162,14 @@ cd services/document-updater && npm run test:unit
 ### Vitest Projects
 
 Vitest is configured with two projects:
+
 - **Parallel** - Most tests, runs in parallel (fileParallelism: true)
 - **Sequential** - Tests marked `.sequential.test.mjs`, runs before parallel tests
 
 ## Tech Stack
 
 ### Backend
+
 - Node.js (ES modules)
 - Express
 - Mongoose (MongoDB ORM)
@@ -175,6 +178,7 @@ Vitest is configured with two projects:
 - Passport (authentication)
 
 ### Frontend
+
 - React 18
 - TypeScript
 - CodeMirror 6 (editor)
@@ -185,6 +189,7 @@ Vitest is configured with two projects:
 - i18next (internationalization)
 
 ### Development Tools
+
 - Prettier (formatting)
 - ESLint (linting)
 - TypeScript (type checking)
@@ -199,6 +204,7 @@ Vitest is configured with two projects:
 ### Path Aliases
 
 In `services/web/tsconfig.json`:
+
 - `@/*` → `./frontend/js/*`
 - `@modules/*` → `./modules/*`
 - `@overleaf/*` → `../../libraries/*`
@@ -211,6 +217,7 @@ The `overleaf-editor-core` library contains the core OT logic for real-time coll
 ### Real-time Updates
 
 Services communicate via Redis pub/sub:
+
 - `document-updater` publishes document updates
 - `real-time` service handles WebSocket connections
 - Clients receive updates via Socket.IO
@@ -218,11 +225,12 @@ Services communicate via Redis pub/sub:
 ### Logging
 
 Use the `@overleaf/logger` library:
+
 ```javascript
-const logger = require('@overleaf/logger')
-logger.debug('message')
-logger.info('message')
-logger.error('error')
+const logger = require("@overleaf/logger");
+logger.debug("message");
+logger.info("message");
+logger.error("error");
 ```
 
 ## Debugging
@@ -231,6 +239,7 @@ logger.error('error')
 - use `./develop/bin/dev` to start the services in development mode
 
 Services expose debugging ports (Chrome DevTools can attach):
+
 - web: 9229
 - clsi: 9230
 - chat: 9231

@@ -1,5 +1,5 @@
 import { FC, memo } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import classNames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import OLButton from '@/shared/components/ol/ol-button'
@@ -18,7 +18,7 @@ const MoreCommentsButton: FC<{
       })}
     >
       <OLButton variant="secondary" size="sm" onClick={onClick}>
-        <MaterialIcon type={`arrow_${direction}_alt`} />
+        <AppIcon name={`arrow_${direction}_alt`} />
         {t('more_comments')}
       </OLButton>
     </div>

@@ -1,29 +1,29 @@
 import { memo } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const AddIcon = memo(function AddIcon() {
   return (
-    <MaterialIcon
+    <AppIcon
       className="review-panel-entry-icon review-panel-entry-change-icon review-panel-entry-icon-accept"
-      type="add_circle"
+      name="add_circle"
     />
   )
 })
 
 export const DeleteIcon = memo(function DeleteIcon() {
   return (
-    <MaterialIcon
+    <AppIcon
       className="review-panel-entry-icon review-panel-entry-change-icon review-panel-entry-icon-reject"
-      type="delete"
+      name="delete"
     />
   )
 })
 
 export const EditIcon = memo(function EditIcon() {
   return (
-    <MaterialIcon
+    <AppIcon
       className="review-panel-entry-icon review-panel-entry-change-icon review-panel-entry-icon-changed"
-      type="edit"
+      name="edit"
     />
   )
 })

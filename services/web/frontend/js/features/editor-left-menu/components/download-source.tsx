@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useProjectContext } from '../../../shared/context/project-context'
 import * as eventTracking from '../../../infrastructure/event-tracking'
 import { isSmallDevice } from '../../../infrastructure/event-tracking'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export default function DownloadSource() {
   const { t } = useTranslation()
@@ -23,7 +23,7 @@ export default function DownloadSource() {
       rel="noreferrer"
       onClick={sendDownloadEvent}
     >
-      <MaterialIcon type="folder_zip" size="2x" />
+      <AppIcon name="folder_zip" size="2x" />
       <br />
       {t('source')}
     </a>

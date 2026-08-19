@@ -3,7 +3,7 @@ import useDropdown from '../../../../../shared/hooks/use-dropdown'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import OLPopover from '@/shared/components/ol/ol-popover'
-import MaterialIcon from '../../../../../shared/components/material-icon'
+import AppIcon, { type AppIconName } from '../../../../../shared/components/app-icon'
 import { useTabularContext } from '../contexts/tabular-context'
 import { emitTableGeneratorEvent } from '../analytics'
 import { useCodeMirrorViewContext } from '../../codemirror-context'
@@ -14,7 +14,7 @@ export const ToolbarDropdown: FC<
     id: string
     label?: string
     btnClassName?: string
-    icon?: string
+    icon?: AppIconName
     tooltip?: string
     disabled?: boolean
     disabledTooltip?: string
@@ -53,8 +53,8 @@ export const ToolbarDropdown: FC<
       aria-disabled={disabled}
     >
       {label && <span>{label}</span>}
-      <MaterialIcon type={icon} />
-      {showCaret && <MaterialIcon type="expand_more" />}
+      <AppIcon name={icon} />
+      {showCaret && <AppIcon name="expand_more" />}
     </button>
   )
   const overlay = tabularRef.current && (
@@ -118,7 +118,7 @@ export const ToolbarDropdownItem: FC<
     Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
       command: () => void
       id: string
-      icon?: string
+      icon?: AppIconName
       active?: boolean
     }
   >
@@ -138,9 +138,9 @@ export const ToolbarDropdownItem: FC<
       {...props}
       onClick={onClick}
     >
-      {icon && <MaterialIcon type={icon} />}
+      {icon && <AppIcon name={icon} />}
       <span className="ol-cm-toolbar-dropdown-option-content">{children}</span>
-      {active && <MaterialIcon type="check" />}
+      {active && <AppIcon name="check" />}
     </button>
   )
 }

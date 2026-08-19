@@ -1,3 +1,4 @@
+import './features/app-icons/hydrate-app-icons'
 import './features/bookmarkable-tab/index'
 import './features/disclosure/index'
 import './features/tooltip/index'

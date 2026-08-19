@@ -1,6 +1,6 @@
 import { sortBy } from 'lodash'
 import { useTranslation } from 'react-i18next'
-import { DotsThreeVertical, Plus, TagSimple } from '@phosphor-icons/react'
+import { EllipsisVertical, Plus, Tag } from 'lucide-react'
 import {
   UNCATEGORIZED_KEY,
   useProjectListContext,
@@ -44,7 +44,7 @@ export default function TagsList() {
       </li>
       <li className="tag">
         <button type="button" className="tag-name" onClick={openCreateTagModal}>
-          <Plus weight="bold" />
+          <Plus strokeWidth={3} />
           <span className="name">{t('new_tag')}</span>
         </button>
       </li>
@@ -68,7 +68,7 @@ export default function TagsList() {
                   color: getTagColor(tag),
                 }}
               >
-                <TagSimple weight="fill" className="tag-list-icon" />
+                <Tag className="tag-list-icon" />
               </span>
               <span className="name">
                 {tag.name}{' '}
@@ -84,7 +84,7 @@ export default function TagsList() {
                 id={`${tag._id}-dropdown-toggle`}
                 data-testid="tag-dropdown-toggle"
               >
-                <DotsThreeVertical weight="bold" />
+                <EllipsisVertical strokeWidth={3} />
               </DropdownToggle>
               <DropdownMenu className="dropdown-menu-sm-width">
                 <DropdownItem

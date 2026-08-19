@@ -3,7 +3,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { ThreadId } from '../../../../../types/review-panel/review-panel'
 import { useThreadsActionsContext } from '../context/threads-context'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { ExpandableContent } from './review-panel-expandable-content'
 import { ReviewPanelCommentContent } from './review-panel-comment-content'
 import { Change, CommentOperation } from '../../../../../types/change'
@@ -95,7 +95,7 @@ export const ReviewPanelResolvedThread: FC<{
                 className="review-panel-action-button"
                 onClick={handleReopenThread}
               >
-                <MaterialIcon type="refresh" accessibilityLabel={t('reopen')} />
+                <AppIcon name="refresh" accessibilityLabel={t('reopen')} />
               </button>
             </OLTooltip>
           )}
@@ -110,7 +110,7 @@ export const ReviewPanelResolvedThread: FC<{
                 className="review-panel-action-button"
                 onClick={handleDeleteThread}
               >
-                <MaterialIcon type="delete" accessibilityLabel={t('delete')} />
+                <AppIcon name="delete" accessibilityLabel={t('delete')} />
               </button>
             </OLTooltip>
           )}

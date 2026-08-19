@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useDetachCompileContext as useCompileContext } from '@/shared/context/detach-compile-context'
 import * as eventTracking from '@/infrastructure/event-tracking'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
@@ -41,7 +41,7 @@ const PdfHybridLogsButton = forwardRef<HTMLButtonElement>((_, ref) => {
         style={{ position: 'relative' }}
         aria-label={showLogs ? t('view_pdf') : t('view_logs')}
       >
-        <MaterialIcon type="description" />
+        <AppIcon name="description" />
 
         {!showLogs && totalCount > 0 && (
           <OLBadge bg={errorCount === 0 ? 'warning' : 'danger'}>

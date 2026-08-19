@@ -3,7 +3,7 @@ extends ../../../../../app/views/layout-website-redesign
 block vars
 	- isWebsiteRedesign = true
 
-include ../../../../../app/views/_mixins/material_symbol
+include ../../../../../app/views/_mixins/app_icon
 
 block content
 	main#main-content.content.content-alt
@@ -16,7 +16,7 @@ block content
 					aria-live='off'
 					role='alert'
 				)
-					+material-symbol('check_circle')
+					+app-icon('check_circle')
 					p(class='tw:mb-0 tw:text-foreground') #{translate("nearly_activated")}
 
 				h1(class='tw:mb-4 tw:mt-0 tw:text-2xl tw:font-semibold') #{translate("please_set_a_password")}

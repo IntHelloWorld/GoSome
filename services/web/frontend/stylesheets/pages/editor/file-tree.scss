@@ -155,11 +155,11 @@
     height: 20px !important;
   }
 
-  .file-tree ul.file-tree-list li .material-symbols.file-tree-expand-icon {
+  .file-tree ul.file-tree-list li .app-icon.file-tree-expand-icon {
     margin-left: 0;
   }
 
-  .file-tree ul.file-tree-list li .material-symbols.file-tree-icon {
+  .file-tree ul.file-tree-list li .app-icon.file-tree-icon {
     margin-left: 0;
     margin-right: 0;
   }
@@ -397,13 +397,13 @@
           line-height: 1.6;
         }
 
-        .entity-menu-toggle > .material-symbols {
+        .entity-menu-toggle > .app-icon {
           color: var(--content-primary-dark);
           vertical-align: middle;
         }
       }
 
-      .material-symbols {
+      .app-icon {
         color: var(--file-tree-icon-colour);
 
         &.file-tree-icon {
@@ -438,7 +438,7 @@
         }
       }
 
-      .material-symbols.toggle {
+      .app-icon.toggle {
         width: 24px;
         padding: var(--spacing-03);
         font-size: var(--font-size-03);
@@ -468,14 +468,14 @@
       &.multi-selected {
         > .entity {
           > .entity-name {
-            > div > .material-symbols,
-            > button > .material-symbols,
-            > .material-symbols,
-            .entity-menu-toggle .material-symbols {
+            > div > .app-icon,
+            > button > .app-icon,
+            > .app-icon,
+            .entity-menu-toggle .app-icon {
               color: var(--content-primary-dark);
             }
 
-            > .material-symbols.linked-file-highlight {
+            > .app-icon.linked-file-highlight {
               background-color: var(--bg-info-01);
             }
 
@@ -531,7 +531,7 @@
         font-style: italic;
       }
 
-      .material-symbols .entity-limit-hit-tooltip-trigger {
+      .app-icon .entity-limit-hit-tooltip-trigger {
         margin-left: var(spacing-03);
         cursor: pointer;
       }
@@ -545,14 +545,14 @@
           background-color: var(--file-tree-item-selected-bg);
           color: var(--file-tree-item-selected-color);
 
-          > div > .material-symbols,
-          > button > .material-symbols,
-          > .material-symbols,
-          .entity-menu-toggle .material-symbols {
+          > div > .app-icon,
+          > button > .app-icon,
+          > .app-icon,
+          .entity-menu-toggle .app-icon {
             color: var(--file-tree-item-selected-color);
           }
 
-          > .material-symbols.linked-file-highlight {
+          > .app-icon.linked-file-highlight {
             background-color: var(--bg-info-01);
           }
 
@@ -585,7 +585,7 @@
     background-color: transparent;
     color: var(--file-tree-item-color);
 
-    .material-symbols {
+    .app-icon {
       color: var(--content-disabled) !important;
     }
   }
@@ -601,7 +601,7 @@
 
     color: var(--file-tree-item-dragging-color);
 
-    .material-symbols {
+    .app-icon {
       color: var(--file-tree-item-icon-dragging-color) !important;
     }
   }
@@ -617,7 +617,7 @@
 
     color: var(--file-tree-item-selected-color);
 
-    .material-symbols {
+    .app-icon {
       color: var(--file-tree-item-selected-color) !important;
     }
   }

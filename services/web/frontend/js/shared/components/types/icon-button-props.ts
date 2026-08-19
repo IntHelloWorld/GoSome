@@ -1,4 +1,4 @@
-import { AvailableUnfilledIcon } from '@/shared/components/material-icon'
+import type { AppIconName } from '@/shared/components/app-icon'
 import { ButtonProps } from './button-props'
 
 type BaseIconButtonProps = ButtonProps & {
@@ -6,14 +6,8 @@ type BaseIconButtonProps = ButtonProps & {
   type?: 'button' | 'submit' | 'reset'
 }
 
-type FilledIconButtonProps = BaseIconButtonProps & {
-  icon: string
-  unfilled?: false
+type IconButtonPropsWithIcon = BaseIconButtonProps & {
+  icon: AppIconName
 }
 
-type UnfilledIconButtonProps = BaseIconButtonProps & {
-  icon: AvailableUnfilledIcon
-  unfilled: true
-}
-
-export type IconButtonProps = FilledIconButtonProps | UnfilledIconButtonProps
+export type IconButtonProps = IconButtonPropsWithIcon

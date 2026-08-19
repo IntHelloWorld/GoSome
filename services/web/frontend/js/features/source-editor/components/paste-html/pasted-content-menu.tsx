@@ -13,7 +13,7 @@ import { PastedContent } from '../../extensions/visual/pasted-content'
 import useEventListener from '../../../../shared/hooks/use-event-listener'
 
 import { sendMB } from '@/infrastructure/event-tracking'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import OLPopover from '@/shared/components/ol/ol-popover'
 import { isMac } from '@/shared/utils/os'
@@ -99,8 +99,8 @@ export const PastedContentMenu: FC<{
         onClick={() => setMenuOpen(isOpen => !isOpen)}
         style={{ userSelect: 'none' }}
       >
-        <MaterialIcon type="content_copy" />
-        <MaterialIcon type="expand_more" />
+        <AppIcon name="content_copy" />
+        <AppIcon name="expand_more" />
       </button>
 
       {menuOpen && (
@@ -134,7 +134,7 @@ export const PastedContentMenu: FC<{
                 }}
               >
                 <span style={{ visibility: formatted ? 'visible' : 'hidden' }}>
-                  <MaterialIcon type="check" />
+                  <AppIcon name="check" />
                 </span>
                 <span className="ol-cm-pasted-content-menu-item-label">
                   {t('paste_with_formatting')}
@@ -154,7 +154,7 @@ export const PastedContentMenu: FC<{
                 }}
               >
                 <span style={{ visibility: formatted ? 'hidden' : 'visible' }}>
-                  <MaterialIcon type="check" />
+                  <AppIcon name="check" />
                 </span>
                 <span className="ol-cm-pasted-content-menu-item-label">
                   {t('paste_without_formatting')}

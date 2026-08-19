@@ -1,5 +1,5 @@
 include ../_mixins/navbar
-include ../_mixins/material_symbol
+include ../_mixins/app_icon
 
 nav.navbar-default.navbar-main(
 	class={
@@ -44,7 +44,7 @@ nav.navbar-default.navbar-main(
 				aria-expanded='false'
 				aria-label='Toggle ' + translate('navigation')
 			)
-				+material-symbol('menu')
+				+app-icon('menu')
 
 		#navbar-main-collapse.navbar-collapse
 				ul.navbar-nav.navbar-right(class='tw:ml-auto' role='menubar')

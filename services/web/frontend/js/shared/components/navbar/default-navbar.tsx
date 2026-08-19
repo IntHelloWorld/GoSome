@@ -8,10 +8,10 @@ import NavItemFromData from '@/shared/components/navbar/nav-item-from-data'
 import LoggedInItems from '@/shared/components/navbar/logged-in-items'
 import LoggedOutItems from '@/shared/components/navbar/logged-out-items'
 import HeaderLogoOrTitle from '@/shared/components/navbar/header-logo-or-title'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useContactUsModal } from '@/shared/hooks/use-contact-us-modal'
 import { UserProvider } from '@/shared/context/user-context'
-import { X } from '@phosphor-icons/react'
+import { X } from 'lucide-react'
 import overleafWhiteLogo from '@/shared/svgs/overleaf-white.svg'
 import overleafBlackLogo from '@/shared/svgs/overleaf-black.svg'
 import type { CSSPropertiesWithVariables } from '../../../../../types/css-properties-with-variables'
@@ -101,7 +101,7 @@ function DefaultNavbar(
                 {showCloseIcon && expanded ? (
                   <X />
                 ) : (
-                  <MaterialIcon type="menu" />
+                  <AppIcon name="menu" />
                 )}
               </button>
               <div

@@ -12,7 +12,7 @@ import { linkSharingEnforcementDate } from '../utils/link-sharing'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLFormGroup from '@/shared/components/ol/ol-form-group'
 import OLCol from '@/shared/components/ol/ol-col'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useUserContext } from '@/shared/context/user-context'
 import { upgradePlan } from '@/main/account-upgrade'
 
@@ -149,8 +149,8 @@ export default function EditMember({
       <OLFormGroup className="project-member ol-row tw:flex! tw:flex-wrap! tw:-mx-3">
         <OLCol xs={12} sm={8}>
           <div className="project-member-email-icon">
-            <MaterialIcon
-              type={
+            <AppIcon
+              name={
                 shouldWarnMember() ||
                 member.pendingEditor ||
                 member.pendingReviewer
@@ -214,7 +214,7 @@ export default function EditMember({
 
           <div className="project-member-select">
             {hasBeenDowngraded && !confirmRemoval && (
-              <MaterialIcon type="warning" className="project-member-warning" />
+              <AppIcon name="warning" className="project-member-warning" />
             )}
 
             <SelectPrivilege

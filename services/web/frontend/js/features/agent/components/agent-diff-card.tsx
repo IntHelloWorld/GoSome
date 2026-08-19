@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import { findEntityByPath } from '@/features/file-tree/util/path'
@@ -369,7 +369,7 @@ export function AgentDiffCard({
                       className="agent-diff-card__reject-hint-icon"
                       aria-hidden="true"
                     >
-                      <MaterialIcon type="warning" />
+                      <AppIcon name="warning" />
                     </span>
                     {t('agent_reject_context_changed')}
                   </span>
@@ -381,7 +381,7 @@ export function AgentDiffCard({
                   aria-label={t('agent_reject_change')}
                   disabled={reviewing}
                 >
-                  <MaterialIcon type="close" />
+                  <AppIcon name="close" />
                 </button>
               </span>
               <button
@@ -391,7 +391,7 @@ export function AgentDiffCard({
                 aria-label={t('agent_approve_change')}
                 disabled={reviewing}
               >
-                <MaterialIcon type="check" />
+                <AppIcon name="check" />
               </button>
             </>
           )}
@@ -424,7 +424,7 @@ export function AgentDiffCard({
             )}
             aria-expanded={expanded}
           >
-            <MaterialIcon type={expanded ? 'expand_less' : 'expand_more'} />
+            <AppIcon name={expanded ? 'expand_less' : 'expand_more'} />
           </button>
         </span>
       </div>

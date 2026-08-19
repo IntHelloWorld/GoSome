@@ -1,7 +1,7 @@
 import MemberPrivileges from './member-privileges'
 import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { ProjectMember } from '@/shared/context/types/project-metadata'
 
 export default function ViewMember({ member }: { member: ProjectMember }) {
@@ -9,7 +9,7 @@ export default function ViewMember({ member }: { member: ProjectMember }) {
     <OLRow className="project-member">
       <OLCol xs={12} sm={8}>
         <div className="project-member-email-icon">
-          <MaterialIcon type="person" />
+          <AppIcon name="person" />
           <div className="email-warning tw:min-w-0 tw:wrap-break-word">
             {member.email}
           </div>

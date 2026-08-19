@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { Dispatch, FC, SetStateAction } from 'react'
 
 export const CollapsibleFileHeader: FC<{
@@ -13,8 +13,8 @@ export const CollapsibleFileHeader: FC<{
     onClick={toggleCollapsed}
     translate="no"
   >
-    <MaterialIcon
-      type={collapsed ? 'keyboard_arrow_right' : 'keyboard_arrow_down'}
+    <AppIcon
+      name={collapsed ? 'keyboard_arrow_right' : 'keyboard_arrow_down'}
     />
     {name}
     <div className="collapsible-file-header-count">{count}</div>

@@ -1,6 +1,6 @@
 import classNames from 'classnames'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function TrackChangesToggleButton({
   trackChangesIsOpen,
@@ -25,7 +25,7 @@ function TrackChangesToggleButton({
         className={classes}
         onMouseDown={onMouseDown}
       >
-        <MaterialIcon type="rate_review" className="tw:align-middle" />
+        <AppIcon name="rate_review" className="tw:align-middle" />
         <p className="toolbar-label">{t('review')}</p>
       </button>
       <div id="toolbar-cio-review" className="toolbar-cio-tooltip" />

@@ -7,7 +7,7 @@ import { FC, forwardRef, useCallback } from 'react'
 import classNames from 'classnames'
 import { useNestableDropdown } from '@/shared/hooks/use-nestable-dropdown'
 import { NestableDropdownContextProvider } from '@/shared/context/nestable-dropdown-context'
-import MaterialIcon from '../material-icon'
+import AppIcon from '../app-icon'
 
 type DropdownMenuProps = React.HTMLAttributes<HTMLDivElement> & {
   renderOnMount?: boolean
@@ -98,7 +98,7 @@ const NestedDropdownToggle: FC<React.PropsWithChildren> = forwardRef<
       {...props}
     >
       {children}
-      <MaterialIcon type="chevron_right" />
+      <AppIcon name="chevron_right" />
     </button>
   )
 })

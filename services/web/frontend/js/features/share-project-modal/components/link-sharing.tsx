@@ -15,7 +15,7 @@ import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
 import OLButton from '@/shared/components/ol/ol-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type Tokens = {
   readAndWrite: string
@@ -184,8 +184,8 @@ function TokenBasedSharing({
           className="btn-chevron tw:align-middle"
           onClick={() => setShowLinks(!showLinks)}
         >
-          <MaterialIcon
-            type={showLinks ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
+          <AppIcon
+            name={showLinks ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
           />
         </OLButton>
       </OLCol>
@@ -331,7 +331,7 @@ function LinkSharingInfo() {
         target="_blank"
         rel="noopener"
       >
-        <MaterialIcon type="help" className="tw:align-middle" />
+        <AppIcon name="help" className="tw:align-middle" />
       </a>
     </OLTooltip>
   )

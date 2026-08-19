@@ -10,7 +10,7 @@ import withErrorBoundary from '../../../infrastructure/error-boundary'
 import { FetchError } from '../../../infrastructure/fetch-json'
 import { useChatContext } from '../context/chat-context'
 import { FullSizeLoadingSpinner } from '../../../shared/components/loading-spinner'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 const MessageList = lazy(() => import('./message-list'))
 
@@ -109,7 +109,7 @@ function Placeholder() {
       <div className="first-message tw:text-center">
         {t('send_first_message')}
         <br />
-        <MaterialIcon type="arrow_downward" />
+        <AppIcon name="arrow_downward" />
       </div>
     </>
   )

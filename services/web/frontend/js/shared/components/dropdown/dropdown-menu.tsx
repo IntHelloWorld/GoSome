@@ -15,7 +15,7 @@ import {
   DropdownToggle as FloatingDropdownToggle,
 } from '@/shared/components/shadcn/dropdown-menu'
 import { Button } from '@/shared/components/ui/button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import classnames from 'classnames'
 
 function normalizeAlign(align: DropdownProps['align']) {
@@ -52,7 +52,7 @@ export const DropdownToggleCustom = forwardRef<
     {...props}
   >
     {children}
-    <MaterialIcon type="expand_more" />
+    <AppIcon name="expand_more" />
   </Button>
 ))
 DropdownToggleCustom.displayName = 'DropdownToggleCustom'

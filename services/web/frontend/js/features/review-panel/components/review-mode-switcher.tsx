@@ -5,7 +5,7 @@ import {
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import classNames from 'classnames'
 import {
   useTrackChangesStateActionsContext,
@@ -189,7 +189,7 @@ const ModeSwitcherToggleButtonContent = forwardRef<
   {
     onClick: MouseEventHandler<HTMLButtonElement>
     className: string
-    iconType: string
+    iconType: AppIconName
     label: string
     ariaExpanded: boolean
   }
@@ -211,11 +211,11 @@ const ModeSwitcherToggleButtonContent = forwardRef<
       }}
       aria-expanded={ariaExpanded}
     >
-      <MaterialIcon className="material-symbols-outlined" type={iconType} />
+      <AppIcon name={iconType} />
       <div className="review-mode-switcher-toggle-label" aria-label={label}>
         {label}
       </div>
-      <MaterialIcon type="keyboard_arrow_down" />
+      <AppIcon name="keyboard_arrow_down" />
     </button>
   )
 })

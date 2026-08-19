@@ -3,7 +3,7 @@ import iconTypeFromName, {
   newEditorIconTypeFromName,
 } from '../util/icon-type-from-name'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 
 function FileTreeIcon({
@@ -24,14 +24,13 @@ function FileTreeIcon({
   if (newEditor) {
     return (
       <>
-        <MaterialIcon
-          unfilled
-          type={newEditorIconTypeFromName(name)}
+        <AppIcon
+          name={newEditorIconTypeFromName(name)}
           className={className}
         />
         {isLinkedFile && (
-          <MaterialIcon
-            type="open_in_new"
+          <AppIcon
+            name="open_in_new"
             modifier="rotate-180"
             className="linked-file-highlight"
             accessibilityLabel={t('linked_file')}
@@ -44,10 +43,10 @@ function FileTreeIcon({
   return (
     <>
       &nbsp;
-      <MaterialIcon type={iconTypeFromName(name)} className={className} />
+      <AppIcon name={iconTypeFromName(name)} className={className} />
       {isLinkedFile && (
-        <MaterialIcon
-          type="open_in_new"
+        <AppIcon
+          name="open_in_new"
           modifier="rotate-180"
           className="linked-file-highlight"
           accessibilityLabel={t('linked_file')}

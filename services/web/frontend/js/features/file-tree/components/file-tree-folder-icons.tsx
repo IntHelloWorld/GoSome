@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 
 function FileTreeFolderIcons({
@@ -20,8 +20,8 @@ function FileTreeFolderIcons({
           className="folder-expand-collapse-button"
           aria-label={expanded ? t('collapse') : t('expand')}
         >
-          <MaterialIcon
-            type={expanded ? 'expand_more' : 'chevron_right'}
+          <AppIcon
+            name={expanded ? 'expand_more' : 'chevron_right'}
             className="file-tree-expand-icon"
           />
         </div>
@@ -35,13 +35,13 @@ function FileTreeFolderIcons({
         onClick={onExpandCollapseClick}
         aria-label={expanded ? t('collapse') : t('expand')}
       >
-        <MaterialIcon
-          type={expanded ? 'expand_more' : 'chevron_right'}
+        <AppIcon
+          name={expanded ? 'expand_more' : 'chevron_right'}
           className="file-tree-expand-icon"
         />
       </button>
-      <MaterialIcon
-        type={expanded ? 'folder_open' : 'folder'}
+      <AppIcon
+        name={expanded ? 'folder_open' : 'folder'}
         className="file-tree-folder-icon"
       />
     </>

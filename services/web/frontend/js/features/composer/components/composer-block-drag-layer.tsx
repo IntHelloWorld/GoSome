@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import {
   COMPOSER_BLOCK_TYPE,
   isComposerCaptionBlock,
@@ -93,7 +93,7 @@ export function ComposerBlockDragLayer({
         }}
       >
         <span className="composer-block-drag-preview__icon">
-          <MaterialIcon type={icon} />
+          <AppIcon name={icon} />
         </span>
         <span
           className={`composer-block-drag-preview__text${displayText ? '' : ' composer-block-drag-preview__text--empty'}`}

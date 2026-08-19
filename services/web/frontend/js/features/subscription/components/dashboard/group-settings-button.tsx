@@ -1,7 +1,7 @@
 import { RowLink } from '@/features/subscription/components/dashboard/row-link'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from '@/shared/hooks/use-location'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLTag from '@/shared/components/ol/ol-tag'
 import { ManagedGroupSubscription } from '../../../../../../types/subscription/dashboard/subscription'
 import { sendMB } from '../../../../infrastructure/event-tracking'
@@ -82,8 +82,8 @@ export function GroupSettingsButtonWithAdBadge({
   return (
     <li className="ol-list-group-item row-link">
       <div className="row-link-inner">
-        <MaterialIcon
-          type="settings"
+        <AppIcon
+          name="settings"
           className="tw:p-2 tw:text-muted-foreground tw:md:p-3"
         />
         <div className="tw:grow tw:truncate tw:text-muted-foreground">

@@ -5,7 +5,7 @@ import iconTypeFromName, {
   newEditorIconTypeFromName,
 } from '../../../file-tree/util/icon-type-from-name'
 import type { FileDiff } from '../../services/types/file'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 
 type HistoryFileTreeDocProps = {
@@ -25,13 +25,12 @@ function HistoryFileTreeDoc({
 }: HistoryFileTreeDocProps) {
   const newEditor = useIsNewEditorEnabled()
   const icon = newEditor ? (
-    <MaterialIcon
-      unfilled
-      type={newEditorIconTypeFromName(name)}
+    <AppIcon
+      name={newEditorIconTypeFromName(name)}
       className="file-tree-icon"
     />
   ) : (
-    <MaterialIcon type={iconTypeFromName(name)} className="file-tree-icon" />
+    <AppIcon name={iconTypeFromName(name)} className="file-tree-icon" />
   )
   return (
     <li

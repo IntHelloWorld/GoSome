@@ -1,7 +1,7 @@
 import { DropdownHeader } from '@/shared/components/dropdown/dropdown-menu'
 import { ToolbarButtonMenu } from './button-menu'
 import { emitToolbarEvent } from '../../extensions/toolbar/utils/analytics'
-import MaterialIcon from '../../../../shared/components/material-icon'
+import AppIcon from '../../../../shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { useCodeMirrorViewContext } from '../codemirror-context'
 import { useEditorContext } from '@/shared/context/editor-context'
@@ -23,7 +23,7 @@ export const MathDropdown = memo(function MathDropdown() {
     <ToolbarButtonMenu
       id="toolbar-math"
       label={t('toolbar_insert_math')}
-      icon={<MaterialIcon type="calculate" />}
+      icon={<AppIcon name="calculate" />}
     >
       {writefullInstance && (
         <>
@@ -61,7 +61,7 @@ export const MathDropdown = memo(function MathDropdown() {
           view.focus()
         }}
       >
-        <MaterialIcon type="123" />
+        <AppIcon name="123" />
         <span>{t('inline')}</span>
       </OLListGroupItem>
       <OLListGroupItem
@@ -73,7 +73,7 @@ export const MathDropdown = memo(function MathDropdown() {
           view.focus()
         }}
       >
-        <MaterialIcon type="view_day" />
+        <AppIcon name="view_day" />
         <span>{t('display')}</span>
       </OLListGroupItem>
     </ToolbarButtonMenu>

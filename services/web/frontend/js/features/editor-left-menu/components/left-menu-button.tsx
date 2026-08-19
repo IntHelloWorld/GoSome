@@ -1,9 +1,9 @@
 import { PropsWithChildren } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 
 type Props = {
   onClick?: () => void
-  icon?: string
+  icon?: AppIconName
   svgIcon?: React.ReactElement | null
   disabled?: boolean
   disabledAccesibilityText?: string
@@ -17,12 +17,12 @@ function LeftMenuButtonIcon({
   icon,
 }: {
   svgIcon?: React.ReactElement | null
-  icon?: string
+  icon?: AppIconName
 }) {
   if (svgIcon) {
-    return <div className="material-symbols">{svgIcon}</div>
+    return <div className="app-icon">{svgIcon}</div>
   } else if (icon) {
-    return <MaterialIcon type={icon} />
+    return <AppIcon name={icon} />
   } else return null
 }
 

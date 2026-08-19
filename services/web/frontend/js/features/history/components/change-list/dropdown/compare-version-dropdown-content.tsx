@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { updateRangeForUpdate } from '../../../utils/history-details'
 import CompareDropDownItem from './menu-item/compare-dropdown-item'
 import { useHistoryContext } from '../../../context/history-context'
-import MaterialIcon from '../../../../../shared/components/material-icon'
+import AppIcon from '../../../../../shared/components/app-icon'
 
 type VersionDropdownContentAllHistoryProps = {
   update: LoadedUpdate
@@ -40,7 +40,7 @@ function CompareVersionDropdownContentAllHistory({
         closeDropdown={closeDropdown}
         text={t('history_compare_up_to_this_version')}
         icon={
-          <MaterialIcon type="align_start" className="history-dropdown-icon" />
+          <AppIcon name="align_start" className="history-dropdown-icon" />
         }
       />
       <CompareDropDownItem
@@ -53,7 +53,7 @@ function CompareVersionDropdownContentAllHistory({
         closeDropdown={closeDropdown}
         text={t('history_compare_from_this_version')}
         icon={
-          <MaterialIcon type="align_end" className="history-dropdown-icon" />
+          <AppIcon name="align_end" className="history-dropdown-icon" />
         }
       />
     </>
@@ -94,7 +94,7 @@ function CompareVersionDropdownContentLabelsList({
         closeDropdown={closeDropdownLabels}
         text={t('history_compare_up_to_this_version')}
         icon={
-          <MaterialIcon type="align_start" className="history-dropdown-icon" />
+          <AppIcon name="align_start" className="history-dropdown-icon" />
         }
       />
       <CompareDropDownItem
@@ -107,7 +107,7 @@ function CompareVersionDropdownContentLabelsList({
         closeDropdown={closeDropdownLabels}
         text={t('history_compare_from_this_version')}
         icon={
-          <MaterialIcon type="align_end" className="history-dropdown-icon" />
+          <AppIcon name="align_end" className="history-dropdown-icon" />
         }
       />
     </>

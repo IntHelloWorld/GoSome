@@ -1,6 +1,6 @@
 import { DropdownHeader } from '@/shared/components/dropdown/dropdown-menu'
 import { ToolbarButtonMenu } from './button-menu'
-import MaterialIcon from '../../../../shared/components/material-icon'
+import AppIcon from '../../../../shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { useEditorContext } from '@/shared/context/editor-context'
 import { memo, useRef, useCallback } from 'react'
@@ -39,7 +39,7 @@ export const TableDropdown = memo(function TableDropdown() {
           id="toolbar-table"
           label={t('toolbar_insert_table')}
           disablePopover={selectSizeDropdown.open}
-          icon={<MaterialIcon type="table_chart" />}
+          icon={<AppIcon name="table_chart" />}
         >
           <DropdownHeader className="ol-cm-toolbar-header tw:mx-2">
             {t('toolbar_table_insert_table_lowercase')}

@@ -412,7 +412,7 @@ const mainVisualTheme = EditorView.theme({
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    '& .material-symbols': {
+    '& .app-icon': {
       verticalAlign: 'middle',
     },
   },

@@ -5,7 +5,7 @@ import { useLayoutContext } from '@/shared/context/layout-context'
 import { closeSearchPanel, SearchQuery } from '@codemirror/search'
 import { useCallback } from 'react'
 import { useCodeMirrorViewContext } from './codemirror-context'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
@@ -48,8 +48,8 @@ export const FullProjectSearchButton = ({ query }: { query: SearchQuery }) => {
         description={t('search_all_project_files')}
       >
         <OLButton variant="secondary" size="sm" onClick={onClick}>
-          <MaterialIcon
-            type="manage_search"
+          <AppIcon
+            name="manage_search"
             accessibilityLabel={t('search_all_project_files')}
           />
         </OLButton>

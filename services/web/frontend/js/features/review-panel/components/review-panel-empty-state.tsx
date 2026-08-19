@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 
 function ReviewPanelEmptyState() {
@@ -8,7 +8,7 @@ function ReviewPanelEmptyState() {
     <div className="review-panel-empty-state">
       <div className="review-panel-empty-state-inner">
         <div className="review-panel-empty-state-comment-icon">
-          <MaterialIcon type="question_answer" />
+          <AppIcon name="question_answer" />
         </div>
         <p>
           <strong>{t('no_comments_or_suggestions')}</strong>

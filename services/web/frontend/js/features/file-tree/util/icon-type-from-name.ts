@@ -1,9 +1,9 @@
-import { AvailableUnfilledIcon } from '@/shared/components/material-icon'
+import type { AppIconName } from '@/shared/components/app-icon'
 
 // TODO ide-redesign-cleanup: Make this the default export and remove the legacy version
 export const newEditorIconTypeFromName = (
   name: string
-): AvailableUnfilledIcon => {
+): AppIconName => {
   let ext = name.split('.').pop()
   ext = ext ? ext.toLowerCase() : ext
 
@@ -19,7 +19,7 @@ export const newEditorIconTypeFromName = (
   return 'description'
 }
 
-export default function iconTypeFromName(name: string): string {
+export default function iconTypeFromName(name: string): AppIconName {
   let ext = name.split('.').pop()
   ext = ext ? ext.toLowerCase() : ext
 

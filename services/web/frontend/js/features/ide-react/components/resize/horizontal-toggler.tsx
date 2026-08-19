@@ -1,6 +1,6 @@
 import classNames from 'classnames'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type HorizontalTogglerType = 'west' | 'east'
 
@@ -44,8 +44,8 @@ export function HorizontalToggler({
         title=""
         onClick={() => setIsOpen(!isOpen)}
       >
-        <MaterialIcon
-          type={
+        <AppIcon
+          name={
             (togglerType === 'west' && isOpen) ||
             (togglerType === 'east' && !isOpen)
               ? 'chevron_left'

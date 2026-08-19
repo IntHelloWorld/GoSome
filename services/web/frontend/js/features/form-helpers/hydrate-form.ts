@@ -3,8 +3,10 @@ import { FetchError, postJSON } from '../../infrastructure/fetch-json'
 import { canSkipCaptcha, validateCaptchaV2 } from './captcha'
 import inputValidator from './input-validator'
 import { disableElement, enableElement } from '../utils/disableElement'
-import { materialIcon as createMaterialIcon } from '@/features/utils/material-icon'
-import { ciamIcon } from '@/features/utils/ciam-icon'
+import {
+  createAppIcon,
+  type DOMAppIconName,
+} from '@/features/utils/app-icon'
 
 // Form helper(s) to handle:
 // - Attaching to the relevant form elements
@@ -197,18 +199,18 @@ function createNotificationFromMessage(
   messageEl.setAttribute('aria-live', 'assertive')
   messageEl.setAttribute('role', message.type === 'error' ? 'alert' : 'status')
 
-  const materialIconLookup: Record<string, string> = {
+  const appIconLookup: Partial<Record<MessageBagItem['type'], DOMAppIconName>> = {
     info: 'info',
     success: 'check_circle',
     error: 'error',
     warning: 'warning',
   }
-  const materialIcon = materialIconLookup[message.type]
+  const appIcon = appIconLookup[message.type]
 
-  if (materialIcon) {
+  if (appIcon) {
     const iconEl = document.createElement('div')
     iconEl.className = 'notification-icon'
-    const iconSpan = createMaterialIcon(materialIcon)
+    const iconSpan = createAppIcon(appIcon)
     iconEl.append(iconSpan)
     messageEl.append(iconEl)
   }
@@ -349,17 +351,14 @@ function showMessagesNewStyle(
       // create the left icon
       const messageIcon = document.createElement('div')
       messageIcon.className = 'notification-icon'
-      if (
-        isDsBranded &&
-        (message.type === 'error' || message.type === 'info')
-      ) {
-        messageIcon.append(ciamIcon(message.type))
-      } else {
-        const icon = createMaterialIcon(
-          message.type === 'error' ? 'error' : 'check_circle'
-        )
-        messageIcon.appendChild(icon)
-      }
+      const icon = createAppIcon(
+        message.type === 'error'
+          ? 'error'
+          : message.type === 'info'
+            ? 'info'
+            : 'check_circle'
+      )
+      messageIcon.appendChild(icon)
 
       // append icon first so it's on the left
       messageElContainer.appendChild(messageIcon)

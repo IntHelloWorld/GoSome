@@ -1,5 +1,5 @@
 import { forwardRef } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import type { IconButtonProps } from '@/shared/components/types/icon-button-props'
 import { Button } from '@/shared/components/ui/button'
 import { Spinner } from '@/shared/components/ui/spinner'
@@ -18,7 +18,6 @@ const ShadcnIconButton = forwardRef<HTMLButtonElement, ShadcnIconButtonProps>(
       isLoading = false,
       loadingLabel,
       size,
-      unfilled,
       variant = 'ghost',
       ...props
     },
@@ -27,7 +26,7 @@ const ShadcnIconButton = forwardRef<HTMLButtonElement, ShadcnIconButtonProps>(
     <Button
       ref={ref}
       aria-label={
-        isLoading ? loadingLabel ?? accessibilityLabel : accessibilityLabel
+        isLoading ? (loadingLabel ?? accessibilityLabel) : accessibilityLabel
       }
       disabled={isLoading || props.disabled}
       size={size === 'lg' ? 'icon-lg' : 'icon-sm'}
@@ -37,7 +36,7 @@ const ShadcnIconButton = forwardRef<HTMLButtonElement, ShadcnIconButtonProps>(
       {isLoading ? (
         <Spinner data-testid="ol-spinner" />
       ) : (
-        <MaterialIcon className={unfilled ? 'unfilled' : undefined} type={icon} />
+        <AppIcon name={icon} />
       )}
     </Button>
   )

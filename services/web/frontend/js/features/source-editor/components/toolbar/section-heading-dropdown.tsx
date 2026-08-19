@@ -13,7 +13,7 @@ import OLPopover from '@/shared/components/ol/ol-popover'
 import useEventListener from '../../../../shared/hooks/use-event-listener'
 import useDropdown from '../../../../shared/hooks/use-dropdown'
 import { emitToolbarEvent } from '../../extensions/toolbar/utils/analytics'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 
@@ -72,7 +72,7 @@ export const SectionHeadingDropdown = () => {
           onClick={() => setOverflowOpen(!overflowOpen)}
         >
           <span>{currentLabel}</span>
-          <MaterialIcon type="expand_more" />
+          <AppIcon name="expand_more" />
         </button>
       </OLTooltip>
 

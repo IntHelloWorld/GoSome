@@ -10,7 +10,7 @@ import SelectUserCheckbox from './select-user-checkbox'
 import getMeta from '@/utils/meta'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLTag from '@/shared/components/ol/ol-tag'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import classnames from 'classnames'
 
 type ManagedUserRowProps = {
@@ -67,8 +67,8 @@ export default function MemberRow({
                 description={t('group_admin')}
               >
                 <span data-testid="group-admin-symbol">
-                  <MaterialIcon
-                    type="account_circle"
+                  <AppIcon
+                    name="account_circle"
                     accessibilityLabel={t('group_admin')}
                     className="tw:align-middle"
                   />

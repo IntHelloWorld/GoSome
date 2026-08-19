@@ -1,6 +1,6 @@
 import ActionsDropdown from './actions-dropdown'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type HistoryDropdownProps = {
   children: React.ReactNode
@@ -23,7 +23,7 @@ function HistoryDropdown({
       tooltipDescription={t('more_actions')}
       setIsOpened={setIsOpened}
       iconTag={
-        <MaterialIcon type="more_vert" accessibilityLabel={t('more_actions')} />
+        <AppIcon name="more_vert" accessibilityLabel={t('more_actions')} />
       }
     >
       {children}

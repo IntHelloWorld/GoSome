@@ -6,7 +6,7 @@ import React, {
 } from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import SchemaPanelStatusIcon from '@/features/schema-panel/components/schema-panel-status-icon'
 import { FigureModalSource } from '@/features/source-editor/components/figure-modal/figure-modal-context'
 import { useComposerOverviewSync } from '@/features/schema-panel/context/composer-overview-sync-context'
@@ -574,7 +574,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       if (
         e.detail !== 0 &&
         target instanceof Element &&
-        !target.closest('.material-symbols')
+        !target.closest('.app-icon')
       ) {
         return
       }
@@ -678,15 +678,15 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
               handleInsertOptionClick(position, option.type)
             }}
           >
-            <MaterialIcon
-              type={getComposerBlockIcon(option.type)}
+            <AppIcon
+              name={getComposerBlockIcon(option.type)}
               className="composer-block-node__insert-option-icon composer-block-node__type-icon"
             />
             <span>{option.label}</span>
             {isFigure && (
               <>
-                <MaterialIcon
-                  type="chevron_right"
+                <AppIcon
+                  name="chevron_right"
                   className="composer-block-node__insert-option-chevron"
                 />
                 <span className="composer-block-node__figure-submenu">
@@ -716,8 +716,8 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
                         )
                       }}
                     >
-                      <MaterialIcon
-                        type={sourceOption.icon}
+                      <AppIcon
+                        name={sourceOption.icon}
                         className="composer-block-node__insert-option-icon composer-block-node__type-icon"
                       />
                       <span>{sourceOption.label}</span>
@@ -728,8 +728,8 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             )}
             {isTable && (
               <>
-                <MaterialIcon
-                  type="chevron_right"
+                <AppIcon
+                  name="chevron_right"
                   className="composer-block-node__insert-option-chevron"
                 />
                 <span
@@ -794,7 +794,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             onClick={event => handleInsertPreviewClick('before', event)}
             onMouseLeave={() => handleInsertMouseLeave('before')}
           >
-            <MaterialIcon type="add" />
+            <AppIcon name="add" />
             {insertMenu === 'before' && (
               <span
                 className={classnames(
@@ -821,7 +821,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
             onClick={event => handleInsertPreviewClick('after', event)}
             onMouseLeave={() => handleInsertMouseLeave('after')}
           >
-            <MaterialIcon type="add" />
+            <AppIcon name="add" />
             {insertMenu === 'after' && (
               <span
                 className={classnames(
@@ -861,12 +861,12 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           onDragStart={event => onDragStart(block, event)}
           onClick={handleDragHandleClick}
         >
-          <MaterialIcon type="drag_indicator" />
+          <AppIcon name="drag_indicator" />
         </button>
       )}
 
       <span className="composer-block-node__icon">
-        <MaterialIcon type={icon} className="composer-block-node__type-icon" />
+        <AppIcon name={icon} className="composer-block-node__type-icon" />
       </span>
       {showStatus && (
         <span className="composer-block-node__status-icon">
@@ -932,7 +932,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           title={t('preview')}
           aria-label={t('preview')}
         >
-          <MaterialIcon type="visibility" />
+          <AppIcon name="visibility" />
         </button>
       )}
 
@@ -949,7 +949,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
               : t('delete')
           }
         >
-          <MaterialIcon type="delete" />
+          <AppIcon name="delete" />
         </button>
       )}
 
@@ -960,7 +960,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           onClick={handleDeleteIncludeWithFileClick}
           title={t('composer_delete_include_and_file')}
         >
-          <MaterialIcon type="delete_forever" />
+          <AppIcon name="delete_forever" />
         </button>
       )}
 
@@ -971,7 +971,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           onClick={handleDeleteSectionHeaderClick}
           title={t('composer_delete_section_header')}
         >
-          <MaterialIcon type="playlist_remove" />
+          <AppIcon name="playlist_remove" />
         </button>
       )}
 
@@ -982,7 +982,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
           onClick={handleSourceClick}
           title={t('composer_go_to_source')}
         >
-          <MaterialIcon type="open_in_new" />
+          <AppIcon name="open_in_new" />
         </button>
       )}
     </div>

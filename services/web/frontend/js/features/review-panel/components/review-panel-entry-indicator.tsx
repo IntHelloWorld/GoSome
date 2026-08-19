@@ -1,11 +1,11 @@
 import { memo, MouseEventHandler } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 
 export const EntryIndicator = memo<{
   handleMouseEnter?: MouseEventHandler<HTMLDivElement>
   handleMouseLeave?: MouseEventHandler<HTMLDivElement>
   handleMouseDown?: MouseEventHandler<HTMLDivElement>
-  type: string
+  type: AppIconName
 }>(function EntryIndicator({
   handleMouseEnter,
   handleMouseLeave,
@@ -21,7 +21,7 @@ export const EntryIndicator = memo<{
       role="button"
       tabIndex={0}
     >
-      <MaterialIcon type={type} className="review-panel-entry-icon" />
+      <AppIcon name={type} className="review-panel-entry-icon" />
     </div>
   )
 })

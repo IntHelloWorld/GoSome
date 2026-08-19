@@ -17,7 +17,7 @@ import { type FetchError, postJSON } from '@/infrastructure/fetch-json'
 import { GroupUserAlert } from '../../utils/types'
 import { useGroupMembersContext } from '../../context/group-members-context'
 import getMeta from '@/utils/meta'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import DropdownListItem from '@/shared/components/dropdown/dropdown-list-item'
 import { sendMB } from '@/infrastructure/event-tracking'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
@@ -296,7 +296,7 @@ export default function DropdownButton({
         id={`managed-user-dropdown-${user.email}`}
         bsPrefix="dropdown-table-button-toggle"
       >
-        <MaterialIcon type="more_vert" accessibilityLabel={t('actions')} />
+        <AppIcon name="more_vert" accessibilityLabel={t('actions')} />
       </DropdownToggle>
       <DropdownMenu flip={false}>{buttons}</DropdownMenu>
     </Dropdown>

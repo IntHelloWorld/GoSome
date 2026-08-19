@@ -2,7 +2,7 @@ import getMeta from '@/utils/meta'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent } from '@/shared/components/ui/card'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { formatCurrency } from '@/shared/utils/currency'
 
 export const LICENSE_ADD_ON = 'additional-license'
@@ -53,15 +53,15 @@ function UpgradeSubscriptionPlanDetails() {
           <b>{t('all_features_in_group_standard_plus')}</b>
         </div>
         <div className="feature-list-item tw:ps-2">
-          <MaterialIcon type="check" className="tw:me-1" />
+          <AppIcon name="check" className="tw:me-1" />
           {t('unlimited_collaborators_per_project')}
         </div>
         <div className="feature-list-item tw:ps-2">
-          <MaterialIcon type="check" className="tw:me-1" />
+          <AppIcon name="check" className="tw:me-1" />
           {t('sso')}
         </div>
         <div className="feature-list-item tw:ps-2">
-          <MaterialIcon type="check" className="tw:me-1" />
+          <AppIcon name="check" className="tw:me-1" />
           {t('managed_user_accounts')}
         </div>
       </CardContent>

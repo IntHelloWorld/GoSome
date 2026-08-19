@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { FC, memo, forwardRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -42,8 +42,8 @@ const ReviewPanelCommentOptions: FC<{
         as={ReviewPanelCommentDropdownToggleButton}
         id={`review-panel-comment-options-btn-${id}`}
       >
-        <MaterialIcon
-          type="more_vert"
+        <AppIcon
+          name="more_vert"
           className="review-panel-entry-actions-icon"
           accessibilityLabel={t('more_options')}
         />

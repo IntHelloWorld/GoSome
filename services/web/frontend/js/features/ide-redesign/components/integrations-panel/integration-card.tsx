@@ -1,5 +1,5 @@
 import { Badge } from '@/shared/components/ui/badge'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 
 export default function IntegrationCard({
@@ -32,7 +32,7 @@ export default function IntegrationCard({
               variant="secondary"
               className="integrations-panel-card-premium-badge"
             >
-              <MaterialIcon type="star" />
+              <AppIcon name="star" />
               {t('premium')}
             </Badge>
           )}

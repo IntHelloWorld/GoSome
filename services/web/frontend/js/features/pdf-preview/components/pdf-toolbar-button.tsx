@@ -1,10 +1,10 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
 
 type PDFToolbarButtonProps = {
   tooltipId: string
-  icon: string
+  icon: AppIconName
   label: string
   onClick: () => void
   shortcut?: string
@@ -37,7 +37,7 @@ export default function PDFToolbarButton({
         onClick={onClick}
         aria-label={label}
       >
-        <MaterialIcon type={icon} />
+        <AppIcon name={icon} />
       </OLButton>
     </OLTooltip>
   )

@@ -4,7 +4,7 @@ import type { ConnectionStatus } from './types'
 import { Badge } from '@/shared/components/ui/badge'
 import Button from '@/shared/components/shadcn/button'
 import OLNotification from '@/shared/components/ol/ol-notification'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 
 const statusStyles = {
@@ -42,7 +42,7 @@ export const DiagnosticItem = ({
   value,
   type,
 }: {
-  icon: string
+  icon: AppIconName
   label: string
   value: React.ReactNode
   type?: 'success' | 'danger'
@@ -55,7 +55,7 @@ export const DiagnosticItem = ({
     )}
   >
     <div className="tw:flex tw:items-center tw:gap-2 tw:font-medium">
-      <MaterialIcon type={icon} />
+      <AppIcon name={icon} />
       <span>{label}</span>
     </div>
     <div className="tw:break-words tw:text-sm tw:text-muted-foreground">
@@ -76,7 +76,7 @@ export function ActionButton({
   variant = 'primary',
 }: {
   label: string
-  icon: string
+  icon: AppIconName
   onClick: () => void
   disabled?: boolean
   variant?: 'primary' | 'secondary'
@@ -88,7 +88,7 @@ export function ActionButton({
       variant={variant}
       className="tw:flex tw:items-center"
     >
-      <MaterialIcon className="tw:me-2" type={icon} />
+      <AppIcon className="tw:me-2" name={icon} />
       <span>{label}</span>
     </Button>
   )

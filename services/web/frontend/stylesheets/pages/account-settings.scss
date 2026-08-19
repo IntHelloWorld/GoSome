@@ -28,37 +28,18 @@
   margin-bottom: var(--spacing-03);
 }
 
-.settings-widget-status-icon,
-.dropbox-sync-icon {
+.settings-widget-status-icon {
   position: relative;
   font-size: 1.3em;
   line-height: 1.3em;
   vertical-align: top;
 
-  &.status-error,
-  &.dropbox-sync-icon-error {
+  &.status-error {
     color: var(--bg-danger-01);
   }
 
-  &.status-success,
-  &.dropbox-sync-icon-success {
+  &.status-success {
     color: var(--content-positive);
-  }
-
-  &.status-pending,
-  &.dropbox-sync-icon-updating {
-    color: var(--bg-info-01);
-
-    &::after {
-      content: '\f021';
-      position: absolute;
-      top: 0;
-      left: 50%;
-      margin-left: -20%;
-      font-size: 60%;
-      color: #fff;
-      animation: fa-spin 2s infinite linear;
-    }
   }
 }
 

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { getOwnerName } from '../../../util/project'
 import { Project } from '../../../../../../../types/project/dashboard/api'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type LinkSharingIconProps = {
   prependSpace: boolean
@@ -26,8 +26,8 @@ function LinkSharingIcon({
       {/* OverlayTrigger won't fire unless icon is wrapped in a span */}
       <span className={className}>
         {prependSpace ? ' ' : ''}
-        <MaterialIcon
-          type="link"
+        <AppIcon
+          name="link"
           className="tw:align-text-bottom"
           accessibilityLabel={t('link_sharing')}
         />

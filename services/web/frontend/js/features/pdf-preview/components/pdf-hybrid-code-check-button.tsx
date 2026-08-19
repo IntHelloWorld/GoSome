@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDetachCompileContext as useCompileContext } from '../../../shared/context/detach-compile-context'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 function PdfHybridCodeCheckButton() {
   const { codeCheckFailed, error, toggleLogs } = useCompileContext()
@@ -25,7 +25,7 @@ function PdfHybridCodeCheckButton() {
       className="btn-toggle-logs toolbar-item"
       onClick={handleClick}
     >
-      <MaterialIcon type="warning" />
+      <AppIcon name="warning" />
       <span className="toolbar-text">{t('code_check_failed')}</span>
     </OLButton>
   )

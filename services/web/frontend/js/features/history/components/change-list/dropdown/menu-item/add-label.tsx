@@ -24,7 +24,7 @@ function AddLabel({ version, closeDropdown, ...props }: AddLabelProps) {
         onClick={handleClick}
         leadingIcon={<OLTagIcon />}
         as="button"
-        className="dropdown-item-material-icon-small"
+        className="dropdown-item-app-icon-small"
         {...props}
       >
         {t('history_label_this_version')}

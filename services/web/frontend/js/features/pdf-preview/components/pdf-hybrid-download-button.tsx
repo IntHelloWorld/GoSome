@@ -4,7 +4,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { isSmallDevice } from '@/infrastructure/event-tracking'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
 
 function PdfHybridDownloadButton() {
@@ -51,7 +51,7 @@ function PdfHybridDownloadButton() {
         style={{ pointerEvents: 'auto' }}
         aria-label={t('download_pdf')}
       >
-        <MaterialIcon type="download" />
+        <AppIcon name="download" />
       </OLButton>
     </OLTooltip>
   )

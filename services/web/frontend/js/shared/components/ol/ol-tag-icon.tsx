@@ -1,5 +1,5 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export default function OLTagIcon() {
-  return <MaterialIcon type="sell" />
+  return <AppIcon name="sell" />
 }

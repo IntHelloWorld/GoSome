@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import OLDropdownMenuItem from '@/shared/components/ol/ol-dropdown-menu-item'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useRollbackAgentTurn } from '@/features/history/context/hooks/use-rollback-agent-turn'
 import type { LoadedUpdate } from '@/features/history/services/types/update'
 import { RestoreProjectModal } from '@/features/history/components/diff-view/modals/restore-project-modal'
@@ -39,7 +39,7 @@ function RollbackAgentTurn({
     <>
       <OLDropdownMenuItem
         as="button"
-        leadingIcon={<MaterialIcon type="undo" />}
+        leadingIcon={<AppIcon name="undo" />}
         onClick={handleClick}
         disabled={isRollingBack}
       >

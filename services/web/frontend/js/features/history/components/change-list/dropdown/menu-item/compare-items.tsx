@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useHistoryContext } from '../../../../context/history-context'
 import { UpdateRange } from '../../../../services/types/update'
 import Compare from './compare'
-import MaterialIcon from '../../../../../../shared/components/material-icon'
+import AppIcon from '../../../../../../shared/components/app-icon'
 import { ItemSelectionState } from '../../../../utils/history-details'
 
 type CompareItemsProps = {
@@ -36,8 +36,8 @@ function CompareItems({
           closeDropdown={closeDropdown}
           tooltipDescription={t('history_compare_from_this_version')}
           icon={
-            <MaterialIcon
-              type="align_end"
+            <AppIcon
+              name="align_end"
               className="history-dropdown-icon tw:pb-1"
             />
           }
@@ -54,8 +54,8 @@ function CompareItems({
           closeDropdown={closeDropdown}
           tooltipDescription={t('history_compare_up_to_this_version')}
           icon={
-            <MaterialIcon
-              type="align_start"
+            <AppIcon
+              name="align_start"
               className="history-dropdown-icon tw:pt-1"
             />
           }

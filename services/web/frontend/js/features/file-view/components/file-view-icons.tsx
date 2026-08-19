@@ -1,11 +1,11 @@
-import MaterialIcon, { IconProps } from '@/shared/components/material-icon'
+import AppIcon, { AppIconProps } from '@/shared/components/app-icon'
 
 export const LinkedFileIcon = (
-  props: Omit<IconProps, 'type' | 'modifier' | 'className' | 'unfilled' | 'ref'>
+  props: Omit<AppIconProps, 'name' | 'modifier' | 'className' | 'ref'>
 ) => {
   return (
-    <MaterialIcon
-      type="open_in_new"
+    <AppIcon
+      name="open_in_new"
       modifier="rotate-180"
       className="linked-file-icon tw:align-middle"
       {...props}

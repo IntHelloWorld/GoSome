@@ -1,9 +1,10 @@
 import type { ExtractedParagraph } from '@/features/block-structure'
+import type { AppIconName } from '@/shared/components/app-icon'
 
 /**
  * Get icon for paragraph type
  */
-export function getParagraphIcon(paragraph: ExtractedParagraph): string {
+export function getParagraphIcon(paragraph: ExtractedParagraph): AppIconName {
   if (paragraph.type === 'environment') {
     const envType = paragraph.environmentType?.toLowerCase() || ''
 

@@ -340,7 +340,7 @@
         }
 
         .invalid-feedback {
-          .material-symbols {
+          .app-icon {
             display: none;
           }
         }
@@ -450,7 +450,7 @@
 }
 
 .group-subscription-upgrade-features {
-  .material-symbols {
+  .app-icon {
     @include body-sm;
 
     vertical-align: top;

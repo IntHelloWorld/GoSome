@@ -1,6 +1,6 @@
 import ShareProjectModal from '@/features/share-project-modal/components/share-project-modal'
 import Button from '@/shared/components/shadcn/button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
@@ -26,7 +26,7 @@ export default function ShareProjectButton() {
         <Button
           size="sm"
           variant="primary"
-          leadingIcon={<MaterialIcon type="person_add" />}
+          leadingIcon={<AppIcon name="person_add" />}
           onClick={handleOpenShareModal}
         >
           {t('share')}

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import type { AppIconName } from '@/shared/components/app-icon'
 
 export type ButtonProps = {
   'aria-label'?: string
@@ -9,7 +10,7 @@ export type ButtonProps = {
   download?: boolean | string
   draggable?: boolean
   form?: string
-  leadingIcon?: string | React.ReactNode
+  leadingIcon?: AppIconName | ReactElement
   href?: string
   id?: string
   target?: string
@@ -25,7 +26,7 @@ export type ButtonProps = {
   size?: 'sm' | 'lg' | undefined
   style?: Record<PropertyKey, string>
   active?: boolean
-  trailingIcon?: string | React.ReactNode
+  trailingIcon?: AppIconName | ReactElement
   type?: 'button' | 'reset' | 'submit'
   variant?:
     | 'primary'

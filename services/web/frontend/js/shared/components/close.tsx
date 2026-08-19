@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { Button } from '@/shared/components/ui/button'
 
 type CloseProps = {
@@ -19,7 +19,7 @@ function Close({ onDismiss, variant = 'light' }: CloseProps) {
       onClick={onDismiss}
       aria-label={t('close')}
     >
-      <MaterialIcon type="close" />
+      <AppIcon name="close" />
     </Button>
   )
 }

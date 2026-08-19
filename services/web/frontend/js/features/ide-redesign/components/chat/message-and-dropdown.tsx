@@ -6,7 +6,7 @@ import {
 } from '@/shared/utils/colors'
 import MessageContent from '@/features/chat/components/message-content'
 import classNames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import MessageDropdown from '@/features/chat/components/message-dropdown'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 
@@ -55,8 +55,8 @@ export function MessageAndDropdown({
                 message.user.first_name?.charAt(0) ||
                 message.user.email.charAt(0)
               ) : (
-                <MaterialIcon
-                  type="delete"
+                <AppIcon
+                  name="delete"
                   className="message-avatar-deleted-user-icon"
                 />
               )}

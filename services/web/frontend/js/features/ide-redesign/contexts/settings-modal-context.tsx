@@ -21,7 +21,7 @@ import OverallThemeSetting from '../components/settings/appearance-settings/over
 import FontSizeSetting from '../components/settings/appearance-settings/font-size-setting'
 import LineHeightSetting from '../components/settings/appearance-settings/line-height-setting'
 import FontFamilySetting from '../components/settings/appearance-settings/font-family-setting'
-import { AvailableUnfilledIcon } from '@/shared/components/material-icon'
+import type { AppIconName } from '@/shared/components/app-icon'
 import { EditorLeftMenuProvider } from '@/features/editor-left-menu/components/editor-left-menu-context'
 import DarkModePdfSetting from '../components/settings/appearance-settings/dark-mode-pdf-setting'
 import LanguageSetting from '../components/settings/appearance-settings/language-setting'
@@ -49,7 +49,7 @@ type SettingsSection = {
 
 export type SettingsTab = {
   key: string
-  icon: AvailableUnfilledIcon
+  icon: AppIconName
   sections: SettingsSection[]
   title: string
   hidden?: boolean
@@ -57,7 +57,7 @@ export type SettingsTab = {
 
 type SettingsLink = {
   key: string
-  icon: AvailableUnfilledIcon
+  icon: AppIconName
   href: string
   title: string
   hidden?: boolean

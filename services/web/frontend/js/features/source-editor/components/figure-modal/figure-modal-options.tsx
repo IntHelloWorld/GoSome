@@ -10,7 +10,7 @@ import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 import OLFormText from '@/shared/components/ol/ol-form-text'
 import OLToggleButtonGroup from '@/shared/components/ol/ol-toggle-button-group'
 import OLToggleButton from '@/shared/components/ol/ol-toggle-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const FigureModalFigureOptions: FC = () => {
   const { t } = useTranslation()
@@ -59,7 +59,7 @@ export const FigureModalFigureOptions: FC = () => {
                 overlayProps={{ delay: 0, placement: 'top' }}
               >
                 <span>
-                  <MaterialIcon type="warning" className="tw:align-text-bottom" />
+                  <AppIcon name="warning" className="tw:align-text-bottom" />
                 </span>
               </OLTooltip>
             ) : (
@@ -71,7 +71,7 @@ export const FigureModalFigureOptions: FC = () => {
                 overlayProps={{ delay: 0, placement: 'bottom' }}
               >
                 <span>
-                  <MaterialIcon type="help" className="tw:align-text-bottom" />
+                  <AppIcon name="help" className="tw:align-text-bottom" />
                 </span>
               </OLTooltip>
             )}

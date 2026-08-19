@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const SpellingSuggestionsLanguage = memo<{
   language: { name: string }
@@ -33,7 +33,7 @@ export const SpellingSuggestionsLanguage = memo<{
           className="tw:flex tw:items-center tw:gap-2"
           onClick={handleClick}
         >
-          <MaterialIcon type="settings" />
+          <AppIcon name="settings" />
           <span>{language.name}</span>
         </DropdownItem>
       </span>

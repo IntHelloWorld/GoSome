@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import Spinner from '@/shared/components/shadcn/spinner'
 
 type Status = 'pending' | 'success' | 'error'
@@ -29,15 +29,15 @@ function StatusIcon({ status }: StatusIconProps) {
   switch (status) {
     case 'success':
       return (
-        <MaterialIcon
-          type="check_circle"
+        <AppIcon
+          name="check_circle"
           className="settings-widget-status-icon status-success"
         />
       )
     case 'error':
       return (
-        <MaterialIcon
-          type="cancel"
+        <AppIcon
+          name="cancel"
           className="settings-widget-status-icon status-error"
         />
       )

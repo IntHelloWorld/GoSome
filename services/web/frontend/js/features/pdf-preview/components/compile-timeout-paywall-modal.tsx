@@ -7,7 +7,7 @@ import {
   OLModalTitle,
 } from '@/shared/components/ol/ol-modal'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import BillingPeriodToggle, {
   type BillingPeriod,
 } from '@/shared/components/billing-period-toggle'
@@ -184,7 +184,7 @@ export function CompileTimeoutPaywallModal({
 
           <div className="compile-time-paywall-body">
             <div className="compile-time-paywall-illustration">
-              <MaterialIcon type="rocket_launch" />
+              <AppIcon name="rocket_launch" />
             </div>
             <div className="compile-time-paywall-content">
               <p className="compile-time-paywall-intro">
@@ -231,7 +231,7 @@ export function CompileTimeoutPaywallModal({
 function ListItem({ children }: { children: React.ReactNode }) {
   return (
     <div className="compile-time-paywall-list-item">
-      <MaterialIcon type="check_circle" />
+      <AppIcon name="check_circle" />
       <span>{children}</span>
     </div>
   )

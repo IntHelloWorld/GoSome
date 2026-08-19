@@ -1,5 +1,5 @@
 import { ToolbarButtonMenu } from './button-menu'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLListGroupItem from '@/shared/components/ol/ol-list-group-item'
 import { memo, useCallback } from 'react'
 import { FigureModalSource } from '../figure-modal/figure-modal-context'
@@ -59,7 +59,7 @@ export const InsertFigureDropdown = memo(function InsertFigureDropdown() {
     <ToolbarButtonMenu
       id="toolbar-figure"
       label={t('toolbar_insert_figure')}
-      icon={<MaterialIcon type="add_photo_alternate" />}
+      icon={<AppIcon name="add_photo_alternate" />}
       altCommand={insertFigure}
     >
       <OLListGroupItem
@@ -67,7 +67,7 @@ export const InsertFigureDropdown = memo(function InsertFigureDropdown() {
           openFigureModal(FigureModalSource.FILE_UPLOAD, 'file-upload')
         }
       >
-        <MaterialIcon type="upload" />
+        <AppIcon name="upload" />
         {t('upload_from_computer')}
       </OLListGroupItem>
       <OLListGroupItem
@@ -75,7 +75,7 @@ export const InsertFigureDropdown = memo(function InsertFigureDropdown() {
           openFigureModal(FigureModalSource.FILE_TREE, 'current-project')
         }
       >
-        <MaterialIcon type="inbox" />
+        <AppIcon name="inbox" />
         {t('from_project_files')}
       </OLListGroupItem>
       {(hasLinkedProjectFileFeature || hasLinkedProjectOutputFileFeature) && (
@@ -84,7 +84,7 @@ export const InsertFigureDropdown = memo(function InsertFigureDropdown() {
             openFigureModal(FigureModalSource.OTHER_PROJECT, 'other-project')
           }
         >
-          <MaterialIcon type="folder_open" />
+          <AppIcon name="folder_open" />
           {t('from_another_project')}
         </OLListGroupItem>
       )}
@@ -94,7 +94,7 @@ export const InsertFigureDropdown = memo(function InsertFigureDropdown() {
             openFigureModal(FigureModalSource.FROM_URL, 'from-url')
           }
         >
-          <MaterialIcon type="public" />
+          <AppIcon name="public" />
           {t('from_url')}
         </OLListGroupItem>
       )}

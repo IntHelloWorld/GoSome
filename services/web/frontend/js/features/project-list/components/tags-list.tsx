@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '../../../shared/components/material-icon'
+import AppIcon from '../../../shared/components/app-icon'
 import { getTagColor } from '../util/tag'
 import {
   UNCATEGORIZED_KEY,
@@ -43,7 +43,7 @@ function TagsList({ onTagClick }: TagsListProps) {
               onClick={e => handleClick(e as unknown as React.MouseEvent, tag)}
               leadingIcon={
                 <span style={{ color: getTagColor(tag) }}>
-                  <MaterialIcon type="label" className="tw:align-text-top" />
+                  <AppIcon name="label" className="tw:align-text-top" />
                 </span>
               }
               trailingIcon={selectedTagId === tag._id ? 'check' : undefined}
@@ -63,7 +63,7 @@ function TagsList({ onTagClick }: TagsListProps) {
               }}
               aria-label={t('edit_tag')}
             >
-              <MaterialIcon type="edit" className="tw:align-text-top" />
+              <AppIcon name="edit" className="tw:align-text-top" />
             </DropdownItem>
           </li>
         ))}

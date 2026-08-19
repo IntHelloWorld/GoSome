@@ -12,7 +12,7 @@ import OLPopover from '@/shared/components/ol/ol-popover'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import Close from '@/shared/components/close'
 import { Trans, useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import useTutorial from '@/shared/hooks/promotions/use-tutorial'
 
 function AllHistoryList() {
@@ -186,8 +186,8 @@ function AllHistoryList() {
             i18nKey="react_history_tutorial_content"
             components={[
               // eslint-disable-next-line react/jsx-key
-              <MaterialIcon
-                type="align_end"
+              <AppIcon
+                name="align_end"
                 className="history-dropdown-icon-inverted"
               />,
               <a href="https://www.overleaf.com/learn/latex/Using_the_History_feature" />, // eslint-disable-line jsx-a11y/anchor-has-content, react/jsx-key

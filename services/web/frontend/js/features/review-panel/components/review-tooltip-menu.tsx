@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import {
   useCodeMirrorStateContext,
@@ -234,7 +234,7 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
             className="review-tooltip-menu-button review-tooltip-add-comment-button"
             onClick={onAddComment}
           >
-            <MaterialIcon type="chat" />
+            <AppIcon name="chat" />
             {t('add_comment')}
           </button>
         )}
@@ -245,7 +245,7 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
               convertSelectionToComposerParagraph(view)
             }}
           >
-            <MaterialIcon type="article" />
+            <AppIcon name="article" />
             {t('toolbar_convert_to_composer')}
           </button>
         )}
@@ -263,7 +263,7 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
                 onClick={acceptChangesHandler}
                 aria-label={t('accept_selected_changes')}
               >
-                <MaterialIcon type="check" />
+                <AppIcon name="check" />
               </button>
             </OLTooltip>
 
@@ -276,7 +276,7 @@ const ReviewTooltipMenuContent = memo<{ onAddComment: () => void }>(
                 onClick={rejectChangesHandler}
                 aria-label={t('reject_selected_changes')}
               >
-                <MaterialIcon type="clear" />
+                <AppIcon name="clear" />
               </button>
             </OLTooltip>
           </>

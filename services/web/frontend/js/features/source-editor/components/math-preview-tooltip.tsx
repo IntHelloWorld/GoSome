@@ -12,7 +12,7 @@ import {
   OLModalHeader,
   OLModalTitle,
 } from '@/shared/components/ol/ol-modal'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import useEventListener from '@/shared/hooks/use-event-listener'
 import { FC, useCallback, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -91,8 +91,8 @@ const MathPreviewTooltipMenu: FC = () => {
           variant="secondary"
           size="sm"
         >
-          <MaterialIcon
-            type="more_vert"
+          <AppIcon
+            name="more_vert"
             accessibilityLabel={t('more_options')}
           />
         </DropdownToggle>

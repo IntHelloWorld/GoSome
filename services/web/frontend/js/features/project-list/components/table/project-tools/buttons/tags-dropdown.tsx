@@ -1,7 +1,7 @@
 import { sortBy } from 'lodash'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '../../../../../../shared/components/material-icon'
+import AppIcon from '../../../../../../shared/components/app-icon'
 import { useProjectListContext } from '../../../../context/project-list-context'
 import useTag from '../../../../hooks/use-tag'
 import { addProjectsToTag, removeProjectsFromTag } from '../../../../util/api'
@@ -84,7 +84,7 @@ function TagsDropdown() {
           variant="secondary"
           aria-label={t('tags')}
         >
-          <MaterialIcon type="label" className="tw:align-text-top" />
+          <AppIcon name="label" className="tw:align-text-top" />
         </DropdownToggle>
         <DropdownMenu
           flip={false}

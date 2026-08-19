@@ -1,4 +1,4 @@
-include ../../_mixins/material_symbol
+include ../../_mixins/app_icon
 
 mixin plansFaqItem(id, questionKey)
 	.custom-accordion-item
@@ -12,7 +12,7 @@ mixin plansFaqItem(id, questionKey)
 		)
 			span= translate(questionKey)
 			span.custom-accordion-icon(class='tw:shrink-0' aria-hidden='true')
-				+material-symbol-outlined('keyboard_arrow_down')
+				+app-icon('keyboard_arrow_down')
 		.ol-collapse(id=id)
 			.custom-accordion-body(class='tw:text-muted-foreground tw:leading-relaxed')
 				block

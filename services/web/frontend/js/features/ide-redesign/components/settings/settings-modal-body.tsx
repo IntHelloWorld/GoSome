@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import BetaBadgeIcon from '@/shared/components/beta-badge-icon'
 import Tooltip from '@/shared/components/shadcn/tooltip'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/components/shadcn/tabs'
@@ -87,15 +87,14 @@ const SettingsNavLink = ({ entry }: { entry: SettingsEntry }) => {
         rel="noopener"
         className="ide-settings-tab-link"
       >
-        <MaterialIcon
+        <AppIcon
           className="ide-settings-tab-link-icon"
-          type={entry.icon}
-          unfilled
+          name={entry.icon}
         />
         <span>{entry.title}</span>
         <div className="ide-settings-tab-link-spacer" />
-        <MaterialIcon
-          type="open_in_new"
+        <AppIcon
+          name="open_in_new"
           className="ide-settings-tab-link-external"
         />
       </a>
@@ -107,10 +106,9 @@ const SettingsNavLink = ({ entry }: { entry: SettingsEntry }) => {
           value={entry.key}
           className="ide-settings-tab-link tw:h-auto tw:flex-none tw:justify-start tw:border-0 tw:px-2 tw:py-2 tw:max-sm:w-auto"
         >
-          <MaterialIcon
+          <AppIcon
             className="ide-settings-tab-link-icon"
-            type={entry.icon}
-            unfilled
+            name={entry.icon}
           />
           <span>{entry.title}</span>
           <div className="ide-settings-tab-link-spacer" />

@@ -17,7 +17,7 @@ import {
 import useResizeObserver from '@/features/preview/hooks/use-resize-observer'
 import IconButton from '@/shared/components/shadcn/icon-button'
 import importOverleafModules from '../../../../../macros/import-overleaf-module.macro'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
 import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-open-context'
 
@@ -134,9 +134,9 @@ function LogEntryHeader({
         onKeyDown={handleKeyDown}
         aria-label={collapsed ? t('expand') : t('collapse')}
       >
-        <MaterialIcon
+        <AppIcon
           className="log-entry-expand-icon"
-          type={
+          name={
             openCollapseIconOverride ??
             (collapsed ? 'chevron_right' : 'expand_more')
           }

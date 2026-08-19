@@ -5,7 +5,7 @@ import classnames from 'classnames'
 import { Tag } from '../../../../../app/src/Features/Tags/types'
 import { Filter } from '../context/project-list-context'
 import { isSmallDevice } from '../../../infrastructure/event-tracking'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { Input } from '@/shared/components/ui/input'
 
 type SearchFormOwnProps = {
@@ -73,8 +73,8 @@ function SearchForm({
       {...props}
     >
       <div className="tw:relative">
-        <MaterialIcon
-          type="search"
+        <AppIcon
+          name="search"
           className="tw:pointer-events-none tw:absolute tw:left-3 tw:top-1/2 tw:z-10 tw:-translate-y-1/2 tw:text-muted-foreground"
         />
         <Input
@@ -95,7 +95,7 @@ function SearchForm({
             aria-label={t('clear_search')}
             onClick={handleClear}
           >
-            <MaterialIcon type="clear" />
+            <AppIcon name="clear" />
           </button>
         ) : null}
       </div>

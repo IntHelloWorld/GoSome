@@ -1,7 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import LinkButton from '@/shared/components/shadcn/link-button'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { FreePlanSubscription } from '../../../../../../types/project/dashboard/subscription'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
 
@@ -38,7 +38,7 @@ function FreePlan({ featuresPageURL }: FreePlanProps) {
           className="current-plan-label tw:hidden! tw:md:inline-block!"
         >
           {currentPlanLabel}&nbsp;
-          <MaterialIcon type="info" className="current-plan-label-icon" />
+          <AppIcon name="info" className="current-plan-label-icon" />
         </a>
       </ShadcnTooltip>{' '}
       <span className="tw:hidden! tw:md:inline-block!">

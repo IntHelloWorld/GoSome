@@ -570,7 +570,7 @@ $z-index-group-member-picker-list: 1;
           height: $group-member-picker-top-height;
         }
 
-        .material-symbols {
+        .app-icon {
           pointer-events: none;
         }
       }
@@ -648,7 +648,9 @@ $z-index-group-member-picker-list: 1;
           word-wrap: break-word;
 
           &::after {
-            content: url(../../../public/img/material-icons/check-green-20.svg);
+            content: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5919' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M20 6 9 17l-5-5'/%3e%3c/svg%3e");
+            width: 20px;
+            height: 20px;
             position: absolute;
             right: 12px;
             top: 50%;

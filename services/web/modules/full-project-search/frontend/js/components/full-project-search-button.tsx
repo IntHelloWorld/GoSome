@@ -1,7 +1,7 @@
 import React, { FC, useMemo } from 'react'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useLayoutContext } from '@/shared/context/layout-context'
 import { useTranslation } from 'react-i18next'
 import { TooltipProps } from '@/shared/components/tooltip'
@@ -52,7 +52,7 @@ const FullProjectSearchButton: FC = () => {
         size="icon"
         variant="ghost"
       >
-        <MaterialIcon type="search" accessibilityLabel={t('search')} />
+        <AppIcon name="search" accessibilityLabel={t('search')} />
       </Button>
     </OLTooltip>
   )

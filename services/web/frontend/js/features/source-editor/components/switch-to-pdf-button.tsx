@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useLayoutContext } from '../../../shared/context/layout-context'
 
@@ -22,7 +22,7 @@ function SwitchToPDFButton() {
 
   return (
     <OLButton variant="secondary" size="sm" onClick={handleClick}>
-      <MaterialIcon type="picture_as_pdf" />
+      <AppIcon name="picture_as_pdf" />
       {t('switch_to_pdf')}
     </OLButton>
   )

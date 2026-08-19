@@ -12,7 +12,7 @@ import {
   RequireAcceptScreen,
 } from '@/features/token-access/components/require-accept-screen'
 import importOverleafModules from '../../../../macros/import-overleaf-module.macro'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useTranslation } from 'react-i18next'
 
@@ -120,7 +120,7 @@ function TokenAccessRoot() {
           href="/project"
           variant="ghost"
         >
-          <MaterialIcon type="arrow_left_alt" />
+          <AppIcon name="arrow_left_alt" />
           {t('back_to_your_projects')}
         </OLButton>
       </div>

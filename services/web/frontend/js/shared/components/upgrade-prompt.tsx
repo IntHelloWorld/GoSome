@@ -3,19 +3,19 @@ import OLButton from '@/shared/components/ol/ol-button'
 import OLCloseButton from '@/shared/components/ol/ol-close-button'
 import OLCol from '@/shared/components/ol/ol-col'
 import OLRow from '@/shared/components/ol/ol-row'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import { PropsWithChildren } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 type IconListItemProps = PropsWithChildren<{
-  icon: string
+  icon: AppIconName
 }>
 
 function IconListItem({ icon, children }: IconListItemProps) {
   return (
     <li className="tw:flex tw:items-center">
       <div className="tw:shrink-0">
-        <MaterialIcon type={icon} />
+        <AppIcon name={icon} />
       </div>
       <div className="tw:ms-2 tw:grow">{children}</div>
     </li>
@@ -40,7 +40,7 @@ function PlansLink({
       onClick={onClick}
     >
       {children}
-      <MaterialIcon type="open_in_new" />
+      <AppIcon name="open_in_new" />
     </a>
   )
 }

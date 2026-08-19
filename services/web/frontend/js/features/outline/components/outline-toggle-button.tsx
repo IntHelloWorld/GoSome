@@ -1,5 +1,5 @@
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -19,8 +19,8 @@ export const OutlineToggleButton = memo<{
       onClick={toggleExpanded}
       aria-label={expanded ? t('hide_outline') : t('show_outline')}
     >
-      <MaterialIcon
-        type={isOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
+      <AppIcon
+        name={isOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
         className="outline-caret-icon"
       />
       <h4 className="outline-header-name">{t('file_outline')}</h4>
@@ -31,8 +31,8 @@ export const OutlineToggleButton = memo<{
           overlayProps={{ placement: 'top' }}
         >
           <span role="status" style={{ display: 'flex' }}>
-            <MaterialIcon
-              type="warning"
+            <AppIcon
+              name="warning"
               accessibilityLabel={t('partial_outline_warning')}
             />
           </span>

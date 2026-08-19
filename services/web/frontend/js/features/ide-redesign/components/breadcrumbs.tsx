@@ -6,7 +6,7 @@ import { useFileTreeOpenContext } from '@/features/ide-react/context/file-tree-o
 import { useOutlineContext } from '@/features/ide-react/context/outline-context'
 import useNestedOutline from '@/features/outline/hooks/use-nested-outline'
 import getChildrenLines from '@/features/outline/util/get-children-lines'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { Fragment, useMemo } from 'react'
 import { Outline } from '@/features/source-editor/utils/tree-operations/outline'
@@ -90,7 +90,7 @@ export default function Breadcrumbs() {
           <Chevron />
         </Fragment>
       ))}
-      <MaterialIcon unfilled type="description" />
+      <AppIcon name="description" />
       <div>{fileName}</div>
       {numOutlineItems > 0 && <Chevron />}
       {outlineHierarchy.map((section, idx) => (
@@ -104,5 +104,5 @@ export default function Breadcrumbs() {
 }
 
 const Chevron = () => (
-  <MaterialIcon className="ol-cm-breadcrumb-chevron" type="chevron_right" />
+  <AppIcon className="ol-cm-breadcrumb-chevron" name="chevron_right" />
 )

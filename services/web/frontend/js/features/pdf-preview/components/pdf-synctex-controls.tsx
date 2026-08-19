@@ -5,7 +5,7 @@ import { useLayoutContext } from '../../../shared/context/layout-context'
 import { useTranslation } from 'react-i18next'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import useSynctex from '../hooks/use-synctex'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import OLSpinner from '@/shared/components/ol/ol-spinner'
@@ -29,7 +29,7 @@ const GoToCodeButton = memo(function GoToCodeButton({
     buttonIcon = <OLSpinner size="sm" />
   } else if (!isDetachLayout) {
     buttonIcon = (
-      <MaterialIcon type="arrow_left_alt" className="synctex-control-icon" />
+      <AppIcon name="arrow_left_alt" className="synctex-control-icon" />
     )
   }
 
@@ -91,7 +91,7 @@ const GoToPdfButton = memo(function GoToPdfButton({
     buttonIcon = <OLSpinner size="sm" />
   } else if (!isDetachLayout) {
     buttonIcon = (
-      <MaterialIcon type="arrow_right_alt" className="synctex-control-icon" />
+      <AppIcon name="arrow_right_alt" className="synctex-control-icon" />
     )
   }
 

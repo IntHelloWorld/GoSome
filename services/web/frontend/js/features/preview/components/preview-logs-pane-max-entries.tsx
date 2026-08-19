@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useDetachCompileContext as useCompileContext } from '../../../shared/context/detach-compile-context'
 import { useStopOnFirstError } from '../../../shared/hooks/use-stop-on-first-error'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import PdfLogEntry from '@/features/pdf-preview/components/pdf-log-entry'
 
 function PreviewLogsPaneMaxEntries({
@@ -56,7 +56,7 @@ function PreviewLogsPaneMaxEntriesContent({
     return (
       <>
         <p>
-          <MaterialIcon type="lightbulb" className="tw:align-middle" />
+          <AppIcon name="lightbulb" className="tw:align-middle" />
           &nbsp;
           <strong>{t('tip')}: </strong>
           <Trans
@@ -83,7 +83,7 @@ function PreviewLogsPaneMaxEntriesContent({
 
   return (
     <p>
-      <MaterialIcon type="lightbulb" className="tw:align-middle" />
+      <AppIcon name="lightbulb" className="tw:align-middle" />
       &nbsp;
       <strong>{t('tip')}: </strong>
       {t('log_entry_maximum_entries_see_full_logs')}

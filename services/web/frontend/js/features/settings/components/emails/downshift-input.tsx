@@ -7,7 +7,7 @@ import { DropdownItem } from '@/shared/components/dropdown/dropdown-menu'
 import FormLabel from '@/shared/components/shadcn/form-label'
 import DSFormLabel from '@/shared/components/ds/ds-form-label'
 import DSFormControl from '@/shared/components/ds/ds-form-control'
-import { Check } from '@phosphor-icons/react'
+import { Check } from 'lucide-react'
 
 type DownshiftInputProps = {
   highlightMatches?: boolean

@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view'
 import { useCodeMirrorViewContext } from '../codemirror-context'
 import classnames from 'classnames'
 import { emitToolbarEvent } from '../../extensions/toolbar/utils/analytics'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 
 export const ToolbarButton = memo<{
@@ -13,7 +13,7 @@ export const ToolbarButton = memo<{
   command?: (view: EditorView) => void
   active?: boolean
   disabled?: boolean
-  icon: string
+  icon: AppIconName
   textIcon?: boolean
   hidden?: boolean
   shortcut?: string
@@ -62,7 +62,7 @@ export const ToolbarButton = memo<{
       {textIcon ? (
         icon
       ) : (
-        <MaterialIcon type={icon} accessibilityLabel={label} />
+        <AppIcon name={icon} accessibilityLabel={label} />
       )}
     </button>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useProjectContext } from '@/shared/context/project-context'
 import type { AgentVisualAttachment } from '../types/agent'
 import { renderProjectPdfFirstPageDataUrl } from '../utils/visual-attachments'
@@ -55,7 +55,7 @@ function AgentAttachmentThumbnail({
   if (failed) {
     return (
       <span className="agent-attachment-preview__fallback">
-        <MaterialIcon type="image_not_supported" />
+        <AppIcon name="image_not_supported" />
       </span>
     )
   }
@@ -64,7 +64,7 @@ function AgentAttachmentThumbnail({
     if (!pdfPreviewUrl) {
       return (
         <span className="agent-attachment-preview__fallback">
-          <MaterialIcon type="picture_as_pdf" />
+          <AppIcon name="picture_as_pdf" />
         </span>
       )
     }
@@ -130,7 +130,7 @@ export function AgentAttachmentPreview({
               })}
               onClick={() => onRemove(attachment.id)}
             >
-              <MaterialIcon type="close" />
+              <AppIcon name="close" />
             </button>
           )}
         </div>
@@ -228,7 +228,7 @@ export function AgentAttachmentPreviewDialog({
           disabled={!canZoomOut}
           onClick={zoomOut}
         >
-          <MaterialIcon type="remove" />
+          <AppIcon name="remove" />
         </button>
         <span className="agent-attachment-preview-dialog__scale">
           {scalePercent}%
@@ -240,7 +240,7 @@ export function AgentAttachmentPreviewDialog({
           disabled={!canZoomIn}
           onClick={zoomIn}
         >
-          <MaterialIcon type="add" />
+          <AppIcon name="add" />
         </button>
         <button
           type="button"
@@ -249,7 +249,7 @@ export function AgentAttachmentPreviewDialog({
           disabled={scale === 1}
           onClick={() => setScale(1)}
         >
-          <MaterialIcon type="center_focus_strong" />
+          <AppIcon name="center_focus_strong" />
         </button>
       </div>
       <button
@@ -258,7 +258,7 @@ export function AgentAttachmentPreviewDialog({
         aria-label={t('agent_close_preview')}
         onClick={onClose}
       >
-        <MaterialIcon type="close" />
+        <AppIcon name="close" />
       </button>
       <div className="agent-attachment-preview-dialog__stage">
         {previewUrl && !failed ? (
@@ -278,8 +278,8 @@ export function AgentAttachmentPreviewDialog({
           </div>
         ) : (
           <div className="agent-attachment-preview-dialog__fallback">
-            <MaterialIcon
-              type={attachment.kind === 'pdf' ? 'picture_as_pdf' : 'image'}
+            <AppIcon
+              name={attachment.kind === 'pdf' ? 'picture_as_pdf' : 'image'}
             />
           </div>
         )}

@@ -1,7 +1,7 @@
 import { FC, useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import classnames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useCodeMirrorViewContext } from '../codemirror-context'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import OLPopover from '@/shared/components/ol/ol-popover'
@@ -93,7 +93,7 @@ export const ToolbarOverflow: FC<
           setOverflowOpen(!overflowOpen)
         }}
       >
-        <MaterialIcon type="more_horiz" />
+        <AppIcon name="more_horiz" />
       </button>
 
       <OLOverlay

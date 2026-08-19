@@ -1,7 +1,7 @@
 import { useTranslation, Trans } from 'react-i18next'
 import { CommonsPlanSubscription } from '../../../../../../types/project/dashboard/subscription'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type CommonsPlanProps = Pick<
   CommonsPlanSubscription,
@@ -37,7 +37,7 @@ function CommonsPlan({
           className="current-plan-label tw:hidden! tw:md:inline-block!"
         >
           {currentPlanLabel}&nbsp;
-          <MaterialIcon type="info" className="current-plan-label-icon" />
+          <AppIcon name="info" className="current-plan-label-icon" />
         </a>
       </ShadcnTooltip>
     </>

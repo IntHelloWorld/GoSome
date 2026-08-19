@@ -6,7 +6,7 @@ import { useCodeMirrorViewContext } from '../codemirror-context'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLOverlay from '@/shared/components/ol/ol-overlay'
 import OLPopover from '@/shared/components/ol/ol-popover'
-import MaterialIcon from '../../../../shared/components/material-icon'
+import AppIcon from '../../../../shared/components/app-icon'
 import classNames from 'classnames'
 import { emitToolbarEvent } from '../../extensions/toolbar/utils/analytics'
 
@@ -47,7 +47,7 @@ export const LegacyTableDropdown = memo(() => {
           }}
           ref={target}
         >
-          <MaterialIcon type="table_chart" />
+          <AppIcon name="table_chart" />
         </button>
       </OLTooltip>
       <OLOverlay

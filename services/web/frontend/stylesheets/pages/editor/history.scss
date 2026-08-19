@@ -82,7 +82,7 @@
           display: none;
         }
 
-        .material-symbols {
+        .app-icon {
           &.file-tree-expand-icon {
             margin-left: 0;
             vertical-align: middle;
@@ -351,7 +351,7 @@ history-root {
     white-space: normal;
     overflow-wrap: anywhere;
 
-    .material-symbols {
+    .app-icon {
       font-size: inherit;
     }
   }
@@ -470,7 +470,7 @@ history-root {
     .history-version-label-tooltip-row-comment {
       overflow-wrap: anywhere;
 
-      & .material-symbols {
+      & .app-icon {
         font-size: inherit;
       }
     }
@@ -602,7 +602,7 @@ history-root {
         }
       }
 
-      .material-symbols {
+      .app-icon {
         color: var(--history-react-icon-color);
 
         &.file-tree-icon {
@@ -627,10 +627,10 @@ history-root {
       background-color: var(--file-tree-item-selected-bg);
       font-weight: bold;
 
-      > div > .material-symbols,
-      > button > .material-symbols,
-      > .material-symbols,
-      .material-symbols {
+      > div > .app-icon,
+      > button > .app-icon,
+      > .app-icon,
+      .app-icon {
         color: var(--file-tree-item-selected-color);
       }
 

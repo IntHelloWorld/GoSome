@@ -11,8 +11,8 @@ import classNames from 'classnames'
 import { useSelect } from 'downshift'
 import { useTranslation } from 'react-i18next'
 import FormControl from '@/shared/components/form/form-control'
-import MaterialIcon from '@/shared/components/material-icon'
-import { CaretUp, CaretDown, Check } from '@phosphor-icons/react'
+import AppIcon from '@/shared/components/app-icon'
+import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import OLSpinner from './ol/ol-spinner'
 import DSFormLabel from '@/shared/components/ds/ds-form-label'
 import DSFormGroup from '@/shared/components/ds/ds-form-group'
@@ -230,9 +230,9 @@ export const Select = <T,>({
                   {itemToString(item)}
                   {selectedTrailingIcon ? (
                     typeof selectedTrailingIcon === 'string' ? (
-                      <MaterialIcon
+                      <AppIcon
                         className="dropdown-item-trailing-icon"
-                        type={selectedTrailingIcon}
+                        name={selectedTrailingIcon}
                       />
                     ) : (
                       <span
@@ -275,7 +275,7 @@ export const Select = <T,>({
             })}
             value={value}
             readOnly
-            append={isOpen ? <CaretUp /> : <CaretDown />}
+            append={isOpen ? <ChevronUp /> : <ChevronDown />}
           />
           {dropdown}
         </DSFormGroup>
@@ -304,8 +304,8 @@ export const Select = <T,>({
         value={value}
         readOnly
         append={
-          <MaterialIcon
-            type={isOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
+          <AppIcon
+            name={isOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
             className="tw:align-text-bottom"
           />
         }

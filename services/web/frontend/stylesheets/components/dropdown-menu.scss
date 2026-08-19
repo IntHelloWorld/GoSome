@@ -214,7 +214,7 @@ $dropdown-item-min-height: 36px;
 
 .dropdown-item-leading-icon,
 .dropdown-item-trailing-icon {
-  .material-symbols {
+  .app-icon {
     vertical-align: top;
   }
 }
@@ -272,9 +272,9 @@ $dropdown-item-min-height: 36px;
   background-color: var(--dropdown-background-hover);
 }
 
-.dropdown-item-material-icon-small {
-  .material-symbols,
-  &.material-symbols {
+.dropdown-item-app-icon-small {
+  .app-icon,
+  &.app-icon {
     font-size: var(--font-size-03);
 
     // Centre the symbol in a 20px-by-20px box

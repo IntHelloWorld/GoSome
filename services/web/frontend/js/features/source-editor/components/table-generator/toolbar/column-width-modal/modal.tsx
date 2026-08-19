@@ -31,7 +31,7 @@ import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLCol from '@/shared/components/ol/ol-col'
 import OLRow from '@/shared/components/ol/ol-row'
 import OLForm from '@/shared/components/ol/ol-form'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 type UnitDescription = { label: string; tooltip?: string } | undefined
 
@@ -189,7 +189,7 @@ const ColumnWidthModalBody = () => {
                   overlayProps={{ delay: 0, placement: 'top' }}
                 >
                   <span>
-                    <MaterialIcon type="help" className="tw:align-middle" />
+                    <AppIcon name="help" className="tw:align-middle" />
                   </span>
                 </OLTooltip>
               )}

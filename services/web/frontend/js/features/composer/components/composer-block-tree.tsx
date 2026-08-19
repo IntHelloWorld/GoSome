@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
@@ -71,11 +71,13 @@ export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
           className={`composer-block-tree__stat composer-block-tree__stat--${key}${stats[field] === 0 ? ' composer-block-tree__stat--zero' : ''}`}
           title={t(`schema_panel_status_${key}`)}
         >
-          <MaterialIcon
-            type={icon}
-            className={`composer-block-tree__stat-icon${key === 'generating' && stats[field] > 0 ? ' fa-spin' : ''}`}
+          <AppIcon
+            name={icon}
+            className={`composer-block-tree__stat-icon${key === 'generating' && stats[field] > 0 ? ' app-icon-spin' : ''}`}
           />
-          <span className="composer-block-tree__stat-count">{stats[field]}</span>
+          <span className="composer-block-tree__stat-count">
+            {stats[field]}
+          </span>
         </div>
       ))}
     </div>
@@ -146,13 +148,17 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
       const children = getOrderedChildren(parentId)
       const visibleChildren =
         draftBlock?.parentId === parentId
-          ? [...children, draftBlock].sort((left, right) => left.order - right.order)
+          ? [...children, draftBlock].sort(
+              (left, right) => left.order - right.order
+            )
           : children
 
       return visibleChildren.map(child => {
         const isDraft = draftBlock?.id === child.id
         const dropIndicator =
-          !isDraft && dragState?.targetBlockId === child.id ? dragState.slot : null
+          !isDraft && dragState?.targetBlockId === child.id
+            ? dragState.slot
+            : null
 
         return (
           <React.Fragment key={child.id}>
@@ -177,7 +183,9 @@ export const ComposerBlockTree: React.FC<ComposerBlockTreeProps> = ({
               onDragOver={handleDragOver}
               onDrop={handleDrop}
             />
-            {!isDraft && child.childIds.length > 0 && renderChildren(child.id, depth + 1)}
+            {!isDraft &&
+              child.childIds.length > 0 &&
+              renderChildren(child.id, depth + 1)}
           </React.Fragment>
         )
       })

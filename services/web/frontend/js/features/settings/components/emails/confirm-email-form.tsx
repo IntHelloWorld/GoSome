@@ -21,7 +21,7 @@ import DSFormLabel from '@/shared/components/ds/ds-form-label'
 import DSButton from '@/shared/components/ds/ds-button'
 import CIAMSixDigitsInput from '@/features/settings/components/emails/ciam-six-digits-input'
 import DSFormText from '@/shared/components/ds/ds-form-text'
-import { CaretRight } from '@phosphor-icons/react'
+import { ChevronRight } from 'lucide-react'
 import DSNotification from '@/shared/components/ds/ds-notification'
 
 type Feedback = {
@@ -367,7 +367,7 @@ function ConfirmEmailSuccessfulForm({
       variant="primary"
       size="lg"
       className="tw:w-full"
-      trailingIcon={<CaretRight size={24} />}
+      trailingIcon={<ChevronRight size={24} />}
     >
       {successButtonText}
     </DSButton>

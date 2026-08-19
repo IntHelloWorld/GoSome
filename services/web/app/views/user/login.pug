@@ -15,7 +15,7 @@ block content
 							if registered
 								.notification.notification-type-success(class='tw:mb-4' role='status')
 									.notification-icon
-										+material-symbol('check_circle')
+										+app-icon('check_circle')
 									.notification-content(class='tw:text-left') #{translate('registration_success')}
 							form(name='loginForm' data-ol-async-form action='/login' method='POST')
 								input(name='_csrf' type='hidden' value=csrfToken)

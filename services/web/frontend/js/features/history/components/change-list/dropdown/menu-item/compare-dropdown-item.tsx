@@ -37,7 +37,7 @@ function CompareDropDownItem({
       leadingIcon={icon}
       as="button"
       onClick={handleCompareVersion}
-      className="dropdown-item-material-icon-small"
+      className="dropdown-item-app-icon-small"
     >
       {text}
     </OLDropdownMenuItem>

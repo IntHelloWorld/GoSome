@@ -2,6 +2,7 @@ import classnames from 'classnames'
 import { useFileTreeActionable } from '../../contexts/file-tree-actionable'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
 import OLButton from '@/shared/components/ol/ol-button'
+import type { AppIconName } from '@/shared/components/app-icon'
 
 export default function FileTreeModalCreateFileMode({
   mode,
@@ -9,7 +10,7 @@ export default function FileTreeModalCreateFileMode({
   label,
 }: {
   mode: string
-  icon: string
+  icon: AppIconName
   label: string
 }) {
   const { newFileCreateMode, startCreatingFile } = useFileTreeActionable()

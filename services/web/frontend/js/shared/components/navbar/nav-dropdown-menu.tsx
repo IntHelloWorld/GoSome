@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { CaretUp, CaretDown } from '@phosphor-icons/react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useDsNavStyle } from '@/features/project-list/components/use-is-ds-nav'
 import {
   Dropdown,
@@ -22,7 +22,7 @@ export default function NavDropdownMenu({
 }) {
   const [show, setShow] = useState(false)
   const dsNavStyle = useDsNavStyle()
-  const Caret = show ? CaretUp : CaretDown
+  const Caret = show ? ChevronUp : ChevronDown
   return (
     <Dropdown
       as="li"
@@ -40,7 +40,7 @@ export default function NavDropdownMenu({
         className={show ? 'dropdown-toggle show' : 'dropdown-toggle'}
       >
         {title}
-        {dsNavStyle && <Caret weight="bold" className="tw:ms-2" />}
+        {dsNavStyle && <Caret strokeWidth={3} className="tw:ms-2" />}
       </DropdownToggle>
       <DropdownMenu
         portal={false}

@@ -1,4 +1,10 @@
-import type { ElementType, ReactNode, PropsWithChildren } from 'react'
+import type {
+  ElementType,
+  ReactElement,
+  ReactNode,
+  PropsWithChildren,
+} from 'react'
+import type { AppIconName } from '@/shared/components/app-icon'
 import type { ButtonProps } from '@/shared/components/types/button-props'
 
 type SplitButtonVariants = Extract<
@@ -36,10 +42,10 @@ export type DropdownItemProps = PropsWithChildren<{
   disabled?: boolean
   eventKey?: string | number
   href?: string
-  leadingIcon?: string | React.ReactNode
+  leadingIcon?: AppIconName | ReactElement
   onClick?: React.MouseEventHandler
   onMouseEnter?: React.MouseEventHandler
-  trailingIcon?: string | React.ReactNode
+  trailingIcon?: AppIconName | ReactElement
   variant?: 'default' | 'danger'
   className?: string
   role?: string

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import useResizeObserver from '../hooks/use-resize-observer'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { ErrorLevel, SourceLocation } from '@/features/pdf-preview/util/types'
 
 function PreviewLogEntryHeader({
@@ -85,7 +85,7 @@ function PreviewLogEntryHeader({
       aria-label={headerLogLocationTitle}
       onClick={onSourceLocationClick}
     >
-      <MaterialIcon type="link" />
+      <AppIcon name="link" />
       <span
         ref={logLocationSpanRef}
         className="log-entry-header-link-location"

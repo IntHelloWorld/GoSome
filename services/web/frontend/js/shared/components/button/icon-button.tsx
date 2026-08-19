@@ -1,20 +1,12 @@
 import { forwardRef } from 'react'
 import classNames from 'classnames'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import Button from './button'
 import type { IconButtonProps } from '@/shared/components/types/icon-button-props'
 
 const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
   (
-    {
-      accessibilityLabel,
-      icon,
-      isLoading = false,
-      size,
-      className,
-      unfilled,
-      ...props
-    },
+    { accessibilityLabel, icon, isLoading = false, size, className, ...props },
     ref
   ) => {
     const iconButtonClassName = classNames(className, {
@@ -23,9 +15,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       'icon-button-large': size === 'lg',
     })
     const iconSizeClassName = size === 'lg' ? 'icon-large' : 'icon-small'
-    const materialIconClassName = classNames(iconSizeClassName, {
+    const appIconClassName = classNames(iconSizeClassName, {
       'button-content-hidden': isLoading,
-      unfilled,
     })
 
     return (
@@ -36,7 +27,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         {...props}
         ref={ref}
       >
-        <MaterialIcon className={materialIconClassName} type={icon} />
+        <AppIcon className={appIconClassName} name={icon} />
       </Button>
     )
   }

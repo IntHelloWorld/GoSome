@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLIconButton from '@/shared/components/ol/ol-icon-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import type {
@@ -147,8 +147,8 @@ function AgentToolActivities({
     <div className="agent-tool-activity-list">
       {activities.map(activity => (
         <div className="agent-tool-activity" key={activity.id}>
-          <MaterialIcon
-            type={getActivityIcon(activity)}
+          <AppIcon
+            name={getActivityIcon(activity)}
             className={
               activity.status === 'running'
                 ? 'agent-tool-activity__sync'
@@ -259,8 +259,8 @@ function AgentCompileCard({ result }: { result: AgentCompileResult }) {
           <span
             className={`agent-compile-card__status agent-compile-card__status--${tone}`}
           >
-            <MaterialIcon
-              type={
+            <AppIcon
+              name={
                 tone === 'success'
                   ? 'check_circle'
                   : tone === 'warning'
@@ -343,7 +343,7 @@ function AgentPatchConflictCard({
             className="agent-patch-conflict-card__button agent-patch-conflict-card__button--continue"
             onClick={() => onDecision('continue')}
           >
-            <MaterialIcon type="refresh" />
+            <AppIcon name="refresh" />
             <span>{t('agent_retry')}</span>
           </button>
           <button
@@ -351,7 +351,7 @@ function AgentPatchConflictCard({
             className="agent-patch-conflict-card__button"
             onClick={() => onDecision('cancel')}
           >
-            <MaterialIcon type="close" />
+            <AppIcon name="close" />
             <span>{t('cancel')}</span>
           </button>
         </div>
@@ -531,7 +531,7 @@ export function AgentMessage({
 
       {message.kind === 'error' && (
         <div className="agent-message__error">
-          <MaterialIcon type="error" unfilled />
+          <AppIcon name="error" />
           <AgentMarkdown content={message.content ?? ''} />
         </div>
       )}

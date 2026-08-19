@@ -1,6 +1,6 @@
-import MaterialIcon, {
-  AvailableUnfilledIcon,
-} from '@/shared/components/material-icon'
+import AppIcon, {
+  AppIconName,
+} from '@/shared/components/app-icon'
 import { forwardRef, ReactElement, useCallback } from 'react'
 import {
   Dropdown,
@@ -10,7 +10,7 @@ import Tooltip from '@/shared/components/shadcn/tooltip'
 
 type RailActionButton = {
   key: string
-  icon: AvailableUnfilledIcon
+  icon: AppIconName
   title: string
   action: () => void
   hide?: boolean
@@ -19,7 +19,7 @@ type RailActionButton = {
 
 type RailDropdown = {
   key: string
-  icon: AvailableUnfilledIcon
+  icon: AppIconName
   title: string
   dropdown: ReactElement
   hide?: boolean
@@ -56,10 +56,9 @@ const RailActionElement = forwardRef<HTMLButtonElement, { action: RailAction }>(
                 as="button"
                 aria-label={action.title}
               >
-                <MaterialIcon
+                <AppIcon
                   className="ide-rail-tab-link-icon"
-                  type={action.icon}
-                  unfilled
+                  name={action.icon}
                 />
               </DropdownToggle>
             </span>
@@ -81,10 +80,9 @@ const RailActionElement = forwardRef<HTMLButtonElement, { action: RailAction }>(
             className="ide-rail-tab-link ide-rail-tab-button"
             aria-label={action.title}
           >
-            <MaterialIcon
+            <AppIcon
               className="ide-rail-tab-link-icon"
-              type={action.icon}
-              unfilled
+              name={action.icon}
             />
           </button>
         </Tooltip>

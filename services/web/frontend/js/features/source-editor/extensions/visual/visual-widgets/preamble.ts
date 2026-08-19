@@ -1,20 +1,23 @@
 import { EditorSelection, StateEffect } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
 import { SyntaxNode } from '@lezer/common'
-import { materialIcon } from '@/features/utils/material-icon'
+import {
+  createAppIcon,
+  type DOMAppIconName,
+} from '@/features/utils/app-icon'
 
 function createIcon({
   type,
   accessibilityLabel,
   className,
 }: {
-  type: string
+  type: DOMAppIconName
   accessibilityLabel: string
   className?: string
 }) {
   const docFragment = document.createDocumentFragment()
 
-  const buttonIcon = materialIcon(type)
+  const buttonIcon = createAppIcon(type)
   if (className) {
     buttonIcon.classList.add(className)
   }

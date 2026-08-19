@@ -1,4 +1,4 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { WidthSelection } from './toolbar/column-width-modal/column-width'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,8 +46,8 @@ export const ColumnSizeIndicator = ({
         className="table-generator-column-indicator-button tw:border-0 tw:bg-transparent"
         onClick={onClick}
       >
-        <MaterialIcon
-          type="format_text_wrap"
+        <AppIcon
+          name="format_text_wrap"
           className="table-generator-column-indicator-icon"
         />
         <span className="table-generator-column-indicator-label">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import classnames from 'classnames'
-import { Question, User } from '@phosphor-icons/react'
+import { CircleHelp, UserRound } from 'lucide-react'
 import NewProjectButton from '../new-project-button'
 import SidebarFilters from './sidebar-filters'
 import AddAffiliation, { useAddAffiliation } from '../add-affiliation'
@@ -103,7 +103,7 @@ function SidebarDsNav() {
                   hidden={showHelpDropdown}
                 >
                   <div>
-                    <Question size={24} />
+                    <CircleHelp size={24} />
                   </div>
                 </ShadcnTooltip>
               </DropdownToggle>
@@ -148,7 +148,7 @@ function SidebarDsNav() {
                     hidden={showAccountDropdown}
                   >
                     <div>
-                      <User size={24} />
+                      <UserRound size={24} />
                     </div>
                   </ShadcnTooltip>
                 </DropdownToggle>

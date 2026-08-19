@@ -1,5 +1,5 @@
 import React from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 
 export const SchemaPanelEmptyState: React.FC = () => {
@@ -9,7 +9,7 @@ export const SchemaPanelEmptyState: React.FC = () => {
     <div className="schema-panel-empty-state">
       <div className="schema-panel-empty-state-inner">
         <div className="schema-panel-empty-state-icon">
-          <MaterialIcon type="summarize" />
+          <AppIcon name="summarize" />
         </div>
         <p>
           <strong>{t('no_summaries_generated_yet')}</strong>

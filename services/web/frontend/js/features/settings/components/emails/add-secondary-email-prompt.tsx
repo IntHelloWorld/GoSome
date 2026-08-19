@@ -5,7 +5,7 @@ import LinkButton from '@/shared/components/shadcn/link-button'
 import { Trans, useTranslation } from 'react-i18next'
 import EmailInput from './add-email/input'
 import { useState } from 'react'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { sendMB } from '@/infrastructure/event-tracking'
 import { ReCaptcha2 } from '../../../../shared/components/recaptcha-2'
 import { useRecaptcha } from '../../../../shared/hooks/use-recaptcha'
@@ -175,7 +175,7 @@ function ErrorMessage({ error }: { error: AddSecondaryEmailError }) {
 
   return (
     <div className="add-secondary-email-error tw:text-sm tw:text-destructive">
-      <MaterialIcon className="icon" type="error" />
+      <AppIcon className="icon" name="error" />
       <div>{errorText}</div>
     </div>
   )

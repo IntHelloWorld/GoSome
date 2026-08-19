@@ -11,7 +11,7 @@ import { LinkedFileIcon } from './file-view-icons'
 import { BinaryFile, hasProvider, LinkedFile } from '../types/binary-file'
 import FileViewRefreshButton from './file-view-refresh-button'
 import FileViewRefreshError from './file-view-refresh-error'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 
 const tprFileViewInfo = importOverleafModules('tprFileViewInfo') as {
@@ -84,7 +84,7 @@ export default function FileViewHeader({ file }: FileViewHeaderProps) {
           download={file.name}
           href={`/project/${projectId}/blob/${file.hash}`}
         >
-          <MaterialIcon type="download" className="tw:align-middle" />{' '}
+          <AppIcon name="download" className="tw:align-middle" />{' '}
           <span>{t('download')}</span>
         </OLButton>
       </div>

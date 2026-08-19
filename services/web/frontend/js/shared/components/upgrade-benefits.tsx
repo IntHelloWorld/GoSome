@@ -1,10 +1,10 @@
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { memo } from 'react'
 import classNames from 'classnames'
 
 function Check() {
-  return <MaterialIcon type="check" />
+  return <AppIcon name="check" />
 }
 
 function UpgradeBenefits({ className }: { className?: string }) {

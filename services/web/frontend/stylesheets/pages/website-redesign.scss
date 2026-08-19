@@ -58,7 +58,7 @@
       @include box-shadow-button-input;
     }
 
-    .material-symbols {
+    .app-icon {
       vertical-align: middle;
       margin-left: var(--spacing-02);
       padding-bottom: 3px;
@@ -378,7 +378,7 @@
           }
         }
 
-        .material-symbols {
+        .app-icon {
           color: var(--sapphire-blue);
         }
       }

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import { useLayoutContext } from '../../../shared/context/layout-context'
 
@@ -25,7 +25,7 @@ function SwitchToEditorButton() {
 
   return (
     <OLButton variant="secondary" size="sm" onClick={handleClick}>
-      <MaterialIcon type="code" />
+      <AppIcon name="code" />
       {t('switch_to_editor')}
     </OLButton>
   )

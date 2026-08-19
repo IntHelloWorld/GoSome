@@ -16,7 +16,7 @@ import DeleteProjectButton from '../table/cells/action-buttons/delete-project-bu
 import { Project } from '../../../../../../types/project/dashboard/api'
 import CompileAndDownloadProjectPDFButton from '../table/cells/action-buttons/compile-and-download-project-pdf-button'
 import RenameProjectButton from '../table/cells/action-buttons/rename-project-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import Spinner from '@/shared/components/shadcn/spinner'
 
 type ActionDropdownProps = {
@@ -32,7 +32,7 @@ function ActionsDropdown({ project }: ActionDropdownProps) {
         id={`project-actions-dropdown-toggle-btn-${project.id}`}
         bsPrefix="dropdown-table-button-toggle"
       >
-        <MaterialIcon type="more_vert" accessibilityLabel={t('actions')} />
+        <AppIcon name="more_vert" accessibilityLabel={t('actions')} />
       </DropdownToggle>
       <DropdownMenu flip={false}>
         <RenameProjectButton project={project}>

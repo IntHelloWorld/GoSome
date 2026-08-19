@@ -1,5 +1,5 @@
 import useSetOverallTheme from '@/features/editor-left-menu/hooks/use-set-overall-theme'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import ShadcnTooltip from '@/shared/components/shadcn/tooltip'
 import { useUserSettingsContext } from '@/shared/context/user-settings-context'
 import getMeta from '@/utils/meta'
@@ -44,7 +44,7 @@ export default function ThemeToggle() {
                 onChange={() => setOverallTheme(theme.val)}
               />
               <label htmlFor={`theme-switch-${theme.name}`}>
-                <MaterialIcon type={getIcon(theme)} />
+                <AppIcon name={getIcon(theme)} />
               </label>
             </div>
           </ShadcnTooltip>

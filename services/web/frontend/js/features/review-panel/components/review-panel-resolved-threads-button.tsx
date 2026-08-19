@@ -4,7 +4,7 @@ import OLPopover from '@/shared/components/ol/ol-popover'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { ReviewPanelResolvedThreadsMenu } from './review-panel-resolved-threads-menu'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 
 export const ReviewPanelResolvedThreadsButton: FC = () => {
   const [expanded, setExpanded] = useState(false)
@@ -24,7 +24,7 @@ export const ReviewPanelResolvedThreadsButton: FC = () => {
           onClick={() => setExpanded(true)}
           aria-label={t('resolved_comments')}
         >
-          <MaterialIcon type="inbox" />
+          <AppIcon name="inbox" />
         </button>
       </OLTooltip>
       {expanded && (

@@ -25,7 +25,7 @@ import {
 } from '@codemirror/search'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import OLButton from '@/shared/components/ol/ol-button'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import OLButtonGroup from '@/shared/components/ol/ol-button-group'
 import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLCloseButton from '@/shared/components/ol/ol-close-button'
@@ -342,7 +342,7 @@ const CodeMirrorSearchForm: FC<React.PropsWithChildren> = () => {
               htmlFor={withinSelectionId}
               aria-label={t('search_within_selection')}
             >
-              <MaterialIcon type="format_align_left" />
+              <AppIcon name="format_align_left" />
             </label>
           </OLTooltip>
         </span>
@@ -422,8 +422,8 @@ const CodeMirrorSearchForm: FC<React.PropsWithChildren> = () => {
               size="sm"
               onClick={() => findPrevious(view)}
             >
-              <MaterialIcon
-                type="keyboard_arrow_up"
+              <AppIcon
+                name="keyboard_arrow_up"
                 accessibilityLabel={t('search_previous')}
               />
             </OLButton>
@@ -433,8 +433,8 @@ const CodeMirrorSearchForm: FC<React.PropsWithChildren> = () => {
               size="sm"
               onClick={() => findNext(view)}
             >
-              <MaterialIcon
-                type="keyboard_arrow_down"
+              <AppIcon
+                name="keyboard_arrow_down"
                 accessibilityLabel={t('search_next')}
               />
             </OLButton>

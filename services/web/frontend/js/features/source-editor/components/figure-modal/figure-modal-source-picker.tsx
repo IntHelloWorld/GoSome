@@ -5,7 +5,7 @@ import {
 } from './figure-modal-context'
 import { useTranslation } from 'react-i18next'
 import getMeta from '@/utils/meta'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
 
 export const FigureModalSourcePicker: FC = () => {
@@ -63,7 +63,7 @@ export const FigureModalSourcePicker: FC = () => {
 const FigureModalSourceButton: FC<{
   type: FigureModalSource
   title: string
-  icon: string
+  icon: AppIconName
 }> = ({ type, title, icon }) => {
   const { dispatch } = useFigureModalContext()
   return (
@@ -74,9 +74,9 @@ const FigureModalSourceButton: FC<{
         dispatch({ source: type, sourcePickerShown: false, getPath: undefined })
       }}
     >
-      <MaterialIcon type={icon} className="figure-modal-source-button-icon" />
+      <AppIcon name={icon} className="figure-modal-source-button-icon" />
       <span className="figure-modal-source-button-title">{title}</span>
-      <MaterialIcon type="chevron_right" />
+      <AppIcon name="chevron_right" />
     </button>
   )
 }

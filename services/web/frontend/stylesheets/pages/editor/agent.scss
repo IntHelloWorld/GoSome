@@ -236,7 +236,7 @@
   color: var(--agent-panel-color-secondary);
 }
 
-.agent-history-list__delete .material-symbols {
+.agent-history-list__delete .app-icon {
   font-size: 14px;
   line-height: 1;
 }
@@ -273,7 +273,7 @@
   color: var(--agent-panel-color);
 }
 
-.agent-thread-header__back .material-symbols {
+.agent-thread-header__back .app-icon {
   font-size: 20px;
   line-height: 1;
 }
@@ -306,7 +306,7 @@
   opacity: 0.12;
 }
 
-.agent-panel__empty-icon .material-symbols {
+.agent-panel__empty-icon .app-icon {
   font-size: 112px;
   line-height: 1;
 }
@@ -385,9 +385,9 @@
   text-decoration: none;
 }
 
-.agent-message-run__copy .agent-copy-button .material-symbols,
-.agent-message__actions .agent-copy-button .material-symbols,
-.agent-message__actions .agent-message-action-button .material-symbols {
+.agent-message-run__copy .agent-copy-button .app-icon,
+.agent-message__actions .agent-copy-button .app-icon,
+.agent-message__actions .agent-message-action-button .app-icon {
   font-size: 12px;
 }
 
@@ -555,7 +555,7 @@
   color: var(--agent-panel-color-secondary);
 }
 
-.agent-attachment-preview__fallback .material-symbols {
+.agent-attachment-preview__fallback .app-icon {
   font-size: 22px;
 }
 
@@ -574,7 +574,7 @@
   background: rgba(0, 0, 0, 0.58);
 }
 
-.agent-attachment-preview__remove .material-symbols {
+.agent-attachment-preview__remove .app-icon {
   font-size: 14px;
   line-height: 1;
 }
@@ -658,7 +658,7 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-.agent-attachment-preview-dialog__fallback .material-symbols {
+.agent-attachment-preview-dialog__fallback .app-icon {
   font-size: 48px;
 }
 
@@ -700,7 +700,7 @@
   opacity: 0.42;
 }
 
-.agent-attachment-preview-dialog__control .material-symbols {
+.agent-attachment-preview-dialog__control .app-icon {
   font-size: 18px;
   line-height: 1;
 }
@@ -733,7 +733,7 @@
   background: rgba(0, 0, 0, 0.68);
 }
 
-.agent-attachment-preview-dialog__close .material-symbols {
+.agent-attachment-preview-dialog__close .app-icon {
   font-size: 20px;
   line-height: 1;
 }
@@ -760,7 +760,7 @@
   line-height: 1.35;
 }
 
-.agent-message__status .material-symbols {
+.agent-message__status .app-icon {
   font-size: 16px;
 }
 
@@ -884,7 +884,7 @@
   text-align: center;
 }
 
-.agent-message__error .material-symbols {
+.agent-message__error .app-icon {
   flex: 0 0 auto;
   font-size: 13px;
 }
@@ -918,14 +918,14 @@
   cursor: default;
 }
 
-.agent-tool-activity span:not(.material-symbols) {
+.agent-tool-activity span:not(.app-icon) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.agent-tool-activity .material-symbols {
+.agent-tool-activity .app-icon {
   flex: 0 0 auto;
   font-size: 14px;
 }
@@ -1030,7 +1030,7 @@
   color: var(--agent-panel-color);
 }
 
-.agent-patch-conflict-card__button .material-symbols {
+.agent-patch-conflict-card__button .app-icon {
   font-size: 13px;
 }
 
@@ -1252,7 +1252,7 @@
   text-decoration: none;
 }
 
-.agent-markdown-code__copy .agent-copy-button .material-symbols {
+.agent-markdown-code__copy .agent-copy-button .app-icon {
   font-size: 13px;
 }
 
@@ -1411,7 +1411,7 @@
   color: var(--agent-panel-reject);
 }
 
-.agent-diff-card__reject-hint-icon .material-symbols {
+.agent-diff-card__reject-hint-icon .app-icon {
   font-size: 12px;
 }
 
@@ -1433,7 +1433,7 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-.agent-diff-card__icon-button .material-symbols {
+.agent-diff-card__icon-button .app-icon {
   font-size: 15px;
 }
 
@@ -1618,7 +1618,7 @@
   font-weight: 600;
 }
 
-.agent-compile-card__status .material-symbols {
+.agent-compile-card__status .app-icon {
   font-size: 14px;
 }
 
@@ -1710,7 +1710,7 @@
   opacity: 0.66;
 }
 
-.agent-status-panel__item .material-symbols {
+.agent-status-panel__item .app-icon {
   color: var(--agent-panel-color-secondary);
   font-size: 14px;
 }
@@ -1842,7 +1842,7 @@
   white-space: nowrap;
 }
 
-.agent-status-menu__item span:not(.material-symbols) {
+.agent-status-menu__item span:not(.app-icon) {
   flex: 1;
 }
 
@@ -1852,7 +1852,7 @@
   background: var(--agent-panel-surface-muted);
 }
 
-.agent-status-menu__item .material-symbols {
+.agent-status-menu__item .app-icon {
   color: #ffffff;
   font-size: 13px;
 }
@@ -2004,7 +2004,7 @@
   color: var(--agent-panel-color-secondary);
 }
 
-.agent-attachment-picker__item .material-symbols {
+.agent-attachment-picker__item .app-icon {
   font-size: 16px;
 }
 
@@ -2092,7 +2092,7 @@
   transition: color 0.15s ease;
 }
 
-.agent-input__attach-button .material-symbols {
+.agent-input__attach-button .app-icon {
   font-size: 17px;
   line-height: 1;
   transition: transform 0.15s ease;
@@ -2161,7 +2161,7 @@
   place-items: center;
 }
 
-.agent-input__send .material-symbols {
+.agent-input__send .app-icon {
   font-size: 17px;
   line-height: 1;
 }

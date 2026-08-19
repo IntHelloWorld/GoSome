@@ -1,15 +1,15 @@
 //- to be kept in sync with frontend/js/shared/components/notification.tsx
-include ./material_symbol
+include ./app_icon
 
 mixin notificationIcon(type)
 	if type === 'info'
-		+material-symbol('info')
+		+app-icon('info')
 	else if type === 'success'
-		+material-symbol('check_circle')
+		+app-icon('check_circle')
 	else if type === 'error'
-		+material-symbol('error')
+		+app-icon('error')
 	else if type === 'warning'
-		+material-symbol('warning')
+		+app-icon('warning')
 
 mixin notification(options)
 	- var {ariaLive, id, type, title, content, disclaimer, className} = options
@@ -35,4 +35,4 @@ mixin notification(options)
 		//- if isDismissible
 		//- 	.notification-close-btn
 		//- 		button(aria-label=translate('close'))
-		//- 			+material-symbol("close")
+		//- 			+app-icon("close")

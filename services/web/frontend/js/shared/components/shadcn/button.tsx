@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import type { ButtonProps as LegacyButtonProps } from '@/shared/components/types/button-props'
 import {
   Button,
@@ -73,13 +73,13 @@ const ShadcnButton = forwardRef<HTMLButtonElement, ShadcnButtonProps>(
         ) : (
           <>
             {typeof leadingIcon === 'string' ? (
-              <MaterialIcon type={leadingIcon} />
+              <AppIcon name={leadingIcon} />
             ) : (
               leadingIcon
             )}
             <span>{children}</span>
             {typeof trailingIcon === 'string' ? (
-              <MaterialIcon type={trailingIcon} />
+              <AppIcon name={trailingIcon} />
             ) : (
               trailingIcon
             )}

@@ -1,5 +1,5 @@
 import Tooltip from '@/shared/components/shadcn/tooltip'
-import MaterialIcon from '@/shared/components/material-icon'
+import AppIcon from '@/shared/components/app-icon'
 import classNames from 'classnames'
 import { forwardRef, ReactElement } from 'react'
 import { RailElement } from '../../utils/rail-types'
@@ -52,16 +52,15 @@ const RailTabIcon = ({
 }) => {
   if (typeof icon === 'string') {
     return open ? (
-      <MaterialIcon
-        type={icon}
+      <AppIcon
+        name={icon}
         className="ide-rail-tab-link-icon"
         accessibilityLabel={title}
       />
     ) : (
-      <MaterialIcon
-        type={icon}
+      <AppIcon
+        name={icon}
         className="ide-rail-tab-link-icon"
-        unfilled
         accessibilityLabel={title}
       />
     )

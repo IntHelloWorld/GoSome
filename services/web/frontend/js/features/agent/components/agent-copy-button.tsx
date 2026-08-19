@@ -59,7 +59,6 @@ export function AgentCopyButton({
         accessibilityLabel={t('copy')}
         className="agent-copy-button"
         icon={copied ? 'check' : 'content_copy'}
-        unfilled
       />
     </OLTooltip>
   )

@@ -1,4 +1,4 @@
-include ./material_symbol
+include ./app_icon
 
 mixin linkBenefits(linkText, linkClass)
 	a(href=(settings.siteUrl ? settings.siteUrl : '') + '/for/authors' class=linkClass)
@@ -65,7 +65,7 @@ mixin linkPrintNewTab(linkText, linkClass, icon, track)
 		rel='noopener noreferrer'
 	)
 		if icon
-			i(class='fa fa-print')
+			+app-icon('print')
 			| &nbsp;
 		span #{linkText ? linkText : 'print'}
 
@@ -114,4 +114,4 @@ mixin linkWithArrow({text, href, eventTracking, eventSegmentation, eventTracking
 		event-tracking-mb
 	)
 		| #{text}
-		+material-symbol('arrow_right_alt')
+		+app-icon('arrow_right_alt')
