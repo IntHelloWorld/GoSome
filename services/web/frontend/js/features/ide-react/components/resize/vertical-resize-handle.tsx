@@ -7,13 +7,15 @@ export function VerticalResizeHandle(props: PanelResizeHandleProps) {
   const { t } = useTranslation()
 
   return (
-    <PanelResizeHandle {...props}>
+    <PanelResizeHandle aria-label={t('resize')} {...props}>
       <div
         className={classNames('vertical-resize-handle', {
           'vertical-resize-handle-enabled': !props.disabled,
         })}
         title={t('resize')}
-      />
+      >
+        <span className="resize-handle-separator" aria-hidden="true" />
+      </div>
     </PanelResizeHandle>
   )
 }

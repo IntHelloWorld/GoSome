@@ -1,0 +1,146 @@
+/* Editor-only overrides for shadcn primitives that ship utility-layer sizing. */
+
+.ide-redesign-main .menu-bar-toggle {
+  height: 30px;
+  padding: 0 var(--spacing-04);
+  border-color: transparent;
+  border-radius: var(--editor-radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--redesign-subdued-button-color);
+  font-size: var(--editor-font-size-ui);
+  line-height: var(--editor-line-height-ui);
+  font-weight: 500;
+}
+
+.ide-redesign-main .menu-bar-toggle:hover,
+.ide-redesign-main .menu-bar-toggle[data-state='open'],
+.ide-redesign-main .menu-bar-toggle[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--redesign-subdued-button-hover-background);
+  color: var(--redesign-subdued-button-color);
+}
+
+.ide-redesign-main .ide-redesign-toolbar-button-subdued {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--redesign-subdued-button-color);
+}
+
+.ide-redesign-main .ide-redesign-toolbar-button-subdued:hover,
+.ide-redesign-main
+  .ide-redesign-toolbar-button-subdued[data-state='open'],
+.ide-redesign-main
+  .ide-redesign-toolbar-button-subdued[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--redesign-subdued-button-hover-background);
+  color: var(--redesign-subdued-button-color);
+}
+
+.ide-redesign-main .ide-redesign-toolbar-actions button,
+.ide-redesign-main .ide-redesign-toolbar-dropdown-toggle-subdued {
+  height: 30px;
+  border-radius: var(--editor-radius-control);
+  font-size: var(--editor-font-size-ui);
+  line-height: var(--editor-line-height-ui);
+}
+
+.ide-redesign-main .ide-redesign-toolbar-button-icon {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.ide-redesign-main .agent-panel__header button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--editor-radius-control);
+}
+
+.ide-redesign-main .agent-panel__empty[data-slot='card'] {
+  border-radius: var(--editor-radius-emphasis);
+}
+
+.ide-redesign-main .agent-history-list__item[data-slot='card'] {
+  gap: 0;
+  padding: 0;
+  border-radius: var(--editor-radius-card);
+  background: color-mix(
+    in srgb,
+    var(--muted) 60%,
+    var(--background)
+  );
+  box-shadow: none;
+  font-size: var(--editor-font-size-ui);
+  line-height: var(--editor-line-height-ui);
+}
+
+.ide-redesign-main .agent-history-list__item[data-slot='card']:hover {
+  background: var(--muted);
+  box-shadow: none;
+}
+
+.ide-redesign-main .agent-status-panel__item {
+  height: 28px;
+  border-radius: var(--editor-radius-control);
+  font-size: var(--editor-font-size-meta);
+  line-height: var(--editor-line-height-meta);
+}
+
+.ide-redesign-main .editor-workspace-tab__main {
+  font-size: var(--editor-font-size-ui);
+  line-height: var(--editor-line-height-ui);
+}
+
+.ide-redesign-main .editor-workspace-tab__close,
+.ide-redesign-main .editor-workspace-tab__menu {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border-radius: var(--editor-radius-tool);
+}
+
+.ide-redesign-main .editor-workspace-new-tab,
+.ide-redesign-main .editor-workspace-group-close {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  margin: 1px;
+  border-radius: var(--editor-radius-control);
+}
+
+.ide-redesign-main .ide-rail-tabs-nav[data-slot='tabs-list'] {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: var(--spacing-02);
+  padding: 0 0 var(--spacing-04);
+  border-radius: 0;
+  background: transparent;
+}
+
+.ide-redesign-main .ide-rail-tab-link {
+  display: flex;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--editor-radius-control);
+  background: var(--ide-rail-link-background);
+  color: var(--ide-rail-color);
+  font-size: var(--editor-font-size-ui);
+  line-height: var(--editor-line-height-ui);
+}
+
+.ide-redesign-main .ide-rail-tab-link.open-rail {
+  background: var(--ide-rail-link-active-background);
+  color: var(--ide-rail-link-active-color);
+}

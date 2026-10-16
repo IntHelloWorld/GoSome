@@ -588,6 +588,8 @@
   "composer_delete_include_command": "Delete include command",
   "composer_delete_section_header": "Delete section header",
   "composer_go_to_source": "Go to source",
+  "composer_initialize_project": "Initialize project",
+  "composer_initializing_project": "Initializing project...",
   "composer_insert_include_file": "Insert include file",
   "composer_no_tex_files_found": "No .tex files found",
   "composer_select_tex_file_from_project_files": "Select .tex file from project files",

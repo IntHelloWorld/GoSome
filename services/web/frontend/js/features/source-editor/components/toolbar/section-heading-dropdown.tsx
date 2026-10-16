@@ -66,13 +66,15 @@ export const SectionHeadingDropdown = () => {
           id="section-heading-menu-button"
           aria-haspopup="true"
           aria-controls="section-heading-menu"
+          aria-expanded={overflowOpen}
           aria-label={t('toolbar_choose_section_heading_level')}
           className="ol-cm-toolbar-menu-toggle"
+          data-state={overflowOpen ? 'open' : 'closed'}
           onMouseDown={event => event.preventDefault()}
           onClick={() => setOverflowOpen(!overflowOpen)}
         >
           <span>{currentLabel}</span>
-          <AppIcon name="expand_more" />
+          <AppIcon name="chevron_down" />
         </button>
       </OLTooltip>
 
@@ -82,8 +84,8 @@ export const SectionHeadingDropdown = () => {
           onHide={() => setOverflowOpen(false)}
           transition={false}
           container={view.dom}
-          containerPadding={0}
-          placement="bottom"
+          containerPadding={8}
+          placement="bottom-start"
           rootClose
           target={toggleButtonRef.current}
           popperConfig={{
@@ -91,7 +93,7 @@ export const SectionHeadingDropdown = () => {
               {
                 name: 'offset',
                 options: {
-                  offset: [0, 1],
+                  offset: [0, 4],
                 },
               },
             ],
@@ -110,7 +112,8 @@ export const SectionHeadingDropdown = () => {
               {levelsEntries.map(([level, labelKey]) => (
                 <button
                   type="button"
-                  role="menuitem"
+                  role="menuitemradio"
+                  aria-checked={level === currentLevel?.level}
                   key={level}
                   onClick={() => {
                     emitToolbarEvent(view, 'section-level-change')
@@ -127,7 +130,11 @@ export const SectionHeadingDropdown = () => {
                     }
                   )}
                 >
-                  {t(labelKey)}
+                  <AppIcon
+                    name="check"
+                    className="ol-cm-toolbar-menu-item-check"
+                  />
+                  <span>{t(labelKey)}</span>
                 </button>
               ))}
             </div>

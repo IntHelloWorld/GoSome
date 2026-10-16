@@ -308,13 +308,21 @@ function ComposerEditor() {
     if (
       block.type === COMPOSER_BLOCK_TYPE.PARAGRAPH &&
       typeof patch.summary?.text === 'string' &&
-      patch.summary.text.trim() &&
       patch.summary.text !== block.summary.text
     ) {
+      const nextSummary = patch.summary.text.trim()
+      if (!nextSummary) {
+        await dispatchComposerCommand({
+          type: 'delete-summary',
+          blockId: id,
+        })
+        return
+      }
+
       await dispatchComposerCommand({
         type: 'update-summary',
         blockId: id,
-        nextSummary: patch.summary.text,
+        nextSummary,
       })
       return
     }

@@ -6,6 +6,7 @@ import { ReviewPanelOverviewFile } from './review-panel-overview-file'
 import ReviewPanelEmptyState from './review-panel-empty-state'
 import useProjectRanges from '../hooks/use-project-ranges'
 import getMeta from '@/utils/meta'
+import classnames from 'classnames'
 
 export const ReviewPanelOverview: FC = () => {
   const { t } = useTranslation()
@@ -51,7 +52,9 @@ export const ReviewPanelOverview: FC = () => {
 
   return (
     <div
-      className="review-panel-overview"
+      className={classnames('review-panel-overview', {
+        'review-panel-overview--empty': showEmptyState,
+      })}
       id="review-panel-overview"
       aria-labelledby="review-panel-tab-button-overview"
     >

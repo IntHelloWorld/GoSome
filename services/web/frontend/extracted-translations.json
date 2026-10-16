@@ -482,6 +482,8 @@
   "composer_delete_include_command": "",
   "composer_delete_section_header": "",
   "composer_go_to_source": "",
+  "composer_initialize_project": "",
+  "composer_initializing_project": "",
   "composer_insert_include_file": "",
   "composer_no_tex_files_found": "",
   "composer_select_tex_file_from_project_files": "",

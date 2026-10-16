@@ -21,7 +21,7 @@ function FileTreeFolderIcons({
           aria-label={expanded ? t('collapse') : t('expand')}
         >
           <AppIcon
-            name={expanded ? 'expand_more' : 'chevron_right'}
+            name={expanded ? 'chevron_down' : 'chevron_right'}
             className="file-tree-expand-icon"
           />
         </div>
@@ -36,7 +36,7 @@ function FileTreeFolderIcons({
         aria-label={expanded ? t('collapse') : t('expand')}
       >
         <AppIcon
-          name={expanded ? 'expand_more' : 'chevron_right'}
+          name={expanded ? 'chevron_down' : 'chevron_right'}
           className="file-tree-expand-icon"
         />
       </button>

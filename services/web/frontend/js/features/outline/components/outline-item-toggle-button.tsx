@@ -15,7 +15,7 @@ export const OutlineItemToggleButton = memo<{
       aria-label={expanded ? t('collapse') : t('expand')}
     >
       <AppIcon
-        name={expanded ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
+        name={expanded ? 'chevron_down' : 'chevron_right'}
         className="outline-caret-icon"
       />
     </button>

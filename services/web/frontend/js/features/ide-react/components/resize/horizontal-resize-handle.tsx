@@ -42,6 +42,7 @@ export const HorizontalResizeHandle: FC<
   return (
     <PanelResizeHandle
       disabled={!resizable && !isDragging}
+      aria-label={t('resize')}
       {...props}
       onDragging={handleDragging}
     >
@@ -52,6 +53,7 @@ export const HorizontalResizeHandle: FC<
         title={t('resize')}
         onDoubleClick={() => onDoubleClick?.()}
       >
+        <span className="resize-handle-separator" aria-hidden="true" />
         {children}
       </div>
     </PanelResizeHandle>

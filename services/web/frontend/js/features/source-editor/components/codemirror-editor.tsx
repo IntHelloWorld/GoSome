@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import useIsMounted from '../../../shared/hooks/use-is-mounted'
 import { EditorView } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -32,7 +33,8 @@ import ComposerEditor, {
   ComposerEditorTopBar,
 } from '@/features/composer/components/composer-editor'
 import EditorContextMenu from './editor-context-menu'
-import OLButton from '@/shared/components/ol/ol-button'
+import AppIcon from '@/shared/components/app-icon'
+import { Button } from '@/shared/components/ui/button'
 import { useToolbarMenuBarEditorCommands } from '@/features/ide-redesign/hooks/use-toolbar-menu-editor-commands'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
@@ -64,6 +66,7 @@ const sourceEditorComponents = importOverleafModules(
 ) as { import: { default: ElementType }; path: string }[]
 
 function ProjectInitializationButton() {
+  const { t } = useTranslation()
   const { initializeProjectMarkers } = useProjectStructureContext()
   const { showGenericMessageModal } = useModalsContext()
   const [isInitializing, setIsInitializing] = useState(false)
@@ -90,17 +93,22 @@ function ProjectInitializationButton() {
   }, [initializeProjectMarkers, isInitializing, showGenericMessageModal])
 
   return (
-    <OLButton
+    <Button
       id="composer-project-initialization"
       variant="secondary"
-      size="sm"
+      size="xs"
       disabled={isInitializing}
-      isLoading={isInitializing}
-      loadingLabel="Initializing..."
       onClick={handleClick}
+      aria-busy={isInitializing}
     >
-      Project Initialization
-    </OLButton>
+      <AppIcon
+        name="refresh"
+        className={isInitializing ? 'app-icon-spin' : undefined}
+      />
+      {isInitializing
+        ? t('composer_initializing_project')
+        : t('composer_initialize_project')}
+    </Button>
   )
 }
 
@@ -264,13 +272,11 @@ function CodeMirrorEditorContent() {
       <div className="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
         {showComposer && (
           <div className="ol-cm-toolbar-portal composer-mode-toolbar-portal">
-            <div className="composer-mode-toolbar-stack">
-              <div className="composer-mode-toolbar">
-                <div className="composer-mode-toolbar__actions">
-                  <ProjectInitializationButton />
-                </div>
-              </div>
+            <div className="composer-mode-toolbar">
               <ComposerEditorTopBar />
+              <div className="composer-mode-toolbar__actions">
+                <ProjectInitializationButton />
+              </div>
             </div>
           </div>
         )}

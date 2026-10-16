@@ -204,7 +204,14 @@
   }
 }
 
-.form-control,
+.form-control {
+  &:focus,
+  &:focus-visible {
+    outline: 0;
+    box-shadow: none;
+  }
+}
+
 :is(.form-select, .ol-form-select) {
   &:focus,
   &:invalid:focus,

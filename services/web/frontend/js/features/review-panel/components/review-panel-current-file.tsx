@@ -34,6 +34,7 @@ import useMoreCommments from '../hooks/use-more-comments'
 import { Decoration } from '@codemirror/view'
 import { debounce } from 'lodash'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
+import classnames from 'classnames'
 
 type AggregatedRanges = {
   changes: Change<EditOperation>[]
@@ -305,6 +306,9 @@ const ReviewPanelCurrentFile: FC = () => {
     <div
       role="tabpanel"
       id="review-panel-current-file"
+      className={classnames('review-panel-current-file', {
+        'review-panel-current-file--empty': showEmptyState,
+      })}
       aria-labelledby="review-panel-tab-button-current-file"
     >
       {showEmptyState && <ReviewPanelEmptyState />}
@@ -315,7 +319,7 @@ const ReviewPanelCurrentFile: FC = () => {
         />
       )}
 
-      <div ref={handleContainer}>
+      <div ref={handleContainer} className="review-panel-positioned-entries">
         {addCommentEntries.map(entry => {
           const { id, from, to, threadId, top } = entry
           return (

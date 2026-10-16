@@ -1,4 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react'
 import { EditorView } from '@codemirror/view'
 import { useSchemaPanelHover } from '../context/schema-panel-hover-context'
 import { SchemaPanelEntry } from './schema-panel-entry'
@@ -74,7 +81,9 @@ function canNestedSummaryContentScroll(event: WheelEvent, deltaY: number) {
     return scrollable.scrollTop > 0
   }
 
-  return scrollable.scrollTop + scrollable.clientHeight < scrollable.scrollHeight
+  return (
+    scrollable.scrollTop + scrollable.clientHeight < scrollable.scrollHeight
+  )
 }
 
 function getEntryVerticalMargins(element: HTMLDivElement) {
@@ -179,8 +188,11 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
 
   const previousTopsRef = useRef<Map<string, number>>(new Map())
   const [anchorTops, setAnchorTops] = useState<Map<string, number>>(new Map())
-  const [entryHeights, setEntryHeights] = useState<Map<string, number>>(new Map())
+  const [entryHeights, setEntryHeights] = useState<Map<string, number>>(
+    new Map()
+  )
   const [displayTops, setDisplayTops] = useState<Map<string, number>>(new Map())
+  const [sourceScrollOffset, setSourceScrollOffset] = useState(0)
   const [topRevealOffset, setTopRevealOffset] = useState(0)
   const topRevealOffsetRef = useRef(0)
   const [viewport, setViewport] = useState<LayoutViewport>({
@@ -221,97 +233,121 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       }).catch(error => {
         // Remove from synced set so it can be retried
         syncedIdsRef.current.delete(para.id)
-        console.error('[SchemaPanelCurrentFile] Failed to auto-sync entry:', para.id, error)
+        console.error(
+          '[SchemaPanelCurrentFile] Failed to auto-sync entry:',
+          para.id,
+          error
+        )
       })
     }
-  }, [createEmptySummary, docId, error, loading, paragraphBlocksById, paragraphs])
+  }, [
+    createEmptySummary,
+    docId,
+    error,
+    loading,
+    paragraphBlocksById,
+    paragraphs,
+  ])
 
   const handleEntryHover = (paragraphId: string | null) => {
     setHoveredParagraphId(paragraphId)
   }
 
-  const handleInsertComposerParagraph = useCallback((paragraphId: string, position: 'above' | 'below') => {
-    const paragraph = paragraphs.find(p => p.id === paragraphId)
-    if (!paragraph) return
+  const handleInsertComposerParagraph = useCallback(
+    (paragraphId: string, position: 'above' | 'below') => {
+      const paragraph = paragraphs.find(p => p.id === paragraphId)
+      if (!paragraph) return
 
-    const insertedParagraph = insertComposerParagraphRelativeToSource(view, {
-      anchorParagraphId: paragraph.id,
-      anchorFrom: paragraph.from,
-      anchorTo: paragraph.to,
-      position,
-    })
+      const insertedParagraph = insertComposerParagraphRelativeToSource(view, {
+        anchorParagraphId: paragraph.id,
+        anchorFrom: paragraph.from,
+        anchorTo: paragraph.to,
+        position,
+      })
 
-    createEmptySummary({
-      paragraphId: insertedParagraph.id,
-    }).catch(error => {
-      console.error('[SchemaPanelCurrentFile] Failed to create empty summary for inserted paragraph:', error)
-    })
-  }, [createEmptySummary, paragraphs, view])
+      createEmptySummary({
+        paragraphId: insertedParagraph.id,
+      }).catch(error => {
+        console.error(
+          '[SchemaPanelCurrentFile] Failed to create empty summary for inserted paragraph:',
+          error
+        )
+      })
+    },
+    [createEmptySummary, paragraphs, view]
+  )
 
   // Delete a normal entry (summary + editor paragraph block)
-  const handleDeleteEntry = useCallback(async (paragraph: ExtractedParagraph) => {
-    try {
-      // 1. Delete summary from backend
-      await deleteSummary(paragraph.id)
-    } catch (error) {
-      console.error('[SchemaPanelCurrentFile] Failed to delete summary:', error)
-    }
+  const handleDeleteEntry = useCallback(
+    async (paragraph: ExtractedParagraph) => {
+      try {
+        // 1. Delete summary from backend
+        await deleteSummary(paragraph.id)
+      } catch (error) {
+        console.error(
+          '[SchemaPanelCurrentFile] Failed to delete summary:',
+          error
+        )
+      }
 
-    // 2. Delete the complete composer paragraph block from the editor.
-    // For marker-backed paragraphs this includes para_start/para_end block tags.
-    const docLength = view.state.doc.length
-    const docText = view.state.doc.toString()
-    const composerParagraph = getComposerParagraphBlocks(view.state).find(
-      block => block.id === paragraph.id
-    )
-    let deleteFrom: number
-    let deleteTo: number
-    let insert = ''
-
-    if (composerParagraph) {
-      const deletion = getComposerBlockDeletionChange(
-        docText,
-        composerParagraph.deleteFrom,
-        composerParagraph.deleteTo
+      // 2. Delete the complete composer paragraph block from the editor.
+      // For marker-backed paragraphs this includes para_start/para_end block tags.
+      const docLength = view.state.doc.length
+      const docText = view.state.doc.toString()
+      const composerParagraph = getComposerParagraphBlocks(view.state).find(
+        block => block.id === paragraph.id
       )
-      deleteFrom = deletion.from
-      deleteTo = deletion.to
-      insert = deletion.insert
-    } else {
-      deleteFrom = paragraph.from
-      deleteTo = paragraph.to
+      let deleteFrom: number
+      let deleteTo: number
+      let insert = ''
 
-      const isFirstParagraph = paragraphs[0]?.id === paragraph.id
-      const isLastParagraph = paragraphs[paragraphs.length - 1]?.id === paragraph.id
+      if (composerParagraph) {
+        const deletion = getComposerBlockDeletionChange(
+          docText,
+          composerParagraph.deleteFrom,
+          composerParagraph.deleteTo
+        )
+        deleteFrom = deletion.from
+        deleteTo = deletion.to
+        insert = deletion.insert
+      } else {
+        deleteFrom = paragraph.from
+        deleteTo = paragraph.to
 
-      if (isFirstParagraph && !isLastParagraph) {
-        const afterText = docText.substring(deleteTo)
-        const trailingMatch = afterText.match(/^\n\n/)
-        if (trailingMatch) {
-          deleteTo += trailingMatch[0].length
-        }
-      } else if (!isFirstParagraph) {
-        const beforeText = docText.substring(0, deleteFrom)
-        const leadingMatch = beforeText.match(/\n\n$/)
-        if (leadingMatch) {
-          deleteFrom -= leadingMatch[0].length
+        const isFirstParagraph = paragraphs[0]?.id === paragraph.id
+        const isLastParagraph =
+          paragraphs[paragraphs.length - 1]?.id === paragraph.id
+
+        if (isFirstParagraph && !isLastParagraph) {
+          const afterText = docText.substring(deleteTo)
+          const trailingMatch = afterText.match(/^\n\n/)
+          if (trailingMatch) {
+            deleteTo += trailingMatch[0].length
+          }
+        } else if (!isFirstParagraph) {
+          const beforeText = docText.substring(0, deleteFrom)
+          const leadingMatch = beforeText.match(/\n\n$/)
+          if (leadingMatch) {
+            deleteFrom -= leadingMatch[0].length
+          }
         }
       }
-    }
 
-    // Clamp to document bounds
-    deleteFrom = Math.max(0, deleteFrom)
-    deleteTo = Math.min(docLength, deleteTo)
+      // Clamp to document bounds
+      deleteFrom = Math.max(0, deleteFrom)
+      deleteTo = Math.min(docLength, deleteTo)
 
-    view.dispatch({
-      annotations: composerGeneratedSourceAnnotation.of(true),
-      changes: {
-        from: deleteFrom,
-        to: deleteTo,
-        insert,
-      }
-    })
-  }, [view, paragraphs, deleteSummary])
+      view.dispatch({
+        annotations: composerGeneratedSourceAnnotation.of(true),
+        changes: {
+          from: deleteFrom,
+          to: deleteTo,
+          insert,
+        },
+      })
+    },
+    [view, paragraphs, deleteSummary]
+  )
 
   const measureParagraphAnchors = useCallback(() => {
     const container = containerRef.current
@@ -325,6 +361,13 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
             parseFloat(containerStyle.paddingTop) || 0
         }
         const containerPaddingTop = containerPaddingTopRef.current
+        const panelContentTop =
+          container.parentElement?.getBoundingClientRect().top ??
+          container.getBoundingClientRect().top
+        const sourceScrollOffset =
+          view.scrollDOM.getBoundingClientRect().top -
+          panelContentTop -
+          view.scrollDOM.scrollTop
 
         const viewportTop = view.scrollDOM.scrollTop - containerPaddingTop
         const viewportBottom = viewportTop + view.scrollDOM.clientHeight
@@ -337,6 +380,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
 
         return {
           anchors,
+          sourceScrollOffset,
           viewport: {
             top: viewportTop,
             bottom: viewportBottom,
@@ -348,10 +392,19 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
         if (!measurement) return
 
         setAnchorTops(prev =>
-          areNumberMapsEqual(prev, measurement.anchors) ? prev : measurement.anchors
+          areNumberMapsEqual(prev, measurement.anchors)
+            ? prev
+            : measurement.anchors
+        )
+        setSourceScrollOffset(prev =>
+          prev === measurement.sourceScrollOffset
+            ? prev
+            : measurement.sourceScrollOffset
         )
         setViewport(prev =>
-          isViewportEqual(prev, measurement.viewport) ? prev : measurement.viewport
+          isViewportEqual(prev, measurement.viewport)
+            ? prev
+            : measurement.viewport
         )
       },
     })
@@ -401,7 +454,14 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       currentParagraphId,
       hoveredParagraphId,
     })
-  }, [paragraphs, entryHeights, anchorTops, viewport, currentParagraphId, hoveredParagraphId])
+  }, [
+    paragraphs,
+    entryHeights,
+    anchorTops,
+    viewport,
+    currentParagraphId,
+    hoveredParagraphId,
+  ])
 
   const maximumTopReveal = useMemo(() => {
     let minimumTop = 0
@@ -448,6 +508,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
 
   useEffect(() => {
     const scrollDOM = view.scrollDOM
+    const panelScrollTarget = containerRef.current?.parentElement
 
     // Preserve source-to-summary alignment during normal scrolling. At the
     // source editor's top boundary, continued upward scrolling temporarily
@@ -457,6 +518,9 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       if (deltaY === 0 || canNestedSummaryContentScroll(event, deltaY)) {
         return
       }
+
+      const isPanelWheel =
+        panelScrollTarget?.contains(event.target as Node) ?? false
 
       const currentOffset = topRevealOffsetRef.current
 
@@ -477,14 +541,24 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
         if (remainingDelta > 0) {
           scrollDOM.scrollTop += remainingDelta
         }
+        return
+      }
+
+      if (isPanelWheel) {
+        event.preventDefault()
+        scrollDOM.scrollTop += deltaY
       }
     }
 
     scrollDOM.addEventListener('wheel', handleWheel, { passive: false })
+    panelScrollTarget?.addEventListener('wheel', handleWheel, {
+      passive: false,
+    })
     return () => {
       scrollDOM.removeEventListener('wheel', handleWheel)
+      panelScrollTarget?.removeEventListener('wheel', handleWheel)
     }
-  }, [maximumTopReveal, updateTopRevealOffset, view])
+  }, [maximumTopReveal, paragraphOrderKey, updateTopRevealOffset, view])
 
   useEffect(() => {
     const container = containerRef.current
@@ -598,7 +672,7 @@ export const SchemaPanelCurrentFile: React.FC<{ view: EditorView }> = ({
       className="schema-panel-current-file"
       style={{
         minHeight: `${positionedEntries.totalHeight + topRevealOffset}px`,
-        transform: `translateY(${topRevealOffset}px)`,
+        transform: `translateY(${sourceScrollOffset + topRevealOffset}px)`,
       }}
     >
       {paragraphs.map(paragraph => {

@@ -8,6 +8,7 @@ import type { SummaryView } from '../utils/project-block-views'
 import { composerGeneratedSourceAnnotation } from '@/features/composer/utils/composer-editor-annotations'
 import { useTranslation } from 'react-i18next'
 import { getComposerParagraphBlocks } from '@/features/source-editor/utils/composer-paragraphs'
+import { Card } from '@/shared/components/ui/card'
 
 interface SchemaPanelEntryProps {
   paragraph: ExtractedParagraph
@@ -17,7 +18,10 @@ interface SchemaPanelEntryProps {
   isActive?: boolean
   allParagraphs: ExtractedParagraph[]
   onHover: (paragraphId: string | null) => void
-  onInsertComposerParagraph?: (paragraphId: string, position: 'above' | 'below') => void
+  onInsertComposerParagraph?: (
+    paragraphId: string,
+    position: 'above' | 'below'
+  ) => void
   onDeleteEntry?: (paragraph: ExtractedParagraph) => void
 }
 
@@ -90,8 +94,8 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
       changes: {
         from: target.from,
         to: target.to,
-        insert: text
-      }
+        insert: text,
+      },
     })
   }
 
@@ -103,8 +107,8 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
         changes: {
           from: target.from,
           to: target.to,
-          insert: chunk
-        }
+          insert: chunk,
+        },
       })
       insertPosRef.current = target.from + chunk.length
     } else {
@@ -112,8 +116,8 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
         annotations: composerGeneratedSourceAnnotation.of(true),
         changes: {
           from: insertPosRef.current,
-          insert: chunk
-        }
+          insert: chunk,
+        },
       })
       insertPosRef.current += chunk.length
     }
@@ -125,15 +129,19 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
   })
 
   return (
-    <div
-      className={entryClassName}
+    <Card
+      size="sm"
+      className={classnames(
+        entryClassName,
+        'tw:overflow-visible tw:rounded-lg tw:bg-card tw:py-2.5 tw:text-xs'
+      )}
       data-paragraph-id={paragraph.id}
       style={{
         position: 'absolute',
         visibility: top === undefined ? 'hidden' : 'visible',
         transition: 'top .3s, left .1s, right .1s',
-        left: 0,
-        right: 0,
+        left: 'var(--spacing-03)',
+        right: 'var(--spacing-03)',
         ...(top === undefined ? {} : { top }),
       }}
       onMouseEnter={handleMouseEnter}
@@ -171,7 +179,9 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           onPrepareInsert={handlePrepareInsert}
           onInsertText={handleInsertText}
           onInsertChunk={handleInsertChunk}
-          onDeleteEntry={onDeleteEntry ? () => onDeleteEntry(paragraph) : undefined}
+          onDeleteEntry={
+            onDeleteEntry ? () => onDeleteEntry(paragraph) : undefined
+          }
         />
       </div>
       {isHovered && onInsertComposerParagraph && (
@@ -180,6 +190,6 @@ export const SchemaPanelEntry: React.FC<SchemaPanelEntryProps> = ({
           onAdd={() => onInsertComposerParagraph(paragraph.id, 'below')}
         />
       )}
-    </div>
+    </Card>
   )
 }

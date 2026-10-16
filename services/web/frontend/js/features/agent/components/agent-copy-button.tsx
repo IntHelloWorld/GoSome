@@ -1,5 +1,6 @@
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
+import AppIcon from '@/shared/components/app-icon'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import { Button } from '@/shared/components/ui/button'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -52,14 +53,16 @@ export function AgentCopyButton({
       description={copied ? `${t('copied')}!` : t('copy')}
       overlayProps={{ delay: copied ? 1000 : 250 }}
     >
-      <OLIconButton
+      <Button
+        type="button"
         onClick={handleClick}
-        variant="link"
-        size="sm"
-        accessibilityLabel={t('copy')}
+        variant="ghost"
+        size="icon-xs"
+        aria-label={t('copy')}
         className="agent-copy-button"
-        icon={copied ? 'check' : 'content_copy'}
-      />
+      >
+        <AppIcon name={copied ? 'check' : 'content_copy'} />
+      </Button>
     </OLTooltip>
   )
 }

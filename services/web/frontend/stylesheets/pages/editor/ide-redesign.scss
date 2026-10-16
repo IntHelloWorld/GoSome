@@ -23,6 +23,25 @@
 }
 
 .ide-redesign-main {
+  --editor-radius-tool: 4px;
+  --editor-radius-control: 6px;
+  --editor-radius-card: 8px;
+  --editor-radius-emphasis: 10px;
+  --editor-font-size-meta: 12px;
+  --editor-line-height-meta: 16px;
+  --editor-font-size-ui: 13px;
+  --editor-line-height-ui: 18px;
+  --editor-font-size-heading: 14px;
+  --editor-line-height-heading: 20px;
+  --editor-topbar-height: 40px;
+  --editor-section-header-height: 38px;
+  --editor-inline-toolbar-height: 32px;
+  --radius-sm: var(--editor-radius-tool);
+  --radius-md: var(--editor-radius-control);
+  --radius-lg: var(--editor-radius-card);
+  --radius-xl: var(--editor-radius-emphasis);
+  --toolbar-small-height: var(--editor-inline-toolbar-height);
+
   height: 100%;
   display: flex;
   flex-direction: column;

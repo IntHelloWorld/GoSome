@@ -2,6 +2,7 @@ import React, { useCallback } from 'react'
 import classnames from 'classnames'
 import { useTranslation } from 'react-i18next'
 import AppIcon from '@/shared/components/app-icon'
+import { Badge } from '@/shared/components/ui/badge'
 import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
 import { useEditorPropertiesContext } from '@/features/ide-react/context/editor-properties-context'
 import useSchemaPanelLayout from '@/features/schema-panel/hooks/use-schema-panel-layout'
@@ -64,21 +65,32 @@ export const ComposerBlockStats: React.FC<{ stats: BlockStats }> = ({
   const { t } = useTranslation()
 
   return (
-    <div className="composer-block-tree__stats">
+    <div className="composer-block-tree__stats" role="status">
       {STAT_ITEMS.map(({ key, icon, field }) => (
-        <div
+        <Badge
           key={key}
-          className={`composer-block-tree__stat composer-block-tree__stat--${key}${stats[field] === 0 ? ' composer-block-tree__stat--zero' : ''}`}
+          variant="secondary"
+          className={classnames(
+            'composer-block-tree__stat tw:h-6 tw:rounded-md tw:border-0 tw:bg-transparent tw:px-1.5 tw:text-[11px] tw:font-normal',
+            `composer-block-tree__stat--${key}`,
+            {
+              'composer-block-tree__stat--zero': stats[field] === 0,
+              'tw:bg-interactive-hover': stats[field] > 0,
+            }
+          )}
           title={t(`schema_panel_status_${key}`)}
         >
           <AppIcon
             name={icon}
             className={`composer-block-tree__stat-icon${key === 'generating' && stats[field] > 0 ? ' app-icon-spin' : ''}`}
           />
+          <span className="composer-block-tree__stat-label">
+            {t(`schema_panel_status_${key}`)}
+          </span>
           <span className="composer-block-tree__stat-count">
             {stats[field]}
           </span>
-        </div>
+        </Badge>
       ))}
     </div>
   )

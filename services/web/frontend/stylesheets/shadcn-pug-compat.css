@@ -1,6 +1,6 @@
 /* Temporary class API for server-rendered Pug views. */
 .shadcn-card {
-  @apply tw:rounded-xl tw:bg-card tw:text-card-foreground tw:shadow-xs tw:ring-1 tw:ring-foreground/10;
+  @apply tw:rounded-xl tw:bg-muted/40 tw:text-card-foreground;
 }
 
 .shadcn-card-content {
@@ -16,19 +16,19 @@
 }
 
 .shadcn-input {
-  @apply tw:h-9 tw:w-full tw:min-w-0 tw:rounded-md tw:border tw:border-input tw:bg-transparent tw:px-2.5 tw:py-1 tw:text-base tw:shadow-xs tw:outline-none tw:transition-[color,box-shadow] tw:placeholder:text-muted-foreground tw:focus-visible:border-ring tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:cursor-not-allowed tw:disabled:opacity-50 tw:md:text-sm tw:dark:bg-input/30;
+  @apply tw:h-9 tw:w-full tw:min-w-0 tw:rounded-md tw:border tw:border-input tw:bg-transparent tw:px-2.5 tw:py-1 tw:text-base tw:shadow-xs tw:outline-none tw:transition-[color,box-shadow] tw:placeholder:text-muted-foreground tw:disabled:pointer-events-none tw:disabled:cursor-not-allowed tw:disabled:opacity-50 tw:md:text-sm tw:dark:bg-input/30;
 }
 
 .shadcn-button {
-  @apply tw:inline-flex tw:h-9 tw:shrink-0 tw:items-center tw:justify-center tw:gap-1.5 tw:rounded-md tw:border tw:border-transparent tw:px-2.5 tw:text-sm tw:font-medium tw:whitespace-nowrap tw:no-underline tw:transition-all tw:outline-none tw:select-none tw:focus-visible:border-ring tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:opacity-50;
+  @apply tw:inline-flex tw:h-9 tw:shrink-0 tw:items-center tw:justify-center tw:gap-1.5 tw:rounded-md tw:border tw:border-transparent tw:px-2.5 tw:text-sm tw:font-medium tw:whitespace-nowrap tw:no-underline tw:transition-colors tw:outline-none tw:select-none tw:hover:no-underline tw:focus-visible:border-ring tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:opacity-50;
 }
 
 .shadcn-button-primary {
-  @apply tw:bg-primary tw:text-primary-foreground tw:hover:bg-primary/80;
+  @apply tw:bg-primary tw:text-primary-foreground tw:hover:bg-primary-hover;
 }
 
 .shadcn-button-secondary {
-  @apply tw:border-border tw:bg-background tw:text-foreground tw:shadow-xs tw:hover:bg-muted;
+  @apply tw:bg-secondary tw:text-secondary-foreground tw:hover:bg-secondary-hover;
 }
 
 .shadcn-button-destructive {
@@ -36,7 +36,7 @@
 }
 
 .shadcn-button-ghost {
-  @apply tw:bg-transparent tw:text-foreground tw:hover:bg-muted;
+  @apply tw:bg-transparent tw:text-foreground tw:hover:bg-interactive-hover;
 }
 
 .shadcn-alert-destructive,

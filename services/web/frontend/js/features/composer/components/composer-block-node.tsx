@@ -299,10 +299,9 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
       return
     }
 
-    if (!nextValue) return
-
     if (
       isComposerSectionBlock(block) &&
+      nextValue &&
       nextValue !== (block.title || '')
     ) {
       onUpdateBlock(block.id, { title: nextValue })
@@ -317,7 +316,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
         summary: {
           ...block.summary,
           text: nextValue,
-          hasRecord: true,
+          hasRecord: Boolean(nextValue),
         },
       } as Partial<ComposerBlock>)
       return
@@ -325,6 +324,7 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
 
     if (
       isComposerCaptionBlock(block) &&
+      nextValue &&
       nextValue !== (block.caption || '')
     ) {
       onUpdateBlock(block.id, { caption: nextValue })
@@ -339,7 +339,10 @@ export const ComposerBlockNode: React.FC<ComposerBlockNodeProps> = ({
     const nextValue = draftValue.trim()
     const currentValue = getEditableValue(block).trim()
 
-    if (!nextValue || nextValue === currentValue) {
+    if (
+      nextValue === currentValue ||
+      (!nextValue && block.type !== COMPOSER_BLOCK_TYPE.PARAGRAPH)
+    ) {
       return
     }
 

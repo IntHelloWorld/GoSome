@@ -132,8 +132,7 @@ $rp-type-blue: #6b7797;
 }
 
 .review-panel-entry.review-panel-entry-selected,
-.review-panel-entry.review-panel-entry-highlighted,
-.review-panel-entry.review-panel-entry-textarea-focused {
+.review-panel-entry.review-panel-entry-highlighted {
   margin-left: var(--spacing-01);
   border: 1px solid var(--border-active);
 
@@ -679,7 +678,12 @@ del.review-panel-content-highlight {
   width: var(--review-panel-width);
   display: flex;
   justify-content: center;
+  pointer-events: none;
   z-index: 3;
+
+  > button {
+    pointer-events: auto;
+  }
 
   &.downwards {
     // TODO: fix this to not use a magic number when we have updated the footer ui
@@ -887,4 +891,304 @@ del.review-panel-content-highlight {
       display: block;
     }
   }
+}
+
+/* shadcn visual language for the docked review panel */
+.ide-redesign-main .editor-right-docked-panel {
+  .review-panel-inner {
+    background: var(--background);
+    font-family: var(--font-sans);
+    font-size: var(--editor-font-size-ui);
+  }
+
+  .review-panel-scroll-container {
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .review-panel-entry {
+    box-sizing: border-box;
+    width: calc(100% - var(--spacing-04));
+    margin-left: var(--spacing-02);
+    padding: 10px;
+    gap: 0;
+    overflow: visible;
+    border-color: var(--border);
+    border-radius: var(--editor-radius-card);
+    background: var(--card);
+    box-shadow: var(--shadow-xs);
+    color: var(--card-foreground);
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+
+  .review-panel-entry:hover {
+    border-color: var(--border);
+    background: color-mix(in srgb, var(--card) 96%, var(--accent));
+    box-shadow: var(--shadow-xs);
+  }
+
+  .review-panel-entry.review-panel-entry-selected,
+  .review-panel-entry.review-panel-entry-highlighted,
+  .review-panel-entry:focus-visible {
+    margin-left: var(--spacing-02);
+    border-color: var(--border);
+    outline: none;
+    background: var(--accent);
+    box-shadow: inset 2px 0 color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+
+  .review-panel-entry-content {
+    gap: var(--spacing-03);
+    font-size: var(--editor-font-size-ui);
+    line-height: var(--editor-line-height-ui);
+  }
+
+  .review-panel-entry-header {
+    min-height: 24px;
+    margin-bottom: 0;
+    align-items: flex-start;
+    gap: var(--spacing-02);
+  }
+
+  .review-panel-entry-header .review-panel-entry-user {
+    max-width: 170px;
+    color: var(--foreground);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .review-panel-entry-time {
+    margin-top: 1px;
+    color: var(--muted-foreground);
+    font-size: 10px;
+    line-height: 1.3;
+  }
+
+  .review-panel-entry-actions {
+    gap: 2px;
+  }
+
+  .review-panel-action-button,
+  .review-panel-resolved-comments-toggle {
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    border-radius: var(--editor-radius-tool);
+    color: var(--muted-foreground);
+  }
+
+  .review-panel-action-button:hover,
+  .review-panel-action-button:focus-visible,
+  .review-panel-resolved-comments-toggle:hover,
+  .review-panel-resolved-comments-toggle:focus-visible {
+    background: var(--interactive-hover);
+    color: var(--foreground);
+  }
+
+  .review-panel-entry-actions-icon {
+    padding: 0;
+    font-size: 14px;
+  }
+
+  .review-panel-comment-body,
+  .review-panel-change-body {
+    color: var(--foreground);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .review-panel-change-body {
+    gap: var(--spacing-02);
+    color: var(--muted-foreground);
+  }
+
+  .review-panel-entry-icon {
+    padding: 3px;
+    border-radius: var(--editor-radius-tool);
+    font-size: 13px;
+  }
+
+  .review-panel-comment-input,
+  .review-panel-add-comment-textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    resize: none;
+    border: 1px solid var(--input);
+    border-radius: var(--editor-radius-control);
+    outline: none;
+    background: var(--background);
+    box-shadow: var(--shadow-xs);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.45;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .review-panel-comment-input::placeholder,
+  .review-panel-add-comment-textarea::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  .review-panel-add-comment-buttons {
+    gap: var(--spacing-02);
+  }
+
+  .review-panel-comment-reply-divider {
+    border-color: var(--border);
+  }
+
+  .review-panel-footer {
+    border-color: var(--border);
+    background: color-mix(in srgb, var(--background) 94%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  .review-panel-footer .review-panel-tab {
+    height: 60px;
+    padding: 8px 0 7px;
+    gap: 4px;
+    border: 0;
+    border-radius: 0;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .review-panel-footer .review-panel-tab:hover,
+  .review-panel-footer .review-panel-tab:focus-visible {
+    background: var(--interactive-hover);
+    color: var(--foreground);
+  }
+
+  .review-panel-footer .review-panel-tab-active {
+    background: var(--accent);
+    box-shadow: inset 0 -2px var(--primary);
+    color: var(--foreground);
+  }
+
+  .review-panel-empty-state {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    height: 100%;
+    width: 100%;
+    padding: var(--spacing-04);
+    overflow: visible;
+  }
+
+  .review-panel-empty-state-inner {
+    position: static;
+    transform: none;
+    width: 100%;
+    padding: var(--spacing-06) var(--spacing-04);
+    gap: var(--spacing-02);
+    border: 0;
+    border-radius: var(--editor-radius-card);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .review-panel-current-file--empty {
+    display: flex;
+    height: calc(100% - 60px);
+    min-height: calc(100% - 60px);
+  }
+
+  .review-panel-overview--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .review-panel-empty-state-comment-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: var(--spacing-02);
+    border-radius: var(--editor-radius-card);
+    background: var(--accent);
+    color: var(--muted-foreground);
+  }
+
+  .review-panel-empty-state-comment-icon .app-icon {
+    font-size: 22px;
+  }
+
+  .review-panel-empty-state-title,
+  .review-panel-empty-state-description {
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  .review-panel-empty-state-title {
+    color: var(--foreground);
+    font-size: 12px;
+  }
+
+  .review-panel-empty-state-description {
+    max-width: 240px;
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+
+  .review-panel-overview {
+    padding: var(--spacing-03);
+  }
+
+  .review-panel-overview-file-entries {
+    gap: var(--spacing-03);
+    padding-top: var(--spacing-03);
+  }
+
+  .review-mode-switcher-toggle-button {
+    height: 28px;
+    padding: 0 9px;
+    gap: 5px;
+    border-color: var(--border);
+    border-radius: var(--editor-radius-control);
+    background: var(--background);
+    box-shadow: var(--shadow-xs);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 11px;
+  }
+
+  .review-mode-switcher-toggle-button:focus-visible {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent);
+  }
+}
+
+.review-panel-resolved-comments {
+  --ol-popover-bg: var(--popover);
+  --ol-popover-body-color: var(--popover-foreground);
+
+  border: 1px solid var(--border);
+  border-radius: var(--editor-radius-card);
+  box-shadow: var(--shadow-lg);
+
+  .popover-body {
+    gap: var(--spacing-03);
+    padding: var(--spacing-03);
+  }
+}
+
+.review-panel-resolved-comment {
+  gap: var(--spacing-03);
+  border: 1px solid var(--border);
+  border-radius: var(--editor-radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-xs);
 }

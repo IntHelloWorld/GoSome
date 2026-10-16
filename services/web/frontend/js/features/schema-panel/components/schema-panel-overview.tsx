@@ -6,6 +6,7 @@ import { SchemaPanelEmptyState } from './schema-panel-empty-state'
 import { useProjectBlocks } from '@/features/composer/context/project-blocks-context'
 import { useComposerOverviewSync } from '../context/composer-overview-sync-context'
 import Button from '@/shared/components/shadcn/button'
+import { Badge } from '@/shared/components/ui/badge'
 
 export const SchemaPanelOverview: React.FC = () => {
   const { t } = useTranslation()
@@ -98,8 +99,9 @@ export const SchemaPanelOverview: React.FC = () => {
       {/* Stats bar — fixed at top, outside scroll */}
       <div className="schema-panel-overview-stats">
         {STAT_ITEMS.map(({ key, icon, count }) => (
-          <div
+          <Badge
             key={key}
+            variant="outline"
             className={`schema-panel-overview-stat schema-panel-overview-stat--${key}${count === 0 ? ' schema-panel-overview-stat--zero' : ''}`}
             title={t(`schema_panel_status_${key}`)}
           >
@@ -108,7 +110,7 @@ export const SchemaPanelOverview: React.FC = () => {
               className={`schema-panel-overview-stat-icon${key === 'generating' && count > 0 ? ' app-icon-spin' : ''}`}
             />
             <span className="schema-panel-overview-stat-count">{count}</span>
-          </div>
+          </Badge>
         ))}
       </div>
 

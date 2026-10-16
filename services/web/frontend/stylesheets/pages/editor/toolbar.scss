@@ -491,7 +491,9 @@
   display: flex;
   align-items: center;
   height: var(--toolbar-small-height);
-  padding: 0 5px;
+  width: 100%;
+  gap: var(--spacing-03);
+  padding: 0 var(--spacing-03);
   background-color: var(--editor-toolbar-bg);
   flex-shrink: 0;
   overflow: hidden;
@@ -502,19 +504,8 @@
 .composer-mode-toolbar__actions {
   display: flex;
   align-items: center;
-  margin-left: auto;
+  flex: 0 0 auto;
   min-width: 0;
-
-  .btn {
-    white-space: nowrap;
-  }
-}
-
-.composer-mode-toolbar-stack {
-  display: flex;
-  flex: 1;
-  width: 100%;
-  flex-direction: column;
 }
 
 .composer-mode-toolbar-portal {
@@ -523,18 +514,14 @@
 }
 
 .composer-breadcrumb-stats {
-  height: 28px;
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  background-color: var(--editor-toolbar-bg);
+  min-width: 0;
   overflow: hidden;
 
   .composer-block-tree__stats {
     width: 100%;
-    height: 100%;
-    padding: 0 var(--spacing-03);
-    border-bottom: 0;
-    background-color: transparent;
   }
 }
 

@@ -173,7 +173,7 @@ export const ReviewPanelAddComment = memo<{
       >
         <AutoExpandingTextArea
           name="message"
-          className="review-panel-add-comment-textarea"
+          className="review-panel-add-comment-textarea tw:rounded-md tw:border-input tw:bg-background tw:text-xs tw:shadow-xs"
           onChange={handleChange}
           onKeyPress={handleKeyPress}
           placeholder={t('add_your_comment_here')}

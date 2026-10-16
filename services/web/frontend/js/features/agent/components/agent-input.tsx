@@ -37,7 +37,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
-import { Input } from '@/shared/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/shared/components/ui/input-group'
 import {
   Popover,
   PopoverContent,
@@ -508,10 +512,13 @@ export function AgentInput({
               side="top"
               className="agent-attachment-picker"
             >
-              <div className="agent-attachment-picker__search">
-                <Search aria-hidden="true" />
-                <Input
+              <InputGroup className="agent-attachment-picker__search">
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
                   type="search"
+                  aria-label={t('agent_search_project_images')}
                   value={attachmentQuery}
                   onChange={event =>
                     setAttachmentQuery(event.currentTarget.value)
@@ -522,22 +529,23 @@ export function AgentInput({
                   placeholder={t('agent_search_project_images')}
                   autoFocus
                 />
-              </div>
+              </InputGroup>
               <div className="agent-attachment-picker__list">
                 {filteredAttachableFiles.length > 0 ? (
                   filteredAttachableFiles.map(file => {
                     const selected = selectedAttachmentIds.has(file.id)
-                    const FileIcon = file.kind === 'pdf' ? FileText : FileImage
+                    const FileIcon =
+                      file.kind === 'pdf' ? FileText : FileImage
                     return (
                       <Button
-                        className="agent-attachment-picker__item"
+                        className="agent-attachment-picker__item tw:grid tw:h-auto tw:w-full tw:grid-cols-[18px_minmax(0,1fr)_18px] tw:justify-stretch tw:text-left"
                         type="button"
                         variant="ghost"
                         key={file.id}
                         disabled={selected || attachmentLimitReached}
                         onClick={() => addAttachment(file)}
                       >
-                        <FileIcon />
+                        <FileIcon aria-hidden="true" />
                         <span>
                           <span className="agent-attachment-picker__name">
                             {file.name}

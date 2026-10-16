@@ -1,5 +1,4 @@
 import Tooltip from '@/shared/components/shadcn/tooltip'
-import AppIcon from '@/shared/components/app-icon'
 import { useTranslation } from 'react-i18next'
 import { Cobranding } from '../../../../../../types/cobranding'
 
@@ -18,9 +17,12 @@ export const ToolbarLogos = ({ cobranding }: ToolbarLogosProps) => {
         overlayProps={{ delay: 0, placement: 'bottom' }}
       >
         <div className="ide-redesign-toolbar-home-button">
-          <a href="/project" className="ide-redesign-toolbar-home-link">
-            <span className="toolbar-ol-logo" aria-label={t('overleaf_logo')} />
-            <AppIcon name="home" className="toolbar-ol-home-button" />
+          <a
+            href="/project"
+            className="ide-redesign-toolbar-home-link"
+            aria-label={t('back_to_your_projects')}
+          >
+            <span className="toolbar-ol-logo" aria-hidden="true" />
           </a>
         </div>
       </Tooltip>

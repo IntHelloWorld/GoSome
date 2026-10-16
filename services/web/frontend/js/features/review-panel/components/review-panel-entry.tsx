@@ -16,6 +16,7 @@ import { OFFSET_FOR_ENTRIES_ABOVE } from '../utils/position-items'
 import useReviewPanelLayout from '../hooks/use-review-panel-layout'
 import { EntryIndicator } from './review-panel-entry-indicator'
 import { EditorView } from '@codemirror/view'
+import { Card } from '@/shared/components/ui/card'
 
 export const ReviewPanelEntry: FC<
   React.PropsWithChildren<{
@@ -50,7 +51,6 @@ export const ReviewPanelEntry: FC<
   const { openDocWithId, getCurrentDocumentId } = useEditorManagerContext()
   const [selected, setSelected] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [textareaFocused, setTextareaFocused] = useState(false)
   const { openReviewPanel } = useReviewPanelLayout()
   const highlighted = isSelectionWithinOp(op, state.selection.main)
   const entryRef = useRef<HTMLDivElement>(null)
@@ -68,7 +68,6 @@ export const ReviewPanelEntry: FC<
         if (entryBottom > OFFSET_FOR_ENTRIES_ABOVE) {
           // if the entry textarea is visible, no need to select the entry
           // so that it doesn't scroll out of view as user types
-          setTextareaFocused(true)
           return
         }
       }
@@ -147,7 +146,8 @@ export const ReviewPanelEntry: FC<
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div
+    <Card
+      size="sm"
       ref={entryRef}
       onMouseDown={() => {
         mousePressedRef.current = true
@@ -164,7 +164,6 @@ export const ReviewPanelEntry: FC<
         mousePressedRef.current = false
         setSelected(false)
         setFocused(false)
-        setTextareaFocused(false)
       }}
       onMouseEnter={() => {
         if (hoverRanges) {
@@ -177,9 +176,9 @@ export const ReviewPanelEntry: FC<
         }
       }}
       role="button"
-      tabIndex={position + 1}
+      tabIndex={0}
       className={classNames(
-        'review-panel-entry',
+        'review-panel-entry tw:overflow-visible tw:rounded-lg tw:bg-card tw:py-2.5 tw:text-xs',
         {
           // 'selected' is used to manually select an entry
           // useful if the range is within range and you want to show the one outside the viewport
@@ -191,10 +190,6 @@ export const ReviewPanelEntry: FC<
           // 'highlighted' is set if the selection is within op but that doesn't necessarily mean it should be selected
           // multiple entries can be highlighted at the same time
           'review-panel-entry-highlighted': highlighted,
-          // 'textarea-focused' only changes entry styling (border, shadow etc)
-          // it doesnt change selected entry because that moves the cursor
-          // and repositions entries which can cause textarea to be scrolled out of view
-          'review-panel-entry-textarea-focused': textareaFocused,
           'review-panel-entry-disabled': disabled,
         },
         className
@@ -216,6 +211,6 @@ export const ReviewPanelEntry: FC<
         />
       )}
       {children}
-    </div>
+    </Card>
   )
 }

@@ -28,14 +28,14 @@ $green-50: #098842;
 $green-60: #1e6b41;
 $green-70: #195936;
 
-/* Brand gold-brown */
-$brand-10: #fff8ed;
-$brand-20: #fde8c8;
-$brand-30: #f3c47c;
-$brand-40: #eea449;
-$brand-50: #a65b24;
-$brand-60: #7f3f14;
-$brand-70: #4a210b;
+/* Brand-neutral interaction scale */
+$brand-10: $neutral-10;
+$brand-20: $neutral-20;
+$brand-30: $neutral-30;
+$brand-40: $neutral-40;
+$brand-50: $neutral-60;
+$brand-60: $neutral-70;
+$brand-70: $neutral-80;
 
 /* Blue */
 $blue-10: #f1f4f9;
@@ -149,7 +149,7 @@ $link-ui-visited-dark: $brand-40;
   --green-60: #{$green-60};
   --green-70: #{$green-70};
 
-  /* Brand gold-brown */
+  /* Brand-neutral interaction scale */
   --brand-10: #{$brand-10};
   --brand-20: #{$brand-20};
   --brand-30: #{$brand-30};

@@ -29,6 +29,8 @@ import EditorTourGotQuestionsTooltip from '../editor-tour/editor-tour-got-questi
 import { shouldIncludeElement } from '../../utils/rail-utils'
 import { useEditorContext } from '@/shared/context/editor-context'
 import { Tabs, TabsList } from '@/shared/components/shadcn/tabs'
+import { useEditorWorkspaceContext } from '../../contexts/editor-workspace-context'
+import useEventListener from '@/shared/hooks/use-event-listener'
 
 const moduleRailEntries = (
   importOverleafModules('railEntries') as {
@@ -53,7 +55,14 @@ const moduleRailPopovers = (
 export const RailLayout = () => {
   const { sendEvent } = useEditorAnalytics()
   const { t } = useTranslation()
-  const { selectedTab, openTab, isOpen, togglePane } = useRailContext()
+  const {
+    selectedTab,
+    openTab,
+    isOpen,
+    togglePane,
+    handlePaneCollapse,
+  } = useRailContext()
+  const { activePrimaryTab } = useEditorWorkspaceContext()
   const { features } = useProjectContext()
   const { isRestrictedTokenMember } = useEditorContext()
   const gitBridgeEnabled = getMeta('ol-gitBridgeEnabled')
@@ -64,6 +73,7 @@ export const RailLayout = () => {
   const { markMessagesAsRead } = useChatContext()
 
   const isHistoryView = view === 'history'
+  const isComposerActive = activePrimaryTab?.kind === 'composer'
 
   const fileTreeRef = useRef<HTMLElement>(null)
   const settingsRef = useRef<HTMLButtonElement>(null)
@@ -106,6 +116,7 @@ export const RailLayout = () => {
         ),
         mountOnFirstLoad: true,
         hide: !features.trackChangesVisible,
+        disabled: isComposerActive,
       },
       {
         key: 'schema-panel',
@@ -136,6 +147,7 @@ export const RailLayout = () => {
       t,
       features.trackChangesVisible,
       features.schemaPanelVisible,
+      isComposerActive,
       view,
       isRestrictedTokenMember,
       isOverleaf,
@@ -186,7 +198,7 @@ export const RailLayout = () => {
         !tab ||
         (typeof tab.hide === 'function' ? tab.hide() : Boolean(tab.hide))
 
-      if (hidden) {
+      if (hidden || tab.disabled) {
         return
       }
 
@@ -207,6 +219,33 @@ export const RailLayout = () => {
     },
     [openTab, railTabs, sendEvent, markMessagesAsRead]
   )
+
+  useEventListener(
+    'ui.toggle-review-panel',
+    useCallback(() => {
+      if (isComposerActive) {
+        return
+      }
+
+      if (isOpen && selectedTab === 'review-panel') {
+        handlePaneCollapse()
+      } else {
+        openRailTab('review-panel')
+      }
+    }, [
+      handlePaneCollapse,
+      isComposerActive,
+      isOpen,
+      openRailTab,
+      selectedTab,
+    ])
+  )
+
+  useEffect(() => {
+    if (isComposerActive && isOpen && selectedTab === 'review-panel') {
+      handlePaneCollapse()
+    }
+  }, [handlePaneCollapse, isComposerActive, isOpen, selectedTab])
 
   useEffect(() => {
     const validTabKeys = railTabs

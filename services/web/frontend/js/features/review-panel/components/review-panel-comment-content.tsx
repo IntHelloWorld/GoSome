@@ -129,7 +129,7 @@ export const ReviewPanelCommentContent = memo<{
         {permissions.comment && !isResolved && (
           <AutoExpandingTextArea
             name="content"
-            className="review-panel-comment-input"
+            className="review-panel-comment-input tw:rounded-md tw:border-input tw:bg-background tw:text-xs tw:shadow-xs"
             onChange={handleChange}
             onKeyPress={handleKeyPress}
             placeholder={t('reply')}

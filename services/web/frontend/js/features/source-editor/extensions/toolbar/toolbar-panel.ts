@@ -29,6 +29,13 @@ export function createToolbarPanel() {
 }
 
 const toolbarTheme = EditorView.theme({
+  // CodeMirror's sticky panel layer uses z-index 300. Toolbar popovers are
+  // portalled into the editor root, so they must sit above that layer to avoid
+  // being covered by the breadcrumbs rendered inside the top panel.
+  '#popover-toolbar-overflow, .ol-cm-toolbar-menu-popover, .ol-cm-toolbar-button-menu-popover':
+    {
+      zIndex: 301,
+    },
   '.ol-cm-toolbar-wrapper': {
     backgroundColor: 'var(--editor-toolbar-bg)',
     color: 'var(--toolbar-btn-color)',
@@ -45,13 +52,26 @@ const toolbarTheme = EditorView.theme({
   },
   '.ol-cm-toolbar-overflow': {
     display: 'flex',
-    flexWrap: 'wrap',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: '2px',
+    width: 'max-content',
+    '& > .ol-cm-toolbar-button-group': {
+      borderLeft: 'none',
+      margin: 0,
+      padding: '2px',
+    },
   },
   '#popover-toolbar-overflow': {
-    padding: 0,
-    borderColor: 'rgba(125, 125, 125, 0.2)',
-    backgroundColor: 'var(--editor-toolbar-bg)',
-    color: 'var(--toolbar-btn-color)',
+    width: 'max-content',
+    minWidth: 0,
+    gap: 0,
+    padding: '4px',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-md)',
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    boxShadow: 'var(--shadow-md)',
     '& .popover-content, & .popover-body': {
       padding: 0,
     },
@@ -139,7 +159,7 @@ const toolbarTheme = EditorView.theme({
     whiteSpace: 'nowrap',
     flexWrap: 'nowrap',
     padding: '0 4px',
-    margin: '4px 0',
+    margin: '2px 0',
     lineHeight: '1',
     borderLeft: '1px solid rgba(125, 125, 125, 0.3)',
     '&.ol-cm-toolbar-end': {
@@ -169,12 +189,17 @@ const toolbarTheme = EditorView.theme({
     margin: '0 1px',
     backgroundColor: 'transparent',
     border: 'none',
-    borderRadius: 'var(--border-radius-base)',
+    borderRadius: 'var(--editor-radius-tool)',
     lineHeight: '1',
-    width: '24px',
-    height: '24px',
+    width: '28px',
+    height: '28px',
     overflow: 'hidden',
     color: 'inherit',
+    '& .app-icon, & svg': {
+      width: '16px',
+      height: '16px',
+      fontSize: '16px',
+    },
     '&:hover, &:focus, &:active, &.active': {
       backgroundColor: 'rgba(125, 125, 125, 0.1)',
       color: 'inherit',
@@ -227,16 +252,31 @@ const toolbarTheme = EditorView.theme({
     background: 'transparent',
     border: 'none',
     color: 'inherit',
-    borderRadius: 'var(--border-radius-base)',
+    borderRadius: 'var(--editor-radius-tool)',
     opacity: 0.8,
-    width: '120px',
+    width: '112px',
+    height: '28px',
     fontSize: '13px',
-    fontWeight: '700',
+    fontWeight: '600',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: '5px 6px',
-    '&:hover, &:focus, &.active': {
+    gap: '6px',
+    padding: '0 8px',
+    '& > span': {
+      flex: '1 1 auto',
+      minWidth: 0,
+      overflow: 'hidden',
+      textAlign: 'left',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    },
+    '& > .app-icon': {
+      flexShrink: 0,
+      width: '14px',
+      height: '14px',
+    },
+    '&:hover, &:focus, &.active, &[data-state="open"]': {
       backgroundColor: 'rgba(125, 125, 125, 0.1)',
       opacity: '1',
       color: 'inherit',
@@ -280,6 +320,7 @@ const toolbarTheme = EditorView.theme({
       height: '32px',
       display: 'flex',
       alignItems: 'center',
+      gap: '8px',
       borderRadius: 'var(--radius-sm)',
       fontWeight: '500',
       color: 'inherit',
@@ -293,6 +334,14 @@ const toolbarTheme = EditorView.theme({
       },
       '&.section-level-body': {
         fontWeight: 'normal',
+      },
+      '& .ol-cm-toolbar-menu-item-check': {
+        width: '14px',
+        height: '14px',
+        opacity: 0,
+      },
+      '&[aria-checked="true"] .ol-cm-toolbar-menu-item-check': {
+        opacity: 1,
       },
     },
   },

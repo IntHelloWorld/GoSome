@@ -39,7 +39,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-title"
       className={cn(
-        'tw:font-medium tw:group-has-[>svg]/alert:col-start-2 tw:[&_a]:underline tw:[&_a]:underline-offset-3 tw:[&_a]:hover:text-foreground',
+        'tw:font-medium tw:group-has-[>svg]/alert:col-start-2 tw:[&_a]:rounded-sm tw:[&_a]:underline tw:[&_a]:underline-offset-3 tw:[&_a]:hover:bg-interactive-hover',
         className
       )}
       {...props}
@@ -55,7 +55,7 @@ function AlertDescription({
     <div
       data-slot="alert-description"
       className={cn(
-        'tw:text-sm tw:text-balance tw:text-muted-foreground tw:md:text-pretty tw:[&_a]:underline tw:[&_a]:underline-offset-3 tw:[&_a]:hover:text-foreground tw:[&_p:not(:last-child)]:mb-4',
+        'tw:text-sm tw:text-balance tw:text-muted-foreground tw:md:text-pretty tw:[&_a]:rounded-sm tw:[&_a]:underline tw:[&_a]:underline-offset-3 tw:[&_a]:hover:bg-interactive-hover tw:[&_p:not(:last-child)]:mb-4',
         className
       )}
       {...props}

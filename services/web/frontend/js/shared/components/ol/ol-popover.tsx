@@ -6,9 +6,10 @@ import {
 } from '@/shared/components/ui/popover'
 import { useOLOverlay } from '@/shared/components/ol/ol-overlay'
 
-type OLPopoverProps = React.HTMLAttributes<HTMLDivElement> & {
-  title?: React.ReactNode
-}
+type OLPopoverProps = Omit<
+  React.ComponentPropsWithoutRef<typeof PopoverContent>,
+  'title'
+> & { title?: React.ReactNode }
 
 const OLPopover = forwardRef<HTMLDivElement, OLPopoverProps>(
   ({ children, title, ...props }, ref) => {

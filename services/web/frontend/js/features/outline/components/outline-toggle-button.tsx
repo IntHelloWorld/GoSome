@@ -20,7 +20,7 @@ export const OutlineToggleButton = memo<{
       aria-label={expanded ? t('hide_outline') : t('show_outline')}
     >
       <AppIcon
-        name={isOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'}
+        name={isOpen ? 'chevron_down' : 'chevron_right'}
         className="outline-caret-icon"
       />
       <h4 className="outline-header-name">{t('file_outline')}</h4>

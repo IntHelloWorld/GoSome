@@ -23,9 +23,15 @@ Run the above commands in the host terminal, then restart the services to apply 
 
 - Do not run static type checking, linting, or any test file
 
-- UI automation tests must use Google Chrome through the ChatGPT Chrome extension. Do not use the Codex in-app browser, Playwright CLI, standalone browser binaries, Cypress, or repository test files. If Chrome or the extension connection is unavailable, report the blocker instead of switching to another browser automation surface.
+- Coding agents must not use browser control, browser automation, or browser-based visual debugging to validate UI changes. This prohibition applies to Google Chrome through the ChatGPT Chrome extension, the Codex in-app browser, Playwright, standalone browser binaries, Cypress, and equivalent browser-control surfaces.
 
-- At the start of every visual-debugging or UI-automation run, explicitly set the Chrome viewport to **1920 × 1080 CSS pixels** and verify `window.innerWidth === 1920` and `window.innerHeight === 1080` before collecting evidence. Use other viewport sizes only when validating responsive breakpoints, then restore and re-verify the 1920 × 1080 baseline.
+- UI runtime, interaction, responsive-layout, and visual acceptance are performed by the developer. When a change requires UI verification, state the unverified scope and provide the developer with a concise manual verification checklist; do not treat browser verification as an agent completion requirement.
+
+## UI Design System
+
+- The project UI system must be based on shadcn/ui. Reuse and extend the existing shadcn primitives and semantic theme tokens instead of introducing a separate component foundation or visual language.
+
+- Before planning or implementing any task that includes UI design, agents must load and follow the `vercel:shadcn` skill.
 
 ## Tips for docker commands
 

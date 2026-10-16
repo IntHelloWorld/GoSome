@@ -48,6 +48,10 @@ export type ComposerCommand =
       nextSummary: string
     } & ComposerCommandBase
   | {
+      type: 'delete-summary'
+      blockId: string
+    } & ComposerCommandBase
+  | {
       type: 'patch-block'
       blockId: string
       patch: Partial<ComposerBlock>
@@ -203,6 +207,11 @@ interface UseComposerCommandsOptions {
     summary: string,
     options?: { origin?: ComposerHistoryOrigin }
   ) => Promise<void>
+  deleteSummaryInDoc: (
+    docId: string,
+    paragraphId: string,
+    options?: { origin?: ComposerHistoryOrigin }
+  ) => Promise<void>
   createSummary: CreateSummary
   migrateSummariesToDoc: MigrateSummariesToDoc
   refetchSummaries: () => Promise<void>
@@ -216,6 +225,7 @@ export function useComposerCommands({
   updateBlock,
   clearBlockPatch,
   saveParagraphSummary,
+  deleteSummaryInDoc,
   createSummary,
   migrateSummariesToDoc,
   refetchSummaries,
@@ -508,6 +518,40 @@ export function useComposerCommands({
           return { ok: true }
         }
 
+        if (command.type === 'delete-summary') {
+          const paragraphId = getComposerSourceIdentity(block)?.id ?? null
+          const docId = block.sourceLinks[0]?.docId ?? block.docId ?? null
+          if (!paragraphId || !docId) {
+            throw new Error('This paragraph has no summary identity to delete.')
+          }
+
+          updateBlock(command.blockId, {
+            summary: {
+              ...block.summary,
+              text: '',
+              hasRecord: false,
+              status: undefined,
+              summaryVersion: undefined,
+              errorTarget: undefined,
+              generationTarget: undefined,
+              generationId: undefined,
+              streamingText: undefined,
+              activityText: undefined,
+            },
+            syncStatus: 'empty',
+          } as Partial<ComposerBlock>)
+
+          try {
+            await deleteSummaryInDoc(docId, paragraphId, {
+              origin: command.origin,
+            })
+          } catch (error) {
+            clearBlockPatch(command.blockId)
+            throw error
+          }
+          return { ok: true }
+        }
+
         if (command.type === 'patch-block') {
           updateBlock(command.blockId, command.patch)
           return { ok: true }
@@ -625,6 +669,7 @@ export function useComposerCommands({
       applyMoveIntent,
       clearBlockPatch,
       createSummary,
+      deleteSummaryInDoc,
       migrateSummariesToDoc,
       projectId,
       refetchSummaries,

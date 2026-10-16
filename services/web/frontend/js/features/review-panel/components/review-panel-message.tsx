@@ -15,6 +15,7 @@ import { useUserContext } from '@/shared/context/user-context'
 import ReviewPanelEntryUser from './review-panel-entry-user'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
 import { PreventSelectingEntry } from './review-panel-prevent-selecting'
+import { Button } from '@/shared/components/ui/button'
 
 export const ReviewPanelMessage: FC<{
   message: ReviewPanelCommentThreadMessage
@@ -83,9 +84,11 @@ export const ReviewPanelMessage: FC<{
                 tooltipProps={{ className: 'review-panel-tooltip' }}
               >
                 <span>
-                  <button
+                  <Button
                     type="button"
                     tabIndex={0}
+                    variant="ghost"
+                    size="icon-xs"
                     className="review-panel-action-button"
                     onClick={onResolve}
                     disabled={hasActiveContent}
@@ -95,7 +98,7 @@ export const ReviewPanelMessage: FC<{
                       className="review-panel-entry-actions-icon"
                       accessibilityLabel={t('resolve_comment')}
                     />
-                  </button>
+                  </Button>
                 </span>
               </OLTooltip>
             </PreventSelectingEntry>
@@ -116,7 +119,7 @@ export const ReviewPanelMessage: FC<{
       </div>
       {editing ? (
         <AutoExpandingTextArea
-          className="review-panel-comment-input review-panel-comment-edit"
+          className="review-panel-comment-input review-panel-comment-edit tw:rounded-md tw:border-input tw:bg-background tw:text-xs tw:shadow-xs"
           onBlur={handleSubmit}
           onChange={e => setContent(e.target.value)}
           onKeyPress={e => {

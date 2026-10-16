@@ -20,6 +20,7 @@ import { useIdeReactContext } from '@/features/ide-react/context/ide-react-conte
 import { useProjectContext } from '@/shared/context/project-context'
 import UpgradeTrackChangesModal from './upgrade-track-changes-modal'
 import { useCodeMirrorViewContext } from '@/features/source-editor/components/codemirror-context'
+import { Button } from '@/shared/components/ui/button'
 
 type Mode = 'view' | 'review' | 'edit'
 
@@ -200,10 +201,17 @@ const ModeSwitcherToggleButtonContent = forwardRef<
   )
 
   return (
-    <button
-      className={classNames('review-mode-switcher-toggle-button', className, {
-        'review-mode-switcher-toggle-button-expanded': isFirstTimeUsed,
-      })}
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={classNames(
+        'review-mode-switcher-toggle-button tw:h-7 tw:text-[11px]',
+        className,
+        {
+          'review-mode-switcher-toggle-button-expanded': isFirstTimeUsed,
+        }
+      )}
       ref={ref}
       onClick={event => {
         setIsFirstTimeUsed(false)
@@ -216,7 +224,7 @@ const ModeSwitcherToggleButtonContent = forwardRef<
         {label}
       </div>
       <AppIcon name="keyboard_arrow_down" />
-    </button>
+    </Button>
   )
 })
 

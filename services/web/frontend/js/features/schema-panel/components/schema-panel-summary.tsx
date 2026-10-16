@@ -23,6 +23,9 @@ import type { SummaryView } from '../utils/project-block-views'
 import { useFigurePreviewOpener } from '../hooks/use-figure-preview-opener'
 import { mergeSummaryDraftWithLatest } from '../utils/summary-ot-merge'
 import { useAgentSettings } from '@/features/agent/hooks/use-agent-settings'
+import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
+import { Textarea } from '@/shared/components/ui/textarea'
 
 interface SchemaPanelSummaryProps {
   paragraph: ExtractedParagraph
@@ -289,6 +292,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
   useEffect(() => {
     const previousPersistedContent = latestPersistedContentRef.current
+    const hasPendingLocalEdit = localEditBaseContentRef.current !== null
 
     if (!summary) {
       latestPersistedContentRef.current = ''
@@ -306,6 +310,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
 
     const persistedContent = summary.summary ?? ''
     latestPersistedContentRef.current = persistedContent.trim()
+
+    if (hasPendingLocalEdit) {
+      return
+    }
 
     if (!persistedContent) {
       setSummaryText(text =>
@@ -455,22 +463,27 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           </span>
         )}
         {paragraphNumber && (
-          <span className="schema-panel-summary__number">
+          <Badge
+            variant="secondary"
+            className="schema-panel-summary__number tw:h-5 tw:px-1.5 tw:py-0 tw:text-[10px]"
+          >
             {paragraphNumber}
-          </span>
+          </Badge>
         )}
       </div>
       <div className="schema-panel-summary__actions">
         {isFigure && figurePreviewPath && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             className="schema-panel-summary__preview-btn"
             title={t('preview')}
             aria-label={t('preview')}
             onClick={handleFigurePreview}
           >
             <AppIcon name="visibility" />
-          </button>
+          </Button>
         )}
         <SchemaPanelStatusIcon
           status={displayStatus}
@@ -504,8 +517,10 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
           </span>
         )}
         {onDeleteEntry && (
-          <button
+          <Button
             type="button"
+            variant="destructive"
+            size="icon-xs"
             className="schema-panel-summary__delete-btn"
             title={t('schema_panel_delete_paragraph')}
             aria-label={t('schema_panel_delete_paragraph')}
@@ -521,7 +536,7 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
             }}
           >
             <AppIcon name="close" />
-          </button>
+          </Button>
         )}
       </div>
     </>
@@ -556,11 +571,12 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     return (
       <div className="schema-panel-summary">
         <div className="schema-panel-summary__header">{renderHeader()}</div>
-        <textarea
+        <Textarea
           ref={editableRef}
           className={classnames(
             'schema-panel-summary__empty-state-textarea',
             'schema-panel-summary__content--collapsible',
+            'tw:rounded-md tw:bg-background tw:text-xs tw:md:text-xs',
             {
               'schema-panel-summary__empty-state-textarea--readonly':
                 !isEditable,
@@ -609,12 +625,13 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
       <div className="schema-panel-summary">
         <div className="schema-panel-summary__header">{renderHeader()}</div>
         {isEditable ? (
-          <textarea
+          <Textarea
             ref={editableRef}
             className={classnames(
               'schema-panel-summary__content',
               'schema-panel-summary__content--editable',
               'schema-panel-summary__content--collapsible',
+              'tw:rounded-md tw:bg-background tw:text-xs tw:md:text-xs',
               {
                 'schema-panel-summary__content--collapsed': !isContentExpanded,
               }
@@ -708,12 +725,13 @@ export const SchemaPanelSummary: React.FC<SchemaPanelSummaryProps> = ({
     <div className="schema-panel-summary">
       <div className="schema-panel-summary__header">{renderHeader()}</div>
       {isEditable ? (
-        <textarea
+        <Textarea
           ref={editableRef}
           className={classnames(
             'schema-panel-summary__content',
             'schema-panel-summary__content--editable',
             'schema-panel-summary__content--collapsible',
+            'tw:rounded-md tw:bg-background tw:text-xs tw:md:text-xs',
             {
               'schema-panel-summary__content--collapsed': !isContentExpanded,
             }

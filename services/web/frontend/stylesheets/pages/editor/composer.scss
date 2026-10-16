@@ -58,9 +58,7 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--composer-editor-border-color);
-  border-radius: var(--border-radius-base);
-  background-color: var(--composer-editor-surface-bg-color);
+  background-color: transparent;
 }
 
 .composer-block-tree--drag-active {
@@ -80,40 +78,46 @@
   }
 }
 
-// Stats bar (matches schema-panel-overview-stats)
+// Compact status summary shown in the Composer toolbar.
 .composer-block-tree__stats {
   display: flex;
   align-items: center;
-  gap: var(--spacing-04);
-  padding: var(--spacing-02) var(--spacing-03);
-  font-size: var(--font-size-00);
+  gap: var(--spacing-01);
+  min-width: 0;
   color: var(--composer-editor-color-secondary);
-  border-bottom: 1px solid var(--composer-editor-border-color);
-  background-color: var(--composer-editor-surface-bg-color);
   flex-shrink: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .composer-block-tree__stat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-01);
+  flex: 0 0 auto;
   cursor: default;
 
   &--zero {
-    opacity: 0.3;
+    opacity: 0.48;
   }
 }
 
 .composer-block-tree__stat-icon {
-  font-size: 14px;
+  color: var(--composer-editor-color-secondary);
+}
+
+.composer-block-tree__stat-label {
+  color: var(--composer-editor-color-secondary);
+  line-height: var(--editor-line-height-meta, 16px);
 }
 
 .composer-block-tree__stat-count {
-  font-weight: 500;
-  font-size: var(--font-size-00);
+  min-width: 1ch;
+  font-weight: 600;
   color: var(--composer-editor-color);
+  font-variant-numeric: tabular-nums;
 }
 
 // Status color variants (same as schema-panel)
@@ -133,6 +137,10 @@
 
 .composer-block-tree__stat--error .composer-block-tree__stat-icon {
   color: #e74c3c;
+}
+
+.composer-block-tree__stat--zero .composer-block-tree__stat-icon {
+  color: var(--composer-editor-color-secondary);
 }
 
 // Scrollable tree area

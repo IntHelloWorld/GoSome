@@ -274,10 +274,6 @@
 
   .form-control {
     border-color: $color;
-
-    &:focus {
-      border-color: $border-active;
-    }
   }
 
   // Optional feedback icon

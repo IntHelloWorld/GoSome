@@ -3,6 +3,7 @@ import { ComponentProps, memo, MouseEventHandler } from 'react'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { PreventSelectingEntry } from '@/features/review-panel/components/review-panel-prevent-selecting'
 import AppIcon, { type AppIconName } from '@/shared/components/app-icon'
+import { Button } from '@/shared/components/ui/button'
 
 const changeActionTooltipProps: Partial<ComponentProps<typeof Tooltip>> = {
   overlayProps: { placement: 'bottom' },
@@ -18,8 +19,10 @@ export const ChangeAction = memo<{
   return (
     <PreventSelectingEntry>
       <OLTooltip id={id} description={label} {...changeActionTooltipProps}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           className="review-panel-action-button"
           onClick={handleClick}
           tabIndex={0}
@@ -29,7 +32,7 @@ export const ChangeAction = memo<{
             className="review-panel-entry-actions-icon"
             accessibilityLabel={label}
           />
-        </button>
+        </Button>
       </OLTooltip>
     </PreventSelectingEntry>
   )

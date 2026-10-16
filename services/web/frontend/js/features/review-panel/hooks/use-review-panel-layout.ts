@@ -5,6 +5,7 @@ import { hasActiveRange } from '@/features/review-panel/utils/has-active-range'
 import { useRailContext } from '@/features/ide-redesign/contexts/rail-context'
 import { useIsNewEditorEnabled } from '@/features/ide-redesign/utils/new-editor-utils'
 import { useCallback } from 'react'
+import { useEditorWorkspaceContext } from '@/features/ide-redesign/contexts/editor-workspace-context'
 
 export default function useReviewPanelLayout(): {
   showPanel: boolean
@@ -25,6 +26,9 @@ export default function useReviewPanelLayout(): {
     useLayoutContext()
 
   const newEditor = useIsNewEditorEnabled()
+  const { activePrimaryTab } = useEditorWorkspaceContext()
+  const reviewPanelDisabled =
+    newEditor && activePrimaryTab?.kind === 'composer'
 
   const reviewPanelOpen = newEditor
     ? selectedRailTab === 'review-panel' && railIsOpen
@@ -36,11 +40,14 @@ export default function useReviewPanelLayout(): {
 
   const openReviewPanel = useCallback(() => {
     if (newEditor) {
+      if (reviewPanelDisabled) {
+        return
+      }
       openRailTab('review-panel')
     } else {
       setReviewPanelOpen(true)
     }
-  }, [newEditor, setReviewPanelOpen, openRailTab])
+  }, [newEditor, openRailTab, reviewPanelDisabled, setReviewPanelOpen])
 
   const closeReviewPanel = useCallback(() => {
     if (newEditor) {
@@ -51,7 +58,9 @@ export default function useReviewPanelLayout(): {
   }, [newEditor, setReviewPanelOpen, setRailIsOpen])
 
   const hasCommentOrChange = hasActiveRange(ranges, threads)
-  const showPanel = reviewPanelOpen || (!!hasCommentOrChange && !isSchemaPanelOpen)
+  const showPanel =
+    !reviewPanelDisabled &&
+    (reviewPanelOpen || (!!hasCommentOrChange && !isSchemaPanelOpen))
   const mini = !reviewPanelOpen && !isSchemaPanelOpen
   const showHeader = showPanel && !mini
 

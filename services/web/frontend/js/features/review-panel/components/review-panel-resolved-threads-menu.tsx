@@ -7,7 +7,7 @@ import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { Change, CommentOperation } from '../../../../../types/change'
 import { ThreadId } from '../../../../../types/review-panel/review-panel'
 import LoadingSpinner from '@/shared/components/loading-spinner'
-import OLBadge from '@/shared/components/ol/ol-badge'
+import { Badge } from '@/shared/components/ui/badge'
 import getMeta from '@/utils/meta'
 
 export const ReviewPanelResolvedThreadsMenu: FC = () => {
@@ -93,13 +93,12 @@ export const ReviewPanelResolvedThreadsMenu: FC = () => {
         <div className="review-panel-resolved-comments-label">
           {t('resolved_comments')}
         </div>
-        <OLBadge
-          bg="light"
-          text="dark"
+        <Badge
+          variant="secondary"
           className="review-panel-resolved-comments-count"
         >
           {resolvedThreads.length}
-        </OLBadge>
+        </Badge>
       </div>
       {resolvedThreads.map(thread => {
         const comment = allComments.get(thread.id)

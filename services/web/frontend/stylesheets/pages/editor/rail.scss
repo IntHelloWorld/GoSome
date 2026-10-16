@@ -20,7 +20,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 32px;
+  height: var(--editor-section-header-height);
   padding: 0 var(--spacing-03);
   background-color: var(--ide-rail-background);
 
@@ -46,8 +46,8 @@ body {
 }
 
 .rail-panel-title {
-  font-size: var(--font-size-02);
-  line-height: var(--line-height-02);
+  font-size: var(--editor-font-size-heading);
+  line-height: var(--editor-line-height-heading);
   color: var(--ide-rail-color);
   margin-bottom: 0;
   font-weight: bold;
@@ -59,7 +59,7 @@ body {
 }
 
 .ide-rail-tab-link {
-  border-radius: var(--border-radius-base);
+  border-radius: var(--editor-radius-control);
   display: block;
   margin: 0 auto;
   height: 32px;
@@ -85,13 +85,12 @@ body {
   }
 
   &:hover {
-    color: var(--ide-rail-link-hover-color);
-    background-color: var(--ide-rail-link-hover-background);
+    background-color: var(--interactive-hover);
   }
 
   .ide-rail-tab-link-icon {
     line-height: 32px;
-    font-size: 20px;
+    font-size: 18px;
   }
 
   .ide-rail-tab-img-icon {
@@ -104,20 +103,6 @@ body {
     color: var(--ide-rail-link-active-color);
     background-color: var(--ide-rail-link-active-background);
 
-    &::after {
-      $indicator-height: 3px;
-
-      border-top-left-radius: 12px;
-      border-top-right-radius: 12px;
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 4px;
-      box-sizing: border-box;
-      width: 24px;
-      height: $indicator-height;
-      background-color: var(--ide-rail-link-active-color);
-    }
   }
 
   .badge {
@@ -132,11 +117,12 @@ body {
 }
 
 .ide-rail {
+  box-sizing: border-box;
   height: 100%;
-  padding: var(--spacing-02);
+  padding: var(--spacing-03);
   background: var(--ide-rail-background);
-  border-right: 1px solid var(--ide-rail-border-colour);
-  width: 40px;
+  border-right: 0;
+  width: 44px;
 }
 
 .ide-rail-content {
@@ -158,11 +144,14 @@ body {
 }
 
 .ide-rail-tabs-nav {
+  width: 100%;
   height: 100%;
   display: flex;
   flex-flow: column nowrap;
   gap: var(--spacing-02);
   padding-bottom: var(--spacing-04);
+  border-radius: 0;
+  background: transparent;
 }
 
 .ide-rail-tabs-wrapper {

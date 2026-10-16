@@ -204,7 +204,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             variant="ghost"
             size="sm"
             leadingIcon="stop"
-            className="schema-panel-summary__action-btn"
+            className="schema-panel-summary__action-btn tw:h-7 tw:min-h-7 tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-medium"
             onMouseDown={preventBlurOnMouseDown}
             onClick={() => cancelGeneration(paragraphId)}
           >
@@ -214,7 +214,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
           <OLButton
             variant="danger"
             size="sm"
-            className="schema-panel-summary__action-btn"
+            className="schema-panel-summary__action-btn tw:h-7 tw:min-h-7 tw:px-2 tw:text-[11px] tw:font-medium"
             onMouseDown={preventBlurOnMouseDown}
             onClick={handleRetry}
             disabled={disabled || isProcessing || !hasParagraphText}
@@ -226,7 +226,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             variant="ghost"
             size="sm"
             leadingIcon="arrow_back"
-            className="schema-panel-summary__action-btn"
+            className="schema-panel-summary__action-btn tw:h-7 tw:min-h-7 tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-medium"
             onMouseDown={preventBlurOnMouseDown}
             onClick={handleGenerateSummary}
             disabled={disabled || isProcessing || !hasParagraphText}
@@ -239,7 +239,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             variant="ghost"
             size="sm"
             leadingIcon="stop"
-            className="schema-panel-summary__action-btn schema-panel-summary__action-btn--primary"
+            className="schema-panel-summary__action-btn schema-panel-summary__action-btn--primary tw:h-7 tw:min-h-7 tw:bg-primary tw:px-2 tw:text-[11px] tw:font-medium tw:text-primary-foreground tw:hover:bg-primary-hover"
             onMouseDown={preventBlurOnMouseDown}
             onClick={() => cancelGeneration(paragraphId)}
           >
@@ -249,7 +249,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
           <OLButton
             variant="danger"
             size="sm"
-            className="schema-panel-summary__action-btn"
+            className="schema-panel-summary__action-btn tw:h-7 tw:min-h-7 tw:px-2 tw:text-[11px] tw:font-medium"
             onMouseDown={preventBlurOnMouseDown}
             onClick={handleRetry}
             disabled={disabled || isProcessing}
@@ -261,7 +261,7 @@ export const SchemaPanelAiButtons: React.FC<SchemaPanelAiButtonsProps> = ({
             variant="ghost"
             size="sm"
             trailingIcon="arrow_forward"
-            className="schema-panel-summary__action-btn schema-panel-summary__action-btn--primary"
+            className="schema-panel-summary__action-btn schema-panel-summary__action-btn--primary tw:h-7 tw:min-h-7 tw:bg-primary tw:px-2 tw:text-[11px] tw:font-medium tw:text-primary-foreground tw:hover:bg-primary-hover"
             onMouseDown={preventBlurOnMouseDown}
             onClick={handleGenerateDocument}
             disabled={disabled || isProcessing || !summary}

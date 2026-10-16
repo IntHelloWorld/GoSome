@@ -59,21 +59,24 @@
 
   .file-tree-toolbar {
     display: flex;
+    box-sizing: border-box;
+    flex: 0 0 var(--editor-section-header-height);
     justify-content: space-between;
-    height: 28px;
-    margin: var(--spacing-02);
+    height: var(--editor-section-header-height);
+    margin: 0;
+    padding: 0 var(--spacing-03);
   }
 
   .file-tree-panel {
-    min-height: 36px;
+    min-height: var(--editor-section-header-height);
   }
 
   .file-tree-panel-collapsed {
-    max-height: 36px;
+    max-height: var(--editor-section-header-height);
   }
 
   .file-tree-expand-collapse-button {
-    border-radius: var(--border-radius-base);
+    border-radius: var(--editor-radius-control);
     color: var(--file-tree-expand-button-color);
     display: flex;
     align-items: center;
@@ -89,8 +92,8 @@
 
     h4 {
       color: var(--file-tree-expand-button-color);
-      font-size: var(--font-size-02);
-      line-height: var(--line-height-02);
+      font-size: var(--editor-font-size-heading);
+      line-height: var(--editor-line-height-heading);
       margin: 0;
       font-weight: bold;
       overflow: hidden;
@@ -101,12 +104,26 @@
 
   .file-tree-toolbar-action-buttons {
     display: flex;
+    align-items: center;
+    gap: var(--spacing-01);
   }
 
   .file-tree-toolbar-action-button {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
     color: var(--file-tree-expand-button-color);
-    padding: var(--spacing-02);
-    border-radius: var(--border-radius-full);
+    padding: 0;
+    border-radius: var(--editor-radius-control);
+
+    .app-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      vertical-align: 0;
+    }
 
     &:hover {
       background-color: var(--file-tree-item-hover-bg);
@@ -349,7 +366,17 @@
 
       .entity > .entity-name {
         display: flex;
+        min-height: 30px;
         align-items: center;
+        border-radius: 0 var(--editor-radius-control)
+          var(--editor-radius-control) 0;
+        font-size: var(--editor-font-size-ui);
+        line-height: var(--editor-line-height-ui);
+
+        &::before {
+          border-radius: var(--editor-radius-control) 0 0
+            var(--editor-radius-control);
+        }
 
         & > button {
           background-color: transparent;
@@ -407,6 +434,9 @@
         color: var(--file-tree-icon-colour);
 
         &.file-tree-icon {
+          width: 16px;
+          height: 16px;
+          font-size: 16px;
           margin-right: var(--spacing-02);
           margin-left: var(--spacing-04);
           vertical-align: sub;
@@ -428,11 +458,17 @@
         }
 
         &.file-tree-folder-icon {
+          width: 16px;
+          height: 16px;
+          font-size: 16px;
           margin-right: var(--spacing-02);
           vertical-align: sub;
         }
 
         &.file-tree-expand-icon {
+          width: 16px;
+          height: 16px;
+          font-size: 16px;
           margin-left: var(--spacing-04);
           vertical-align: sub;
         }
@@ -754,6 +790,8 @@
 .file-tree-entity-button,
 .file-tree-entity-details {
   display: flex;
+  min-height: 30px;
+  align-items: center;
   width: 100%;
   color: inherit;
 

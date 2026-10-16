@@ -12,6 +12,8 @@ import { debugConsole } from '@/utils/debugging'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
 import { usePermissionsContext } from '@/features/ide-react/context/permissions-context'
 import { useUserContext } from '@/shared/context/user-context'
+import { Button } from '@/shared/components/ui/button'
+import { Card } from '@/shared/components/ui/card'
 
 export const ReviewPanelResolvedThread: FC<{
   id: ThreadId
@@ -61,10 +63,14 @@ export const ReviewPanelResolvedThread: FC<{
   }, [id, deleteThread, showGenericMessageModal, t])
 
   return (
-    <div
-      className={classNames('review-panel-resolved-comment', {
-        'review-panel-resolved-disabled': processing,
-      })}
+    <Card
+      size="sm"
+      className={classNames(
+        'review-panel-resolved-comment tw:rounded-lg tw:bg-card',
+        {
+          'review-panel-resolved-disabled': processing,
+        }
+      )}
       key={id}
     >
       <div className="review-panel-resolved-comment-header">
@@ -90,13 +96,15 @@ export const ReviewPanelResolvedThread: FC<{
               overlayProps={{ placement: 'bottom' }}
               description={t('reopen')}
             >
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 className="review-panel-action-button"
                 onClick={handleReopenThread}
               >
                 <AppIcon name="refresh" accessibilityLabel={t('reopen')} />
-              </button>
+              </Button>
             </OLTooltip>
           )}
           {canDelete && (
@@ -105,13 +113,15 @@ export const ReviewPanelResolvedThread: FC<{
               overlayProps={{ placement: 'bottom' }}
               description={t('delete')}
             >
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="icon-xs"
                 className="review-panel-action-button"
                 onClick={handleDeleteThread}
               >
                 <AppIcon name="delete" accessibilityLabel={t('delete')} />
-              </button>
+              </Button>
             </OLTooltip>
           )}
         </div>
@@ -129,6 +139,6 @@ export const ReviewPanelResolvedThread: FC<{
       </div>
 
       <ReviewPanelCommentContent comment={comment} isResolved />
-    </div>
+    </Card>
   )
 }

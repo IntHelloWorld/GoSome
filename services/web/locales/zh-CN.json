@@ -548,6 +548,8 @@
   "composer_delete_include_command": "删除 include 命令",
   "composer_delete_section_header": "删除 section 标题",
   "composer_go_to_source": "跳转到源位置",
+  "composer_initialize_project": "初始化项目",
+  "composer_initializing_project": "正在初始化项目...",
   "composer_insert_include_file": "插入 include 文件",
   "composer_no_tex_files_found": "未找到 .tex 文件",
   "composer_select_tex_file_from_project_files": "从项目文件中选择 .tex 文件",

@@ -5,7 +5,7 @@ const models = [
   {
     id: 'openai_primary',
     provider: 'openai',
-    modelName: 'gpt-5.6-sol',
+    modelName: 'gpt-5.6-terra',
     supportsReasoningSummary: true,
   },
   {

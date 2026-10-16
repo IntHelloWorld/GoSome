@@ -8,14 +8,18 @@ import {
   DropdownToggle,
 } from '@/shared/components/dropdown/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { Button } from '@/shared/components/ui/button'
 
 const ReviewPanelCommentDropdownToggleButton = forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement>
+  React.ComponentProps<typeof Button>
 >((props, ref) => (
-  <button
+  <Button
     {...props}
     ref={ref}
+    type="button"
+    variant="ghost"
+    size="icon-xs"
     className={cn(props.className, 'review-panel-action-button')}
   />
 ))

@@ -34,6 +34,7 @@ import {
 import { buildComposerDocument } from '../utils/build-composer-document'
 import {
   COMPOSER_SUMMARIES_REFRESH_EVENT,
+  dispatchComposerSummaryDeleted,
   isComposerSummariesRefreshEvent,
 } from '../utils/composer-summary-events'
 import {
@@ -600,8 +601,15 @@ export const ProjectBlocksProvider: React.FC<{
   const deleteSummary = useCallback(
     async (paragraphId: string) => {
       await summaryActions.deleteSummary(paragraphId)
+      if (activeSummaryDocId) {
+        dispatchComposerSummaryDeleted({
+          projectId,
+          docId: activeSummaryDocId,
+          paragraphId,
+        })
+      }
     },
-    [summaryActions]
+    [activeSummaryDocId, projectId, summaryActions]
   )
 
   const deleteSummaryInDoc = useCallback(
@@ -614,6 +622,7 @@ export const ProjectBlocksProvider: React.FC<{
         await summaryActions.deleteSummary(paragraphId, {
           origin: options.origin,
         })
+        dispatchComposerSummaryDeleted({ projectId, docId, paragraphId })
         return
       }
 
@@ -625,6 +634,7 @@ export const ProjectBlocksProvider: React.FC<{
           },
         }
       )
+      dispatchComposerSummaryDeleted({ projectId, docId, paragraphId })
     },
     [activeSummaryDocId, projectId, summaryActions]
   )

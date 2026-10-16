@@ -60,7 +60,7 @@ input:is(.form-control, .shadcn-input).form-control-ds {
     background: var(--ds-color-neutral-100);
   }
 
-  &:not(:disabled, :focus-visible) {
+  &:not(:disabled) {
     &:hover,
     &.hover {
       border-color: var(--ds-color-neutral-400);
@@ -69,9 +69,8 @@ input:is(.form-control, .shadcn-input).form-control-ds {
 
   &:focus-visible,
   &:focus {
-    @include ds-focus-outline;
-
-    border-color: var(--ds-color-neutral-950);
+    outline: none;
+    box-shadow: none;
   }
 
   &.is-invalid,

@@ -102,17 +102,6 @@ export const RailProvider: FC<React.PropsWithChildren> = ({ children }) => {
   )
 
   useEventListener(
-    'ui.toggle-review-panel',
-    useCallback(() => {
-      if (isOpen && selectedTab === 'review-panel') {
-        handlePaneCollapse()
-      } else {
-        openTab('review-panel')
-      }
-    }, [handlePaneCollapse, selectedTab, isOpen, openTab])
-  )
-
-  useEventListener(
     'keydown',
     useCallback(
       (event: KeyboardEvent) => {

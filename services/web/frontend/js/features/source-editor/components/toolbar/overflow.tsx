@@ -86,6 +86,7 @@ export const ToolbarOverflow: FC<
         aria-expanded={overflowOpen}
         aria-controls="popover-toolbar-overflow"
         onMouseDown={event => {
+          keyboardInputRef.current = false
           event.preventDefault()
           event.stopPropagation()
         }}
@@ -99,10 +100,13 @@ export const ToolbarOverflow: FC<
       <OLOverlay
         show={overflowOpen}
         target={buttonRef.current}
-        placement="bottom"
+        placement="bottom-end"
         container={view.dom}
-        // containerPadding={0}
-        transition
+        containerPadding={8}
+        popperConfig={{
+          modifiers: [{ name: 'offset', options: { offset: [0, 4] } }],
+        }}
+        transition={false}
         rootClose
         onHide={handleCloseAndReturnFocus}
         onEntered={handlePopoverFocus}
@@ -111,6 +115,10 @@ export const ToolbarOverflow: FC<
           id="popover-toolbar-overflow"
           ref={overflowRef}
           role="toolbar"
+          onOpenAutoFocus={event => {
+            event.preventDefault()
+            handlePopoverFocus()
+          }}
         >
           <div
             className={classnames(popoverClassName, 'ol-cm-toolbar-overflow')}

@@ -5,6 +5,7 @@ import OLTooltip from '@/shared/components/ol/ol-tooltip'
 import { ReviewPanelResolvedThreadsMenu } from './review-panel-resolved-threads-menu'
 import { useTranslation } from 'react-i18next'
 import AppIcon from '@/shared/components/app-icon'
+import { Button } from '@/shared/components/ui/button'
 
 export const ReviewPanelResolvedThreadsButton: FC = () => {
   const [expanded, setExpanded] = useState(false)
@@ -18,14 +19,17 @@ export const ReviewPanelResolvedThreadsButton: FC = () => {
         overlayProps={{ placement: 'bottom' }}
         description={t('resolved_comments')}
       >
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
           className="review-panel-resolved-comments-toggle"
           ref={buttonRef}
           onClick={() => setExpanded(true)}
           aria-label={t('resolved_comments')}
         >
           <AppIcon name="inbox" />
-        </button>
+        </Button>
       </OLTooltip>
       {expanded && (
         <OLOverlay

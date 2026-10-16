@@ -7,6 +7,7 @@
 @import 'tw-animate-css';
 @import '@fontsource-variable/geist';
 @import './shadcn-pug-compat.css' layer(components);
+@import './editor-compact.css' layer(utilities);
 
 @source '../js';
 @source '../../app/views';
@@ -47,6 +48,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-interactive-hover: var(--interactive-hover);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -76,9 +78,9 @@
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: var(--brand-50);
+  --primary: var(--brand-60);
   --primary-foreground: #fff;
-  --primary-hover: var(--brand-60);
+  --primary-hover: var(--brand-70);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --secondary-hover: oklch(0.92 0.004 286.32);
@@ -99,6 +101,7 @@
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: var(--brand-50);
+  --interactive-hover: oklch(0.141 0.005 285.823 / 6%);
   --chart-1: var(--brand-30);
   --chart-2: var(--brand-40);
   --chart-3: var(--brand-50);
@@ -130,16 +133,16 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: var(--brand-40);
-  --primary-foreground: #3d180a;
-  --primary-hover: var(--brand-30);
+  --primary: var(--brand-30);
+  --primary-foreground: var(--neutral-90);
+  --primary-hover: var(--brand-20);
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
   --secondary-hover: oklch(0.37 0.013 285.805);
   --muted: oklch(0.274 0.006 286.033);
   --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: #3d2a1d;
-  --accent-foreground: var(--brand-20);
+  --accent: var(--neutral-80);
+  --accent-foreground: var(--neutral-10);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --destructive-hover: oklch(0.637 0.237 25.331);
@@ -153,6 +156,7 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--brand-40);
+  --interactive-hover: oklch(1 0 0 / 9%);
   --chart-1: var(--brand-30);
   --chart-2: var(--brand-40);
   --chart-3: var(--brand-50);

@@ -46,9 +46,6 @@ const gotoLineTheme = EditorView.baseTheme({
         '&:focus-visible': {
           outline: 'none',
         },
-        '&:focus': {
-          borderColor: 'var(--input-border-focus)',
-        },
       },
     },
     '& .cm-button': {

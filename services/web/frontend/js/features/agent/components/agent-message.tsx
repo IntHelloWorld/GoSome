@@ -1,6 +1,6 @@
 import AppIcon from '@/shared/components/app-icon'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
 import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import { Button } from '@/shared/components/ui/button'
 import type {
   AgentChatMessage,
   AgentCompileResult,
@@ -439,16 +439,19 @@ function AgentReasoningMessage({
         aria-label={t('agent_thinking')}
         aria-live="polite"
       >
+        <div className="agent-reasoning__header">
+          <span className="agent-reasoning__label">{t('agent_thinking')}</span>
+          <span className="agent-thinking__dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+        </div>
         {hasSummary && (
           <div className="agent-reasoning__content">
             <AgentMarkdown content={content ?? ''} />
           </div>
         )}
-        <span className="agent-thinking__dots" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
       </div>
     )
   }
@@ -460,7 +463,13 @@ function AgentReasoningMessage({
   return (
     <details className="agent-reasoning agent-reasoning--complete">
       <summary className="agent-reasoning__toggle">
-        {t('agent_thinking_complete')}
+        <AppIcon
+          className="agent-reasoning__chevron"
+          name="chevron_right"
+        />
+        <span className="agent-reasoning__label">
+          {t('agent_thinking_complete')}
+        </span>
       </summary>
       <div className="agent-reasoning__content">
         <AgentMarkdown content={content ?? ''} />
@@ -568,14 +577,16 @@ export function AgentMessage({
               description={t('edit')}
               overlayProps={{ delay: 250 }}
             >
-              <OLIconButton
+              <Button
+                type="button"
                 onClick={onEdit}
-                variant="link"
-                size="sm"
-                accessibilityLabel={t('edit')}
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('edit')}
                 className="agent-message-action-button"
-                icon="edit"
-              />
+              >
+                <AppIcon name="edit" />
+              </Button>
             </OLTooltip>
           )}
           {copyContent && (

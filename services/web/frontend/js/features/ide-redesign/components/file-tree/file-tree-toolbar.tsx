@@ -18,9 +18,7 @@ function FileTreeToolbar() {
         }
       >
         <AppIcon
-          name={
-            fileTreeExpanded ? 'keyboard_arrow_down' : 'keyboard_arrow_right'
-          }
+          name={fileTreeExpanded ? 'chevron_down' : 'chevron_right'}
         />
         <h4>{t('file_tree')}</h4>
       </button>

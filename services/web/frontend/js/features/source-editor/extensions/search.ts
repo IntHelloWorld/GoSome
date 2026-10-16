@@ -309,8 +309,6 @@ const searchFormTheme = EditorView.theme({
     background: 'var(--neutral-20)',
     '--ol-cm-search-form-focus-shadow':
       'inset 0 1px 1px rgb(0 0 0 / 8%), 0 0 8px rgb(102 175 233 / 60%)',
-    '--ol-cm-search-form-error-shadow':
-      'inset 0 1px 1px rgb(0 0 0 / 8%), 0 0 8px var(--red-50)',
     containerType: 'inline-size',
     '& .form-control-sm, & .btn-sm': {
       padding: 'var(--spacing-03) var(--spacing-05)',
@@ -378,16 +376,9 @@ const searchFormTheme = EditorView.theme({
         boxShadow: 'none',
       },
     },
-    '&:focus-within': {
-      borderColor: 'var(--input-border-focus)',
-      boxShadow: 'var(--ol-cm-search-form-focus-shadow)',
-    },
   },
   '.ol-cm-search-input-group.ol-cm-search-input-error': {
-    '&:focus-within': {
-      borderColor: 'var(--input-border-danger)',
-      boxShadow: 'var(--ol-cm-search-form-error-shadow)',
-    },
+    borderColor: 'var(--input-border-danger)',
   },
   '.ol-cm-search-form-input': {
     border: 'none',

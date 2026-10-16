@@ -26,26 +26,28 @@
   $toolbar-height: 40px;
   $home-button-size: 32px;
   $ol-icon-height: 24px;
-  $home-icon-font-size: 24px;
 
-  border-bottom: 1px solid var(--redesign-toolbar-border-divider);
+  border-bottom: 0;
   background-color: var(--redesign-toolbar-background);
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 400px) minmax(0, 1fr);
+  align-items: center;
   box-sizing: border-box;
-  height: $toolbar-height;
+  height: var(--editor-topbar-height);
   padding: 0 var(--spacing-02);
-  gap: var(--spacing-05);
+  column-gap: var(--spacing-04);
 
   .ide-redesign-toolbar-menu {
     display: flex;
-    gap: var(--spacing-05);
+    min-width: 0;
+    align-items: center;
+    justify-self: start;
+    gap: var(--spacing-04);
   }
 
   .ide-redesign-toolbar-menu,
   .ide-redesign-toolbar-actions {
-    flex: 0 0 auto;
+    max-width: 100%;
   }
 
   .ide-redesign-toolbar-home-button {
@@ -66,6 +68,21 @@
 
     text-decoration: none;
 
+    &[data-slot='button'] {
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--redesign-subdued-button-color);
+
+      &:hover,
+      &[data-state='open'],
+      &[aria-expanded='true'] {
+        border-color: transparent;
+        background: var(--redesign-subdued-button-hover-background);
+        color: var(--redesign-subdued-button-color);
+      }
+    }
+
     &.ide-redesign-toolbar-button-icon {
       @include ol-button-variant(
         var(--redesign-subdued-button-color),
@@ -76,14 +93,24 @@
         true
       );
 
-      border-radius: var(--border-radius-full);
+      width: 30px;
+      height: 30px;
+      border-radius: var(--editor-radius-control);
       display: flex;
+      align-items: center;
       justify-content: center;
-      padding: var(--spacing-02);
+      padding: 0;
 
       &:visited,
       &:focus {
         color: var(--redesign-subdued-button-color);
+      }
+
+      .app-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        vertical-align: 0;
       }
     }
   }
@@ -95,13 +122,8 @@
     justify-content: center;
     flex-direction: column;
     text-align: center;
-    border-radius: 100%;
+    border-radius: var(--editor-radius-control);
     color: var(--redesign-toolbar-home-link-color);
-
-    .toolbar-ol-home-button {
-      display: none;
-      font-size: $home-icon-font-size;
-    }
 
     .toolbar-ol-logo {
       margin: 0 auto;
@@ -116,36 +138,31 @@
 
     &:hover {
       background-color: var(--redesign-toolbar-home-button-hover-background);
-
-      .toolbar-ol-home-button {
-        display: block;
-      }
-
-      .toolbar-ol-logo {
-        display: none;
-      }
     }
   }
 
   .ide-redesign-toolbar-dropdown-toggle-subdued {
-    $height: 28px;
+    $height: 30px;
 
     border: none;
-    border-radius: var(--border-radius-base);
-    padding: var(--spacing-02);
+    border-radius: var(--editor-radius-control);
+    padding: 0 var(--spacing-04);
     height: $height;
-    font-size: var(--font-size-02);
-    line-height: var(--line-height-02);
-    font-weight: 400;
+    font-size: var(--editor-font-size-ui);
+    line-height: var(--editor-line-height-ui);
+    font-weight: 500;
     box-sizing: border-box;
-    margin: math.div($toolbar-height - $height, 2) 0;
+    margin: calc((var(--editor-topbar-height) - $height) / 2) 0;
 
     &.dropdown-toggle::after {
       display: none;
     }
 
     .app-icon {
-      vertical-align: middle;
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      vertical-align: 0;
     }
   }
 
@@ -184,13 +201,28 @@
   display: flex;
   justify-content: flex-start;
   height: 100%;
-  gap: var(--spacing-05);
+  gap: var(--spacing-01);
 }
 
 .ide-redesign-toolbar-actions {
   display: flex;
-  gap: var(--spacing-04);
-  padding-left: var(--spacing-05);
+  min-width: 0;
+  align-items: center;
+  justify-self: end;
+  gap: var(--spacing-02);
+  padding-left: 0;
+
+  [data-slot='button'] {
+    height: 30px;
+    border-radius: var(--editor-radius-control);
+    font-size: var(--editor-font-size-ui);
+    line-height: var(--editor-line-height-ui);
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
 }
 
 .ide-redesign-toolbar-button-container {
@@ -203,13 +235,6 @@
   display: flex;
 }
 
-.ide-redesign-toolbar-editable-project-name {
-  text-align: center;
-  width: 100%;
-  max-width: 400px;
-  margin: var(--spacing-02) 0;
-}
-
 .ide-redesign-toolbar-labs-feedback-link {
   &,
   &:hover,
@@ -218,20 +243,29 @@
   }
 }
 
-.ide-redesign-toolbar-project-dropdown {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.ide-redesign-toolbar-project-dropdown-toggle {
+.ide-redesign-toolbar-project-title {
   display: flex;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  justify-self: center;
+  color: var(--foreground);
+  font-size: var(--editor-font-size-ui);
+  font-weight: 500;
+  line-height: var(--editor-line-height-ui);
+  text-align: center;
 }
 
 .ide-redesign-toolbar-project-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 1279px) {
+  .ide-redesign-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 240px) minmax(0, 1fr);
+  }
 }
 
 .ide-redesign-beta-button.btn.btn-secondary {

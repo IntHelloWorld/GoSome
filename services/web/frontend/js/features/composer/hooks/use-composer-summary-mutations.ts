@@ -122,6 +122,7 @@ export function useComposerSummaryMutations({
           },
           error: error as FetchError,
         }))
+        throw error
       }
     },
     [docId, projectId, setState, summaries]

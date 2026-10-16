@@ -6,13 +6,14 @@ import {
   FileImage,
   FileText,
   History,
+  type LucideIcon,
   MoreHorizontal,
   PanelRightClose,
-  Plus,
   SplitSquareHorizontal,
   X,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
+import Tooltip from '@/shared/components/shadcn/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,6 +126,38 @@ function WorkspaceTabButton({
     </div>
   )
 }
+
+function WorkspaceTabAction({
+  id,
+  label,
+  icon: Icon,
+  onClick,
+}: {
+  id: string
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+}) {
+  return (
+    <Tooltip
+      id={id}
+      description={label}
+      overlayProps={{ placement: 'bottom' }}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="editor-workspace-tab-action"
+        aria-label={label}
+        onClick={onClick}
+      >
+        <Icon aria-hidden="true" />
+      </Button>
+    </Tooltip>
+  )
+}
+
 function WorkspaceTabStrip({ group }: { group: WorkspaceGroup }) {
   const { tabs, closeSecondaryGroup, openTab, openToSide } =
     useEditorWorkspaceContext()
@@ -137,8 +170,8 @@ function WorkspaceTabStrip({ group }: { group: WorkspaceGroup }) {
   )
 
   return (
-    <div className="editor-workspace-tabs" role="tablist">
-      <div className="editor-workspace-tabs__scroll">
+    <div className="editor-workspace-tabs">
+      <div className="editor-workspace-tabs__scroll" role="tablist">
         {groupTabs.map(tab => {
           const tabId = getWorkspaceTabId(tab)
           return (
@@ -151,45 +184,36 @@ function WorkspaceTabStrip({ group }: { group: WorkspaceGroup }) {
         })}
       </div>
       {group.id === 'primary' && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="editor-workspace-new-tab"
-              aria-label="Open workspace tab"
-            >
-              <Plus />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => openTab({ kind: 'composer', title: 'Composer' })}
-            >
-              <Braces />
-              Open Composer
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                const tabId = openTab({
-                  kind: 'output-pdf',
-                  title: 'Compiled PDF',
-                })
-                openToSide(tabId)
-              }}
-            >
-              <SplitSquareHorizontal />
-              Open PDF to the side
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => openTab({ kind: 'history', title: 'History' })}
-            >
-              <History />
-              Open history
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div
+          className="editor-workspace-tab-actions"
+          role="group"
+          aria-label="Workspace actions"
+        >
+          <WorkspaceTabAction
+            id="open-workspace-composer"
+            label="Open Composer"
+            icon={Braces}
+            onClick={() => openTab({ kind: 'composer', title: 'Composer' })}
+          />
+          <WorkspaceTabAction
+            id="open-workspace-pdf-to-side"
+            label="Open PDF to the side"
+            icon={SplitSquareHorizontal}
+            onClick={() => {
+              const tabId = openTab({
+                kind: 'output-pdf',
+                title: 'Compiled PDF',
+              })
+              openToSide(tabId)
+            }}
+          />
+          <WorkspaceTabAction
+            id="open-workspace-history"
+            label="Open history"
+            icon={History}
+            onClick={() => openTab({ kind: 'history', title: 'History' })}
+          />
+        </div>
       )}
       {group.id === 'secondary' && (
         <Button

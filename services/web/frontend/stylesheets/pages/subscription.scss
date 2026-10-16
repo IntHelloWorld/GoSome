@@ -323,12 +323,6 @@
 
           &:focus {
             outline: none;
-            border-color: var(--brand-50);
-            box-shadow:
-              0 1px 1px rgb(0 0 0 / 3%),
-              0 3px 6px rgb(0 0 0 / 2%),
-              0 0 0 3px color-mix(in srgb, var(--brand-50) 25%, transparent),
-              0 1px 1px 0 rgb(0 0 0 / 8%);
           }
 
           &.is-invalid {
